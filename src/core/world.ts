@@ -17,5 +17,5 @@ export function createWorld(scenarioId='linchuan',seed=1948):World {
  }
  if(scenarioId==='dongan')for(const a of armies){const i=Number(a.id.slice(1));if(i>=6)a.name=a.factionId==='sheng'?['镇远军','神策军'][i-6]:['鹰扬军','龙骧军'][i-6];}
  const map=makeMap(scenarioId);if(scenarioId==='cangling')map.facilities.find(f=>f.id==='pass')!.owner='sheng';
- return {schemaVersion:1,scenarioId,seed,rng:seed,tick:0,accumulator:0,map,armies,nextOrder:0,difficulty:'normal',phase:'battle',result:null,events:[{tick:0,text:'诸军已就位，静候将令。'}],resources:{sheng:{food:150000,equipment:12000,recruits:8000},shuo:{food:150000,equipment:12000,recruits:8000}},intelligence:{sheng:{},shuo:{}},aiLog:[],campaignIndex:0,settled:false};
+ return {schemaVersion:1,scenarioId,seed,rng:seed,tick:0,accumulator:0,map,armies,nextOrder:0,difficulty:'normal',phase:'battle',result:null,events:[{tick:0,text:'诸军已就位，静候将令。'}],resources:{sheng:{food:150000,equipment:12000,recruits:8000},shuo:{food:150000,equipment:12000,recruits:8000}},intelligence:{sheng:{},shuo:{}},aiLog:[],campaignIndex:0,campDays:0,settled:false};
 }
