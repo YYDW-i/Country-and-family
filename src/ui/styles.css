@@ -1767,7 +1767,6 @@ button:hover {
   font-size: 25px;
 }
 
-
 .primary-button {
   display: flex;
   align-items: center;
@@ -2264,8 +2263,6 @@ select {
     max-height: 140px;
   }
 }
-
-
 
 .setup-summary {
   display: flex;

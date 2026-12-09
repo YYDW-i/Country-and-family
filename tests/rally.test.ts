@@ -51,9 +51,22 @@ it("军团初始人数独立于每战基准，跨战役保留并供12%溃散判�
   ).toBe(true);
   expect(inherited.formationStrength).toBe(5000);
 });
-it("仅改训练或兵种而未改变人数，不降低伤亡后军团的初始基准",()=>{
-  const w=createWorld(),a=w.armies[0];a.cohorts.forEach((c,i)=>c.count=i?0:1000);w.phase="camp";
-  expect(applyArmySetup(w,[{armyId:a.id,count:1000,troopType:"archers",veteranPercent:30,training:90}]).ok).toBe(true);
+it("仅改训练或兵种而未改变人数，不降低伤亡后军团的初始基准", () => {
+  const w = createWorld(),
+    a = w.armies[0];
+  a.cohorts.forEach((c, i) => (c.count = i ? 0 : 1000));
+  w.phase = "camp";
+  expect(
+    applyArmySetup(w, [
+      {
+        armyId: a.id,
+        count: 1000,
+        troopType: "archers",
+        veteranPercent: 30,
+        training: 90,
+      },
+    ]).ok,
+  ).toBe(true);
   expect(a.formationStrength).toBe(4200);
 });
 it("12%严格边界以军团初始人数计算，重整后不因同一次低兵力立即再次溃散", () => {
@@ -130,6 +143,81 @@ it("同一批贴身援军不反复刷新，离开再靠近可重新支援", () =
   updateLogistics(w);
   support.position = { x: 36, y: 60 };
   updateLogistics(w);
+  expect(a.status).toBe("idle");
+  expect(a.morale).toBe(100);
+  expect(a.organization).toBe(50);
+});
+it("分离贴身援军不会凭新番号绕过已消耗的支援记录", () => {
+  const { w, a, support } = field();
+  updateLogistics(w);
+  a.status = "routed";
+  a.morale = 0;
+  a.organization = 0;
+  const opts = {
+    frontName: support.name,
+    rearName: "援军后队",
+    frontCounts: Object.fromEntries(
+      support.cohorts.map((c) => [c.id, c.count / 2]),
+    ),
+    frontAttributes: Object.fromEntries(
+      attributeKeys.map((k) => [k, support[k]]),
+    ),
+  };
+  const rear = splitBattleArmy(w, support.id, opts);
+  expect(a.rallyBlockedSupportIds).toContain(rear);
+  updateLogistics(w);
+  expect(w.armies.find((b) => b.id === a.id)!.status).toBe("routed");
+});
+it("合并回到12%线上会重新启用人数判定，下一次受损跌破会溃散", () => {
+  const { w, a, support, enemy } = field();
+  a.status = "idle";
+  a.morale = 100;
+  a.organization = 100;
+  a.formationStrength = 1000;
+  a.strengthRoutTriggered = true;
+  support.formationStrength = 1000;
+  support.cohorts.forEach((c, i) => {
+    c.count = i ? 0 : 140;
+    c.troopType = "heavyInfantry";
+  });
+  a.cohorts.forEach((c, i) => (c.count = i ? 0 : 100));
+  a.lossCarry = 0.999;
+  support.lossCarry = 0;
+  enemy.position = { x: 33.5, y: 60 };
+  const id = mergeBattleArmies(w, [a.id, support.id], "重整合军"),
+    merged = w.armies.find((a) => a.id === id)!;
+  expect(strength(merged)).toBe(240);
+  expect(merged.strengthRoutTriggered).toBe(false);
+  resolveCombat(w);
+  expect(strength(merged)).toBeLessThan(240);
+  expect(merged.status).toBe("routed");
+});
+it("隔河未参与支援的友军不消耗资格，随后取得短通路可正常支援", () => {
+  const { w, a, support } = field();
+  a.position = { x: 63.5, y: 77.5 };
+  support.position = { x: 67.5, y: 77.5 };
+  const other = structuredClone(support);
+  other.id = "across-river";
+  other.name = "渡河援军";
+  other.position = { x: 60.5, y: 80.5 };
+  other.cohorts.forEach((c, i) => (c.id = `river-support-${i}`));
+  w.armies.push(other);
+  updateLogistics(w);
+  expect(a.morale).toBe(100);
+  expect(a.rallyBlockedSupportIds).not.toContain(other.id);
+  a.status = "routed";
+  a.morale = 0;
+  a.organization = 0;
+  support.position = { x: 90, y: 90 };
+  for (const position of [
+    { x: 60.5, y: 81.5 },
+    { x: 60.5, y: 82.5 },
+    { x: 61.5, y: 82.5 },
+    { x: 62.5, y: 82.5 },
+  ]) {
+    other.position = position;
+    updateLogistics(w);
+  }
   expect(a.status).toBe("idle");
   expect(a.morale).toBe(100);
   expect(a.organization).toBe(50);
@@ -211,7 +299,7 @@ it("支援记录与初始基准存读档保留，读档不能重复刷支援", (
 it("初始基准、兵力触发和支援记录分离/合并后保留守恒", () => {
   const w = createWorld(),
     a = w.armies[0];
-  a.formationStrength = 8000;
+  a.formationStrength = 80000;
   a.strengthRoutTriggered = true;
   a.rallyBlockedSupportIds = ["s1"];
   const opts = {
@@ -223,10 +311,10 @@ it("初始基准、兵力触发和支援记录分离/合并后保留守恒", () 
   const rear = splitBattleArmy(w, a.id, opts),
     front = w.armies.find((b) => b.id === a.id)!,
     back = w.armies.find((b) => b.id === rear)!;
-  expect(front.formationStrength! + back.formationStrength!).toBe(8000);
+  expect(front.formationStrength! + back.formationStrength!).toBe(80000);
   expect(back.strengthRoutTriggered).toBe(true);
   mergeBattleArmies(w, [front.id, rear], "玄甲合军");
-  expect(w.armies[0].formationStrength).toBe(8000);
+  expect(w.armies[0].formationStrength).toBe(80000);
   expect(w.armies[0].strengthRoutTriggered).toBe(true);
   expect(w.armies[0].rallyBlockedSupportIds).toContain("s1");
 });

@@ -40,7 +40,7 @@ export function applyArmySetup(
   }
   for (const c of configs) {
     const a = w.armies.find((a) => a.id === c.armyId)!,
-      initial = c.count!==strength(a) ? c.count : armyInitialStrength(a),
+      initial = c.count !== strength(a) ? c.count : armyInitialStrength(a),
       equipment = average(a, "equipment") || 76,
       v = Math.round((c.count * c.veteranPercent) / 100),
       cohorts = [

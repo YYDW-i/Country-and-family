@@ -47,27 +47,28 @@ export function updateRally(w: World) {
   for (const a of [...w.armies].sort((a, b) => a.id.localeCompare(b.id))) {
     if (!strength(a)) continue;
     if (strength(a) >= routStrengthLine(a)) a.strengthRoutTriggered = false;
+    if (a.status !== "routed" && !a.rallyBlockedSupportIds?.length) continue;
     const near = available.filter(
       (b) =>
         b.id !== a.id &&
         b.factionId === a.factionId &&
         distance(a.position, b.position) <= balance.rally.supportRadius + 1e-7,
     );
+    const connected = near.filter((b) => shortConnection(w, a, b));
     if (a.rallyBlockedSupportIds)
       a.rallyBlockedSupportIds = a.rallyBlockedSupportIds.filter((id) =>
-        near.some((b) => b.id === id),
+        connected.some((b) => b.id === id),
       );
     if (a.status !== "routed") continue;
-    const supporters = near.filter(
-      (b) =>
-        !a.rallyBlockedSupportIds?.includes(b.id) && shortConnection(w, a, b),
+    const supporters = connected.filter(
+      (b) => !a.rallyBlockedSupportIds?.includes(b.id),
     );
     if (supporters.length) {
       // Block the whole present group, so two adjacent allies cannot alternate free morale refreshes.
       a.rallyBlockedSupportIds = [
         ...new Set([
           ...(a.rallyBlockedSupportIds ?? []),
-          ...near.map((b) => b.id),
+          ...connected.map((b) => b.id),
         ]),
       ];
       if (strength(a) < routStrengthLine(a)) a.strengthRoutTriggered = true;

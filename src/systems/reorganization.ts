@@ -6,7 +6,7 @@ import { canStand, FRIENDLY_SEPARATION } from "./spacing";
 import { updateIntelligence } from "./intelligence";
 import balance from "../../data/balance.json";
 import { MAX_PLAYER_ARMIES } from "./deployment";
-import { armyInitialStrength } from "./rally";
+import { armyInitialStrength, routStrengthLine } from "./rally";
 export const attributeKeys = [
   "morale",
   "organization",
@@ -266,6 +266,12 @@ export function splitBattleArmy(
   if (!retreat.ok) throw new Error(`后队撤退路线无法建立：${retreat.message}`);
   w.armies = draft.armies;
   w.nextOrder = draft.nextOrder;
+  for (const army of w.armies) {
+    if (army.rallyBlockedSupportIds?.includes(id))
+      army.rallyBlockedSupportIds = [
+        ...new Set([...army.rallyBlockedSupportIds, rearId]),
+      ];
+  }
   updateIntelligence(w);
   log(
     w,
@@ -326,9 +332,9 @@ export function mergeBattleArmies(
     merged[key] = (a[key] * n + b[key] * m) / (n + m);
   merged.initialStrength = a.initialStrength + b.initialStrength;
   merged.formationStrength = armyInitialStrength(a) + armyInitialStrength(b);
-  merged.strengthRoutTriggered = !!(
-    a.strengthRoutTriggered || b.strengthRoutTriggered
-  );
+  merged.strengthRoutTriggered =
+    strength(merged) < routStrengthLine(merged) &&
+    !!(a.strengthRoutTriggered || b.strengthRoutTriggered);
   merged.rallyBlockedSupportIds = [
     ...new Set([
       ...(a.rallyBlockedSupportIds ?? []),
