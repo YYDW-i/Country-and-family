@@ -3,6 +3,7 @@ import units from "../../data/units.json";
 import { average, clamp, createWorld, strength, veterans } from "../core/world";
 import balance from "../../data/balance.json";
 import scenarios from "../../data/scenarios.json";
+import { placeInheritedArmies } from "./deployment";
 const ok = (message: string, id?: string) => ({ ok: true, message, id });
 const fail = (message: string) => ({
   ok: false,
@@ -241,11 +242,20 @@ export function nextCampaign(w: World): World {
   }
   next.armies = [
     ...inherited,
-    ...defaults.filter(
-      (a) => Number(a.id.slice(1)) >= scenarios[index].armyCount,
-    ),
+    ...defaults
+      .filter((a) => Number(a.id.slice(1)) >= scenarios[index].armyCount)
+      .slice(
+        0,
+        Math.max(
+          0,
+          128 -
+            inherited.length -
+            next.armies.filter((a) => a.factionId === "shuo").length,
+        ),
+      ),
     ...next.armies.filter((a) => a.factionId === "shuo"),
   ];
+  placeInheritedArmies(next);
   next.resources.sheng = {
     food: w.resources.sheng.food + 70000,
     equipment: w.resources.sheng.equipment + 6000,

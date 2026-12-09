@@ -73,6 +73,7 @@ export function TrainingApp({
     world = worldRef.current;
   const returnPause = useRef(true);
   const reorgPause = useRef(true);
+  const dialogRef = useRef<HTMLDivElement>(null);
   const ui = useUI(),
     [revision, setRevision] = useState(0),
     [toast, setToast] = useState(""),
@@ -122,7 +123,47 @@ export function TrainingApp({
     return () => clearTimeout(t);
   }, [toast]);
   useEffect(() => {
-    if (modal) useUI.getState().setPaused(true);
+    if (!modal) return;
+    useUI.getState().setPaused(true);
+    const previous = document.activeElement as HTMLElement | null,
+      node = dialogRef.current;
+    node?.focus();
+    const trap = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        closeModal();
+        return;
+      }
+      if (e.key !== "Tab" || !node) return;
+      const items = Array.from(
+        node.querySelectorAll<HTMLElement>(
+          'button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),a[href],[tabindex="0"]',
+        ),
+      ).filter((el) => el.getClientRects().length > 0);
+      const first = items[0],
+        last = items.at(-1);
+      if (!first || !last) {
+        e.preventDefault();
+        node.focus();
+        return;
+      }
+      if (
+        e.shiftKey &&
+        (document.activeElement === first || document.activeElement === node)
+      ) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
+    node?.addEventListener("keydown", trap);
+    return () => {
+      node?.removeEventListener("keydown", trap);
+      if (previous?.isConnected) previous.focus();
+    };
   }, [modal]);
   useEffect(() => {
     const fn = (e: KeyboardEvent) => {
@@ -839,6 +880,11 @@ export function TrainingApp({
           onClick={closeModal}
         >
           <div
+            ref={dialogRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label="战场训练营面板"
+            tabIndex={-1}
             className={`modal ${modal === "camp" || modal === "split" || modal === "merge" ? "wide-modal" : ""} ${modal === "menu" ? "menu-modal" : ""} ${modal === "split" || modal === "merge" ? "reorg-modal" : ""}`}
             onClick={(e) => e.stopPropagation()}
           >

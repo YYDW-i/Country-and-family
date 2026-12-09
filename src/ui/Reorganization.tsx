@@ -9,6 +9,7 @@ import {
   currentCommand,
   mergeBattleArmies,
   mergeProblem,
+  mergeCommandSource,
   splitBattleArmy,
   type AttributeKey,
 } from "../systems/reorganization";
@@ -247,8 +248,7 @@ function MergePanel({ world, ids, onCancel, onComplete }: Props) {
     total = strength(a) + strength(b),
     problem = mergeProblem(world, ids);
   const fighting = armies.some((a) => a.status === "fighting"),
-    anchor = armies.find((a) => a.status === "fighting") ?? a,
-    donor = anchor.orders.length ? anchor : anchor === a ? b : a;
+    donor = mergeCommandSource(a, b);
   return (
     <>
       <span className="eyebrow">UNITE THE BANNERS · SIMULATION PAUSED</span>

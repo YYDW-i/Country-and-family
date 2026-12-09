@@ -12,13 +12,11 @@ async function load(page: Page) {
   await page.goto("/");
   await page.getByRole("button", { name: "战场训练营", exact: true }).click();
   await page.getByRole("button", { name: "读取存档", exact: true }).click();
-  await page
-    .locator('input[type="file"]')
-    .setInputFiles({
-      name: "分合演练.json",
-      mimeType: "application/json",
-      buffer: Buffer.from(JSON.stringify(w)),
-    });
+  await page.locator('input[type="file"]').setInputFiles({
+    name: "分合演练.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify(w)),
+  });
 }
 test("战中分离暂停、取消不改部队，配置双番号、兵员与属性后前队防御后队撤退", async ({
   page,
@@ -76,6 +74,10 @@ test("同兵种近距离合并可预览与命名，保存读取后人数和新�
   await expect(page.locator(".army-card")).toHaveCount(1);
   await expect(page.locator(".army-card")).toContainText("玄甲合军");
   await expect(page.locator(".army-card")).toContainText("4,000");
+  await page.screenshot({
+    path: "test-results/V1.3-合军战场.png",
+    fullPage: true,
+  });
   await page.getByRole("button", { name: "存档管理", exact: true }).click();
   await page
     .locator(".save-slots>div")
@@ -89,4 +91,25 @@ test("同兵种近距离合并可预览与命名，保存读取后人数和新�
     .click();
   await expect(page.locator(".army-card")).toContainText("玄甲合军");
   await expect(page.locator(".army-card")).toContainText("4,000");
+});
+test("分合面板约束键盘焦点，Escape取消恢复时间", async ({ page }) => {
+  await load(page);
+  await page.locator(".army-card").first().click();
+  await page.getByRole("button", { name: "继续战役", exact: true }).click();
+  await page.getByRole("button", { name: "分离军团", exact: true }).click();
+  await page.keyboard.press("Tab");
+  expect(
+    await page.evaluate(
+      () => !!document.activeElement?.closest('[role="dialog"]'),
+    ),
+  ).toBe(true);
+  for (let i = 0; i < 20; i++) await page.keyboard.press("Tab");
+  expect(
+    await page.evaluate(
+      () => !!document.activeElement?.closest('[role="dialog"]'),
+    ),
+  ).toBe(true);
+  await expect(page.locator(".live-status")).toContainText("战局已暂停");
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".live-status")).toContainText("战局进行中");
 });

@@ -5,6 +5,7 @@ import { distance, findPath } from "./map";
 import { canStand, FRIENDLY_SEPARATION } from "./spacing";
 import { updateIntelligence } from "./intelligence";
 import balance from "../../data/balance.json";
+import { MAX_PLAYER_ARMIES } from "./deployment";
 export const attributeKeys = [
   "morale",
   "organization",
@@ -34,6 +35,17 @@ export const currentCommand = (a: Army) =>
     : a.status === "fighting"
       ? "自动交战"
       : "待命";
+export function mergeCommandSource(a: Army, b: Army) {
+  return a.status === "fighting"
+    ? a
+    : b.status === "fighting"
+      ? b
+      : a.orders.length
+        ? a
+        : b.orders.length
+          ? b
+          : a;
+}
 export function attributeRange(value: number, total: number, front: number) {
   if (front <= 0 || front >= total) return { min: value, max: value };
   return {
@@ -124,6 +136,11 @@ export function splitBattleArmy(
     total = strength(a);
   if (w.armies.length >= 128)
     throw new Error("最多容纳128支军团，无法继续分离");
+  if (
+    w.armies.filter((a) => a.factionId === "sheng" && strength(a)).length >=
+    MAX_PLAYER_ARMIES
+  )
+    throw new Error("我方最多120支军团，须为后续战场保留容量");
   const frontName = validName(w, options.frontName, [id]),
     rearName = validName(w, options.rearName, [id]);
   if (frontName === rearName) throw new Error("前后两队须使用不同番号");
@@ -196,7 +213,22 @@ export function splitBattleArmy(
   // Combat range follows the first group, so keep a live group first even for legacy mixed armies.
   for (const army of [front, rear])
     army.cohorts.sort((a, b) => Number(b.count > 0) - Number(a.count > 0));
-  front.initialStrength = Math.round(a.initialStrength * fraction);
+  const recordedBaseline = a.cohorts.reduce(
+    (n, c) => n + (c.battleStartCount ?? c.count),
+    0,
+  );
+  const frontBaseline = front.cohorts.reduce(
+    (n, c) => n + (c.battleStartCount ?? c.count),
+    0,
+  );
+  front.initialStrength = Math.max(
+    0,
+    Math.min(
+      a.initialStrength,
+      frontBaseline +
+        Math.round((a.initialStrength - recordedBaseline) * fraction),
+    ),
+  );
   rear.initialStrength = a.initialStrength - front.initialStrength;
   front.lossCarry = a.lossCarry * fraction;
   rear.lossCarry = a.lossCarry - front.lossCarry;
@@ -279,8 +311,8 @@ export function mergeBattleArmies(
   const mergedName = validName(w, name, ids),
     n = strength(a),
     m = strength(b);
-  const anchor = a.status === "fighting" ? a : b.status === "fighting" ? b : a;
-  const donor = anchor.orders.length ? anchor : anchor === a ? b : a;
+  const anchor = mergeCommandSource(a, b);
+  const donor = anchor;
   const merged = structuredClone(anchor);
   merged.id = a.id;
   merged.name = mergedName;

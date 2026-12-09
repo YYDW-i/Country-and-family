@@ -11,6 +11,7 @@ import { distance, passable } from "../src/systems/map";
 import { FRIENDLY_SEPARATION } from "../src/systems/spacing";
 import { serialize, deserialize } from "../src/persistence/save";
 import { step } from "../src/core/engine";
+import { nextCampaign } from "../src/systems/growth";
 import type { World } from "../src/core/types";
 
 function splitOptions(w: World) {
@@ -35,6 +36,100 @@ function pair() {
   w.armies.splice(1, 0, b);
   return { w, a, b };
 }
+it("偏向老兵组拆分时，两队军团战损与分组战损一致", () => {
+  const w = createWorld(),
+    a = w.armies[0];
+  a.cohorts[0].count -= 100;
+  const opts = splitOptions(w);
+  opts.frontCounts = Object.fromEntries(
+    a.cohorts.map((c, i) => [c.id, i === 0 ? c.count : 0]),
+  );
+  const rear = splitBattleArmy(w, a.id, opts);
+  for (const army of w.armies.filter((x) => [a.id, rear].includes(x.id)))
+    expect(army.initialStrength - strength(army)).toBe(
+      army.cohorts.reduce(
+        (n, c) => n + (c.battleStartCount ?? c.count) - c.count,
+        0,
+      ),
+    );
+});
+it("交战军没有显式命令时，合军仍自动交战而不继承另一军的撤退", () => {
+  const { w, a, b } = pair();
+  a.status = "fighting";
+  issueOrder(w, "sheng", [b.id], "retreat", { x: 18, y: 60 });
+  mergeBattleArmies(w, [a.id, b.id], "玄甲合军");
+  expect(w.armies[0].status).toBe("fighting");
+  expect(w.armies[0].orders).toEqual([]);
+});
+it("多次分离后继承下一战，所有军团仍在合法部署区域并可存读档", () => {
+  const w = createWorld();
+  for (let i = 0; i < 15; i++) {
+    let done = false;
+    for (const a of w.armies
+      .filter((a) => a.factionId === "sheng" && strength(a) > 1)
+      .sort((a, b) => strength(b) - strength(a))) {
+      const opts = {
+        frontName: `前军${i}`,
+        rearName: `后军${i}`,
+        frontCounts: Object.fromEntries(
+          a.cohorts.map((c) => [c.id, Math.floor(c.count / 2)]),
+        ),
+        frontAttributes: Object.fromEntries(
+          attributeKeys.map((k) => [k, a[k]]),
+        ),
+      };
+      try {
+        splitBattleArmy(w, a.id, opts);
+        done = true;
+        break;
+      } catch {
+        /* Another army may have a free rear cell. */
+      }
+    }
+    expect(done).toBe(true);
+  }
+  w.result = { winner: "sheng", reason: "测试继承", tick: w.tick };
+  w.phase = "report";
+  const next = nextCampaign(w),
+    own = next.armies.filter((a) => a.factionId === "sheng");
+  expect(own).toHaveLength(21);
+  for (const a of own) {
+    expect(passable(next.map, a.position)).toBe(true);
+    expect(a.position.x).toBeLessThanOrEqual(48);
+    expect(a.position.y).toBeLessThanOrEqual(116);
+    for (const b of own.filter((b) => b.id !== a.id))
+      expect(distance(a.position, b.position)).toBeGreaterThanOrEqual(
+        FRIENDLY_SEPARATION - 1e-7,
+      );
+  }
+  expect(() => deserialize(serialize(next))).not.toThrow();
+});
+it("120支我军继承东安保留全部幸存者且总数不超过存档容量", () => {
+  const w = createWorld("cangling"),
+    template = w.armies[0],
+    enemies = w.armies.filter((a) => a.factionId === "shuo");
+  w.armies = Array.from({ length: 120 }, (_, i) => {
+    const a = structuredClone(template);
+    a.id = `many-${i}`;
+    a.name = `军团${i}`;
+    a.cohorts.forEach((c, j) => (c.id = `many-${i}-${j}`));
+    return a;
+  }).concat(enemies);
+  const opts = splitOptions(w),
+    before = JSON.stringify(w);
+  expect(() => splitBattleArmy(w, w.armies[0].id, opts)).toThrow("120");
+  expect(JSON.stringify(w)).toBe(before);
+  w.result = { winner: "sheng", reason: "满编继承", tick: 0 };
+  w.phase = "report";
+  const n = nextCampaign(w);
+  expect(n.armies.filter((a) => a.factionId === "sheng")).toHaveLength(120);
+  expect(n.armies).toHaveLength(128);
+  expect(() => deserialize(serialize(n))).not.toThrow();
+  for (const a of n.armies.filter((a) => a.factionId === "sheng"))
+    expect(
+      passable(n.map, a.position) && a.position.x <= 48 && a.position.y <= 116,
+    ).toBe(true);
+});
 it("战中拆分逐组守恒、前队保留方阵军令，后队合法分散并默认撤退", () => {
   const w = createWorld(),
     a = w.armies[0];

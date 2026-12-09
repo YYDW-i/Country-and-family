@@ -469,6 +469,7 @@ export function Battlefield(props: Props) {
               .fill({ color: "#f8efba", alpha: 0.2 })
               .stroke({ color: "#faf0b9", width: 0.18 });
           placeHeader(node, a.id, false);
+          (node.getChildByLabel("unit-name") as Text).text = a.name;
           (node.children.at(-1) as Text).text = strength(a).toLocaleString();
           const hp = node.getChildByLabel("healthbar") as Graphics;
           hp.clear()
@@ -637,6 +638,7 @@ export function Battlefield(props: Props) {
             node.position.set(p.x, p.y);
             node.alpha = contact.current ? 1 : 0.42;
             placeHeader(node, contact.id, true);
+            (node.getChildByLabel("unit-name") as Text).text = contact.name;
             const hp = node.getChildByLabel("healthbar") as Graphics;
             hp.clear()
               .roundRect(-3.6, -9.2, 7.2, 0.62, 0.15)
