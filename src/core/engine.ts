@@ -5,6 +5,8 @@ import { distance, terrainAt, terrainSpeed } from '../systems/map';
 import { resolveCombat } from '../systems/combat';
 import { updateLogistics } from '../systems/logistics';
 import { updateIntelligence } from '../systems/intelligence';
+import { updateAI } from '../systems/ai';
+import { checkVictory } from '../systems/campaign';
 export function step(w:World){
  if(w.phase!=='battle'||w.result)return;
  w.tick++;
@@ -15,5 +17,8 @@ export function step(w:World){
  resolveCombat(w);
  updateLogistics(w);
  if(w.tick%10===0)updateIntelligence(w);
+ if(w.tick%(w.difficulty==='easy'?240:w.difficulty==='hard'?60:120)===0)updateAI(w);
+ checkVictory(w);
+ w.events=w.events.slice(-100);
 }
 export function advance(w:World,realSeconds:number,speed:number,paused:boolean){if(paused||w.phase!=='battle'||w.result)return;w.accumulator+=Math.max(0,realSeconds)*speed;while(w.accumulator>=.1-1e-9){w.accumulator=Math.max(0,w.accumulator-.1);step(w);}w.accumulator=Math.round(w.accumulator*1e9)/1e9;}

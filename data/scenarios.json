@@ -1,0 +1,5 @@
+[
+ {"id":"linchuan","name":"临川会战","chapter":"第一章","region":"临川郡","subtitle":"临水对峙","brief":"北朔大军据城而守。夺取桥渡，建立补给通路，攻下临川城。","objective":"渡临水，取临川","kind":"capture","target":"city","limit":20160,"armyCount":6},
+ {"id":"cangling","name":"苍岭之役","chapter":"第二章","region":"苍岭郡","subtitle":"险关固守","brief":"北朔骑军自林海而来。依托苍梧隘与山地构筑防线，坚持十日，守住关隘。","objective":"据苍岭，守险关","kind":"defend","target":"pass","limit":14400,"armyCount":6},
+ {"id":"dongan","name":"东安决战","chapter":"第三章","region":"东安郡","subtitle":"旌旗蔽日","brief":"历经两战，诸军已成精锐。统率八支军团，分渡临水，夺取北朔的东安重镇。","objective":"会东安，定山河","kind":"capture","target":"city","limit":23040,"armyCount":8}
+]
