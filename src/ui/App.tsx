@@ -41,6 +41,8 @@ import { settleBattle } from "../systems/growth";
 import { inFormation, isCavalry } from "../systems/tactics";
 import scenarios from "../../data/scenarios.json";
 import { SaveManager } from "./SaveManager";
+import { Reorganization } from "./Reorganization";
+import { mergeProblem } from "../systems/reorganization";
 const statusNames = {
   idle: "待命",
   marching: "行军",
@@ -60,13 +62,27 @@ const layers: { id: Layer; label: string; icon: typeof Layers }[] = [
   { id: "terrain", label: "地形", icon: Mountain },
   { id: "status", label: "军情", icon: Heart },
 ];
-export function TrainingApp({ initialWorld, onExit }: { initialWorld: World; onExit: () => void }) {
-  const worldRef = useRef(initialWorld), world = worldRef.current;
+export function TrainingApp({
+  initialWorld,
+  onExit,
+}: {
+  initialWorld: World;
+  onExit: () => void;
+}) {
+  const worldRef = useRef(initialWorld),
+    world = worldRef.current;
   const returnPause = useRef(true);
+  const reorgPause = useRef(true);
   const ui = useUI(),
     [revision, setRevision] = useState(0),
     [toast, setToast] = useState(""),
-    [modal, setModal] = useState(initialWorld.phase === "camp" ? "camp" : initialWorld.phase === "report" ? "report" : "");
+    [modal, setModal] = useState(
+      initialWorld.phase === "camp"
+        ? "camp"
+        : initialWorld.phase === "report"
+          ? "report"
+          : "",
+    );
   const s = observe(world, "sheng"),
     scenario = scenarios.find((c) => c.id === world.scenarioId)!,
     selected = s.armies.filter((a) => ui.selected.includes(a.id)),
@@ -227,12 +243,54 @@ export function TrainingApp({ initialWorld, onExit }: { initialWorld: World; onE
     if (modal === "exit" || modal === "exit-save") {
       setModal("");
       ui.setPaused(returnPause.current);
+    } else if (modal === "split" || modal === "merge") {
+      setModal("");
+      ui.setPaused(reorgPause.current);
     } else setModal(modal ? "" : "menu");
   };
+  const openReorganization = (kind: "split" | "merge") => {
+    reorgPause.current = useUI.getState().paused;
+    ui.setPaused(true);
+    setModal(kind);
+  };
+  const completeReorganization = (id: string, removedId?: string) => {
+    const live = new Set(
+      world.armies.filter((a) => a.factionId === "sheng").map((a) => a.id),
+    );
+    useUI.setState((state) => ({
+      selected: [id],
+      paused: true,
+      orderModes: Object.fromEntries(
+        Object.entries(state.orderModes).filter(
+          ([key]) => live.has(key) && key !== id,
+        ),
+      ),
+      groups: Object.fromEntries(
+        Object.entries(state.groups).map(([key, ids]) => [
+          key,
+          [
+            ...new Set(
+              ids
+                .map((old) => (old === removedId ? id : old))
+                .filter((old) => live.has(old)),
+            ),
+          ],
+        ]),
+      ),
+    }));
+    setModal("");
+    setRevision((n) => n + 1);
+    setToast("军团调整完成；战局保持暂停，可继续下达军令");
+  };
+  const mergeReason = mergeProblem(world, ui.selected);
   return (
     <div className="game-shell">
       <header className="topbar">
-        <button className="brand" aria-label="战场菜单" onClick={() => setModal("menu")}>
+        <button
+          className="brand"
+          aria-label="战场菜单"
+          onClick={() => setModal("menu")}
+        >
           <span className="brand-seal">
             山<br />河
           </span>
@@ -312,6 +370,29 @@ export function TrainingApp({ initialWorld, onExit }: { initialWorld: World; onE
             <span>军团序列</span>
             <button onClick={() => ui.select(s.armies.map((a) => a.id))}>
               全选 <ChevronRight size={12} />
+            </button>
+          </div>
+          <div className="reorg-actions">
+            <button
+              disabled={
+                world.phase !== "battle" ||
+                !!world.result ||
+                selected.length !== 1 ||
+                !army ||
+                strength(army) < 2 ||
+                army.status === "routed"
+              }
+              title="战中将一支军团分为前后两队；前队保持军令，后队撤退"
+              onClick={() => openReorganization("split")}
+            >
+              分离军团
+            </button>
+            <button
+              disabled={!!mergeReason}
+              title={mergeReason || "同兵种且6格内，暂停并命名合军"}
+              onClick={() => openReorganization("merge")}
+            >
+              合并军团
             </button>
           </div>
           <div className="army-list">
@@ -758,7 +839,7 @@ export function TrainingApp({ initialWorld, onExit }: { initialWorld: World; onE
           onClick={closeModal}
         >
           <div
-            className={`modal ${modal === "camp" ? "wide-modal" : ""} ${modal === "menu" ? "menu-modal" : ""}`}
+            className={`modal ${modal === "camp" || modal === "split" || modal === "merge" ? "wide-modal" : ""} ${modal === "menu" ? "menu-modal" : ""} ${modal === "split" || modal === "merge" ? "reorg-modal" : ""}`}
             onClick={(e) => e.stopPropagation()}
           >
             <button
@@ -768,38 +849,84 @@ export function TrainingApp({ initialWorld, onExit }: { initialWorld: World; onE
             >
               ×
             </button>
-            {modal === "exit" ? <>
-              <span className="eyebrow">LEAVE THE TRAINING FIELD</span>
-              <h2>返回游戏主菜单</h2>
-              <p>战局已暂停。请保存当前训练进度，或放弃本次未保存的变化。</p>
-              <div className="inline-actions exit-actions">
-                <button className="primary-button" onClick={() => setModal("exit-save")}>保存后返回</button>
-                <button onClick={onExit}>不保存返回</button>
+            {modal === "split" || modal === "merge" ? (
+              <Reorganization
+                kind={modal}
+                world={world}
+                ids={ui.selected}
+                onCancel={closeModal}
+                onComplete={completeReorganization}
+              />
+            ) : modal === "exit" ? (
+              <>
+                <span className="eyebrow">LEAVE THE TRAINING FIELD</span>
+                <h2>返回游戏主菜单</h2>
+                <p>战局已暂停。请保存当前训练进度，或放弃本次未保存的变化。</p>
+                <div className="inline-actions exit-actions">
+                  <button
+                    className="primary-button"
+                    onClick={() => setModal("exit-save")}
+                  >
+                    保存后返回
+                  </button>
+                  <button onClick={onExit}>不保存返回</button>
+                  <button onClick={closeModal}>取消返回</button>
+                </div>
+              </>
+            ) : modal === "exit-save" ? (
+              <>
+                <p>
+                  选择要保存的卷宗；点击保存后返回主菜单。已有卷宗将由您选择覆盖。
+                </p>
+                <SaveManager
+                  world={world}
+                  onMessage={setToast}
+                  onLoad={(n) => {
+                    worldRef.current = n;
+                    setModal(
+                      n.phase === "camp"
+                        ? "camp"
+                        : n.phase === "report"
+                          ? "report"
+                          : "",
+                    );
+                    ui.resetOrders();
+                    ui.select([
+                      n.armies.find((a) => a.factionId === "sheng")!.id,
+                    ]);
+                    setRevision((v) => v + 1);
+                  }}
+                  onSaved={onExit}
+                />
                 <button onClick={closeModal}>取消返回</button>
-              </div>
-            </> : modal === "exit-save" ? <>
-              <p>选择要保存的卷宗；点击保存后返回主菜单。已有卷宗将由您选择覆盖。</p>
-              <SaveManager world={world} onMessage={setToast} onLoad={(n) => { worldRef.current = n; setModal(n.phase === "camp" ? "camp" : n.phase === "report" ? "report" : ""); ui.resetOrders(); ui.select([n.armies.find(a => a.factionId === "sheng")!.id]); setRevision(v => v + 1); }} onSaved={onExit} />
-              <button onClick={closeModal}>取消返回</button>
-            </> : <><nav className="training-breadcrumb"><span>战场训练营</span><button onClick={requestExit}>返回游戏主菜单</button></nav><Dialogs
-              modal={modal}
-              world={world}
-              onModal={setModal}
-              onUpdate={() => setRevision((n) => n + 1)}
-              onMessage={setToast}
-              onReplace={(n) => {
-                worldRef.current = n;
-                ui.resetOrders();
-                ui.setPaused(true);
-                ui.select(
-                  n.armies
-                    .filter((a) => a.factionId === "sheng")
-                    .slice(0, 1)
-                    .map((a) => a.id),
-                );
-                setRevision((v) => v + 1);
-              }}
-            /></>}
+              </>
+            ) : (
+              <>
+                <nav className="training-breadcrumb">
+                  <span>战场训练营</span>
+                  <button onClick={requestExit}>返回游戏主菜单</button>
+                </nav>
+                <Dialogs
+                  modal={modal}
+                  world={world}
+                  onModal={setModal}
+                  onUpdate={() => setRevision((n) => n + 1)}
+                  onMessage={setToast}
+                  onReplace={(n) => {
+                    worldRef.current = n;
+                    ui.resetOrders();
+                    ui.setPaused(true);
+                    ui.select(
+                      n.armies
+                        .filter((a) => a.factionId === "sheng")
+                        .slice(0, 1)
+                        .map((a) => a.id),
+                    );
+                    setRevision((v) => v + 1);
+                  }}
+                />
+              </>
+            )}
           </div>
         </div>
       )}

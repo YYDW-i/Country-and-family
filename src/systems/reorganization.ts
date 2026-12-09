@@ -1,0 +1,350 @@
+import type { Army, Point, World } from "../core/types";
+import { strength } from "../core/world";
+import { issueOrder } from "../core/commands";
+import { distance, findPath } from "./map";
+import { canStand, FRIENDLY_SEPARATION } from "./spacing";
+import { updateIntelligence } from "./intelligence";
+import balance from "../../data/balance.json";
+export const attributeKeys = [
+  "morale",
+  "organization",
+  "stamina",
+  "food",
+  "equipmentReserve",
+] as const;
+export type AttributeKey = (typeof attributeKeys)[number];
+export interface SplitOptions {
+  frontName: string;
+  rearName: string;
+  frontCounts: Record<string, number>;
+  frontAttributes: Record<string, number>;
+}
+export const MERGE_DISTANCE = 6;
+const orderNames = {
+  move: "行军",
+  attack: "进攻",
+  charge: "冲锋",
+  defend: "防御",
+  rest: "休整",
+  retreat: "撤退",
+};
+export const currentCommand = (a: Army) =>
+  a.orders[0]
+    ? orderNames[a.orders[0].kind]
+    : a.status === "fighting"
+      ? "自动交战"
+      : "待命";
+export function attributeRange(value: number, total: number, front: number) {
+  if (front <= 0 || front >= total) return { min: value, max: value };
+  return {
+    min: Math.max(0, (value * total - 100 * (total - front)) / front),
+    max: Math.min(100, (value * total) / front),
+  };
+}
+function controllable(w: World, id: string) {
+  if (w.phase !== "battle" || w.result)
+    throw new Error("仅在尚未结束的战役中分合军团");
+  const a = w.armies.find((a) => a.id === id);
+  if (!a || a.factionId !== "sheng" || !strength(a))
+    throw new Error("请选择存活的我方军团");
+  if (a.status === "routed") throw new Error("溃散部队须先重新集结，不能分合");
+  return a;
+}
+function validName(w: World, name: string, exclude: string[]) {
+  const n = name.trim();
+  if (!n || n.length > 24) throw new Error("番号须为1～24个字");
+  if (
+    w.armies.some((a) => !exclude.includes(a.id) && strength(a) && a.name === n)
+  )
+    throw new Error("番号与现有军团重复，请重新命名");
+  return n;
+}
+function pathLength(from: Point, path: Point[]) {
+  let sum = 0,
+    last = from;
+  for (const p of path) {
+    sum += distance(last, p);
+    last = p;
+  }
+  return sum;
+}
+function rearPosition(w: World, a: Army): Point {
+  // Only nearby rear/side cells connected by a short walk are eligible; never teleport across a river.
+  for (const radius of [FRIENDLY_SEPARATION + 0.2, 4.8, 6]) {
+    for (const offset of [
+      0,
+      Math.PI / 6,
+      -Math.PI / 6,
+      Math.PI / 3,
+      -Math.PI / 3,
+      Math.PI / 2,
+      -Math.PI / 2,
+    ]) {
+      const angle = a.facing + Math.PI + offset;
+      const p = {
+        x: a.position.x + Math.cos(angle) * radius,
+        y: a.position.y + Math.sin(angle) * radius,
+      };
+      if (
+        !canStand(w, a, p) ||
+        w.armies.some(
+          (b) =>
+            b.factionId !== a.factionId &&
+            strength(b) &&
+            distance(b.position, p) < FRIENDLY_SEPARATION,
+        )
+      )
+        continue;
+      const path = findPath(w.map, a.position, p);
+      if (path.length && pathLength(a.position, path) <= 10) return p;
+    }
+  }
+  throw new Error("后方没有可通行的分离空位，请先移到开阔地形");
+}
+function cooldown(w: World, a: Army) {
+  if (!a.charge) return;
+  const active = a.charge.phase !== "cooldown";
+  a.charge.phase = "cooldown";
+  a.charge.readyAt = Math.max(
+    a.charge.readyAt,
+    active ? w.tick + balance.charge.cooldownTicks : 0,
+  );
+  a.charge.impactUntil = 0;
+}
+function log(w: World, text: string) {
+  w.events.push({ tick: w.tick, text, factionId: "sheng" });
+  w.events = w.events.slice(-100);
+}
+export function splitBattleArmy(
+  w: World,
+  id: string,
+  options: SplitOptions,
+): string {
+  const a = controllable(w, id),
+    total = strength(a);
+  if (w.armies.length >= 128)
+    throw new Error("最多容纳128支军团，无法继续分离");
+  const frontName = validName(w, options.frontName, [id]),
+    rearName = validName(w, options.rearName, [id]);
+  if (frontName === rearName) throw new Error("前后两队须使用不同番号");
+  if (
+    Object.keys(options.frontCounts).some(
+      (id) => !a.cohorts.some((c) => c.id === id),
+    )
+  )
+    throw new Error("兵员分组已变化，请重新分配");
+  const counts = a.cohorts.map((c) => options.frontCounts[c.id]);
+  if (
+    counts.some(
+      (n, i) => !Number.isInteger(n) || n < 0 || n > a.cohorts[i].count,
+    )
+  )
+    throw new Error("前队兵员须为原分组人数范围内的整数");
+  const frontCount = counts.reduce((n, c) => n + c, 0),
+    rearCount = total - frontCount;
+  if (!frontCount || !rearCount) throw new Error("前后两队都至少保留1人");
+  const rearAttributes = {} as Record<AttributeKey, number>;
+  for (const key of attributeKeys) {
+    const f = options.frontAttributes[key],
+      r = (a[key] * total - f * frontCount) / rearCount;
+    if (
+      !Number.isFinite(f) ||
+      !Number.isFinite(r) ||
+      f < 0 ||
+      f > 100 ||
+      r < -1e-7 ||
+      r > 100 + 1e-7
+    )
+      throw new Error("属性分配必须守恒，前后队数值均须在0～100之间");
+    rearAttributes[key] = Math.max(0, Math.min(100, r));
+  }
+  const position = rearPosition(w, a),
+    fraction = frontCount / total;
+  let serial = w.nextOrder,
+    rearId: string;
+  do {
+    rearId = `detachment-${++serial}`;
+  } while (
+    w.armies.some((a) => a.id === rearId) ||
+    w.armies.some((a) => a.cohorts.some((c) => c.id.startsWith(rearId + "-")))
+  );
+  const front = structuredClone(a),
+    rear = structuredClone(a);
+  front.name = frontName;
+  rear.id = rearId;
+  rear.name = rearName;
+  rear.position = position;
+  rear.orders = [];
+  rear.status = "retreating";
+  delete rear.combat;
+  front.cohorts = a.cohorts.map((c, i) => {
+    const baseline = c.battleStartCount ?? c.count;
+    const portion = c.count ? counts[i] / c.count : fraction;
+    return {
+      ...c,
+      count: counts[i],
+      battleStartCount: Math.round(baseline * portion),
+    };
+  });
+  rear.cohorts = a.cohorts.map((c, i) => ({
+    ...c,
+    id: `${rearId}-${i}`,
+    count: c.count - counts[i],
+    battleStartCount:
+      (c.battleStartCount ?? c.count) - front.cohorts[i].battleStartCount!,
+  }));
+  // Combat range follows the first group, so keep a live group first even for legacy mixed armies.
+  for (const army of [front, rear])
+    army.cohorts.sort((a, b) => Number(b.count > 0) - Number(a.count > 0));
+  front.initialStrength = Math.round(a.initialStrength * fraction);
+  rear.initialStrength = a.initialStrength - front.initialStrength;
+  front.lossCarry = a.lossCarry * fraction;
+  rear.lossCarry = a.lossCarry - front.lossCarry;
+  if (a.recruitsTotal !== undefined) {
+    front.recruitsTotal = Math.round(a.recruitsTotal * fraction);
+    rear.recruitsTotal = a.recruitsTotal - front.recruitsTotal;
+  }
+  for (const key of attributeKeys) {
+    front[key] = options.frontAttributes[key];
+    rear[key] = rearAttributes[key];
+  }
+  // Rear guard cannot carry the front's active impact; the front keeps its exact order/tactical state.
+  if (rear.charge) {
+    rear.charge.phase = "cooldown";
+    rear.charge.impactUntil = 0;
+  }
+  const draft: World = {
+    ...w,
+    armies: w.armies.map((x) => (x.id === id ? front : x)).concat(rear),
+    nextOrder: serial,
+  };
+  const camp = w.map.facilities.find(
+    (f) => f.type === "camp" && f.owner === a.factionId,
+  );
+  const retreat = issueOrder(
+    draft,
+    "sheng",
+    [rearId],
+    "retreat",
+    camp?.position ?? { x: 24, y: 70 },
+  );
+  if (!retreat.ok) throw new Error(`后队撤退路线无法建立：${retreat.message}`);
+  w.armies = draft.armies;
+  w.nextOrder = draft.nextOrder;
+  updateIntelligence(w);
+  log(
+    w,
+    `${a.name}分为${frontName}（${frontCount}人，保持${currentCommand(front)}）与${rearName}（${rearCount}人，撤退）。`,
+  );
+  return rearId;
+}
+export function mergeProblem(w: World, ids: string[]): string {
+  try {
+    if (ids.length !== 2 || ids[0] === ids[1])
+      throw new Error("按Shift选择两支不同军团进行合并");
+    const a = controllable(w, ids[0]),
+      b = controllable(w, ids[1]);
+    const types = new Set(
+      [...a.cohorts, ...b.cohorts]
+        .filter((c) => c.count)
+        .map((c) => c.troopType),
+    );
+    if (types.size !== 1)
+      throw new Error("仅两支同一兵种的军团可以合并（混编军团须先分离）");
+    if (distance(a.position, b.position) > MERGE_DISTANCE + 1e-7)
+      throw new Error(
+        `两军距离${distance(a.position, b.position).toFixed(1)}格，须靠近至${MERGE_DISTANCE}格以内`,
+      );
+    const path = findPath(w.map, a.position, b.position);
+    if (!path.length || pathLength(a.position, path) > MERGE_DISTANCE * 2)
+      throw new Error("两军之间地形不连通，请先会合后合并");
+    if (a.cohorts.length + b.cohorts.length >= 256)
+      throw new Error("合并后的兵员分组超过存档容量，无法合并");
+    if (a.lossCarry + b.lossCarry > 128)
+      throw new Error("待结算损伤超过上限，无法合并");
+    return "";
+  } catch (e) {
+    return e instanceof Error ? e.message : "无法合并";
+  }
+}
+export function mergeBattleArmies(
+  w: World,
+  ids: string[],
+  name: string,
+): string {
+  const problem = mergeProblem(w, ids);
+  if (problem) throw new Error(problem);
+  const a = w.armies.find((a) => a.id === ids[0])!,
+    b = w.armies.find((a) => a.id === ids[1])!;
+  const mergedName = validName(w, name, ids),
+    n = strength(a),
+    m = strength(b);
+  const anchor = a.status === "fighting" ? a : b.status === "fighting" ? b : a;
+  const donor = anchor.orders.length ? anchor : anchor === a ? b : a;
+  const merged = structuredClone(anchor);
+  merged.id = a.id;
+  merged.name = mergedName;
+  merged.orders = structuredClone(donor.orders);
+  merged.cohorts = structuredClone([...a.cohorts, ...b.cohorts]);
+  merged.cohorts.sort((a, b) => Number(b.count > 0) - Number(a.count > 0));
+  for (const key of attributeKeys)
+    merged[key] = (a[key] * n + b[key] * m) / (n + m);
+  merged.initialStrength = a.initialStrength + b.initialStrength;
+  merged.lossCarry = a.lossCarry + b.lossCarry;
+  merged.recruitsTotal = (a.recruitsTotal ?? 0) + (b.recruitsTotal ?? 0);
+  merged.honors = [...new Set([...a.honors, ...b.honors])];
+  merged.history = [
+    ...new Map(
+      [...a.history, ...b.history].map((h) => [
+        JSON.stringify(h),
+        structuredClone(h),
+      ]),
+    ).values(),
+  ];
+  merged.battlesParticipated = Math.max(
+    a.battlesParticipated,
+    b.battlesParticipated,
+  );
+  merged.battlesWon = Math.max(a.battlesWon, b.battlesWon);
+  merged.supplied = anchor.supplied;
+  merged.status =
+    a.status === "fighting" || b.status === "fighting"
+      ? "fighting"
+      : donor.status;
+  // Combining a fresh army into a charge must not give that army a free impact or reset cooldown.
+  const charge = [a.charge, b.charge]
+    .filter((c): c is NonNullable<Army["charge"]> => !!c)
+    .sort((x, y) => y.readyAt - x.readyAt)[0];
+  if (charge) {
+    merged.charge = structuredClone(charge);
+    cooldown(w, merged);
+  }
+  if (merged.orders[0]?.kind === "charge") merged.orders[0].kind = "attack";
+  delete merged.combat;
+  w.armies = w.armies
+    .filter((x) => x.id !== b.id)
+    .map((x) => (x.id === a.id ? merged : x));
+  for (const army of w.armies) {
+    for (const o of army.orders)
+      if (o.targetArmyId === b.id) o.targetArmyId = a.id;
+    if (army.combat?.targetArmyId === b.id) {
+      army.combat.targetArmyId = a.id;
+      army.combat.targetName = mergedName;
+    }
+  }
+  for (const contacts of Object.values(w.intelligence)) {
+    const old = contacts[b.id];
+    if (old?.current) {
+      old.current = false;
+      old.destroyed = true;
+      old.count = 0;
+      old.seenAt = w.tick;
+    }
+  }
+  updateIntelligence(w);
+  log(
+    w,
+    `${a.name}与${b.name}合为${mergedName}（${n + m}人），${merged.status === "fighting" ? "继续交战" : `保持${currentCommand(merged)}`}。`,
+  );
+  return merged.id;
+}

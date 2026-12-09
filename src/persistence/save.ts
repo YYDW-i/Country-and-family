@@ -215,7 +215,7 @@ function validate(w: World) {
       );
     ensure(
       int(a.initialStrength) &&
-        num(a.lossCarry, 0, 1) &&
+        num(a.lossCarry, 0, 128) &&
         typeof a.supplied === "boolean" &&
         Array.isArray(a.history) &&
         Array.isArray(a.honors) &&

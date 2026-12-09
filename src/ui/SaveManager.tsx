@@ -22,7 +22,13 @@ export function SaveManager({
   onSaved?: () => void;
 }) {
   const [revision, setRevision] = useState(0);
-  const slots = listSlots();
+  let slots: ReturnType<typeof listSlots> = [],
+    directoryError = "";
+  try {
+    slots = listSlots();
+  } catch (e) {
+    directoryError = e instanceof Error ? e.message : "无法读取存档目录";
+  }
   const attempt = (fn: () => void) => {
     try {
       fn();
@@ -54,6 +60,11 @@ export function SaveManager({
       <span className="eyebrow">CAMPAIGN ARCHIVES</span>
       <h2>战役存档</h2>
       <p>保存将令、兵员与此刻的山河。</p>
+      {directoryError && (
+        <p role="alert" className="reorg-error">
+          {directoryError}
+        </p>
+      )}
       <div className="save-slots">
         {[1, 2, 3].map((id) => {
           const s = slots.find((s) => s.id === id);
@@ -67,17 +78,20 @@ export function SaveManager({
                     : "空白卷宗"}
                 </small>
               </span>
-              {!readOnly && world && <button
-                onClick={() =>
-                  attempt(() => {
-                    saveSlot(id, world);
-                    onMessage("战役已保存至本地");
-                    onSaved?.();
-                  })
-                }
-              >
-                保存
-              </button>}
+              {!readOnly && world && (
+                <button
+                  disabled={!!directoryError}
+                  onClick={() =>
+                    attempt(() => {
+                      saveSlot(id, world);
+                      onMessage("战役已保存至本地");
+                      onSaved?.();
+                    })
+                  }
+                >
+                  保存
+                </button>
+              )}
               <button
                 disabled={!s}
                 onClick={() => attempt(() => onLoad(loadSlot(id)))}
@@ -95,9 +109,11 @@ export function SaveManager({
         })}
       </div>
       <div className="inline-actions">
-        {!readOnly && world && <button className="primary-button" onClick={download}>
-          导出存档文件
-        </button>}
+        {!readOnly && world && (
+          <button className="primary-button" onClick={download}>
+            导出存档文件
+          </button>
+        )}
         {window.shanheDesktop && (
           <button
             className="primary-button"
@@ -123,7 +139,13 @@ export function SaveManager({
               if (file)
                 void file
                   .text()
-                  .then((text) => attempt(() => onLoad(deserialize(text))));
+                  .then((text) => attempt(() => onLoad(deserialize(text))))
+                  .catch((e) =>
+                    onMessage(
+                      e instanceof Error ? e.message : "无法读取存档文件",
+                    ),
+                  );
+              e.currentTarget.value = "";
             }}
           />
         </label>

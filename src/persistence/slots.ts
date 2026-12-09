@@ -9,9 +9,26 @@ export interface SaveSlot {
 const key = "shanhe-save-slots-v1";
 export function listSlots(): SaveSlot[] {
   try {
-    return JSON.parse(localStorage.getItem(key) ?? "[]");
+    const value: unknown = JSON.parse(localStorage.getItem(key) ?? "[]");
+    if (
+      !Array.isArray(value) ||
+      value.length > 3 ||
+      value.some(
+        (s) =>
+          !s ||
+          !Number.isInteger(s.id) ||
+          s.id < 1 ||
+          s.id > 3 ||
+          typeof s.name !== "string" ||
+          typeof s.date !== "string" ||
+          typeof s.data !== "string",
+      ) ||
+      new Set(value.map((s) => s.id)).size !== value.length
+    )
+      throw new Error("invalid index");
+    return value;
   } catch {
-    return [];
+    throw new Error("存档目录损坏或无法访问，原数据已保留，请备份后修复");
   }
 }
 export function saveSlot(id: number, w: World) {
