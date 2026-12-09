@@ -1,1 +1,23 @@
-{"combat":{"capacity":1400,"casualtyRate":0.0012,"routMorale":12,"routOrganization":10,"moraleLoss":0.03,"organizationLoss":0.045},"logistics":{"foodPerMinute":0.018,"resupplyPerMinute":0.12,"restPerMinute":0.035},"training":{"base":1.5,"mentorMultiplier":1.667,"ceiling":75,"quality":0.8},"vision":{"radius":24,"basicRadius":18,"detailRadius":11},"campaign":{"captureMinutes":180,"timeLimit":20160}}
+{
+  "combat": {
+    "capacity": 1400,
+    "casualtyRate": 0.0012,
+    "routMorale": 12,
+    "routOrganization": 10,
+    "moraleLoss": 0.03,
+    "organizationLoss": 0.045
+  },
+  "logistics": {
+    "foodPerMinute": 0.018,
+    "resupplyPerMinute": 0.12,
+    "restPerMinute": 0.035
+  },
+  "training": {
+    "base": 1.5,
+    "mentorMultiplier": 1.667,
+    "ceiling": 75,
+    "quality": 0.8
+  },
+  "vision": { "radius": 24, "basicRadius": 18, "detailRadius": 11 },
+  "campaign": { "captureMinutes": 180, "timeLimit": 20160 }
+}

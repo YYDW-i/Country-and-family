@@ -1,37 +1,618 @@
-import { useEffect, useState } from 'react';
-import { Swords, Flag, Shield, Crosshair, Mountain, Layers, Pause, Play, ChevronRight, ChevronDown, Plus, Minus, Maximize, Compass, Tent, Settings, Save, BookOpen, Wheat, Users, ArrowUpRight, Eye, Route, Heart, Wind } from 'lucide-react';
-import { createWorld, average, strength, veterans } from '../core/world';
-import { advance } from '../core/engine';
-import { issueOrder } from '../core/commands';
-import type { Observation, OrderKind, Point } from '../core/types';
-import { Battlefield } from '../rendering/Battlefield';
-import { useUI, type Layer } from '../store/ui';
-import units from '../../data/units.json';
-import { observe } from '../systems/intelligence';
-import { Camp } from './Camp';
-import { SaveManager } from './SaveManager';
-export let world=createWorld();
-const statusNames={idle:'待命',marching:'行军',defending:'防御',resting:'休整',fighting:'交战',retreating:'撤退',routed:'溃散'};
-export const timeLabel=(tick:number)=>`第 ${Math.floor(tick/1440)+1} 日 · ${String(Math.floor(tick%1440/60)+6>=24?Math.floor(tick%1440/60)-18:Math.floor(tick%1440/60)+6).padStart(2,'0')}:${String(tick%60).padStart(2,'0')}`;
-const layers:{id:Layer;label:string;icon:typeof Layers}[]=[{id:'standard',label:'舆图',icon:Layers},{id:'territory',label:'控制',icon:Flag},{id:'supply',label:'补给',icon:Wheat},{id:'intel',label:'情报',icon:Eye},{id:'terrain',label:'地形',icon:Mountain},{id:'status',label:'军情',icon:Heart}];
-function snapshot():Observation{return observe(world,'sheng');}
-export function App(){
- const ui=useUI(),[revision,setRevision]=useState(0),[toast,setToast]=useState(''),[modal,setModal]=useState(''),[mode,setMode]=useState<OrderKind>('move');const s=snapshot(),selected=s.armies.filter(a=>ui.selected.includes(a.id)),army=selected[0]??s.armies[0];
- useEffect(()=>{let last=performance.now();const timer=setInterval(()=>{const now=performance.now(),state=useUI.getState();advance(world,Math.min((now-last)/1000,.5),state.speed,state.paused);last=now;setRevision(n=>n+1);},100);return()=>clearInterval(timer);},[]);
- useEffect(()=>{if(!toast)return;const t=setTimeout(()=>setToast(''),3500);return()=>clearTimeout(t);},[toast]);
- useEffect(()=>{const fn=(e:KeyboardEvent)=>{if((e.target as HTMLElement).tagName==='INPUT')return;if(e.code==='Space'){e.preventDefault();ui.setPaused(!useUI.getState().paused);}if(e.key==='Escape')setModal(v=>v?'':'menu');if(/^F[1-4]$/.test(e.key)){e.preventDefault();ui.setLayer(layers[Number(e.key[1])-1].id);}if(/^[1-9]$/.test(e.key)){if(e.ctrlKey){e.preventDefault();ui.setGroup(e.key,ui.selected);setToast(`已设置第 ${e.key} 编组`);}else if(ui.groups[e.key])ui.select(ui.groups[e.key]);}};window.addEventListener('keydown',fn);return()=>window.removeEventListener('keydown',fn);},[ui]);
- const command=(kind:OrderKind)=>{setMode(kind);if(['rest','defend','retreat'].includes(kind)){const result=issueOrder(world,'sheng',ui.selected,kind,kind==='retreat'?{x:24,y:70}:undefined);setToast(result.message);setRevision(revision+1);}else setToast(`${kind==='attack'?'进攻':'移动'}军令：右键点击地图目标；Shift 追加路径`);};
- const order=(target:Point,append:boolean)=>{setToast(issueOrder(world,'sheng',ui.selected,mode,target,append).message);setRevision(n=>n+1);};
- const camera=(value:number|string)=>window.dispatchEvent(new CustomEvent('battle-camera',{detail:value}));
- return <div className="game-shell">
-  <header className="topbar"><button className="brand" onClick={()=>setModal('menu')}><span className="brand-seal">山<br/>河</span><span><b>山河兵略</b><small>SHANHE · ART OF WAR</small></span></button><div className="campaign-heading"><span className="chapter">第一章</span><div><h1>临川会战 <ChevronDown size={13}/></h1><span>景和三年 · 秋 · 临川郡</span></div></div><div className="top-resources"><span><Wheat size={15}/><b>{(s.resources.food/10000).toFixed(1)}万</b><small>粮草</small></span><span><Users size={15}/><b>{s.resources.recruits.toLocaleString()}</b><small>预备兵</small></span></div><div className="top-actions"><button onClick={()=>{if(world.tick===0||world.phase==='camp'||world.phase==='report'){world.phase='camp';ui.setPaused(true);setModal('camp');}else setToast('战役中不能整军，请先完成本战役');}}><Tent size={17}/>军营</button><button title="存档管理" onClick={()=>setModal('save')}><Save size={18}/></button><button title="设置" onClick={()=>setModal('help')}><Settings size={18}/></button></div></header>
-  <main className="war-room"><aside className="roster"><div className="roster-title"><div><span className="eyebrow">THE IMPERIAL ARMY</span><h2>大晟 · 靖安军</h2></div><span className="faction-symbol">晟</span></div><div className="roster-summary"><span>参战军团 <b>{s.armies.length}</b></span><span>总兵力 <b>{s.armies.reduce((n,a)=>n+strength(a),0).toLocaleString()}</b></span></div><div className="roster-section"><span>军团序列</span><button onClick={()=>ui.select(s.armies.map(a=>a.id))}>全选 <ChevronRight size={12}/></button></div><div className="army-list">{s.armies.map((a,i)=><button key={a.id} className={`army-card ${ui.selected.includes(a.id)?'selected':''}`} onClick={e=>ui.select(e.shiftKey?[...new Set([...ui.selected,a.id])]:[a.id])}><span className="army-crest"><Shield size={24}/><i>{['甲','枪','弓','骑','步','骁'][i%6]}</i></span><span className="army-card-content"><span className="army-name">{a.name}<small className={a.status==='fighting'?'danger':''}>{statusNames[a.status]}</small></span><span className="army-subtitle">{units[a.cohorts[0].troopType].name}<b>{strength(a).toLocaleString()} <small>人</small></b></span><span className="mini-bar"><i style={{width:`${a.organization}%`}}/></span></span></button>)}</div><div className="roster-foot"><Flag size={16}/><div><b>将令所至，旌旗所向</b><span>Ctrl + 数字编组 · 数字选取</span></div></div></aside>
-  <section className="map-section"><div className="map-toolbar"><div className="live-status"><span className={ui.paused?'status-dot paused':'status-dot'}/>{ui.paused?'战局已暂停':'战局进行中'}<span className="toolbar-divider"/>{timeLabel(s.tick)}</div><div className="time-controls"><button aria-label={ui.paused?'继续战役':'暂停战役'} className="play-button" onClick={()=>ui.setPaused(!ui.paused)}>{ui.paused?<Play size={13}/>:<Pause size={13}/>}</button>{[.5,1,2,4].map(speed=><button key={speed} className={ui.speed===speed?'active':''} onClick={()=>ui.setSpeed(speed)}>{speed}×</button>)}</div></div>
-   <div className="map-viewport"><Battlefield snapshot={s} onOrder={order} onSelect={ui.select}/><div className="map-title"><span>临 川 郡</span><small>LINCHUAN · BATTLEFIELD</small></div><div className="map-weather"><Wind size={15}/>秋高 · 东北风</div><div className="compass"><Compass size={50} strokeWidth={.7}/><b>北</b></div><div className="map-locations"><span className="location-west">靖安大营</span><span className="location-city">临川城 <Flag size={11}/></span></div><div className="map-legend"><span><i className="friendly"/>大晟军</span><span><i className="enemy"/>北朔军</span><span><i className="objective"/>战略要地</span></div><div className="zoom-controls"><button title="放大地图" onClick={()=>camera(1.2)}><Plus size={16}/></button><button title="缩小地图" onClick={()=>camera(1/1.2)}><Minus size={16}/></button><button title="重置镜头" onClick={()=>camera('reset')}><Maximize size={15}/></button></div>{ui.paused&&<div className="paused-note"><Pause size={12}/> 帷幄之中，从容布阵 <kbd>SPACE</kbd></div>}</div>
-   <div className="layer-bar"><div>{layers.map(l=><button title={l.label+'视图'} className={ui.layer===l.id?'active':''} key={l.id} onClick={()=>ui.setLayer(l.id)}><l.icon size={14}/>{l.label}</button>)}</div><span>滚轮缩放 · 中键平移</span></div></section>
-  <aside className="intel-panel"><div className="intel-heading"><Crosshair size={17}/><h2>战役目标</h2><span>01</span></div><div className="mission-title"><span>临水对峙</span><h3>渡临水，取临川</h3><p>北朔大军据城而守。夺取桥渡，建立补给通路，攻下临川城。</p></div><div className="objectives"><div><span className="objective-check">一</span><p><b>占领临川城</b><small>主目标 · 控制城池并稳固阵地</small></p><Flag size={15}/></div><div><span className="objective-check">二</span><p><b>保存主力军团</b><small>军团幸存者将继承至下一战役</small></p><Shield size={15}/></div></div><div className="intel-heading secondary"><BookOpen size={15}/><h2>战场纪要</h2><span>军报</span></div><div className="event-list">{s.events.slice(-5).reverse().map((ev,i)=><div className="event" key={i}><i/><small>{timeLabel(ev.tick)}</small><p>{ev.text}</p></div>)}</div><div className="strategic-note"><Mountain size={20}/><b>知地形者，胜</b><p>临水仅桥渡可通。骑兵善于平原机动；林地与山丘会延缓行军。</p></div><button className="help-button" onClick={()=>setModal('help')}><BookOpen size={14}/>行军指南 <span>?</span></button></aside></main>
-  <footer className="command-panel"><div className="selected-banner"><div className="large-crest"><Shield size={39}/><span>甲</span></div><div><span className="eyebrow">{selected.length>1?`已选择 ${selected.length} 支军团`:'当前选中军团'}</span><h2>{army?.name??'请选择军团'}</h2><p>{army?units[army.cohorts[0].troopType].name:'左键选择 · 拖框多选'} <span>· 靖安军</span></p></div></div><div className="army-metrics"><div className="strength-metric"><span>现有兵力</span><b>{selected.reduce((n,a)=>n+strength(a),0).toLocaleString()}<small> 人</small></b><span>老兵比例 <em>{army?Math.round(veterans(army)/Math.max(1,strength(army))*100):0}%</em></span></div>{army&&[['士气',army.morale],['组织',army.organization],['体力',army.stamina],['补给',army.food]].map(([label,value])=><div className="metric" key={label}><span>{label}<b>{Math.round(Number(value))}</b></span><div className="meter"><i style={{width:`${value}%`}}/></div></div>)}</div><div className="command-actions"><span className="eyebrow">下达军令 <small>右键确认目标</small></span><div>{[{id:'move',name:'行军',icon:Route},{id:'attack',name:'进攻',icon:Swords},{id:'defend',name:'防御',icon:Shield},{id:'retreat',name:'撤退',icon:ArrowUpRight},{id:'rest',name:'休整',icon:Tent}].map(c=><button key={c.id} className={mode===c.id?'active':''} disabled={!selected.length} onClick={()=>command(c.id as OrderKind)}><c.icon size={21}/><span>{c.name}</span></button>)}</div></div></footer>
-  <div className="statusbar"><span>山河兵略 <b>V0.1</b> · 战争沙盘</span><span>{army?`训练 ${average(army,'training').toFixed(0)} · 实战经验 ${average(army,'experience').toFixed(0)}`:''}</span><span>左键选中 · 拖框多选 · Shift 追加路径</span></div>
-  {toast&&<div role="status" className="toast"><Flag size={16}/>{toast}</div>}{modal&&<div className="modal-backdrop" onClick={()=>setModal('')}><div className="modal" onClick={e=>e.stopPropagation()}><button className="close-modal" onClick={()=>setModal('')}>×</button>{modal==='camp'?<Camp world={world} onUpdate={()=>setRevision(n=>n+1)} onMessage={setToast} onStart={()=>{world.phase='battle';setModal('');setRevision(n=>n+1);}}/>:modal==='save'?<SaveManager world={world} onMessage={setToast} onLoad={loaded=>{world=loaded;ui.setPaused(true);ui.select(loaded.armies.filter(a=>a.factionId==='sheng').slice(0,1).map(a=>a.id));setModal('');setRevision(n=>n+1);setToast('已恢复战役');}}/>:<><span className="eyebrow">SHANHE · ART OF WAR</span><h2>{modal==='help'?'行军指南':modal==='camp'?'战前军营':modal==='save'?'战役存档':'山河兵略'}</h2><p>以军团为棋，以山河为局。</p><div className="guide-grid"><p><b>选择与编组</b>左键选择，拖框多选；Ctrl + 数字保存编组，数字键选取。</p><p><b>行军与路径</b>右键地图下达命令，Shift + 右键追加路径点。河流须经桥渡。</p><p><b>镜头与时间</b>滚轮缩放、中键拖动；空格暂停。暂停期间可下达命令。</p><p><b>兵种与地形</b>不同兵种有不同机动力。山峰不可通行，林地、丘陵减速。</p></div><button className="primary-button" onClick={()=>setModal('')}>返回战场 <ChevronRight size={16}/></button></>}</div></div>}
- </div>;
+import { useEffect, useState } from "react";
+import {
+  Swords,
+  Flag,
+  Shield,
+  Crosshair,
+  Mountain,
+  Layers,
+  Pause,
+  Play,
+  ChevronRight,
+  ChevronDown,
+  Plus,
+  Minus,
+  Maximize,
+  Compass,
+  Tent,
+  Settings,
+  Save,
+  BookOpen,
+  Wheat,
+  Users,
+  ArrowUpRight,
+  Eye,
+  Route,
+  Heart,
+  Wind,
+} from "lucide-react";
+import { createWorld, average, strength, veterans } from "../core/world";
+import { advance } from "../core/engine";
+import { issueOrder } from "../core/commands";
+import type { Observation, OrderKind, Point } from "../core/types";
+import { Battlefield } from "../rendering/Battlefield";
+import { useUI, type Layer } from "../store/ui";
+import units from "../../data/units.json";
+import { observe } from "../systems/intelligence";
+import { Dialogs } from "./Dialogs";
+import { playDrum } from "./audio";
+import { settleBattle } from "../systems/growth";
+import scenarios from "../../data/scenarios.json";
+export let world = createWorld();
+const statusNames = {
+  idle: "待命",
+  marching: "行军",
+  defending: "防御",
+  resting: "休整",
+  fighting: "交战",
+  retreating: "撤退",
+  routed: "溃散",
+};
+export const timeLabel = (tick: number) =>
+  `第 ${Math.floor((tick + 360) / 1440) + 1} 日 · ${String(Math.floor(((tick + 360) % 1440) / 60)).padStart(2, "0")}:${String(tick % 60).padStart(2, "0")}`;
+const layers: { id: Layer; label: string; icon: typeof Layers }[] = [
+  { id: "standard", label: "舆图", icon: Layers },
+  { id: "territory", label: "控制", icon: Flag },
+  { id: "supply", label: "补给", icon: Wheat },
+  { id: "intel", label: "情报", icon: Eye },
+  { id: "terrain", label: "地形", icon: Mountain },
+  { id: "status", label: "军情", icon: Heart },
+];
+function snapshot(): Observation {
+  return observe(world, "sheng");
+}
+export function App() {
+  const ui = useUI(),
+    [revision, setRevision] = useState(0),
+    [toast, setToast] = useState(""),
+    [modal, setModal] = useState("menu"),
+    [mode, setMode] = useState<OrderKind>("move");
+  const s = snapshot(),
+    scenario = scenarios.find((c) => c.id === world.scenarioId)!,
+    selected = s.armies.filter((a) => ui.selected.includes(a.id)),
+    army = selected[0] ?? s.armies[0];
+  useEffect(() => {
+    let last = performance.now();
+    const timer = setInterval(() => {
+      const now = performance.now(),
+        state = useUI.getState();
+      advance(
+        world,
+        Math.min((now - last) / 1000, 0.5),
+        state.speed,
+        state.paused,
+      );
+      last = now;
+      setRevision((n) => n + 1);
+    }, 100);
+    return () => clearInterval(timer);
+  }, []);
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => setToast(""), 3500);
+    return () => clearTimeout(t);
+  }, [toast]);
+  useEffect(() => {
+    if (modal) useUI.getState().setPaused(true);
+  }, [modal]);
+  useEffect(() => {
+    const fn = (e: KeyboardEvent) => {
+      if (
+        ["INPUT", "SELECT", "TEXTAREA"].includes(
+          (e.target as HTMLElement).tagName,
+        )
+      )
+        return;
+      if (e.key === "Escape") {
+        setModal((v) => (v ? "" : "menu"));
+        return;
+      }
+      if (modal) return;
+      if (e.code === "Space") {
+        e.preventDefault();
+        ui.setPaused(!useUI.getState().paused);
+      }
+      if (e.key === "Escape") setModal((v) => (v ? "" : "menu"));
+      if (/^F[1-4]$/.test(e.key)) {
+        e.preventDefault();
+        ui.setLayer(layers[Number(e.key[1]) - 1].id);
+      }
+      if (/^[1-9]$/.test(e.key)) {
+        if (e.ctrlKey) {
+          e.preventDefault();
+          ui.setGroup(e.key, ui.selected);
+          setToast(`已设置第 ${e.key} 编组`);
+        } else if (ui.groups[e.key]) ui.select(ui.groups[e.key]);
+      }
+    };
+    window.addEventListener("keydown", fn);
+    return () => window.removeEventListener("keydown", fn);
+  }, [ui, modal]);
+  const command = (kind: OrderKind) => {
+    playDrum();
+    setMode(kind);
+    if (["rest", "defend", "retreat"].includes(kind)) {
+      const result = issueOrder(
+        world,
+        "sheng",
+        ui.selected,
+        kind,
+        kind === "retreat" ? { x: 24, y: 70 } : undefined,
+      );
+      setToast(result.message);
+      setRevision(revision + 1);
+    } else
+      setToast(
+        `${kind === "attack" ? "进攻" : "移动"}军令：右键点击地图目标；Shift 追加路径`,
+      );
+  };
+  const order = (target: Point, append: boolean) => {
+    playDrum();
+    setToast(
+      issueOrder(world, "sheng", ui.selected, mode, target, append).message,
+    );
+    setRevision((n) => n + 1);
+  };
+  useEffect(() => {
+    if (world.result) {
+      settleBattle(world);
+      ui.setPaused(true);
+      setModal("report");
+    }
+  }, [s.result?.tick, s.scenarioId]);
+  const camera = (value: number | string) =>
+    window.dispatchEvent(new CustomEvent("battle-camera", { detail: value }));
+  return (
+    <div className="game-shell">
+      <header className="topbar">
+        <button className="brand" onClick={() => setModal("menu")}>
+          <span className="brand-seal">
+            山<br />河
+          </span>
+          <span>
+            <b>山河兵略</b>
+            <small>SHANHE · ART OF WAR</small>
+          </span>
+        </button>
+        <div className="campaign-heading">
+          <span className="chapter">{scenario.chapter}</span>
+          <div>
+            <h1>
+              {scenario.name} <ChevronDown size={13} />
+            </h1>
+            <span>景和三年 · 秋 · {scenario.region}</span>
+          </div>
+        </div>
+        <div className="top-resources">
+          <span>
+            <Wheat size={15} />
+            <b>{(s.resources.food / 10000).toFixed(1)}万</b>
+            <small>粮草</small>
+          </span>
+          <span>
+            <Users size={15} />
+            <b>{s.resources.recruits.toLocaleString()}</b>
+            <small>预备兵</small>
+          </span>
+        </div>
+        <div className="top-actions">
+          <button
+            onClick={() => {
+              if (
+                world.tick === 0 ||
+                world.phase === "camp" ||
+                world.phase === "report"
+              ) {
+                world.phase = "camp";
+                ui.setPaused(true);
+                setModal("camp");
+              } else setToast("战役中不能整军，请先完成本战役");
+            }}
+          >
+            <Tent size={17} />
+            军营
+          </button>
+          <button title="存档管理" onClick={() => setModal("save")}>
+            <Save size={18} />
+          </button>
+          <button title="设置" onClick={() => setModal("help")}>
+            <Settings size={18} />
+          </button>
+        </div>
+      </header>
+      <main className="war-room">
+        <aside className="roster">
+          <div className="roster-title">
+            <div>
+              <span className="eyebrow">THE IMPERIAL ARMY</span>
+              <h2>大晟 · 靖安军</h2>
+            </div>
+            <span className="faction-symbol">晟</span>
+          </div>
+          <div className="roster-summary">
+            <span>
+              参战军团 <b>{s.armies.length}</b>
+            </span>
+            <span>
+              总兵力{" "}
+              <b>
+                {s.armies.reduce((n, a) => n + strength(a), 0).toLocaleString()}
+              </b>
+            </span>
+          </div>
+          <div className="roster-section">
+            <span>军团序列</span>
+            <button onClick={() => ui.select(s.armies.map((a) => a.id))}>
+              全选 <ChevronRight size={12} />
+            </button>
+          </div>
+          <div className="army-list">
+            {s.armies.map((a, i) => (
+              <button
+                key={a.id}
+                className={`army-card ${ui.selected.includes(a.id) ? "selected" : ""}`}
+                onClick={(e) =>
+                  ui.select(
+                    e.shiftKey ? [...new Set([...ui.selected, a.id])] : [a.id],
+                  )
+                }
+              >
+                <span className="army-crest">
+                  <Shield size={24} />
+                  <i>{["甲", "枪", "弓", "骑", "步", "骁"][i % 6]}</i>
+                </span>
+                <span className="army-card-content">
+                  <span className="army-name">
+                    {a.name}
+                    <small className={a.status === "fighting" ? "danger" : ""}>
+                      {statusNames[a.status]}
+                    </small>
+                  </span>
+                  <span className="army-subtitle">
+                    {units[a.cohorts[0].troopType].name}
+                    <b>
+                      {strength(a).toLocaleString()} <small>人</small>
+                    </b>
+                  </span>
+                  <span className="mini-bar">
+                    <i style={{ width: `${a.organization}%` }} />
+                  </span>
+                </span>
+              </button>
+            ))}
+          </div>
+          <div className="roster-foot">
+            <Flag size={16} />
+            <div>
+              <b>将令所至，旌旗所向</b>
+              <span>Ctrl + 数字编组 · 数字选取</span>
+            </div>
+          </div>
+        </aside>
+        <section className="map-section">
+          <div className="map-toolbar">
+            <div className="live-status">
+              <span
+                className={ui.paused ? "status-dot paused" : "status-dot"}
+              />
+              {s.phase === "deployment"
+                ? "部署阶段"
+                : ui.paused
+                  ? "战局已暂停"
+                  : "战局进行中"}
+              <span className="toolbar-divider" />
+              {timeLabel(s.tick)}
+            </div>
+            <div className="time-controls">
+              <button
+                aria-label={
+                  s.phase === "deployment"
+                    ? "开始战役"
+                    : ui.paused
+                      ? "继续战役"
+                      : "暂停战役"
+                }
+                className="play-button"
+                onClick={() => {
+                  if (world.phase === "deployment") {
+                    world.armies.forEach((a) => {
+                      a.initialStrength = strength(a);
+                      for (const c of a.cohorts) {
+                        c.battleStartCount = c.count;
+                        c.battleStartExperience = c.experience;
+                      }
+                    });
+                    world.phase = "battle";
+                    ui.setPaused(false);
+                    setRevision((n) => n + 1);
+                  } else if (world.phase === "camp") setModal("camp");
+                  else ui.setPaused(!ui.paused);
+                }}
+              >
+                {ui.paused ? <Play size={13} /> : <Pause size={13} />}
+              </button>
+              {[0.5, 1, 2, 4].map((speed) => (
+                <button
+                  key={speed}
+                  className={ui.speed === speed ? "active" : ""}
+                  onClick={() => ui.setSpeed(speed)}
+                >
+                  {speed}×
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="map-viewport">
+            <Battlefield snapshot={s} onOrder={order} onSelect={ui.select} />
+            <div className="map-title">
+              <span>{scenario.region}</span>
+              <small>LINCHUAN · BATTLEFIELD</small>
+            </div>
+            {s.phase === "deployment" && (
+              <div className="deployment-note">
+                右键部署于西岸 · 完成后点击上方开始战役
+              </div>
+            )}
+            <div className="map-weather">
+              <Wind size={15} />
+              秋高 · 东北风
+            </div>
+            <div className="compass">
+              <Compass size={50} strokeWidth={0.7} />
+              <b>北</b>
+            </div>
+            <div className="map-locations">
+              <span className="location-west">靖安大营</span>
+              <span className="location-city">
+                临川城 <Flag size={11} />
+              </span>
+            </div>
+            <div className="map-legend">
+              <span>
+                <i className="friendly" />
+                大晟军
+              </span>
+              <span>
+                <i className="enemy" />
+                北朔军
+              </span>
+              <span>
+                <i className="objective" />
+                战略要地
+              </span>
+            </div>
+            <div className="zoom-controls">
+              <button title="放大地图" onClick={() => camera(1.2)}>
+                <Plus size={16} />
+              </button>
+              <button title="缩小地图" onClick={() => camera(1 / 1.2)}>
+                <Minus size={16} />
+              </button>
+              <button title="重置镜头" onClick={() => camera("reset")}>
+                <Maximize size={15} />
+              </button>
+            </div>
+            {ui.paused && (
+              <div className="paused-note">
+                <Pause size={12} /> 帷幄之中，从容布阵 <kbd>SPACE</kbd>
+              </div>
+            )}
+          </div>
+          <div className="layer-bar">
+            <div>
+              {layers.map((l) => (
+                <button
+                  title={l.label + "视图"}
+                  className={ui.layer === l.id ? "active" : ""}
+                  key={l.id}
+                  onClick={() => ui.setLayer(l.id)}
+                >
+                  <l.icon size={14} />
+                  {l.label}
+                </button>
+              ))}
+            </div>
+            <span>滚轮缩放 · 中键平移</span>
+          </div>
+        </section>
+        <aside className="intel-panel">
+          <div className="intel-heading">
+            <Crosshair size={17} />
+            <h2>战役目标</h2>
+            <span>01</span>
+          </div>
+          <div className="mission-title">
+            <span>{scenario.subtitle}</span>
+            <h3>{scenario.objective}</h3>
+            <p>{scenario.brief}</p>
+          </div>
+          <div className="objectives">
+            <div>
+              <span className="objective-check">一</span>
+              <p>
+                <b>
+                  {scenario.kind === "defend"
+                    ? "守住苍梧隘"
+                    : `占领${world.map.facilities.find((f) => f.id === scenario.target)?.name}`}
+                </b>
+                <small>主目标 · 控制城池并稳固阵地</small>
+              </p>
+              <Flag size={15} />
+            </div>
+            <div>
+              <span className="objective-check">二</span>
+              <p>
+                <b>保存主力军团</b>
+                <small>军团幸存者将继承至下一战役</small>
+              </p>
+              <Shield size={15} />
+            </div>
+          </div>
+          <div className="intel-heading secondary">
+            <BookOpen size={15} />
+            <h2>战场纪要</h2>
+            <span>军报</span>
+          </div>
+          <div className="event-list">
+            {s.events
+              .slice(-5)
+              .reverse()
+              .map((ev, i) => (
+                <div className="event" key={i}>
+                  <i />
+                  <small>{timeLabel(ev.tick)}</small>
+                  <p>{ev.text}</p>
+                </div>
+              ))}
+          </div>
+          <div className="strategic-note">
+            <Mountain size={20} />
+            <b>知地形者，胜</b>
+            <p>临水仅桥渡可通。骑兵善于平原机动；林地与山丘会延缓行军。</p>
+          </div>
+          <button className="help-button" onClick={() => setModal("help")}>
+            <BookOpen size={14} />
+            行军指南 <span>?</span>
+          </button>
+        </aside>
+      </main>
+      <footer className="command-panel">
+        <div className="selected-banner">
+          <div className="large-crest">
+            <Shield size={39} />
+            <span>甲</span>
+          </div>
+          <div>
+            <span className="eyebrow">
+              {selected.length > 1
+                ? `已选择 ${selected.length} 支军团`
+                : "当前选中军团"}
+            </span>
+            <h2>{army?.name ?? "请选择军团"}</h2>
+            <p>
+              {army
+                ? units[army.cohorts[0].troopType].name
+                : "左键选择 · 拖框多选"}{" "}
+              <span>· 靖安军</span>
+            </p>
+          </div>
+        </div>
+        <div className="army-metrics">
+          <div className="strength-metric">
+            <span>现有兵力</span>
+            <b>
+              {selected.reduce((n, a) => n + strength(a), 0).toLocaleString()}
+              <small> 人</small>
+            </b>
+            <span>
+              老兵比例{" "}
+              <em>
+                {army
+                  ? Math.round(
+                      (veterans(army) / Math.max(1, strength(army))) * 100,
+                    )
+                  : 0}
+                %
+              </em>
+            </span>
+          </div>
+          {army &&
+            [
+              ["士气", army.morale],
+              ["组织", army.organization],
+              ["体力", army.stamina],
+              ["补给", army.food],
+            ].map(([label, value]) => (
+              <div className="metric" key={label}>
+                <span>
+                  {label}
+                  <b>{Math.round(Number(value))}</b>
+                </span>
+                <div className="meter">
+                  <i style={{ width: `${value}%` }} />
+                </div>
+              </div>
+            ))}
+        </div>
+        <div className="command-actions">
+          <span className="eyebrow">
+            下达军令 <small>右键确认目标</small>
+          </span>
+          <div>
+            {[
+              { id: "move", name: "行军", icon: Route },
+              { id: "attack", name: "进攻", icon: Swords },
+              { id: "defend", name: "防御", icon: Shield },
+              { id: "retreat", name: "撤退", icon: ArrowUpRight },
+              { id: "rest", name: "休整", icon: Tent },
+            ].map((c) => (
+              <button
+                key={c.id}
+                className={mode === c.id ? "active" : ""}
+                disabled={!selected.length}
+                onClick={() => command(c.id as OrderKind)}
+              >
+                <c.icon size={21} />
+                <span>{c.name}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      </footer>
+      <div className="statusbar">
+        <span>
+          山河兵略 <b>V1.0</b> · 战争沙盘
+        </span>
+        <span>
+          {army
+            ? `训练 ${average(army, "training").toFixed(0)} · 实战经验 ${average(army, "experience").toFixed(0)}`
+            : ""}
+        </span>
+        <span>左键选中 · 拖框多选 · Shift 追加路径</span>
+      </div>
+      {toast && (
+        <div role="status" className="toast">
+          <Flag size={16} />
+          {toast}
+        </div>
+      )}
+      {modal && (
+        <div
+          className={`modal-backdrop ${modal === "menu" ? "menu-backdrop" : ""}`}
+          onClick={() => setModal("")}
+        >
+          <div
+            className={`modal ${modal === "camp" ? "wide-modal" : ""} ${modal === "menu" ? "menu-modal" : ""}`}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              aria-label="关闭面板"
+              className="close-modal"
+              onClick={() => setModal("")}
+            >
+              ×
+            </button>
+            <Dialogs
+              modal={modal}
+              world={world}
+              onModal={setModal}
+              onUpdate={() => setRevision((n) => n + 1)}
+              onMessage={setToast}
+              onReplace={(n) => {
+                world = n;
+                ui.setPaused(true);
+                ui.select(
+                  n.armies
+                    .filter((a) => a.factionId === "sheng")
+                    .slice(0, 1)
+                    .map((a) => a.id),
+                );
+                setRevision((v) => v + 1);
+              }}
+            />
+          </div>
+        </div>
+      )}
+    </div>
+  );
 }

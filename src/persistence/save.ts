@@ -1,19 +1,236 @@
-import type { World } from '../core/types';
-import { passable } from '../systems/map';
-import units from '../../data/units.json';
-import scenarios from '../../data/scenarios.json';
-const hash=(s:string)=>{let h=2166136261;for(let i=0;i<s.length;i++)h=Math.imul(h^s.charCodeAt(i),16777619);return (h>>>0).toString(16);};
-export function serialize(w:World){const payload=JSON.stringify(w);return JSON.stringify({format:'shanhe-save',version:1,checksum:hash(payload),payload});}
-export function deserialize(text:string):World {
- try{if(text.length>8000000)throw new Error('存档过大');const parsed=JSON.parse(text);let w:World;if(parsed.format==='shanhe-save'){if(parsed.version!==1||typeof parsed.payload!=='string'||hash(parsed.payload)!==parsed.checksum)throw new Error('版本不支持或校验失败');w=JSON.parse(parsed.payload);}else{if(parsed.schemaVersion!==0)throw new Error('未知存档格式');w={...parsed,schemaVersion:1,campDays:parsed.campDays??0};}
- validate(w);return w;
- }catch(e){throw new Error(`无法读取存档：${e instanceof Error?e.message:'数据损坏'}`);}
+import type { World } from "../core/types";
+import { passable } from "../systems/map";
+import units from "../../data/units.json";
+import scenarios from "../../data/scenarios.json";
+const hash = (s: string) => {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++)
+    h = Math.imul(h ^ s.charCodeAt(i), 16777619);
+  return (h >>> 0).toString(16);
+};
+export function serialize(w: World) {
+  const payload = JSON.stringify(w);
+  return JSON.stringify({
+    format: "shanhe-save",
+    version: 1,
+    checksum: hash(payload),
+    payload,
+  });
 }
-function validate(w:World){
- const ensure=(v:unknown,message:string)=>{if(!v)throw new Error(message);};const num=(v:unknown,min=0,max=Number.MAX_SAFE_INTEGER)=>typeof v==='number'&&Number.isFinite(v)&&v>=min&&v<=max;const int=(v:unknown,min=0,max=Number.MAX_SAFE_INTEGER)=>num(v,min,max)&&Number.isInteger(v);const str=(v:unknown)=>typeof v==='string'&&v.length>0&&v.length<2000;const point=(p:{x:number;y:number})=>p&&num(p.x,0,127.999)&&num(p.y,0,127.999);
- ensure(w&&w.schemaVersion===1&&scenarios.some(s=>s.id===w.scenarioId),'战役或数据版本无效');ensure(int(w.tick)&&num(w.accumulator,0,.100001)&&int(w.rng,0,4294967295)&&int(w.seed,0,4294967295)&&int(w.nextOrder)&&int(w.campDays),'时间或随机状态无效');ensure(['camp','deployment','battle','report'].includes(w.phase)&&['easy','normal','hard'].includes(w.difficulty)&&int(w.campaignIndex,0,2)&&typeof w.settled==='boolean','战役状态无效');
- ensure(w.map&&w.map.id===w.scenarioId&&w.map.size===128&&Array.isArray(w.map.cells)&&w.map.cells.length===16384&&w.map.cells.every(c=>['plain','road','hill','forest','mountain','marsh','river','bridge'].includes(c)),'地图损坏');ensure(Array.isArray(w.map.facilities)&&w.map.facilities.length===5,'设施损坏');for(const f of w.map.facilities)ensure(str(f.id)&&str(f.name)&&point(f.position)&&num(f.food)&&num(f.capture,-180,180)&&[null,'sheng','shuo'].includes(f.owner)&&['city','camp','pass','bridge'].includes(f.type),'设施无效');
- ensure(Array.isArray(w.armies)&&w.armies.length>0&&w.armies.length<=128,'军团数据损坏');const ids=new Set<string>(),cohortIds=new Set<string>();for(const a of w.armies){ensure(str(a.id)&&!ids.has(a.id)&&str(a.name)&&['sheng','shuo'].includes(a.factionId)&&point(a.position)&&passable(w.map,a.position)&&num(a.facing,-100,100),'军团位置或标识无效');ids.add(a.id);ensure(['idle','marching','defending','resting','fighting','retreating','routed'].includes(a.status),'军团状态无效');for(const key of ['morale','organization','stamina','food','equipmentReserve'] as const)ensure(num(a[key],0,100),'军团属性超出范围');ensure(Array.isArray(a.cohorts)&&a.cohorts.length>0&&a.cohorts.length<256,'兵员分组无效');for(const c of a.cohorts){ensure(str(c.id)&&!cohortIds.has(c.id)&&Object.hasOwn(units,c.troopType)&&int(c.count,0,100000)&&num(c.training,0,100)&&num(c.experience,0,100)&&num(c.equipment,0,100)&&int(c.engagement),'兵员分组超出范围');cohortIds.add(c.id);}ensure(Array.isArray(a.orders)&&a.orders.length<256,'命令队列无效');for(const o of a.orders)ensure(str(o.id)&&['move','attack','defend','rest','retreat'].includes(o.kind)&&point(o.target)&&int(o.issuedAt)&&['active','queued'].includes(o.state)&&Array.isArray(o.path)&&o.path.length<=16384&&o.path.every(p=>point(p)&&passable(w.map,p)),'路径命令损坏');ensure(int(a.initialStrength)&&num(a.lossCarry,0,1)&&typeof a.supplied==='boolean'&&Array.isArray(a.history)&&Array.isArray(a.honors)&&int(a.battlesParticipated)&&int(a.battlesWon)&&str(a.founded),'军团档案损坏');}
- for(const faction of ['sheng','shuo'] as const){const r=w.resources[faction];ensure(r&&num(r.food)&&int(r.equipment)&&int(r.recruits),'资源无效');ensure(w.intelligence[faction]&&typeof w.intelligence[faction]==='object','情报损坏');for(const c of Object.values(w.intelligence[faction]))ensure(str(c.id)&&point(c.position)&&int(c.seenAt)&&c.seenAt<=w.tick&&typeof c.current==='boolean'&&['vague','basic','detailed'].includes(c.level)&&(c.count===null||int(c.count))&&(c.type===null||Object.hasOwn(units,c.type)),'情报数据无效');}
- ensure(Array.isArray(w.events)&&w.events.length<=1000&&w.events.every(e=>int(e.tick)&&str(e.text))&&Array.isArray(w.aiLog)&&w.aiLog.length<=200,'事件记录无效');if(w.result)ensure(['sheng','shuo'].includes(w.result.winner)&&str(w.result.reason)&&int(w.result.tick),'战果损坏');
+export function deserialize(text: string): World {
+  try {
+    if (text.length > 8000000) throw new Error("存档过大");
+    const parsed = JSON.parse(text);
+    let w: World;
+    if (parsed.format === "shanhe-save") {
+      if (
+        parsed.version !== 1 ||
+        typeof parsed.payload !== "string" ||
+        hash(parsed.payload) !== parsed.checksum
+      )
+        throw new Error("版本不支持或校验失败");
+      w = JSON.parse(parsed.payload);
+    } else {
+      if (parsed.schemaVersion !== 0) throw new Error("未知存档格式");
+      w = { ...parsed, schemaVersion: 1, campDays: parsed.campDays ?? 0 };
+    }
+    validate(w);
+    return w;
+  } catch (e) {
+    throw new Error(
+      `无法读取存档：${e instanceof Error ? e.message : "数据损坏"}`,
+    );
+  }
+}
+function validate(w: World) {
+  const ensure = (v: unknown, message: string) => {
+    if (!v) throw new Error(message);
+  };
+  const num = (v: unknown, min = 0, max = Number.MAX_SAFE_INTEGER) =>
+    typeof v === "number" && Number.isFinite(v) && v >= min && v <= max;
+  const int = (v: unknown, min = 0, max = Number.MAX_SAFE_INTEGER) =>
+    num(v, min, max) && Number.isInteger(v);
+  const str = (v: unknown) =>
+    typeof v === "string" && v.length > 0 && v.length < 2000;
+  const point = (p: { x: number; y: number }) =>
+    p && num(p.x, 0, 127.999) && num(p.y, 0, 127.999);
+  ensure(
+    w && w.schemaVersion === 1 && scenarios.some((s) => s.id === w.scenarioId),
+    "战役或数据版本无效",
+  );
+  ensure(
+    int(w.tick) &&
+      num(w.accumulator, 0, 0.100001) &&
+      int(w.rng, 0, 4294967295) &&
+      int(w.seed, 0, 4294967295) &&
+      int(w.nextOrder) &&
+      int(w.campDays),
+    "时间或随机状态无效",
+  );
+  ensure(
+    ["camp", "deployment", "battle", "report"].includes(w.phase) &&
+      ["easy", "normal", "hard"].includes(w.difficulty) &&
+      int(w.campaignIndex, 0, 2) &&
+      typeof w.settled === "boolean",
+    "战役状态无效",
+  );
+  ensure(
+    w.map &&
+      w.map.id === w.scenarioId &&
+      w.map.size === 128 &&
+      Array.isArray(w.map.cells) &&
+      w.map.cells.length === 16384 &&
+      w.map.cells.every((c) =>
+        [
+          "plain",
+          "road",
+          "hill",
+          "forest",
+          "mountain",
+          "marsh",
+          "river",
+          "bridge",
+        ].includes(c),
+      ),
+    "地图损坏",
+  );
+  ensure(
+    Array.isArray(w.map.facilities) && w.map.facilities.length === 5,
+    "设施损坏",
+  );
+  ensure(
+    ["west", "north", "south", "city", "pass"].every(
+      (id) => w.map.facilities.filter((f) => f.id === id).length === 1,
+    ),
+    "设施ID缺失或重复",
+  );
+  for (const f of w.map.facilities)
+    ensure(
+      str(f.id) &&
+        str(f.name) &&
+        point(f.position) &&
+        num(f.food) &&
+        num(f.capture, -180, 180) &&
+        [null, "sheng", "shuo"].includes(f.owner) &&
+        ["city", "camp", "pass", "bridge"].includes(f.type),
+      "设施无效",
+    );
+  ensure(
+    Array.isArray(w.armies) && w.armies.length > 0 && w.armies.length <= 128,
+    "军团数据损坏",
+  );
+  const ids = new Set<string>(),
+    cohortIds = new Set<string>();
+  for (const a of w.armies) {
+    ensure(
+      str(a.id) &&
+        !ids.has(a.id) &&
+        str(a.name) &&
+        ["sheng", "shuo"].includes(a.factionId) &&
+        point(a.position) &&
+        passable(w.map, a.position) &&
+        num(a.facing, -100, 100),
+      "军团位置或标识无效",
+    );
+    ids.add(a.id);
+    ensure(
+      [
+        "idle",
+        "marching",
+        "defending",
+        "resting",
+        "fighting",
+        "retreating",
+        "routed",
+      ].includes(a.status),
+      "军团状态无效",
+    );
+    for (const key of [
+      "morale",
+      "organization",
+      "stamina",
+      "food",
+      "equipmentReserve",
+    ] as const)
+      ensure(num(a[key], 0, 100), "军团属性超出范围");
+    ensure(
+      Array.isArray(a.cohorts) &&
+        a.cohorts.length > 0 &&
+        a.cohorts.length < 256,
+      "兵员分组无效",
+    );
+    for (const c of a.cohorts) {
+      ensure(
+        str(c.id) &&
+          !cohortIds.has(c.id) &&
+          Object.hasOwn(units, c.troopType) &&
+          int(c.count, 0, 100000) &&
+          num(c.training, 0, 100) &&
+          num(c.experience, 0, 100) &&
+          num(c.equipment, 0, 100) &&
+          int(c.engagement),
+        "兵员分组超出范围",
+      );
+      cohortIds.add(c.id);
+    }
+    ensure(Array.isArray(a.orders) && a.orders.length < 256, "命令队列无效");
+    for (const o of a.orders)
+      ensure(
+        str(o.id) &&
+          ["move", "attack", "defend", "rest", "retreat"].includes(o.kind) &&
+          point(o.target) &&
+          int(o.issuedAt) &&
+          ["active", "queued"].includes(o.state) &&
+          Array.isArray(o.path) &&
+          o.path.length <= 16384 &&
+          o.path.every((p) => point(p) && passable(w.map, p)),
+        "路径命令损坏",
+      );
+    ensure(
+      int(a.initialStrength) &&
+        num(a.lossCarry, 0, 1) &&
+        typeof a.supplied === "boolean" &&
+        Array.isArray(a.history) &&
+        Array.isArray(a.honors) &&
+        int(a.battlesParticipated) &&
+        int(a.battlesWon) &&
+        str(a.founded),
+      "军团档案损坏",
+    );
+  }
+  for (const faction of ["sheng", "shuo"] as const) {
+    const r = w.resources[faction];
+    ensure(r && num(r.food) && int(r.equipment) && int(r.recruits), "资源无效");
+    ensure(
+      w.intelligence[faction] && typeof w.intelligence[faction] === "object",
+      "情报损坏",
+    );
+    for (const c of Object.values(w.intelligence[faction]))
+      ensure(
+        str(c.id) &&
+          point(c.position) &&
+          int(c.seenAt) &&
+          c.seenAt <= w.tick &&
+          typeof c.current === "boolean" &&
+          ["vague", "basic", "detailed"].includes(c.level) &&
+          (c.count === null || int(c.count)) &&
+          (c.type === null || Object.hasOwn(units, c.type)),
+        "情报数据无效",
+      );
+  }
+  ensure(
+    Array.isArray(w.events) &&
+      w.events.length <= 1000 &&
+      w.events.every((e) => int(e.tick) && str(e.text)) &&
+      Array.isArray(w.aiLog) &&
+      w.aiLog.length <= 200,
+    "事件记录无效",
+  );
+  if (w.result)
+    ensure(
+      ["sheng", "shuo"].includes(w.result.winner) &&
+        str(w.result.reason) &&
+        int(w.result.tick),
+      "战果损坏",
+    );
 }

@@ -1,7 +1,9 @@
 {
   "name": "shanhe-binglue",
   "private": true,
-  "version": "0.6.0",
+  "version": "1.0.0",
+  "description": "山河兵略：离线古代军团战争沙盘",
+  "author": "Country-and-family",
   "type": "module",
   "main": "electron/main.cjs",
   "scripts": {
@@ -12,15 +14,45 @@
     "test:ui": "playwright test",
     "preview": "vite preview --host 127.0.0.1",
     "desktop": "electron .",
-    "package:win": "npm run build && electron-builder --win portable --x64"
+    "test:desktop": "node scripts/smoke-desktop.cjs",
+    "format": "prettier --write src tests electron scripts *.ts *.html",
+    "package:win": "npm run build && electron-builder --win portable --x64 --config.electronDist=node_modules/electron/dist"
   },
   "dependencies": {
-    "react": "^19.2.0", "react-dom": "^19.2.0", "pixi.js": "^8.14.0", "zustand": "^5.0.8", "lucide-react": "^0.468.0"
+    "lucide-react": "^0.468.0",
+    "pixi.js": "^8.14.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "zustand": "^5.0.8"
   },
   "devDependencies": {
-    "@types/react": "^19.2.0", "@types/react-dom": "^19.2.0", "typescript": "~5.9.3", "vite": "^7.2.2", "vitest": "^3.2.4", "@playwright/test": "^1.56.1", "electron": "^39.2.0", "electron-builder": "^26.0.12"
+    "@playwright/test": "^1.56.1",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "electron": "^39.2.0",
+    "electron-builder": "^26.0.12",
+    "prettier": "3.10.2",
+    "typescript": "~5.9.3",
+    "vite": "^7.2.2",
+    "vitest": "^3.2.4"
   },
   "build": {
-    "appId": "com.shanhe.binglue", "productName": "山河兵略", "directories": {"output": "release"}, "files": ["dist/**/*", "electron/**/*", "package.json"], "win": {"target": "portable", "signAndEditExecutable": false}, "portable": {"artifactName": "Shanhe-Binglue-${version}-Windows.exe"}
+    "appId": "com.shanhe.binglue",
+    "productName": "山河兵略",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "electron/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": "portable",
+      "signAndEditExecutable": false
+    },
+    "portable": {
+      "artifactName": "Shanhe-Binglue-${version}-Windows.exe"
+    }
   }
 }

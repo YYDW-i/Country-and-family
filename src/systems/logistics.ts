@@ -1,14 +1,75 @@
-import type { World } from '../core/types';
-import { clamp,strength } from '../core/world';
-import { controlGrid,reachable } from './territory';
-import { distance } from './map';
-import { inflictLosses } from './combat';
-import balance from '../../data/balance.json';
-export function updateLogistics(w:World){
- if(w.tick%60===0){const grid=controlGrid(w);for(const faction of ['sheng','shuo'] as const){const sources=w.map.facilities.filter(f=>f.owner===faction&&f.food>0),regions=sources.map(f=>reachable(w,faction,f.position,grid));for(const a of w.armies.filter(a=>a.factionId===faction))a.supplied=regions.some(r=>r[Math.floor(a.position.y)*128+Math.floor(a.position.x)]===1);}}
- for(const a of w.armies){const n=strength(a);if(!n)continue;a.food=clamp(a.food-balance.logistics.foodPerMinute*n/4200*(a.status==='marching'?1.2:1));
-  if(a.supplied){const source=w.map.facilities.filter(f=>f.owner===a.factionId&&f.food>0).sort((x,y)=>distance(x.position,a.position)-distance(y.position,a.position))[0];if(source){const amount=Math.min(100-a.food,balance.logistics.resupplyPerMinute,source.food/(n*.01));source.food-=amount*n*.01;a.food+=amount;}}
-  if(a.status==='resting'||a.status==='idle'||a.status==='defending'||a.status==='routed'){const rate=a.status==='resting'?balance.logistics.restPerMinute:.012;const supply=a.food>=60?1:.35;a.stamina=clamp(a.stamina+rate*supply);a.organization=clamp(a.organization+rate*.65*supply);a.morale=clamp(a.morale+rate*.3*supply);if(a.status==='routed'&&a.morale>35&&a.organization>40){a.status='idle';w.events.push({tick:w.tick,text:`${a.name}重新集结，已恢复指挥。`,factionId:a.factionId});}}
-  if(a.food<20){a.morale=clamp(a.morale-.008);a.organization=clamp(a.organization-.004);if(a.food===0&&w.tick%60===0)inflictLosses(a,Math.max(1,Math.floor(n*.001)));}
- }
+import type { World } from "../core/types";
+import { clamp, strength } from "../core/world";
+import { controlGrid, reachable } from "./territory";
+import { distance } from "./map";
+import { inflictLosses } from "./combat";
+import balance from "../../data/balance.json";
+export function updateLogistics(w: World) {
+  if (w.tick % 60 === 0) {
+    const grid = controlGrid(w);
+    for (const faction of ["sheng", "shuo"] as const) {
+      const sources = w.map.facilities.filter(
+          (f) => f.owner === faction && f.food > 0,
+        ),
+        regions = sources.map((f) => reachable(w, faction, f.position, grid));
+      for (const a of w.armies.filter((a) => a.factionId === faction))
+        a.supplied = regions.some(
+          (r) =>
+            r[Math.floor(a.position.y) * 128 + Math.floor(a.position.x)] === 1,
+        );
+    }
+  }
+  for (const a of w.armies) {
+    const n = strength(a);
+    if (!n) continue;
+    a.food = clamp(
+      a.food -
+        ((balance.logistics.foodPerMinute * n) / 4200) *
+          (a.status === "marching" ? 1.2 : 1),
+    );
+    if (a.supplied) {
+      const source = w.map.facilities
+        .filter((f) => f.owner === a.factionId && f.food > 0)
+        .sort(
+          (x, y) =>
+            distance(x.position, a.position) - distance(y.position, a.position),
+        )[0];
+      if (source) {
+        const amount = Math.min(
+          100 - a.food,
+          balance.logistics.resupplyPerMinute,
+          source.food / (n * 0.01),
+        );
+        source.food -= amount * n * 0.01;
+        a.food += amount;
+      }
+    }
+    if (
+      a.status === "resting" ||
+      a.status === "idle" ||
+      a.status === "defending" ||
+      a.status === "routed"
+    ) {
+      const rate =
+        a.status === "resting" ? balance.logistics.restPerMinute : 0.012;
+      const supply = a.food >= 60 ? 1 : 0.35;
+      a.stamina = clamp(a.stamina + rate * supply);
+      a.organization = clamp(a.organization + rate * 0.65 * supply);
+      a.morale = clamp(a.morale + rate * 0.3 * supply);
+      if (a.status === "routed" && a.morale > 35 && a.organization > 40) {
+        a.status = "idle";
+        w.events.push({
+          tick: w.tick,
+          text: `${a.name}重新集结，已恢复指挥。`,
+          factionId: a.factionId,
+        });
+      }
+    }
+    if (a.food < 20) {
+      a.morale = clamp(a.morale - 0.008);
+      a.organization = clamp(a.organization - 0.004);
+      if (a.food === 0 && w.tick % 60 === 0)
+        inflictLosses(a, Math.max(1, Math.floor(n * 0.001)));
+    }
+  }
 }

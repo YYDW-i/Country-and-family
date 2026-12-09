@@ -1,0 +1,73 @@
+import { test, expect } from "@playwright/test";
+test("选战、训练预览、部署、保存和恢复形成可用闭环", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto("/");
+  await page.getByRole("button", { name: "选择战役", exact: true }).click();
+  await page.getByRole("button", { name: /第二章.*限时防守/ }).click();
+  await expect(
+    page.getByRole("heading", { name: "战前军营", exact: true }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "预览训练", exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: "确认整军", exact: true }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "确认整军", exact: true }).click();
+  await page.getByRole("button", { name: "完成整军，进入部署" }).click();
+  await expect(page.locator(".live-status")).toContainText("部署阶段");
+  await page.getByRole("button", { name: "开始战役", exact: true }).click();
+  await expect(page.locator(".live-status")).toContainText("战局进行中");
+  await page.getByRole("button", { name: "存档管理" }).click();
+  await page
+    .locator(".save-slots>div")
+    .first()
+    .getByRole("button", { name: "保存", exact: true })
+    .click();
+  await page
+    .locator(".save-slots>div")
+    .first()
+    .getByRole("button", { name: "读取", exact: true })
+    .click();
+  await expect(page.locator(".campaign-heading")).toContainText("苍岭之役");
+  await expect(page.locator(".live-status")).toContainText("战局已暂停");
+  await expect(page.locator("canvas")).toBeVisible();
+  expect(errors).toEqual([]);
+});
+test("Shift多选、右键军令、编组和图层可操作且离线无外链", async ({ page }) => {
+  const externals: string[] = [];
+  page.on("request", (r) => {
+    if (
+      !r.url().startsWith("http://127.0.0.1") &&
+      !r.url().startsWith("data:") &&
+      !r.url().startsWith("blob:")
+    )
+      externals.push(r.url());
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: "进入战场", exact: true }).click();
+  await page.locator(".army-card").nth(0).click();
+  await page
+    .locator(".army-card")
+    .nth(1)
+    .click({ modifiers: ["Shift"] });
+  await expect(page.locator(".army-card.selected")).toHaveCount(2);
+  await page.keyboard.press("Control+1");
+  await page.locator(".army-card").nth(2).click();
+  await page.keyboard.press("1");
+  await expect(page.locator(".army-card.selected")).toHaveCount(2);
+  const canvas = page.locator("canvas");
+  await canvas.click({ position: { x: 310, y: 330 }, button: "right" });
+  await expect(page.getByRole("status")).toBeVisible();
+  for (const name of [
+    "控制视图",
+    "补给视图",
+    "情报视图",
+    "地形视图",
+    "军情视图",
+  ])
+    await page.getByTitle(name, { exact: true }).click();
+  await expect(page.getByTitle("军情视图", { exact: true })).toHaveClass(
+    /active/,
+  );
+  expect(externals).toEqual([]);
+});
