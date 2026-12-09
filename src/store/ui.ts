@@ -1,7 +1,11 @@
 import { create } from "zustand";
+import type { OrderKind } from "../core/types";
 export type Layer =
   "standard" | "territory" | "supply" | "intel" | "terrain" | "status";
 interface UIState {
+  orderModes: Record<string, OrderKind>;
+  setOrderMode: (ids: string[], kind: OrderKind) => void;
+  resetOrders: () => void;
   selected: string[];
   paused: boolean;
   speed: number;
@@ -14,6 +18,15 @@ interface UIState {
   setGroup: (key: string, ids: string[]) => void;
 }
 export const useUI = create<UIState>((set) => ({
+  orderModes: {},
+  setOrderMode: (ids, kind) =>
+    set((s) => ({
+      orderModes: {
+        ...s.orderModes,
+        ...Object.fromEntries(ids.map((id) => [id, kind])),
+      },
+    })),
+  resetOrders: () => set({ orderModes: {}, groups: {} }),
   selected: ["s0"],
   paused: true,
   speed: 1,

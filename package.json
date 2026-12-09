@@ -1,7 +1,7 @@
 {
   "name": "shanhe-binglue",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "山河兵略：离线古代军团战争沙盘",
   "author": "Country-and-family",
   "type": "module",

@@ -17,6 +17,7 @@ interface Props {
   snapshot: Observation;
   onOrder: (target: Point, append: boolean) => void;
   onSelect: (ids: string[]) => void;
+  onEnemyTarget: (id: string, append: boolean) => void;
 }
 export function Battlefield(props: Props) {
   const el = useRef<HTMLDivElement>(null),
@@ -45,6 +46,7 @@ export function Battlefield(props: Props) {
       button: number;
       cx: number;
       cy: number;
+      pan: boolean;
     } | null = null;
     const init = async () => {
       await app.init({
@@ -62,9 +64,11 @@ export function Battlefield(props: Props) {
       el.current!.appendChild(app.canvas);
       app.canvas.setAttribute(
         "aria-label",
-        "战场地图，左键选择军团，右键下达军令",
+        "战场地图，点击选择或攻击，拖空地平移，Shift拖框多选，右键下达军令",
       );
       app.canvas.setAttribute("role", "application");
+      app.canvas.style.touchAction = "none";
+      app.canvas.style.cursor = "grab";
       app.stage.addChild(root);
       const terrain = new Sprite(
         Texture.from(mapArtwork(latest.current.snapshot.map)),
@@ -104,6 +108,7 @@ export function Battlefield(props: Props) {
         const node = new Container(),
           ring = new Graphics();
         node.label = a.cohorts[0].troopType;
+        const headerOffset = a.factionId === "sheng" ? 0 : -3;
         node.addChild(ring);
         const n = 20,
           cavalry = a.cohorts[0].troopType.includes("Cavalry");
@@ -147,9 +152,9 @@ export function Battlefield(props: Props) {
         });
         label.anchor.set(0.5);
         label.scale.set(0.1);
-        label.position.set(0, 2.2);
+        label.position.set(0, -8.3 + headerOffset);
         const plaque = new Graphics()
-          .roundRect(-3, 1.5, 6, 1.45, 0.15)
+          .roundRect(-3.8, -9.05 + headerOffset, 7.6, 1.45, 0.15)
           .fill(a.factionId === "sheng" ? "#254b50" : "#78473e");
         node.addChild(plaque, label);
         const count = new Text({
@@ -158,7 +163,10 @@ export function Battlefield(props: Props) {
         });
         count.anchor.set(0.5);
         count.scale.set(0.1);
-        count.position.set(0, 3.6);
+        count.position.set(0, -7.05 + headerOffset);
+        const hp = new Graphics();
+        hp.label = "healthbar";
+        node.addChild(hp);
         node.addChild(count);
         return node;
       }
@@ -166,25 +174,60 @@ export function Battlefield(props: Props) {
         const r = app.canvas.getBoundingClientRect();
         return { x: e.clientX - r.left, y: e.clientY - r.top };
       };
+      const hitAt = (p: Point) => {
+        const snapshot = latest.current.snapshot;
+        return [
+          ...snapshot.armies
+            .filter((a) => strength(a) > 0)
+            .map((a) => ({ id: a.id, position: a.position, enemy: false })),
+          ...snapshot.contacts
+            .filter((c) => c.current)
+            .map((c) => ({ id: c.id, position: c.position, enemy: true })),
+        ]
+          .map((a) => ({
+            ...a,
+            score:
+              Math.abs(p.x - a.position.x) <= 4 &&
+              p.y >= a.position.y - (a.enemy ? 12.3 : 9.3) &&
+              p.y <= a.position.y - (a.enemy ? 8.8 : 5.8)
+                ? 0.1
+                : distance(p, a.position),
+          }))
+          .filter((a) => a.score < 3.8)
+          .sort((a, b) => a.score - b.score)[0];
+      };
       const pointerDown = (e: PointerEvent) => {
-        const p = local(e);
-        down = { ...p, button: e.button, cx: camera.x, cy: camera.y };
-        if (e.button !== 2) app.canvas.setPointerCapture(e.pointerId);
+        e.preventDefault();
+        const p = local(e),
+          hit = hitAt(screenToWorld(p, camera));
+        down = {
+          ...p,
+          button: e.button,
+          cx: camera.x,
+          cy: camera.y,
+          pan: e.button !== 0 || (!e.shiftKey && (!hit || hit.enemy)),
+        };
+        app.canvas.setPointerCapture(e.pointerId);
       };
       const pointerMove = (e: PointerEvent) => {
-        if (!down) return;
         const p = local(e);
-        if (down.button === 1) {
+        if (!down) {
+          app.canvas.style.cursor = hitAt(screenToWorld(p, camera))?.enemy
+            ? "crosshair"
+            : "grab";
+          return;
+        }
+        if (Math.hypot(p.x - down.x, p.y - down.y) < 5) return;
+        if (down.pan) {
           camera.x = down.cx + p.x - down.x;
           camera.y = down.cy + p.y - down.y;
-        }
-        if (down.button === 0 && Math.hypot(p.x - down.x, p.y - down.y) > 5) {
+          app.canvas.style.cursor = "grabbing";
+        } else
           selection
             .clear()
             .rect(down.x, down.y, p.x - down.x, p.y - down.y)
             .fill({ color: "#3b696b", alpha: 0.12 })
             .stroke({ color: "#e4d9ae", width: 1 });
-        }
       };
       const pointerUp = (e: PointerEvent) => {
         if (!down) return;
@@ -192,17 +235,21 @@ export function Battlefield(props: Props) {
           start = down;
         down = null;
         selection.clear();
-        const world = screenToWorld(p, camera);
+        app.canvas.style.cursor = "grab";
+        const world = screenToWorld(p, camera),
+          drag = Math.hypot(p.x - start.x, p.y - start.y) > 6;
+        if (start.pan && drag) return;
+        const hit = hitAt(world);
         if (start.button === 2) {
-          latest.current.onOrder(world, e.shiftKey);
+          if (hit?.enemy) latest.current.onEnemyTarget(hit.id, e.shiftKey);
+          else latest.current.onOrder(world, e.shiftKey);
           return;
         }
         if (start.button !== 0) return;
-        const list = latest.current.snapshot.armies;
-        if (Math.hypot(p.x - start.x, p.y - start.y) > 6) {
+        if (drag) {
           const a = screenToWorld(start, camera);
           latest.current.onSelect(
-            list
+            latest.current.snapshot.armies
               .filter(
                 (u) =>
                   u.position.x >= Math.min(a.x, world.x) &&
@@ -212,21 +259,15 @@ export function Battlefield(props: Props) {
               )
               .map((a) => a.id),
           );
-        } else {
-          const nearest = list
-            .filter((a) => distance(a.position, world) < 5)
-            .sort(
-              (a, b) =>
-                distance(a.position, world) - distance(b.position, world),
-            )[0];
+        } else if (hit?.enemy) {
+          latest.current.onEnemyTarget(hit.id, e.shiftKey);
+        } else if (hit) {
           latest.current.onSelect(
-            nearest
-              ? e.shiftKey
-                ? [...new Set([...useUI.getState().selected, nearest.id])]
-                : [nearest.id]
-              : [],
+            e.shiftKey
+              ? [...new Set([...useUI.getState().selected, hit.id])]
+              : [hit.id],
           );
-        }
+        } else latest.current.onSelect([]);
       };
       const wheel = (e: WheelEvent) => {
         e.preventDefault();
@@ -395,14 +436,94 @@ export function Battlefield(props: Props) {
               .fill({ color: "#f8efba", alpha: 0.2 })
               .stroke({ color: "#faf0b9", width: 0.18 });
           (node.children.at(-1) as Text).text = strength(a).toLocaleString();
+          const hp = node.getChildByLabel("healthbar") as Graphics;
+          hp.clear()
+            .roundRect(-3.6, -6.2, 7.2, 0.62, 0.15)
+            .fill("#102a28")
+            .roundRect(
+              -3.5,
+              -6.1,
+              7 *
+                Math.min(
+                  1,
+                  strength(a) / Math.max(strength(a), a.initialStrength),
+                ),
+              0.42,
+              0.1,
+            )
+            .fill("#4bb5a9");
+          const facing = a.facing,
+            dx = Math.cos(facing),
+            dy = Math.sin(facing);
+          overlays
+            .poly([
+              a.position.x + dx * 4.3,
+              a.position.y + dy * 4.3,
+              a.position.x + dx * 3 - dy * 0.6,
+              a.position.y + dy * 3 + dx * 0.6,
+              a.position.x + dx * 3 + dy * 0.6,
+              a.position.y + dy * 3 - dx * 0.6,
+            ])
+            .fill("#f2dfa7");
+          if (
+            a.orders[0]?.kind === "defend" &&
+            ["lightInfantry", "heavyInfantry", "spearmen"].includes(
+              a.cohorts[0].troopType,
+            )
+          )
+            overlays
+              .roundRect(a.position.x - 2.8, a.position.y - 3, 5.6, 5.6, 0.2)
+              .stroke({ color: "#b9d9cd", width: 0.22 });
+          if (
+            a.charge &&
+            ["preparing", "charging", "impact"].includes(a.charge.phase)
+          ) {
+            overlays
+              .circle(a.position.x, a.position.y, 4)
+              .stroke({ color: "#f1bc63", width: 0.25 });
+            if (a.charge.phase === "preparing")
+              overlays
+                .rect(
+                  a.position.x - 2.5,
+                  a.position.y + 3.3,
+                  (a.charge.progress / 100) * 5,
+                  0.35,
+                )
+                .fill("#e6b669");
+          }
           node.children.forEach((child, i) => {
             if (i > 0 && i <= 20) {
-              child.y =
-                Math.floor((i - 1) / 5) * 0.65 -
-                1 +
-                (a.status === "marching"
-                  ? Math.sin(frame * 0.08 + i) * 0.08
-                  : 0);
+              const formation =
+                  a.orders[0]?.kind === "defend" &&
+                  ["lightInfantry", "heavyInfantry", "spearmen"].includes(
+                    a.cohorts[0].troopType,
+                  ),
+                k = i - 1,
+                side = Math.floor(k / 5),
+                v = (k % 5) - 2;
+              child.x = formation
+                ? side === 0
+                  ? v
+                  : side === 1
+                    ? 2
+                    : side === 2
+                      ? -v
+                      : -2
+                : (((i - 1) % 5) - 2) * 0.76;
+              child.y = formation
+                ? side === 0
+                  ? -2
+                  : side === 1
+                    ? v
+                    : side === 2
+                      ? 2
+                      : -v
+                : Math.floor((i - 1) / 5) * 0.65 -
+                  1 +
+                  (!useUI.getState().paused &&
+                  (a.status === "marching" || a.status === "retreating")
+                    ? Math.sin(frame * 0.08 + i) * 0.08
+                    : 0);
             }
           });
           if (selected.includes(a.id)) {
@@ -410,6 +531,23 @@ export function Battlefield(props: Props) {
             for (const order of a.orders)
               for (const p of order.path) lines.lineTo(p.x, p.y);
             lines.stroke({ color: "#315b5c", width: 0.18, alpha: 0.8 });
+            for (const order of a.orders) {
+              const contact = s.contacts.find(
+                (c) => c.id === order.targetArmyId && c.current,
+              );
+              if (contact) {
+                lines
+                  .moveTo(a.position.x, a.position.y)
+                  .lineTo(contact.position.x, contact.position.y)
+                  .stroke({
+                    color: order.kind === "charge" ? "#e6ad4d" : "#bb5947",
+                    width: 0.25,
+                  });
+                lines
+                  .circle(contact.position.x, contact.position.y, 4.2)
+                  .stroke({ color: "#c15343", width: 0.22 });
+              }
+            }
             for (const order of a.orders)
               lines
                 .circle(order.target.x, order.target.y, 0.65)
@@ -420,8 +558,27 @@ export function Battlefield(props: Props) {
           if (!active.has(id)) node.visible = false;
         for (const contact of s.contacts) {
           const p = contact.position;
+          if (contact.current) {
+            const dx = Math.cos(contact.facing),
+              dy = Math.sin(contact.facing);
+            overlays
+              .poly([
+                p.x + dx * 4.3,
+                p.y + dy * 4.3,
+                p.x + dx * 3 - dy * 0.6,
+                p.y + dy * 3 + dx * 0.6,
+                p.x + dx * 3 + dy * 0.6,
+                p.y + dy * 3 - dx * 0.6,
+              ])
+              .fill("#d9967d");
+          }
           if (contact.type) {
             let node = units.get(contact.id);
+            if (node && node.label !== contact.type) {
+              node.destroy({ children: true });
+              units.delete(contact.id);
+              node = undefined;
+            }
             if (!node) {
               node = makeArmy({
                 id: contact.id,
@@ -445,10 +602,58 @@ export function Battlefield(props: Props) {
             node.visible = true;
             node.position.set(p.x, p.y);
             node.alpha = contact.current ? 1 : 0.42;
+            const hp = node.getChildByLabel("healthbar") as Graphics;
+            hp.clear()
+              .roundRect(-3.6, -9.2, 7.2, 0.62, 0.15)
+              .fill("#422d28")
+              .roundRect(
+                -3.5,
+                -9.1,
+                7 *
+                  Math.min(
+                    1,
+                    (contact.count ?? 1) /
+                      Math.max(1, contact.maxCount ?? contact.count ?? 1),
+                  ),
+                0.42,
+                0.1,
+              )
+              .fill("#d66b59");
+            if (contact.formation)
+              overlays
+                .roundRect(p.x - 2.8, p.y - 3, 5.6, 5.6, 0.2)
+                .stroke({ color: "#dc9986", width: 0.22 });
             (node.children.at(-1) as Text).text = contact.current
               ? (contact.count?.toLocaleString() ?? "兵力不明")
               : `旧报 · ${Math.floor(contact.seenAt / 60)}时`;
           } else {
+            let unknown = units.get(contact.id);
+            if (unknown && unknown.label !== "unknown") {
+              unknown.destroy({ children: true });
+              units.delete(contact.id);
+              unknown = undefined;
+            }
+            if (!unknown) {
+              unknown = new Container();
+              unknown.label = "unknown";
+              const text = new Text({
+                text: "不明军团 · 兵力不明",
+                style: { fontFamily: "serif", fontSize: 12, fill: "#754a3f" },
+              });
+              text.anchor.set(0.5);
+              text.scale.set(0.1);
+              text.position.set(0, -7.2);
+              unknown.addChild(text);
+              units.set(contact.id, unknown);
+              unitLayer.addChild(unknown);
+            }
+            unknown.visible = true;
+            unknown.position.set(p.x, p.y);
+            unknown.alpha = contact.current ? 1 : 0.42;
+            overlays
+              .roundRect(p.x - 3.6, p.y - 6.2, 7.2, 0.62, 0.15)
+              .fill("#7f5950")
+              .stroke({ color: "#d89987", width: 0.1 });
             overlays
               .circle(p.x, p.y, 3)
               .fill({

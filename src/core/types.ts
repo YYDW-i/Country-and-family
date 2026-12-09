@@ -23,7 +23,8 @@ export type ArmyStatus =
   | "fighting"
   | "retreating"
   | "routed";
-export type OrderKind = "move" | "attack" | "defend" | "rest" | "retreat";
+export type OrderKind =
+  "move" | "attack" | "charge" | "defend" | "rest" | "retreat";
 export interface Point {
   x: number;
   y: number;
@@ -45,6 +46,7 @@ export interface SoldierCohort {
   engagement: number;
 }
 export interface ArmyOrder {
+  targetArmyId?: string;
   id: string;
   kind: OrderKind;
   target: Point;
@@ -69,6 +71,25 @@ export interface ArmyHistory {
   training: number;
 }
 export interface Army {
+  charge?: {
+    orderId: string;
+    phase: "preparing" | "charging" | "impact" | "cooldown";
+    progress: number;
+    runup: number;
+    impactUntil: number;
+    readyAt: number;
+  };
+  combat?: {
+    tick: number;
+    targetArmyId: string;
+    targetName: string;
+    outgoing: number;
+    incoming: number;
+    direction: "front" | "flank" | "rear";
+    directionMultiplier: number;
+    chargeMultiplier: number;
+    defenseMultiplier: number;
+  };
   recruitsTotal?: number;
   id: string;
   name: string;
@@ -108,6 +129,11 @@ export interface GameMap {
   facilities: Facility[];
 }
 export interface IntelContact {
+  maxCount?: number;
+  destroyed?: boolean;
+  intent?: OrderKind;
+  formation?: boolean;
+  chargeProgress?: number;
   kind?: "facility";
   owner?: Faction | null;
   id: string;

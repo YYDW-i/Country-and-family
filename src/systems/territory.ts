@@ -1,6 +1,7 @@
 import type { Army, Faction, Point, World } from "../core/types";
 import { strength } from "../core/world";
 import { distance, passable, terrainAt } from "./map";
+import balance from "../../data/balance.json";
 export function controlAt(w: World, p: Point): Faction | "contested" | null {
   let sheng = false,
     shuo = false;
@@ -88,9 +89,9 @@ export function directionalModifier(a: Army, b: Army) {
     a.position.x - b.position.x,
   );
   return Math.cos(angle - b.facing) < -0.5
-    ? 1.25
+    ? balance.combat.rearBonus
     : Math.abs(Math.cos(angle - b.facing)) < 0.5
-      ? 1.12
+      ? balance.combat.flankBonus
       : 1;
 }
 export function terrainDefense(w: World, a: Army) {

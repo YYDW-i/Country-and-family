@@ -1,11 +1,24 @@
 {
   "combat": {
+    "formationDefense": 1.5,
+    "guardDefense": 1.15,
+    "flankBonus": 1.12,
+    "rearBonus": 1.25,
     "capacity": 1400,
     "casualtyRate": 0.0012,
     "routMorale": 12,
     "routOrganization": 10,
     "moraleLoss": 0.03,
     "organizationLoss": 0.045
+  },
+  "charge": {
+    "preparationTicks": 30,
+    "runupDistance": 4,
+    "impactTicks": 30,
+    "impactMultiplier": 1.6,
+    "cooldownTicks": 600,
+    "staminaCost": 15,
+    "speedMultiplier": 1.5
   },
   "logistics": {
     "foodPerMinute": 0.018,

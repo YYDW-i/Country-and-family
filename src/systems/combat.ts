@@ -4,6 +4,7 @@ import { distance, terrainAt } from "./map";
 import units from "../../data/units.json";
 import balance from "../../data/balance.json";
 import { directionalModifier, terrainDefense } from "./territory";
+import { defenseFormation, activateImpact, chargeMultiplier } from "./tactics";
 export function inflictLosses(a: Army, amount: number) {
   const n = strength(a),
     loss = Math.min(n, Math.max(0, Math.floor(amount)));
@@ -40,44 +41,71 @@ export function battlePower(a: Army) {
     (0.7 + average(a, "equipment") * 0.003)
   );
 }
+export function canStrike(w: World, a: Army, b: Army) {
+  const range = units[a.cohorts[0].troopType].range;
+  return (
+    strength(a) > 0 &&
+    strength(b) > 0 &&
+    a.factionId !== b.factionId &&
+    distance(a.position, b.position) <= range &&
+    (range > 3 ||
+      terrainAt(w.map, {
+        x: (a.position.x + b.position.x) / 2,
+        y: (a.position.y + b.position.y) / 2,
+      }) !== "river")
+  );
+}
 export function resolveCombat(w: World) {
   const live = w.armies
-      .filter((a) => strength(a) > 0)
-      .sort((a, b) => a.id.localeCompare(b.id)),
-    damage = new Map<string, number>(),
-    engaged = new Set<string>();
+    .filter((a) => strength(a) > 0)
+    .sort((a, b) => a.id.localeCompare(b.id));
+  const damage = new Map<string, number>(),
+    attackers = new Set<string>(),
+    feedback = new Map<string, NonNullable<Army["combat"]>>();
   for (const a of live) {
     if (a.status === "routed") continue;
-    const targets = live.filter(
-      (b) =>
-        b.factionId !== a.factionId &&
-        distance(a.position, b.position) <=
-          units[a.cohorts[0].troopType].range &&
-        (units[a.cohorts[0].troopType].range > 3 ||
-          terrainAt(w.map, {
-            x: (a.position.x + b.position.x) / 2,
-            y: (a.position.y + b.position.y) / 2,
-          }) !== "river"),
-    );
-    for (const b of targets) {
-      engaged.add(a.id);
-      engaged.add(b.id);
-      const defense =
-        (b.status === "defending" || b.orders[0]?.kind === "defend" ? 1.3 : 1) *
-        terrainDefense(w, b);
-      const type = units[b.cohorts[0].troopType];
-      const loss =
-        ((battlePower(a) * balance.combat.casualtyRate) /
-          Math.max(1, targets.length) /
-          defense) *
-        (100 / (50 + type.defense)) *
-        directionalModifier(a, b);
-      damage.set(b.id, (damage.get(b.id) ?? 0) + loss);
-    }
+    const candidates = live
+      .filter((b) => canStrike(w, a, b))
+      .sort(
+        (x, y) =>
+          distance(a.position, x.position) - distance(a.position, y.position) ||
+          x.id.localeCompare(y.id),
+      );
+    const b =
+      candidates.find((b) => b.id === a.orders[0]?.targetArmyId) ??
+      candidates[0];
+    if (!b) continue;
+    attackers.add(a.id);
+    activateImpact(w, a);
+    const directionMultiplier = directionalModifier(a, b),
+      defenseMultiplier = defenseFormation(b) * terrainDefense(w, b),
+      charge = chargeMultiplier(w, a);
+    const loss =
+      ((battlePower(a) * balance.combat.casualtyRate) / defenseMultiplier) *
+      (100 / (50 + units[b.cohorts[0].troopType].defense)) *
+      directionMultiplier *
+      charge;
+    damage.set(b.id, (damage.get(b.id) ?? 0) + loss);
+    feedback.set(a.id, {
+      tick: w.tick,
+      targetArmyId: b.id,
+      targetName: b.name,
+      outgoing: loss,
+      incoming: 0,
+      direction:
+        directionMultiplier > 1.2
+          ? "rear"
+          : directionMultiplier > 1
+            ? "flank"
+            : "front",
+      directionMultiplier,
+      chargeMultiplier: charge,
+      defenseMultiplier,
+    });
   }
   for (const a of live) {
     const hits = damage.get(a.id) ?? 0;
-    if (engaged.has(a.id)) {
+    if (attackers.has(a.id) || hits > 0) {
       a.lossCarry += hits;
       const loss = Math.floor(a.lossCarry);
       a.lossCarry -= loss;
@@ -87,7 +115,12 @@ export function resolveCombat(w: World) {
         a.organization - hits * balance.combat.organizationLoss,
       );
       a.stamina = clamp(a.stamina - 0.015);
-      for (const c of a.cohorts) c.engagement += 1;
+      for (const c of a.cohorts) c.engagement++;
+      const report = feedback.get(a.id);
+      if (report) {
+        report.incoming = hits;
+        a.combat = report;
+      }
       if (
         a.morale < balance.combat.routMorale ||
         a.organization < balance.combat.routOrganization ||
@@ -95,7 +128,10 @@ export function resolveCombat(w: World) {
       ) {
         a.status = "routed";
         a.orders = [];
-      } else if (a.status !== "retreating") a.status = "fighting";
+      } else if (a.status !== "retreating" && attackers.has(a.id))
+        a.status = "fighting";
+      else if (a.status === "fighting")
+        a.status = a.orders.length ? "marching" : "idle";
     } else if (a.status === "fighting")
       a.status = a.orders.length ? "marching" : "idle";
   }

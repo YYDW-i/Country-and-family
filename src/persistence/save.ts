@@ -122,6 +122,18 @@ function validate(w: World) {
   const ids = new Set<string>(),
     cohortIds = new Set<string>();
   for (const a of w.armies) {
+    if (a.charge) {
+      const c = a.charge;
+      ensure(
+        str(c.orderId) &&
+          ["preparing", "charging", "impact", "cooldown"].includes(c.phase) &&
+          num(c.progress, 0, 100) &&
+          num(c.runup) &&
+          int(c.impactUntil) &&
+          int(c.readyAt),
+        "冲锋状态损坏",
+      );
+    }
     ensure(
       str(a.id) &&
         !ids.has(a.id) &&
@@ -177,7 +189,14 @@ function validate(w: World) {
     for (const o of a.orders)
       ensure(
         str(o.id) &&
-          ["move", "attack", "defend", "rest", "retreat"].includes(o.kind) &&
+          ["move", "attack", "charge", "defend", "rest", "retreat"].includes(
+            o.kind,
+          ) &&
+          (o.targetArmyId === undefined ||
+            (str(o.targetArmyId) &&
+              w.armies.some(
+                (b) => b.id === o.targetArmyId && b.factionId !== a.factionId,
+              ))) &&
           point(o.target) &&
           int(o.issuedAt) &&
           ["active", "queued"].includes(o.state) &&

@@ -1,20 +1,44 @@
 import type { World } from "./types";
 import { clamp, strength } from "./world";
 import units from "../../data/units.json";
-import { distance, terrainAt, terrainSpeed } from "../systems/map";
-import { resolveCombat } from "../systems/combat";
+import { distance, terrainAt, terrainSpeed, findPath } from "../systems/map";
+import { resolveCombat, canStrike } from "../systems/combat";
 import { updateLogistics } from "../systems/logistics";
 import { updateIntelligence } from "../systems/intelligence";
 import { updateAI } from "../systems/ai";
 import { checkVictory } from "../systems/campaign";
+import { prepareCharge } from "../systems/tactics";
+import balance from "../../data/balance.json";
 export function step(w: World) {
   if (w.phase !== "battle" || w.result) return;
   w.tick++;
+  if (w.tick % 10 === 1) updateIntelligence(w);
   for (const a of w.armies) {
     if (!strength(a)) continue;
     const order = a.orders[0];
+    const chargingUp = prepareCharge(w, a);
     if (!order) continue;
     order.state = "active";
+    if (order.targetArmyId) {
+      const contact = w.intelligence[a.factionId][order.targetArmyId];
+      if (contact?.destroyed) {
+        a.orders.shift();
+        a.status = "idle";
+        continue;
+      }
+      if (
+        contact?.current &&
+        (distance(contact.position, order.target) > 0.5 || !order.path.length)
+      ) {
+        order.target = { ...contact.position };
+        order.path = findPath(w.map, a.position, order.target);
+      }
+    }
+    const preferred = w.armies.find(
+      (b) => b.id === order.targetArmyId && canStrike(w, a, b),
+    );
+    const canFight = preferred ?? w.armies.find((b) => canStrike(w, a, b));
+    if (a.status === "fighting" && !canFight) a.status = "marching";
     if (a.status !== "fighting" && a.status !== "routed")
       a.status =
         order.kind === "rest"
@@ -24,12 +48,21 @@ export function step(w: World) {
             : order.kind === "retreat"
               ? "retreating"
               : "marching";
-    if (order.path.length && a.status !== "fighting") {
+    if (
+      order.path.length &&
+      (a.status !== "fighting" || order.kind === "retreat") &&
+      !preferred &&
+      !chargingUp
+    ) {
+      const before = { ...a.position },
+        previousFacing = a.facing;
       let remaining =
         (units[a.cohorts[0].troopType].mobility / 900) *
         terrainSpeed[terrainAt(w.map, a.position)] *
         (0.5 + a.stamina * 0.005) *
         (a.status === "retreating" ? 0.7 : 1);
+      if (a.charge?.phase === "charging")
+        remaining *= balance.charge.speedMultiplier;
       while (remaining > 0 && order.path.length) {
         const p = order.path[0],
           d = distance(a.position, p);
@@ -45,9 +78,14 @@ export function step(w: World) {
         }
       }
       a.stamina = clamp(a.stamina - 0.002);
+      if (a.charge?.phase === "charging") {
+        if (Math.cos(a.facing - previousFacing) < 0.5) a.charge.runup = 0;
+        a.charge.runup += distance(before, a.position);
+      }
     }
     if (
       !order.path.length &&
+      !order.targetArmyId &&
       ["move", "attack", "retreat"].includes(order.kind)
     ) {
       a.orders.shift();

@@ -1364,3 +1364,136 @@ select {
   font-size: 10px;
   white-space: nowrap;
 }
+.army-order-readout {
+  display: flex;
+  justify-content: space-between;
+  gap: 15px;
+  min-height: 42px;
+  align-items: center;
+  flex-shrink: 0;
+  background: #18352e;
+  border-top: 1px solid #acaa7444;
+  padding: 8px 24px;
+  color: #9fb9a8;
+  font-size: 11px;
+}
+.army-order-readout > span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.army-order-readout b {
+  font-weight: 500;
+  color: #e4d5a4;
+}
+.army-order-readout em {
+  font-style: normal;
+  color: #bdad89;
+  font-size: 10px;
+}
+.army-order-readout small {
+  font-size: 10px;
+  color: #d7b58c;
+}
+.formation-badge {
+  color: #9ed8ca !important;
+  border: 1px solid #63ab9366;
+  padding: 4px 8px;
+}
+.charge-badge {
+  color: #f1c47e !important;
+  border: 1px solid #c39b5766;
+  padding: 4px 8px;
+}
+.contacts-panel {
+  padding: 0 20px 12px;
+  max-height: 200px;
+  overflow: auto;
+  flex-shrink: 0;
+}
+.contacts-panel h3 {
+  font-size: 11px;
+  font-weight: 400;
+  color: #d2bf99;
+  display: flex;
+  justify-content: space-between;
+  padding: 9px 0;
+}
+.contacts-panel h3 small {
+  font-size: 9px;
+  color: #8b9f8d;
+}
+.contacts-panel button {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 9px;
+  border: 1px solid #b9786433;
+  margin-bottom: 5px;
+  text-align: left;
+  background: #a05b4710;
+}
+.contacts-panel button:hover,
+.contacts-panel button.targeted {
+  background: #9f5e4233;
+  border-color: #cf8c69aa;
+}
+.contacts-panel b {
+  font-size: 11px;
+  font-weight: 400;
+  color: #dfad98;
+}
+.contacts-panel button small {
+  display: block;
+  font-size: 9px;
+  color: #9f9e82;
+  margin-top: 4px;
+}
+.contacts-panel button svg {
+  color: #c88769;
+}
+.contacts-panel p {
+  font-size: 10px;
+  color: #819a88;
+  line-height: 1.8;
+}
+.command-actions {
+  min-width: 354px;
+}
+.command-actions button {
+  width: 51px;
+}
+.map-viewport {
+  touch-action: none;
+}
+@media (max-height: 800px) {
+  .army-order-readout {
+    min-height: 37px;
+    padding: 5px 20px;
+  }
+  .contacts-panel {
+    max-height: 140px;
+  }
+}
+.tactics-guide {
+  margin-top: 25px;
+  padding: 18px 0;
+  border-top: 1px solid #a4ad7833;
+  border-bottom: 1px solid #a4ad7833;
+  color: #91aa91;
+  font-size: 11px;
+  line-height: 1.9;
+}
+.tactics-guide > b {
+  display: block;
+  color: #d8c593;
+  font-weight: 400;
+  letter-spacing: 2px;
+  font-size: 14px;
+  margin-bottom: 9px;
+}
+.tactics-guide p {
+  margin-top: 9px;
+}

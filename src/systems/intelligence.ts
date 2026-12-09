@@ -10,6 +10,22 @@ export function updateIntelligence(w: World) {
       (a) => a.factionId === faction && strength(a) > 0,
     );
     for (const enemy of w.armies.filter(
+      (a) => a.factionId !== faction && strength(a) === 0,
+    )) {
+      const c = contacts[enemy.id];
+      if (
+        c &&
+        friends.some(
+          (a) => distance(a.position, enemy.position) <= balance.vision.radius,
+        )
+      ) {
+        c.current = false;
+        c.destroyed = true;
+        c.count = 0;
+        c.seenAt = w.tick;
+      }
+    }
+    for (const enemy of w.armies.filter(
       (a) => a.factionId !== faction && strength(a) > 0,
     )) {
       const d = Math.min(
@@ -26,17 +42,27 @@ export function updateIntelligence(w: World) {
           : d <= balance.vision.basicRadius
             ? "basic"
             : "vague";
+      const observedCount =
+        level === "detailed"
+          ? strength(enemy)
+          : level === "basic"
+            ? Math.max(500, Math.round(strength(enemy) / 500) * 500)
+            : null;
       contacts[enemy.id] = {
+        maxCount: Math.max(
+          contacts[enemy.id]?.maxCount ?? 0,
+          observedCount ?? 0,
+        ),
+        intent: level === "detailed" ? enemy.orders[0]?.kind : undefined,
+        formation:
+          level === "detailed" ? enemy.orders[0]?.kind === "defend" : undefined,
+        chargeProgress:
+          level === "detailed" ? enemy.charge?.progress : undefined,
         id: enemy.id,
         name: level === "vague" ? "不明军团" : enemy.name,
         position: { ...enemy.position },
         facing: enemy.facing,
-        count:
-          level === "detailed"
-            ? strength(enemy)
-            : level === "basic"
-              ? Math.round(strength(enemy) / 500) * 500
-              : null,
+        count: observedCount,
         type: level === "vague" ? null : enemy.cohorts[0].troopType,
         seenAt: w.tick,
         level,
@@ -99,7 +125,7 @@ export function observe(w: World, faction: Faction): Observation {
     },
     armies: w.armies.filter((a) => a.factionId === faction),
     contacts: Object.values(w.intelligence[faction]).filter(
-      (c) => c.kind !== "facility",
+      (c) => c.kind !== "facility" && !c.destroyed,
     ),
     events: w.events.filter((e) => !e.factionId || e.factionId === faction),
     resources: w.resources[faction],

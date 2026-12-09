@@ -25,10 +25,11 @@ import {
   Route,
   Heart,
   Wind,
+  Zap,
 } from "lucide-react";
 import { createWorld, average, strength, veterans } from "../core/world";
 import { advance } from "../core/engine";
-import { issueOrder } from "../core/commands";
+import { issueOrder, issueAttack } from "../core/commands";
 import type { Observation, OrderKind, Point } from "../core/types";
 import { Battlefield } from "../rendering/Battlefield";
 import { useUI, type Layer } from "../store/ui";
@@ -37,6 +38,7 @@ import { observe } from "../systems/intelligence";
 import { Dialogs } from "./Dialogs";
 import { playDrum } from "./audio";
 import { settleBattle } from "../systems/growth";
+import { inFormation, isCavalry } from "../systems/tactics";
 import scenarios from "../../data/scenarios.json";
 export let world = createWorld();
 const statusNames = {
@@ -65,12 +67,24 @@ export function App() {
   const ui = useUI(),
     [revision, setRevision] = useState(0),
     [toast, setToast] = useState(""),
-    [modal, setModal] = useState("menu"),
-    [mode, setMode] = useState<OrderKind>("move");
+    [modal, setModal] = useState("menu");
   const s = snapshot(),
     scenario = scenarios.find((c) => c.id === world.scenarioId)!,
     selected = s.armies.filter((a) => ui.selected.includes(a.id)),
     army = selected[0] ?? s.armies[0];
+  const mode = army
+    ? (ui.orderModes[army.id] ?? army.orders[0]?.kind ?? "move")
+    : "move";
+  const orderNames: Record<OrderKind, string> = {
+    move: "行军",
+    attack: "进攻",
+    charge: "冲锋",
+    defend: "防御",
+    rest: "休整",
+    retreat: "撤退",
+  };
+  const activeOrder = army?.orders[0],
+    activeTarget = s.contacts.find((c) => c.id === activeOrder?.targetArmyId);
   useEffect(() => {
     let last = performance.now();
     const timer = setInterval(() => {
@@ -129,8 +143,15 @@ export function App() {
     return () => window.removeEventListener("keydown", fn);
   }, [ui, modal]);
   const command = (kind: OrderKind) => {
+    if (!selected.length) {
+      setToast("请选择我方军团");
+      return;
+    }
     playDrum();
-    setMode(kind);
+    if (kind === "charge" && selected.some((a) => !isCavalry(a))) {
+      setToast("蓄力冲锋仅适用于骑兵，请选择骑兵军团");
+      return;
+    }
     if (["rest", "defend", "retreat"].includes(kind)) {
       const result = issueOrder(
         world,
@@ -139,18 +160,51 @@ export function App() {
         kind,
         kind === "retreat" ? { x: 24, y: 70 } : undefined,
       );
+      if (result.ok) ui.setOrderMode(ui.selected, kind);
       setToast(result.message);
-      setRevision(revision + 1);
-    } else
+    } else {
+      ui.setOrderMode(ui.selected, kind);
       setToast(
-        `${kind === "attack" ? "进攻" : "移动"}军令：右键点击地图目标；Shift 追加路径`,
+        kind === "charge"
+          ? "冲锋：点击具体敌军，需7格距离；蓄势3秒、助跑4格后冲击×1.60"
+          : kind === "attack"
+            ? "进攻：左键或右键点击具体敌军，也可点击右侧敌军列表"
+            : "行军：右键地图指定目的地",
       );
+    }
+    setRevision((n) => n + 1);
+  };
+  const targetEnemy = (id: string, append = false) => {
+    if (!selected.length) {
+      setToast("请先选择我方军团，再点击敌军指定攻击目标");
+      return;
+    }
+    playDrum();
+    const messages: string[] = [];
+    for (const a of selected) {
+      const intent = ui.orderModes[a.id] ?? a.orders[0]?.kind ?? "move",
+        kind = intent === "charge" ? "charge" : "attack";
+      const result = issueAttack(world, "sheng", [a.id], id, append, kind);
+      messages.push(result.message);
+      if (result.ok) ui.setOrderMode([a.id], kind);
+    }
+    setToast(messages.join("；"));
+    setRevision((n) => n + 1);
   };
   const order = (target: Point, append: boolean) => {
     playDrum();
-    setToast(
-      issueOrder(world, "sheng", ui.selected, mode, target, append).message,
-    );
+    const messages: string[] = [];
+    for (const a of selected) {
+      const kind = ui.orderModes[a.id] ?? a.orders[0]?.kind ?? "move";
+      if (kind === "attack" || kind === "charge") {
+        messages.push(`${a.name}：请点击具体敌军，锁定进攻对象`);
+        continue;
+      }
+      messages.push(
+        issueOrder(world, "sheng", [a.id], kind, target, append).message,
+      );
+    }
+    setToast(messages.join("；") || "请选择我方军团");
     setRevision((n) => n + 1);
   };
   useEffect(() => {
@@ -275,7 +329,11 @@ export function App() {
                     </b>
                   </span>
                   <span className="mini-bar">
-                    <i style={{ width: `${a.organization}%` }} />
+                    <i
+                      style={{
+                        width: `${Math.min(100, (strength(a) / Math.max(1, a.initialStrength)) * 100)}%`,
+                      }}
+                    />
                   </span>
                 </span>
               </button>
@@ -343,7 +401,12 @@ export function App() {
             </div>
           </div>
           <div className="map-viewport">
-            <Battlefield snapshot={s} onOrder={order} onSelect={ui.select} />
+            <Battlefield
+              snapshot={s}
+              onEnemyTarget={targetEnemy}
+              onOrder={order}
+              onSelect={ui.select}
+            />
             <div className="map-title">
               <span>{scenario.region}</span>
               <small>LINCHUAN · BATTLEFIELD</small>
@@ -412,7 +475,7 @@ export function App() {
                 </button>
               ))}
             </div>
-            <span>滚轮缩放 · 中键平移</span>
+            <span>拖空地平移 · Shift拖框 · 滚轮缩放</span>
           </div>
         </section>
         <aside className="intel-panel">
@@ -453,6 +516,39 @@ export function App() {
             <h2>战场纪要</h2>
             <span>军报</span>
           </div>
+          <div className="contacts-panel">
+            <h3>
+              敌军目标{" "}
+              <small>{s.contacts.filter((c) => c.current).length} 可见</small>
+            </h3>
+            {s.contacts.length ? (
+              s.contacts.map((c) => (
+                <button
+                  key={c.id}
+                  disabled={!c.current}
+                  aria-label={`攻击 ${c.name}`}
+                  className={
+                    activeOrder?.targetArmyId === c.id ? "targeted" : ""
+                  }
+                  onClick={() => targetEnemy(c.id)}
+                >
+                  <span>
+                    <b>{c.name}</b>
+                    <small>
+                      {c.current
+                        ? c.count === null
+                          ? "兵力不明"
+                          : `${c.level === "basic" ? "约 " : ""}${c.count.toLocaleString()} 人`
+                        : `旧报 · ${timeLabel(c.seenAt)}`}
+                    </small>
+                  </span>
+                  <Crosshair size={15} />
+                </button>
+              ))
+            ) : (
+              <p>尚未发现敌军。接近侦察后可点击锁定。</p>
+            )}
+          </div>
           <div className="event-list">
             {s.events
               .slice(-5)
@@ -476,6 +572,59 @@ export function App() {
           </button>
         </aside>
       </main>
+      <div className="army-order-readout" aria-live="polite">
+        <span>
+          <Flag size={13} />
+          {army?.name ?? "未选军团"} · 当前军令：
+          <b>
+            {activeOrder ? orderNames[activeOrder.kind] : "待命"}
+            {activeOrder?.targetArmyId
+              ? ` → ${activeTarget?.name ?? "最后已知敌军"}`
+              : ""}
+          </b>
+          {activeOrder?.targetArmyId && !activeTarget?.current && (
+            <em>目标脱离视野，仅搜索旧报位置</em>
+          )}
+        </span>
+        <span>
+          {army && inFormation(army) && (
+            <b className="formation-badge">步兵防御方阵 · 防御×1.50</b>
+          )}
+          {army?.charge?.phase === "preparing" && (
+            <b className="charge-badge">
+              冲锋蓄势 {army.charge.progress.toFixed(0)}%
+            </b>
+          )}
+          {army?.charge?.phase === "charging" && (
+            <b className="charge-badge">
+              冲锋助跑 {army.charge.runup.toFixed(1)}/4格
+            </b>
+          )}
+          {army?.charge?.phase === "impact" &&
+            s.tick < army.charge.impactUntil && (
+              <b className="charge-badge">冲锋冲击 ×1.60</b>
+            )}
+          {army?.charge &&
+            s.tick < army.charge.readyAt &&
+            army.charge.phase === "cooldown" && (
+              <b className="charge-badge">
+                冲锋冷却 {Math.ceil((army.charge.readyAt - s.tick) / 10)}
+                秒（1×）
+              </b>
+            )}
+          {army?.combat && s.tick - army.combat.tick < 30 && (
+            <small>
+              交战：{army.combat.targetName} ·{" "}
+              {army.combat.direction === "rear"
+                ? "背击 +25%"
+                : army.combat.direction === "flank"
+                  ? "侧击 +12%"
+                  : "正面接敌"}
+              {army.combat.chargeMultiplier > 1 ? " · 冲击 +60%" : ""}
+            </small>
+          )}
+        </span>
+      </div>
       <footer className="command-panel">
         <div className="selected-banner">
           <div className="large-crest">
@@ -536,12 +685,13 @@ export function App() {
         </div>
         <div className="command-actions">
           <span className="eyebrow">
-            下达军令 <small>右键确认目标</small>
+            下达军令 <small>点击敌军锁定目标</small>
           </span>
           <div>
             {[
               { id: "move", name: "行军", icon: Route },
               { id: "attack", name: "进攻", icon: Swords },
+              { id: "charge", name: "冲锋", icon: Zap },
               { id: "defend", name: "防御", icon: Shield },
               { id: "retreat", name: "撤退", icon: ArrowUpRight },
               { id: "rest", name: "休整", icon: Tent },
@@ -549,7 +699,17 @@ export function App() {
               <button
                 key={c.id}
                 className={mode === c.id ? "active" : ""}
-                disabled={!selected.length}
+                title={
+                  c.id === "defend"
+                    ? "步兵结防御方阵：防御×1.50"
+                    : c.id === "charge"
+                      ? "骑兵专用：蓄势3秒、助跑4格、冲击×1.60，体力-15，冷却60秒（均1×）"
+                      : c.name
+                }
+                disabled={
+                  !selected.length ||
+                  (c.id === "charge" && selected.some((a) => !isCavalry(a)))
+                }
                 onClick={() => command(c.id as OrderKind)}
               >
                 <c.icon size={21} />
@@ -561,14 +721,14 @@ export function App() {
       </footer>
       <div className="statusbar">
         <span>
-          山河兵略 <b>V1.0</b> · 战争沙盘
+          山河兵略 <b>V1.1</b> · 战争沙盘
         </span>
         <span>
           {army
             ? `训练 ${average(army, "training").toFixed(0)} · 实战经验 ${average(army, "experience").toFixed(0)}`
             : ""}
         </span>
-        <span>左键选中 · 拖框多选 · Shift 追加路径</span>
+        <span>点击敌军锁定目标 · 拖空地平移 · Shift拖框多选</span>
       </div>
       {toast && (
         <div role="status" className="toast">
@@ -600,6 +760,7 @@ export function App() {
               onMessage={setToast}
               onReplace={(n) => {
                 world = n;
+                ui.resetOrders();
                 ui.setPaused(true);
                 ui.select(
                   n.armies
