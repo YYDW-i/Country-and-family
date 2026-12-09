@@ -1,0 +1,8 @@
+{
+ "lightInfantry":{"name":"轻步兵","attack":55,"defense":50,"mobility":70,"range":2.3},
+ "heavyInfantry":{"name":"重步兵","attack":80,"defense":90,"mobility":40,"range":2.3},
+ "spearmen":{"name":"长枪兵","attack":65,"defense":80,"mobility":50,"range":3},
+ "archers":{"name":"弓弩兵","attack":75,"defense":30,"mobility":55,"range":9},
+ "lightCavalry":{"name":"轻骑兵","attack":65,"defense":40,"mobility":100,"range":2.8},
+ "heavyCavalry":{"name":"重骑兵","attack":95,"defense":70,"mobility":80,"range":2.8}
+}

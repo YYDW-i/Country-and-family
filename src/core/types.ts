@@ -1,0 +1,17 @@
+export type Faction = 'sheng' | 'shuo';
+export type Terrain = 'plain' | 'hill' | 'forest' | 'mountain' | 'marsh' | 'river' | 'bridge' | 'road';
+export type TroopType = 'lightInfantry' | 'heavyInfantry' | 'spearmen' | 'archers' | 'lightCavalry' | 'heavyCavalry';
+export type ArmyStatus = 'idle' | 'marching' | 'defending' | 'resting' | 'fighting' | 'retreating' | 'routed';
+export type OrderKind = 'move' | 'attack' | 'defend' | 'rest' | 'retreat';
+export interface Point { x:number; y:number }
+export interface Camera { x:number; y:number; zoom:number }
+export interface SoldierCohort { id:string; troopType:TroopType; count:number; training:number; experience:number; equipment:number; engagement:number }
+export interface ArmyOrder { id:string; kind:OrderKind; target:Point; issuedAt:number; path:Point[]; state:'active'|'queued' }
+export interface ArmyHistory { scenarioId:string; won:boolean; losses:number; recruits:number; training:number }
+export interface Army { id:string; name:string; factionId:Faction; cohorts:SoldierCohort[]; position:Point; facing:number; morale:number; organization:number; stamina:number; food:number; equipmentReserve:number; status:ArmyStatus; orders:ArmyOrder[]; battlesParticipated:number; battlesWon:number; history:ArmyHistory[]; initialStrength:number; lossCarry:number; supplied:boolean; honors:string[]; founded:string }
+export interface Facility { id:string; name:string; type:'city'|'camp'|'pass'|'bridge'; position:Point; owner:Faction|null; food:number; capture:number }
+export interface GameMap { id:string; size:number; cells:Terrain[]; facilities:Facility[] }
+export interface IntelContact { id:string; name:string; position:Point; facing:number; count:number|null; type:TroopType|null; seenAt:number; level:'vague'|'basic'|'detailed'; current:boolean; factionId:Faction }
+export interface Resources { food:number; equipment:number; recruits:number }
+export interface World { schemaVersion:1; scenarioId:string; seed:number; rng:number; tick:number; accumulator:number; map:GameMap; armies:Army[]; nextOrder:number; difficulty:'easy'|'normal'|'hard'; phase:'camp'|'deployment'|'battle'|'report'; result:null|{ winner:Faction; reason:string; tick:number }; events:{tick:number;text:string;factionId?:Faction}[]; resources:Record<Faction,Resources>; intelligence:Record<Faction,Record<string,IntelContact>>; aiLog:{tick:number;armyId:string;task:string}[]; campaignIndex:number; settled:boolean }
+export interface Observation { tick:number; scenarioId:string; map:GameMap; armies:Army[]; contacts:IntelContact[]; events:World['events']; resources:Resources; phase:World['phase']; result:World['result']; difficulty:World['difficulty'] }

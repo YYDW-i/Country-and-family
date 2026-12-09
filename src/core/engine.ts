@@ -1,0 +1,13 @@
+import type { World } from './types';
+import { clamp, strength } from './world';
+import units from '../../data/units.json';
+import { distance, terrainAt, terrainSpeed } from '../systems/map';
+export function step(w:World){
+ if(w.phase!=='battle'||w.result)return;
+ w.tick++;
+ for(const a of w.armies){if(!strength(a))continue;const order=a.orders[0];if(!order)continue;
+ if(order.path.length){let remaining=units[a.cohorts[0].troopType].mobility/900*terrainSpeed[terrainAt(w.map,a.position)];while(remaining>0&&order.path.length){const p=order.path[0],d=distance(a.position,p);a.facing=Math.atan2(p.y-a.position.y,p.x-a.position.x);if(d<=remaining){a.position={...p};order.path.shift();remaining-=d;}else{a.position.x+=(p.x-a.position.x)/d*remaining;a.position.y+=(p.y-a.position.y)/d*remaining;remaining=0;}}a.stamina=clamp(a.stamina-.002);}
+ if(!order.path.length&&['move','attack','retreat'].includes(order.kind)){a.orders.shift();a.status=a.orders.length?'marching':'idle';}
+ }
+}
+export function advance(w:World,realSeconds:number,speed:number,paused:boolean){if(paused||w.phase!=='battle'||w.result)return;w.accumulator+=Math.max(0,realSeconds)*speed;while(w.accumulator>=.1-1e-9){w.accumulator=Math.max(0,w.accumulator-.1);step(w);}w.accumulator=Math.round(w.accumulator*1e9)/1e9;}
