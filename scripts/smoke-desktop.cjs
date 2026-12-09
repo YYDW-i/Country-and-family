@@ -20,7 +20,7 @@ const fs = require("node:fs");
     if (await page.locator("canvas").count())
       throw new Error("主菜单残留战场画布");
     await page.screenshot({
-      path: path.join(root, "test-results/V1.3-桌面主菜单.png"),
+      path: path.join(root, "test-results/V1.4-桌面主菜单.png"),
     });
     await page.getByRole("button", { name: "战场训练营", exact: true }).click();
     await page.getByRole("button", { name: "开始新训练", exact: true }).click();
@@ -49,6 +49,18 @@ const fs = require("node:fs");
       .getByRole("button", { name: "读取", exact: true })
       .click();
     await page.locator("canvas").waitFor();
+    await page.getByRole("button", { name: "战争手册", exact: true }).click();
+    await page.getByRole("button", { name: "溃散与集结", exact: true }).click();
+    if (
+      !(await page.locator(".manual-content").textContent()).includes(
+        "组织恢复到 50",
+      )
+    )
+      throw new Error("桌面战争手册缺少支援规则");
+    await page.screenshot({
+      path: path.join(root, "test-results/V1.4-桌面战争手册.png"),
+    });
+    await page.getByRole("button", { name: "返回战场", exact: true }).click();
     await page.locator(".army-card").first().click();
     await page.getByRole("button", { name: "分离军团", exact: true }).click();
     await page.getByLabel("后队番号", { exact: true }).fill("桌面演武后队");
@@ -72,7 +84,7 @@ const fs = require("node:fs");
       ).includes("5,000")
     )
       throw new Error("桌面合并兵员不守恒");
-    const exportPath = path.join(root, "test-results/V1.3-桌面导出存档.json");
+    const exportPath = path.join(root, "test-results/V1.4-桌面导出存档.json");
     if (fs.existsSync(exportPath)) fs.unlinkSync(exportPath);
     await app.evaluate(({ dialog }, filePath) => {
       dialog.showSaveDialog = async () => ({ canceled: false, filePath });
@@ -92,6 +104,11 @@ const fs = require("node:fs");
     const envelope = JSON.parse(fs.readFileSync(exportPath, "utf8"));
     if (JSON.parse(envelope.payload).mode !== "training")
       throw new Error("桌面导出缺少训练营模式");
+    if (
+      JSON.parse(envelope.payload).armies.find((a) => a.name === "桌面演武合军")
+        .formationStrength !== 5000
+    )
+      throw new Error("桌面分合丢失军团初始人数");
     await page
       .getByRole("button", { name: "读取磁盘存档", exact: true })
       .click();
@@ -99,6 +116,42 @@ const fs = require("node:fs");
       .locator(".army-card")
       .filter({ hasText: "桌面演武合军" })
       .waitFor();
+    const rallyWorld = JSON.parse(envelope.payload);
+    rallyWorld.schemaVersion = 0;
+    const routed = rallyWorld.armies.find((a) => a.name === "桌面演武合军"),
+      supporter = rallyWorld.armies.find(
+        (a) => a.factionId === "sheng" && a.id !== routed.id,
+      );
+    routed.status = "routed";
+    routed.morale = 0;
+    routed.organization = 0;
+    routed.orders = [];
+    routed.rallyBlockedSupportIds = [];
+    supporter.position = { x: routed.position.x + 4, y: routed.position.y };
+    const rallyPath = path.join(root, "test-results/V1.4-桌面支援演练.json");
+    fs.writeFileSync(rallyPath, JSON.stringify(rallyWorld));
+    await app.evaluate(({ dialog }, filePath) => {
+      dialog.showOpenDialog = async () => ({
+        canceled: false,
+        filePaths: [filePath],
+      });
+    }, rallyPath);
+    await page.getByRole("button", { name: "存档管理", exact: true }).click();
+    await page
+      .getByRole("button", { name: "读取磁盘存档", exact: true })
+      .click();
+    await page.getByRole("button", { name: "继续战役", exact: true }).click();
+    await page.locator(".event-list").filter({ hasText: "支援" }).waitFor();
+    await page.keyboard.press("Space");
+    if (
+      (
+        await page
+          .locator(".army-card")
+          .filter({ hasText: "桌面演武合军" })
+          .textContent()
+      ).includes("溃散")
+    )
+      throw new Error("桌面友军支援未恢复指挥");
     await page.getByRole("button", { name: "返回主菜单", exact: true }).click();
     await page.getByRole("button", { name: "保存后返回", exact: true }).click();
     await page
@@ -156,6 +209,8 @@ const fs = require("node:fs");
         errors,
         fileIO: "PASS",
         reorganization: "PASS",
+        rally: "PASS",
+        handbook: "PASS",
       }),
     );
   } finally {
