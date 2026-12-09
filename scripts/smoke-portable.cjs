@@ -1,0 +1,96 @@
+const { chromium } = require("playwright");
+const { spawn } = require("node:child_process");
+const net = require("node:net");
+const path = require("node:path");
+const fs = require("node:fs");
+
+(async () => {
+  const root = path.resolve(__dirname, "..");
+  const server = net.createServer();
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const port = server.address().port;
+  await new Promise((resolve) => server.close(resolve));
+  const child = spawn(
+    path.join(root, "release/Shanhe-Binglue-1.3.0-Windows.exe"),
+    [
+      `--remote-debugging-port=${port}`,
+      `--user-data-dir=${path.join(root, "test-results/portable-profile")}`,
+    ],
+    { cwd: root, stdio: "ignore", windowsHide: true },
+  );
+  let browser;
+  try {
+    for (let i = 0; i < 50; i++) {
+      try {
+        browser = await chromium.connectOverCDP(`http://127.0.0.1:${port}`, {
+          timeout: 1000,
+        });
+        break;
+      } catch {
+        await new Promise((resolve) => setTimeout(resolve, 500));
+      }
+    }
+    if (!browser) throw new Error("便携版未开放测试调试端口");
+    const context = browser.contexts()[0];
+    const page = context.pages()[0] ?? (await context.waitForEvent("page"));
+    const errors = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page
+      .getByRole("heading", { name: "山河兵略", exact: true })
+      .waitFor();
+    if (await page.locator("canvas").count())
+      throw new Error("便携版主菜单残留画布");
+    await page.getByRole("button", { name: "战场训练营", exact: true }).click();
+    await page.getByRole("button", { name: "读取存档", exact: true }).click();
+    const file = path.join(root, "test-results/V1.3-桌面导出存档.json");
+    if (!fs.existsSync(file))
+      throw new Error("请先运行 npm run test:desktop 生成真实导出存档");
+    await page.locator('input[type="file"]').setInputFiles(file);
+    await page
+      .locator(".army-card")
+      .filter({ hasText: "桌面演武合军" })
+      .waitFor();
+    await page.getByRole("button", { name: "存档管理", exact: true }).click();
+    await page
+      .locator(".save-slots>div")
+      .nth(1)
+      .getByRole("button", { name: "保存", exact: true })
+      .click();
+    await page
+      .locator(".save-slots>div")
+      .nth(1)
+      .getByRole("button", { name: "读取", exact: true })
+      .click();
+    if (
+      !(
+        await page
+          .locator(".army-card")
+          .filter({ hasText: "桌面演武合军" })
+          .textContent()
+      ).includes("5,000")
+    )
+      throw new Error("便携版读档兵员不符");
+    await page.screenshot({
+      path: path.join(root, "test-results/V1.3-单文件便携版.png"),
+    });
+    if (errors.length) throw new Error(JSON.stringify(errors));
+    console.log(
+      JSON.stringify({
+        portable: "PASS",
+        url: page.url(),
+        saveLoad: "PASS",
+        errors,
+      }),
+    );
+  } finally {
+    if (browser) {
+      const session = await browser.newBrowserCDPSession();
+      await session.send("Browser.close").catch(() => {});
+      await browser.close().catch(() => {});
+    }
+    if (child.exitCode === null) child.kill();
+  }
+})().catch((e) => {
+  console.error(e);
+  process.exitCode = 1;
+});
