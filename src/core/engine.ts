@@ -1,23 +1,37 @@
 import type { World } from "./types";
 import { clamp, strength } from "./world";
 import units from "../../data/units.json";
-import { distance, terrainAt, terrainSpeed, findPath } from "../systems/map";
+import { distance, terrainAt, terrainSpeed } from "../systems/map";
 import { resolveCombat, canStrike } from "../systems/combat";
 import { updateLogistics } from "../systems/logistics";
 import { updateIntelligence } from "../systems/intelligence";
 import { updateAI } from "../systems/ai";
 import { checkVictory } from "../systems/campaign";
 import { prepareCharge } from "../systems/tactics";
+import { autoEngage } from "../systems/engagement";
+import { attemptStep, engagementPath, pathForArmy } from "../systems/spacing";
 import balance from "../../data/balance.json";
 export function step(w: World) {
   if (w.phase !== "battle" || w.result) return;
   w.tick++;
   if (w.tick % 10 === 1) updateIntelligence(w);
-  for (const a of w.armies) {
+  autoEngage(w);
+  for (const a of [...w.armies].sort((a, b) => a.id.localeCompare(b.id))) {
     if (!strength(a)) continue;
     const order = a.orders[0];
     const chargingUp = prepareCharge(w, a);
     if (!order) continue;
+    if (
+      order.state === "queued" &&
+      !order.targetArmyId &&
+      ["move", "attack", "retreat"].includes(order.kind)
+    )
+      order.path = pathForArmy(
+        w,
+        a,
+        a.position,
+        order.destination ?? order.target,
+      );
     order.state = "active";
     if (order.targetArmyId) {
       const contact = w.intelligence[a.factionId][order.targetArmyId];
@@ -31,13 +45,38 @@ export function step(w: World) {
         (distance(contact.position, order.target) > 0.5 || !order.path.length)
       ) {
         order.target = { ...contact.position };
-        order.path = findPath(w.map, a.position, order.target);
+        const approach = engagementPath(
+          w,
+          a,
+          order.target,
+          units[a.cohorts[0].troopType].range,
+        );
+        if (approach) {
+          order.destination = approach.destination;
+          order.path = approach.path;
+        }
       }
     }
     const preferred = w.armies.find(
       (b) => b.id === order.targetArmyId && canStrike(w, a, b),
     );
-    const canFight = preferred ?? w.armies.find((b) => canStrike(w, a, b));
+    const canFight =
+      preferred ??
+      w.armies.find(
+        (b) => canStrike(w, a, b) && distance(a.position, b.position) <= 2.3,
+      );
+    if (
+      order.targetArmyId &&
+      preferred &&
+      !["defend", "rest", "retreat"].includes(order.kind)
+    ) {
+      const c = w.intelligence[a.factionId][order.targetArmyId];
+      if (c?.current)
+        a.facing = Math.atan2(
+          c.position.y - a.position.y,
+          c.position.x - a.position.x,
+        );
+    }
     if (a.status === "fighting" && !canFight) a.status = "marching";
     if (a.status !== "fighting" && a.status !== "routed")
       a.status =
@@ -66,14 +105,39 @@ export function step(w: World) {
       while (remaining > 0 && order.path.length) {
         const p = order.path[0],
           d = distance(a.position, p);
-        a.facing = Math.atan2(p.y - a.position.y, p.x - a.position.x);
-        if (d <= remaining) {
-          a.position = { ...p };
+        if (d < 1e-7) {
           order.path.shift();
-          remaining -= d;
-        } else {
-          a.position.x += ((p.x - a.position.x) / d) * remaining;
-          a.position.y += ((p.y - a.position.y) / d) * remaining;
+          continue;
+        }
+        const length = Math.min(d, remaining),
+          desired = {
+            x: a.position.x + ((p.x - a.position.x) / d) * length,
+            y: a.position.y + ((p.y - a.position.y) / d) * length,
+          };
+        const next = attemptStep(w, a, desired, length);
+        if (!next) {
+          if (w.tick % 20 === 0)
+            order.path = pathForArmy(
+              w,
+              a,
+              a.position,
+              order.destination ?? order.target,
+            );
+          break;
+        }
+        const direct = distance(next, desired) < 1e-7;
+        a.facing = Math.atan2(next.y - a.position.y, next.x - a.position.x);
+        a.position = next;
+        remaining -= length;
+        if (direct && d <= length + 1e-7) order.path.shift();
+        if (!direct) {
+          if (w.tick % 20 === 0)
+            order.path = pathForArmy(
+              w,
+              a,
+              a.position,
+              order.destination ?? order.target,
+            );
           remaining = 0;
         }
       }

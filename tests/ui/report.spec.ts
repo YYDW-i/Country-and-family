@@ -18,7 +18,7 @@ test("胜利后整编能返回战报并继承进入下一战", async ({ page }) 
   await expect(page.getByRole("heading", { name: "山河告捷" })).toBeVisible();
   await page.getByRole("button", { name: "关闭面板" }).click();
   await page.getByRole("button", { name: "军营", exact: true }).click();
-  await page.getByRole("button", { name: "完成整军，进入部署" }).click();
+  await page.getByRole("button", { name: /完成配置/ }).click();
   await expect(
     page.getByRole("button", { name: "继承军团，下一战" }),
   ).toBeVisible();

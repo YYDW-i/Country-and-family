@@ -8,12 +8,19 @@ test("选战、训练预览、部署、保存和恢复形成可用闭环", async
   await expect(
     page.getByRole("heading", { name: "战前军营", exact: true }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "预览训练", exact: true }).click();
+  await page.getByLabel("玄甲军人数", { exact: true }).fill("5000");
+  await page.getByLabel("玄甲军兵种", { exact: true }).selectOption("archers");
+  await page.getByLabel("玄甲军老兵比例", { exact: true }).fill("60");
+  await page.getByLabel("玄甲军训练度", { exact: true }).fill("90");
+  await page.getByRole("button", { name: "应用配置", exact: true }).click();
+  await expect(page.getByText("3,000 老兵", { exact: true })).toBeVisible();
+  await page.screenshot({path:'test-results/V1.2-自由军营.png',fullPage:true});
   await expect(
-    page.getByRole("button", { name: "确认整军", exact: true }),
-  ).toBeVisible();
-  await page.getByRole("button", { name: "确认整军", exact: true }).click();
-  await page.getByRole("button", { name: "完成整军，进入部署" }).click();
+    page.getByRole("button", { name: "分拆", exact: true }),
+  ).toHaveCount(0);
+  await page
+    .getByRole("button", { name: "完成配置，进入部署", exact: true })
+    .click();
   await expect(page.locator(".live-status")).toContainText("部署阶段");
   await page.getByRole("button", { name: "开始战役", exact: true }).click();
   await expect(page.locator(".live-status")).toContainText("战局进行中");

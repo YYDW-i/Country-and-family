@@ -263,7 +263,7 @@ export function Dialogs({
             行军指南
           </button>
         </div>
-        <small className="menu-version">V1.1 · 本地单机 · 军团战争</small>
+        <small className="menu-version">V1.2 · 本地单机 · 军团战争</small>
       </div>
     );
   return (
@@ -296,7 +296,7 @@ export function Dialogs({
         </p>
         <p>
           <b>行军与战斗</b>
-          进攻令后点击敌军或右侧目标列表，红线标明本军团的攻击对象。各军团独立记忆军令；右键地面行军，Shift追加路径，交战脱离须撤退。
+          双方遇到可见敌军会自动进攻并追击，冲锋后继续接战；防御仅原地还击，不追击撤退的敌人。也可指定进攻目标；右键地面行军，Shift追加路径。
         </p>
         <p>
           <b>镜头与时间</b>
@@ -312,8 +312,8 @@ export function Dialogs({
           灰色标记为最后已知情报，位置不再实时更新。枪步正面固守，弓弩远程支援，骑兵机动迂回。
         </p>
         <p>
-          <b>军团成长</b>
-          军营预览训练与补员变化。老兵指导新兵；幸存参战兵员获取经验并可继承至下一战。
+          <b>自由军营</b>
+          军营直接配置兵种、人数、老兵比例与训练度，不消耗资源，无需训练等待。未修改军团保留经验与战史。
         </p>
       </div>
       <label className="sound-setting">

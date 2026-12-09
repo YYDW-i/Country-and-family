@@ -2,6 +2,7 @@ import type { World } from "../core/types";
 import { passable } from "../systems/map";
 import units from "../../data/units.json";
 import scenarios from "../../data/scenarios.json";
+import { settleFriendlyPositions } from "../systems/spacing";
 const hash = (s: string) => {
   let h = 2166136261;
   for (let i = 0; i < s.length; i++)
@@ -35,6 +36,7 @@ export function deserialize(text: string): World {
       w = { ...parsed, schemaVersion: 1, campDays: parsed.campDays ?? 0 };
     }
     validate(w);
+    settleFriendlyPositions(w);
     return w;
   } catch (e) {
     throw new Error(
@@ -189,6 +191,9 @@ function validate(w: World) {
     for (const o of a.orders)
       ensure(
         str(o.id) &&
+          (o.source === undefined || ["manual", "auto"].includes(o.source)) &&
+          (o.destination === undefined ||
+            (point(o.destination) && passable(w.map, o.destination))) &&
           ["move", "attack", "charge", "defend", "rest", "retreat"].includes(
             o.kind,
           ) &&

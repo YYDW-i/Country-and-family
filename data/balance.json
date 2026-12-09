@@ -1,4 +1,5 @@
 {
+  "movement": { "friendlySeparation": 3.6, "destinationSpacing": 9 },
   "combat": {
     "formationDefense": 1.5,
     "guardDefense": 1.15,

@@ -194,16 +194,19 @@ export function App() {
   const order = (target: Point, append: boolean) => {
     playDrum();
     const messages: string[] = [];
+    const groups = new Map<OrderKind, string[]>();
     for (const a of selected) {
       const kind = ui.orderModes[a.id] ?? a.orders[0]?.kind ?? "move";
       if (kind === "attack" || kind === "charge") {
         messages.push(`${a.name}：请点击具体敌军，锁定进攻对象`);
         continue;
       }
-      messages.push(
-        issueOrder(world, "sheng", [a.id], kind, target, append).message,
-      );
+      groups.set(kind, [...(groups.get(kind) ?? []), a.id]);
     }
+    for (const [kind, ids] of groups)
+      messages.push(
+        issueOrder(world, "sheng", ids, kind, target, append).message,
+      );
     setToast(messages.join("；") || "请选择我方军团");
     setRevision((n) => n + 1);
   };
@@ -577,7 +580,9 @@ export function App() {
           <Flag size={13} />
           {army?.name ?? "未选军团"} · 当前军令：
           <b>
-            {activeOrder ? orderNames[activeOrder.kind] : "待命"}
+            {activeOrder
+              ? `${activeOrder.source === "auto" ? "自动" : ""}${orderNames[activeOrder.kind]}`
+              : "待命"}
             {activeOrder?.targetArmyId
               ? ` → ${activeTarget?.name ?? "最后已知敌军"}`
               : ""}
@@ -701,7 +706,7 @@ export function App() {
                 className={mode === c.id ? "active" : ""}
                 title={
                   c.id === "defend"
-                    ? "步兵结防御方阵：防御×1.50"
+                    ? "步兵结防御方阵：防御×1.50，只还击不追击"
                     : c.id === "charge"
                       ? "骑兵专用：蓄势3秒、助跑4格、冲击×1.60，体力-15，冷却60秒（均1×）"
                       : c.name
@@ -721,7 +726,7 @@ export function App() {
       </footer>
       <div className="statusbar">
         <span>
-          山河兵略 <b>V1.1</b> · 战争沙盘
+          山河兵略 <b>V1.2</b> · 战争沙盘
         </span>
         <span>
           {army

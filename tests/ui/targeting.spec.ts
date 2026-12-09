@@ -1,5 +1,30 @@
 import { test, expect, type Page } from "@playwright/test";
 import { createFixture } from "./fixtures";
+test("双方无需手动指定就自动接敌，防御指令明确保持原地", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await loadBattle(page);
+  await page.getByRole("button", { name: "4×", exact: true }).click();
+  await page.getByRole("button", { name: "继续战役", exact: true }).click();
+  await expect(page.locator(".army-order-readout")).toContainText(
+    "自动进攻 → 神臂营",
+  );
+  await expect(
+    page.getByRole("button", { name: "攻击 神臂营", exact: true }),
+  ).not.toContainText("2,000", { timeout: 15000 });
+  await expect(page.locator(".army-card").first()).not.toContainText("2,000");
+  await page.keyboard.press("Space");
+  await page.screenshot({
+    path: "test-results/V1.2-自动接敌与分散站位.png",
+    fullPage: true,
+  });
+  await page.getByRole("button", { name: "防御", exact: true }).click();
+  await expect(page.locator(".army-order-readout")).toContainText(
+    "当前军令：防御",
+  );
+  await expect(page.locator(".army-order-readout")).toContainText("方阵");
+  expect(errors).toEqual([]);
+});
 async function loadBattle(page: Page) {
   const w = createFixture(),
     a = w.armies[0],
@@ -43,13 +68,11 @@ async function loadBattle(page: Page) {
   );
   await page.goto("/");
   await page.getByRole("button", { name: "存档卷宗", exact: true }).click();
-  await page
-    .locator("input[type=file]")
-    .setInputFiles({
-      name: "战场.json",
-      mimeType: "application/json",
-      buffer: Buffer.from(JSON.stringify(w)),
-    });
+  await page.locator("input[type=file]").setInputFiles({
+    name: "战场.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify(w)),
+  });
   await expect(page.locator(".modal")).not.toBeVisible();
   await expect(page.locator("canvas")).toBeVisible();
 }

@@ -46,6 +46,8 @@ export interface SoldierCohort {
   engagement: number;
 }
 export interface ArmyOrder {
+  source?: "manual" | "auto";
+  destination?: Point;
   targetArmyId?: string;
   id: string;
   kind: OrderKind;

@@ -1,9 +1,17 @@
 import type { Faction, OrderKind, Point, World } from "./types";
-import { findPath, passable } from "../systems/map";
+import { passable } from "../systems/map";
 import { strength } from "./world";
 import { updateIntelligence } from "../systems/intelligence";
 import { isCavalry } from "../systems/tactics";
 import balance from "../../data/balance.json";
+import units from "../../data/units.json";
+import {
+  findFreePosition,
+  destinationReservations,
+  pathForArmy,
+  engagementPath,
+  canStand,
+} from "../systems/spacing";
 export function issueOrder(
   w: World,
   faction: Faction,
@@ -62,18 +70,25 @@ export function issueOrder(
       !passable(w.map, target)
     )
       return { ok: false, message: "仅可部署于西岸划定区域的可通行地形" };
+    const deploying = new Set(ids),
+      occupied: Point[] = [];
     for (let i = 0; i < armies.length; i++) {
       const p = {
-        x: target.x + (i % 3) * 3,
-        y: target.y + Math.floor(i / 3) * 4,
+        x: target.x + (i % 3) * 4.5,
+        y: target.y + Math.floor(i / 3) * 4.5,
       };
-      if (p.x > 48 || p.y > 116 || !passable(w.map, p))
+      if (
+        p.x > 48 ||
+        p.y > 116 ||
+        !canStand(w, armies[i]!, p, deploying, occupied)
+      )
         return { ok: false, message: "编队部署空间不足" };
+      occupied.push(p);
     }
     armies.forEach((a, i) => {
       a!.position = {
-        x: target.x + (i % 3) * 3,
-        y: target.y + Math.floor(i / 3) * 4,
+        x: target.x + (i % 3) * 4.5,
+        y: target.y + Math.floor(i / 3) * 4.5,
       };
       a!.orders = [];
     });
@@ -85,25 +100,58 @@ export function issueOrder(
     if (a!.status === "fighting" && kind === "rest")
       return { ok: false, message: "交战中无法休整，请先撤退" };
   }
-  const orders = [];
+  const orders = [],
+    reserved: Point[] = [];
   for (const a of armies) {
     const army = a!,
       pos = target ?? army.position;
     const from =
       append && army.orders.length ? army.orders.at(-1)!.target : army.position;
-    const path = ["move", "attack", "charge", "retreat"].includes(kind)
-      ? findPath(w.map, from, pos)
-      : [];
-    if (["move", "attack", "charge", "retreat"].includes(kind) && !path.length)
+    if (!passable(w.map, pos))
       return { ok: false, message: "目标不可达：河流须经桥渡，山峰无法通行" };
-    orders.push({ army, pos, path });
+    let destination = { ...pos },
+      path: Point[] = [];
+    if (targetArmyId) {
+      const approach = engagementPath(
+        w,
+        army,
+        pos,
+        units[army.cohorts[0].troopType].range,
+      );
+      if (!approach)
+        return { ok: false, message: "敌军附近无可通行的接敌位置" };
+      destination = approach.destination;
+      path = approach.path;
+    } else if (["move", "attack", "charge", "retreat"].includes(kind)) {
+      const free = findFreePosition(
+        w,
+        army,
+        pos,
+        [...reserved, ...destinationReservations(w, army, new Set(ids))],
+        new Set(),
+        balance.movement.destinationSpacing,
+      );
+      if (!free) return { ok: false, message: "附近没有足够的军团站位空间" };
+      destination = free;
+      path = pathForArmy(w, army, from, free);
+      reserved.push(free);
+    }
+    if (
+      !targetArmyId &&
+      ["move", "attack", "charge", "retreat"].includes(kind) &&
+      !path.length
+    )
+      return { ok: false, message: "目标不可达：河流须经桥渡，山峰无法通行" };
+    orders.push({ army, pos, path, destination });
   }
-  for (const { army, pos, path } of orders) {
+  for (const { army, pos, path, destination } of orders) {
     const previous = army.status;
     const queued = append && army.orders.length > 0;
     const order = {
       id: `order-${++w.nextOrder}`,
       kind,
+      destination,
+      source: "manual" as const,
       ...(targetArmyId ? { targetArmyId } : {}),
       target: { ...pos },
       issuedAt: w.tick,

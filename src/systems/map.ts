@@ -34,7 +34,12 @@ export function passable(map: GameMap, p: Point) {
     terrainSpeed[terrainAt(map, p)] > 0
   );
 }
-export function findPath(map: GameMap, from: Point, to: Point): Point[] {
+export function findPath(
+  map: GameMap,
+  from: Point,
+  to: Point,
+  blocked?: (p: Point) => boolean,
+): Point[] {
   if (!passable(map, from) || !passable(map, to)) return [];
   const n = map.size,
     s = Math.floor(from.y) * n + Math.floor(from.x),
@@ -99,7 +104,12 @@ export function findPath(map: GameMap, from: Point, to: Point): Point[] {
       if (nx < 0 || ny < 0 || nx >= n || ny >= n) continue;
       const next = ny * n + nx,
         sp = terrainSpeed[map.cells[next]];
-      if (!sp || closed[next]) continue;
+      if (
+        !sp ||
+        closed[next] ||
+        (blocked && next !== goal && blocked({ x: nx + 0.5, y: ny + 0.5 }))
+      )
+        continue;
       const g = costs[id] + 1 / sp;
       if (g < costs[next]) {
         parent[next] = id;

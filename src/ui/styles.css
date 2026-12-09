@@ -1497,3 +1497,113 @@ select {
 .tactics-guide p {
   margin-top: 9px;
 }
+.setup-summary {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  flex-wrap: wrap;
+  padding: 22px 0;
+  margin-top: 10px;
+  color: #a7b69a;
+  border-bottom: 1px solid #9fab7833;
+  font-size: 12px;
+}
+.setup-summary > span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.setup-summary b {
+  font-weight: 500;
+  color: #dfd2a5;
+  font-family: Georgia, serif;
+  font-size: 19px;
+}
+.setup-summary small {
+  font-size: 10px;
+  color: #9bb69c;
+}
+.setup-table {
+  margin-top: 18px;
+}
+.setup-header,
+.setup-row {
+  display: grid;
+  grid-template-columns: 110px 1.2fr 1fr 0.95fr 0.95fr;
+  gap: 10px;
+  align-items: center;
+}
+.setup-header {
+  padding: 11px 0;
+  color: #97a88a;
+  font-size: 10px;
+  letter-spacing: 1px;
+}
+.setup-row {
+  padding: 14px 0;
+  border-top: 1px solid #a4b48a20;
+}
+.setup-row.modified {
+  background: #b3a3610a;
+}
+.setup-army-name > b {
+  display: block;
+  font: 17px serif;
+  letter-spacing: 2px;
+  color: #dbd1a9;
+}
+.setup-army-name > small {
+  display: block;
+  font-size: 9px;
+  color: #8a9e82;
+  margin-top: 6px;
+}
+.setup-row input {
+  width: 100%;
+  min-width: 0;
+  background: #152e24;
+  color: #e0d9b8;
+  padding: 10px 8px;
+  border: 1px solid #7d997260;
+  font:
+    13px Georgia,
+    serif;
+  outline: none;
+}
+.setup-row input:focus {
+  border-color: #c1b078;
+  background: #294634;
+}
+.setup-row select {
+  width: 100%;
+  padding: 9px 5px;
+  font-size: 11px;
+}
+.setup-note {
+  font-family: inherit !important;
+  font-size: 10px !important;
+  color: #8fa686 !important;
+  line-height: 1.9 !important;
+  letter-spacing: 0 !important;
+  margin: 18px 0 !important;
+}
+.setup-actions {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 15px;
+  border-top: 1px solid #a4b48a33;
+}
+.setup-actions button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 11px;
+  color: #b6bc97;
+  padding: 10px 7px;
+}
+.setup-actions .primary-button {
+  padding: 13px 17px;
+  color: #e7d19a;
+}

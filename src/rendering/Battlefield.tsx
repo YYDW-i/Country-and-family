@@ -12,6 +12,7 @@ import type { Army, Observation, Point, TroopType } from "../core/types";
 import { strength } from "../core/world";
 import { distance, screenToWorld, findPath } from "../systems/map";
 import { useUI } from "../store/ui";
+import { layoutArmyHeaders } from "./labels";
 import { mapArtwork, soldierArtwork } from "./art";
 interface Props {
   snapshot: Observation;
@@ -40,6 +41,7 @@ export function Battlefield(props: Props) {
       units = new Map<string, Container>(),
       textures = new Map<string, Texture>();
     let frame = 0;
+    let labelOffsets = new Map<string, number>();
     let down: {
       x: number;
       y: number;
@@ -150,17 +152,20 @@ export function Battlefield(props: Props) {
             fontWeight: "600",
           },
         });
+        label.label = "unit-name";
         label.anchor.set(0.5);
         label.scale.set(0.1);
         label.position.set(0, -8.3 + headerOffset);
         const plaque = new Graphics()
           .roundRect(-3.8, -9.05 + headerOffset, 7.6, 1.45, 0.15)
           .fill(a.factionId === "sheng" ? "#254b50" : "#78473e");
+        plaque.label = "unit-plaque";
         node.addChild(plaque, label);
         const count = new Text({
           text: "",
           style: { fontFamily: "sans-serif", fontSize: 11, fill: "#344b43" },
         });
+        count.label = "unit-count";
         count.anchor.set(0.5);
         count.scale.set(0.1);
         count.position.set(0, -7.05 + headerOffset);
@@ -188,8 +193,14 @@ export function Battlefield(props: Props) {
             ...a,
             score:
               Math.abs(p.x - a.position.x) <= 4 &&
-              p.y >= a.position.y - (a.enemy ? 12.3 : 9.3) &&
-              p.y <= a.position.y - (a.enemy ? 8.8 : 5.8)
+              p.y >=
+                a.position.y -
+                  (a.enemy ? 12.3 : 9.3) +
+                  (labelOffsets.get(a.id) ?? 0) &&
+              p.y <=
+                a.position.y -
+                  (a.enemy ? 8.8 : 5.8) +
+                  (labelOffsets.get(a.id) ?? 0)
                 ? 0.1
                 : distance(p, a.position),
           }))
@@ -300,6 +311,28 @@ export function Battlefield(props: Props) {
         root.scale.set(camera.zoom);
         const s = latest.current.snapshot,
           selected = useUI.getState().selected;
+        labelOffsets = layoutArmyHeaders(
+          [
+            ...s.armies
+              .filter((a) => strength(a) > 0)
+              .map((a) => ({ id: a.id, position: a.position, enemy: false })),
+            ...s.contacts.map((c) => ({
+              id: c.id,
+              position: c.position,
+              enemy: true,
+            })),
+          ],
+          selected,
+        );
+        const placeHeader = (node: Container, id: string, enemy: boolean) => {
+          const offset = labelOffsets.get(id) ?? 0,
+            base = enemy ? -3 : 0;
+          (node.getChildByLabel("unit-name") as Text).y = -8.3 + base + offset;
+          (node.getChildByLabel("unit-count") as Text).y =
+            -7.05 + base + offset;
+          node.getChildByLabel("unit-plaque")!.y = offset;
+          node.getChildByLabel("healthbar")!.y = offset;
+        };
         lines.clear();
         overlays.clear();
         for (const f of s.map.facilities) {
@@ -435,6 +468,7 @@ export function Battlefield(props: Props) {
               .ellipse(0, 0.4, 3.7, 2.3)
               .fill({ color: "#f8efba", alpha: 0.2 })
               .stroke({ color: "#faf0b9", width: 0.18 });
+          placeHeader(node, a.id, false);
           (node.children.at(-1) as Text).text = strength(a).toLocaleString();
           const hp = node.getChildByLabel("healthbar") as Graphics;
           hp.clear()
@@ -602,6 +636,7 @@ export function Battlefield(props: Props) {
             node.visible = true;
             node.position.set(p.x, p.y);
             node.alpha = contact.current ? 1 : 0.42;
+            placeHeader(node, contact.id, true);
             const hp = node.getChildByLabel("healthbar") as Graphics;
             hp.clear()
               .roundRect(-3.6, -9.2, 7.2, 0.62, 0.15)
@@ -650,8 +685,15 @@ export function Battlefield(props: Props) {
             unknown.visible = true;
             unknown.position.set(p.x, p.y);
             unknown.alpha = contact.current ? 1 : 0.42;
+            unknown.children[0].y = -10.2 + (labelOffsets.get(contact.id) ?? 0);
             overlays
-              .roundRect(p.x - 3.6, p.y - 6.2, 7.2, 0.62, 0.15)
+              .roundRect(
+                p.x - 3.6,
+                p.y - 9.2 + (labelOffsets.get(contact.id) ?? 0),
+                7.2,
+                0.62,
+                0.15,
+              )
               .fill("#7f5950")
               .stroke({ color: "#d89987", width: 0.1 });
             overlays

@@ -16,6 +16,12 @@ const path = require("node:path");
     await page.getByRole("button", { name: "进入战场", exact: true }).click();
     await page.locator("canvas").waitFor();
     await page.locator(".army-card").first().click();
+    await page.getByRole('button',{name:'军营',exact:true}).click();
+    await page.getByLabel('玄甲军人数',{exact:true}).fill('5000');
+    await page.getByLabel('玄甲军训练度',{exact:true}).fill('85');
+    await page.getByRole('button',{name:'完成配置，进入部署',exact:true}).click();
+    if(!(await page.locator('.army-card').first().textContent()).includes('5,000'))throw new Error('军营参数未应用');
+    await page.getByRole('button',{name:'开始战役',exact:true}).click();
     await page.getByRole("button", { name: "存档管理" }).click();
     await page
       .locator(".save-slots>div")
