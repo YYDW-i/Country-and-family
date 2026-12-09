@@ -13,9 +13,9 @@ test("地图、军团、暂停倍速与指南可以操作", async ({ page }) => 
   await expect(page.locator(".live-status")).toContainText("战局进行中");
   await page.keyboard.press("Space");
   await expect(page.locator(".live-status")).toContainText("战局已暂停");
-  await page.getByRole("button", { name: "行军指南" }).click();
+  await page.getByRole("button", { name: "战争手册" }).click();
   await expect(
-    page.getByRole("heading", { name: "行军指南", exact: true }),
+    page.getByRole("heading", { name: "战争手册", exact: true }),
   ).toBeVisible();
   await page.getByRole("button", { name: "返回战场" }).click();
   await page.screenshot({ path: "test-results/战场预览.png", fullPage: true });

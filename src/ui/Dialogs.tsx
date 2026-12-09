@@ -258,68 +258,18 @@ export function Dialogs({
             <Save size={16} />
             存档卷宗
           </button>
-          <button onClick={() => onModal("help")}>
+          <button onClick={() => onModal("manual")}>
             <BookOpen size={16} />
-            行军指南
+            战争手册
           </button>
         </div>
-        <small className="menu-version">V1.3 · 战场训练营 · 军团战争</small>
+        <small className="menu-version">V1.4 · 战场训练营 · 军团战争</small>
       </div>
     );
   return (
     <>
-      <span className="eyebrow">THE COMMANDER'S HANDBOOK</span>
-      <h2>行军指南</h2>
-      <p>审势，知地，惜卒，而后战。</p>
-      <div className="tactics-guide">
-        <b>明确的战术加成</b>
-        <p>
-          攻击敌军侧翼：伤害 +12%；攻击后背：伤害
-          +25%。兵阵旁的三角箭头表示面向。
-        </p>
-        <p>
-          步兵点击防御组成方阵：防御
-          ×1.50（所受伤害约减少33%）；弓弩与骑兵防守为 ×1.15。
-        </p>
-        <p>
-          骑兵选择冲锋再点击敌军：距离至少7格，蓄势3秒、实际助跑4格，接敌冲击伤害
-          ×1.60，持续3秒，消耗15体力并冷却60秒。时间均按1×速度计，暂停不蓄力；大角度转向会重置助跑。
-        </p>
-        <p>
-          兵力数字与兵力条置于头顶：大晟青色、北朔朱色；旧报半透明，未知兵力显示不明。
-        </p>
-      </div>
-      <div className="guide-grid">
-        <p>
-          <b>选择与编组</b>左键选择，Shift 叠加，Shift拖框多选；Ctrl +
-          数字保存编组，数字键选取。
-        </p>
-        <p>
-          <b>行军与战斗</b>
-          双方遇到可见敌军会自动进攻并追击，冲锋后继续接战；防御仅原地还击，不追击撤退的敌人。也可指定进攻目标；右键地面行军，Shift追加路径。
-        </p>
-        <p>
-          <b>镜头与时间</b>
-          空地左拖、中键或右键拖动平移，滚轮缩放；空格暂停，F1–F4
-          切换视图。暂停可以布置军令。
-        </p>
-        <p>
-          <b>目标与后勤</b>
-          城池需持续占领3小时；守关战坚持10日。敌军控制区切断补给，携带粮耗尽会减员。
-        </p>
-        <p>
-          <b>情报与兵种</b>
-          灰色标记为最后已知情报，位置不再实时更新。枪步正面固守，弓弩远程支援，骑兵机动迂回。
-        </p>
-        <p>
-          <b>自由军营</b>
-          军营直接配置兵种、人数、老兵比例与训练度，不消耗资源，无需训练等待。未修改军团保留经验与战史。
-        </p>
-        <p>
-          <b>战中分合</b>
-          左侧选择一军分离，前队保留军令、后队撤退；Shift选两支同兵种军团，6格内可合并。窗口暂停，确认后仍暂停；取消恢复原时间状态。合并属性按人数加权平均，交战军令优先保留。
-        </p>
-      </div>
+      <span className="eyebrow">SETTINGS</span>
+      <h2>设置</h2>
       <label className="sound-setting">
         <input
           type="checkbox"
@@ -331,6 +281,7 @@ export function Dialogs({
         />
         开启军令鼓音 <small>声音在操作后启用，可随时关闭</small>
       </label>
+      <p>完整规则请打开战场右侧的战争手册。</p>
       <button className="primary-button" onClick={() => onModal("")}>
         返回战场 <ChevronRight size={16} />
       </button>

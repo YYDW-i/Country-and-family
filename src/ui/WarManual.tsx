@@ -1,0 +1,430 @@
+import { useRef, useState, useEffect } from "react";
+import { BookOpen, Search, ChevronRight, Shield, Flag } from "lucide-react";
+import units from "../../data/units.json";
+import balance from "../../data/balance.json";
+import scenarios from "../../data/scenarios.json";
+import { terrainSpeed } from "../systems/map";
+
+const pct = (n: number) => `${Math.round((n - 1) * 100)}%`;
+type Chapter = {
+  id: string;
+  title: string;
+  subtitle: string;
+  lead: string;
+  rules: { title: string; text: string }[];
+};
+const chapters: Chapter[] = [
+  {
+    id: "start",
+    title: "初入战场",
+    subtitle: "FIRST STEPS",
+    lead: "先暂停、观察，再下令。训练营允许自由试错，敌我遵循同一套战争规则。",
+    rules: [
+      {
+        title: "完整训练流程",
+        text: "总主菜单 → 战场训练营 → 开始新训练 → 选择临川、苍岭或东安 → 免费军营 → 部署 → 开始战役 → 战报与下一战。读取存档则恢复原来的阶段。历史、自由模式目前待开发。",
+      },
+      {
+        title: "先整军，再部署",
+        text: "军营可设置六类兵种、1～100000整数人数、0～100%老兵比例和0～100训练度，不消耗资源和时间。老兵人数四舍五入；新配置常备兵经验18、老兵经验55，装备沿用原水平，番号/荣誉/战史保留。未修改的兵员档案不重建。战役中不能直接修改这些参数。",
+      },
+      {
+        title: "新手四步",
+        text: "暂停后用步兵防御掩护，弓弩保持距离，骑兵从侧后接近；观察军令栏确认每支军团的具体目标。保留一支能支援的部队，别等全军溃散才准备救援。",
+      },
+      {
+        title: "时间尺度",
+        text: "固定10Hz模拟，每步为1游戏分钟；1×现实1秒=游戏10分钟。速度可选0.5×、1×、2×、4×。暂停时不会行军、攻击、恢复、蓄力或触发支援，但可以布置军令。",
+      },
+    ],
+  },
+  {
+    id: "orders",
+    title: "操作与军令",
+    subtitle: "COMMAND AND CONTROL",
+    lead: "选择部队、指定对象、看清军令栏。每支军团独立记住自己的指令和目标。",
+    rules: [
+      {
+        title: "选择与编组",
+        text: "左键选择我军；Shift点击叠加，Shift拖框多选；Ctrl+1～9保存编组，按对应数字选择。空地左拖、中键或右键拖动平移地图，滚轮缩放，F1～F4切换常用图层，空格暂停/继续，Esc打开/关闭面板。",
+      },
+      {
+        title: "行军、攻击与目标",
+        text: "行军后右键地面指定目的地，Shift追加路径。进攻/冲锋须点击具体可见敌军或右侧敌军列表，地面不能当作敌军目标。军令栏与目标连线显示攻击哪一支部队；切换军团不串令。",
+      },
+      {
+        title: "自动接敌与追击",
+        text: `待命和行军军团发现${balance.vision.radius}格观察范围内的可见敌军，会自动接近、进攻并追击。临时接敌会保留原行军队列。手动指定目标及追加的具名军令优先；自动目标失去视野后可改打附近新敌军，手动目标只搜索最后位置。`,
+      },
+      {
+        title: "防御、休整、撤退",
+        text: "防御原地还击，敌人离开射程不追击；休整与撤退优先于自动追击，受到近身攻击仍可还击。交战中不能直接休整，先撤退脱离；撤退行军速度为通常速度×0.70。冲锋完成后转为普通进攻、继续追击。",
+      },
+      {
+        title: "读懂兵阵",
+        text: "地面三角箭头表示朝向；头顶显示番号、人数与兵力条。大晟青色、北朔朱色；兵力条按军团初始人数显示，表示剩余兵力比例，并非每个士兵的生命值。灰色半透明敌军是旧情报。",
+      },
+    ],
+  },
+  {
+    id: "units",
+    title: "六类兵种",
+    subtitle: "KNOW YOUR SOLDIERS",
+    lead: "下表是当前配置的基础值。实际表现还受训练、经验、装备、士气、组织、体力、粮食和地形影响。",
+    rules: [
+      {
+        title: "选兵思路",
+        text: "轻步兵较灵活；重步兵攻防强、移动慢；长枪兵防御较高，射程略长；弓弩兵可远射但防御低；轻骑兵机动最快，重骑兵攻击最高。骑兵可冲锋，步兵与长枪可结防御方阵。",
+      },
+      {
+        title: "克制的实际含义",
+        text: "当前没有额外隐藏的“枪克骑×若干倍”等兵种克制倍率。枪兵守正面、弓弩远程支援、骑兵迂回，是基于射程、防御、速度、方阵、冲锋和侧背方向形成的战术优势。",
+      },
+      {
+        title: "兵员档案与人数",
+        text: `每组兵员保留训练、实战经验、装备与人数；经验≥40视为老兵。单军团参与伤害计算的人数容量上限为${balance.combat.capacity}，更多兵员主要增加持续作战与承受战损的能力，伤害不会无限按总人数成倍增长。`,
+      },
+      {
+        title: "射程与还击",
+        text: "每支军团每步选择一个可攻击目标，优先已指定的敌军，否则选择可打到的近敌；双方按旧状态同时计算再统一结算战损。弓弩能在近战射程外造成损失，步兵需继续接近才能还击。近战不能隔着河道打击，弓弩在射程内可以隔河射击。",
+      },
+    ],
+  },
+  {
+    id: "tactics",
+    title: "攻防与战术",
+    subtitle: "THE SHAPE OF BATTLE",
+    lead: "朝向、阵形与冲锋可以改变同兵种交战结果。加成适用于双方，没有敌方专属伤害优势。",
+    rules: [
+      {
+        title: "正面、侧翼与后背",
+        text: `攻击敌军侧翼伤害 +${pct(balance.combat.flankBonus)}，攻击后背 +${pct(balance.combat.rearBonus)}。按攻击者相对敌军朝向的夹角判定：正面约±60°，后背约±60°，其余为侧翼。以目标军团地面朝向箭头为准。`,
+      },
+      {
+        title: "步兵防御方阵",
+        text: `轻步兵、重步兵、长枪兵执行防御，防御×${balance.combat.formationDefense.toFixed(2)}，相同条件下所受伤害约减少33%；弓弩与骑兵防守×${balance.combat.guardDefense.toFixed(2)}。防御不自动追击，换成其他军令即不再享受方阵。`,
+      },
+      {
+        title: "骑兵蓄力冲锋",
+        text: `仅骑兵，需体力≥45、组织≥35、未陷入交战且冷却结束；与目标至少7格。蓄势${balance.charge.preparationTicks / 10}秒，实际助跑${balance.charge.runupDistance}格，冲锋行军速度×${balance.charge.speedMultiplier.toFixed(2)}，接敌伤害×${balance.charge.impactMultiplier.toFixed(2)}持续${balance.charge.impactTicks / 10}秒，消耗${balance.charge.staminaCost}体力，冷却${balance.charge.cooldownTicks / 10}秒。均为1×现实时间，暂停不积攒。`,
+      },
+      {
+        title: "冲锋受阻与转向",
+        text: "大于约60°的急转弯会重置助跑累计；没跑够就接敌会转入普通攻击，冲锋被取消或目标阵亡也不会永久卡在蓄势。军令栏显示蓄势、助跑、冲击和冷却。合并会中止冲锋，保留冷却，不给新兵团免费冲击。",
+      },
+      {
+        title: "战斗状态的影响",
+        text: "训练、经验、士气、组织、体力、随军粮食和兵员装备都会影响战斗力；受击损耗士气与组织，攻击或受击损耗体力。战损在各兵员组间按人数比例分配并保持整数，老兵也会阵亡。",
+      },
+    ],
+  },
+  {
+    id: "terrain",
+    title: "地形与站位",
+    subtitle: "READ THE LAND",
+    lead: "道路、林地、山丘与桥渡决定你在哪里能打、如何赶到战场。",
+    rules: [
+      {
+        title: "地形移动倍率",
+        text: `平地×${terrainSpeed.plain.toFixed(2)}、道路×${terrainSpeed.road.toFixed(2)}、丘陵×${terrainSpeed.hill.toFixed(2)}、森林×${terrainSpeed.forest.toFixed(2)}、沼泽×${terrainSpeed.marsh.toFixed(2)}、桥梁×${terrainSpeed.bridge.toFixed(2)}。山峰和河道不可通行，必须绕行或经桥渡河。体力也会影响速度。`,
+      },
+      {
+        title: "地形防御",
+        text: "守在森林防御×1.12，丘陵×1.18；沼泽防御×0.85，反而更脆弱；其他地形×1.00。地形防御与方阵等防御相乘，侧背/冲锋伤害也参与乘算。城池图标本身没有额外隐藏城防倍率。",
+      },
+      {
+        title: "友军占位与分散",
+        text: `同阵营存活军团保持至少${balance.movement.friendlySeparation}格占位间隔；同点行军分散落位，目标预留间距${balance.movement.destinationSpacing}格，拥堵时绕行或等待，桥上需要排队。敌我可近距离接战。密集头顶信息会错层，缩放可帮助调度。`,
+      },
+      {
+        title: "部署区与控制区",
+        text: "部署时只能安排在西岸：x≤48、y为12～116且地形可通行；部署不消耗战役时间。非溃散军团在周围8格形成控制区；双方重叠则争夺。控制区和地形共同影响补给连通，溃散部队不再提供控制。",
+      },
+    ],
+  },
+  {
+    id: "rally",
+    title: "溃散与集结",
+    subtitle: "HOLD THE LINE",
+    lead: "人数仍在，不代表还能战斗。及时把另一支可靠部队调来支援，能让残军重新拿起旗帜。",
+    rules: [
+      {
+        title: "何时溃散",
+        text: `接战或受击时，任一条件成立就溃散：士气低于${balance.combat.routMorale}、组织低于${balance.combat.routOrganization}，或剩余人数低于军团初始人数的${balance.combat.routStrengthRatio * 100}%。例如初始4000人，低于480人触发；正好480人不触发人数条件。体力低、缺粮不直接判溃散，但会削弱战力或持续降低状态。`,
+      },
+      {
+        title: "什么是军团初始人数",
+        text: "建军或自由军营明确配置人数时记录；跨战役继承不因战损降低。分离按人数分配此基准、合并相加。单场战损另行统计，不把初始基准变成每战幸存人数。缺少新字段的旧档沿用原存档现有基准，之后保持。",
+      },
+      {
+        title: "友军支援重整",
+        text: `将另一支同阵营、存活、未溃散军团移动至${balance.rally.supportRadius}格内，且短地面路线不超过${balance.rally.maxPathLength}格，即自动支援：组织恢复到 ${balance.rally.organization}、士气恢复到 ${balance.rally.morale}。双方同规则。无需合并军团，不补人数、体力、粮食或装备。下一模拟步可接受军令并正常自动接敌。隔河不连通、敌军、溃散援军与覆灭部队不能提供有效支援。`,
+      },
+      {
+        title: "为什么不会无限刷新",
+        text: "同批援军持续在旁只帮助一次，不会每帧把士气刷回100；援军离开6格或溃散后再有效靠近，可再次支援，新援军也可以帮助。同一次跌破12%人数线只触发一次，重整后残军可以继续战斗；回到线以上再跌破会重新触发。士气、组织过低仍随时可能再次溃散。新战役重置本场记录，存读档不会清空记录。",
+      },
+      {
+        title: "自然集结与失败",
+        text: `没有援军时，保留原自然恢复：士气高于${balance.rally.naturalMorale}且组织高于${balance.rally.naturalOrganization}后自动恢复指挥；不会直接变为100士气。溃散时军令清空，停止主动攻击，无法分合，但仍会受到敌军攻击。若全部我军都失去作战能力，战役立即判负，不能等战后再来救援。`,
+      },
+    ],
+  },
+  {
+    id: "supply",
+    title: "补给与休整",
+    subtitle: "KEEP YOUR ARMY ALIVE",
+    lead: "粮食和完整的补给路线比单纯堆人数更可靠。",
+    rules: [
+      {
+        title: "补给来源与断供",
+        text: "己方仍有存粮的设施沿可通行地面供应军团，敌军控制区与争夺区会切断路线。补给连通每游戏小时检查一次。失去连通后消耗随军粮，夺回通路或设施可恢复；设施存粮会实际消耗。",
+      },
+      {
+        title: "携粮消耗与补充",
+        text: `每游戏分钟消耗${balance.logistics.foodPerMinute}×人数/4200的携粮值；行军状态再×1.2。连通时每分钟最多恢复${balance.logistics.resupplyPerMinute}，受设施存粮限制。粮食、士气、组织、体力等状态为0～100，人数越多粮耗越大。`,
+      },
+      {
+        title: "缺粮与饥饿",
+        text: "携粮低于20，每游戏分钟士气-0.008、组织-0.004；粮为0时，每游戏小时损失现有人数0.1%（向下取整，至少1人）。缺粮会降低伤害和恢复效率，不存在援军一来粮草自动补满。",
+      },
+      {
+        title: "休整恢复",
+        text: `休整每游戏分钟体力+${balance.logistics.restPerMinute}；待命、防御、溃散恢复率为0.012。组织按该率×0.65恢复，士气按×0.30；携粮≥60为全速，否则仅35%。行军和交战不享受这组恢复。交战中先撤退再休整更稳妥。`,
+      },
+    ],
+  },
+  {
+    id: "intel",
+    title: "情报与难度",
+    subtitle: "KNOW WHAT YOU CAN SEE",
+    lead: "当前可见与最后已知是两回事。你的军团共享观察，敌军AI同样只能读取其阵营情报。",
+    rules: [
+      {
+        title: "可见等级",
+        text: `通常${balance.vision.radius}格内可发现敌军：${balance.vision.detailRadius}格内详细情报，${balance.vision.basicRadius}格内基础情报，更远为模糊。详细显示精确兵力、兵种与战术状态；基础兵力按500人档估计；模糊不显示确切人数与兵种。森林中有效观察距离缩短至75%。`,
+      },
+      {
+        title: "旧报与设施",
+        text: "敌军离开视野后，灰色旧报仅保留最后观测位置和时刻，不实时跟踪。消灭目标也须获得观测才能确认；设施归属同样需要情报。只允许点击当前可见敌军锁定新目标，旧报不能当成实时坐标。",
+      },
+      {
+        title: "难度的差异",
+        text: "初阵、争锋、名将分别按240、120、60模拟步重新决策AI任务（1×约24、12、6秒）。没有给敌方增加专属攻击、减伤或兵员素质倍率；双方都遵循军令校验、地形和观察规则。",
+      },
+    ],
+  },
+  {
+    id: "formations",
+    title: "分离与合并",
+    subtitle: "ORGANIZE UNDER FIRE",
+    lead: "战中用分合创造战术空间，战前仍使用简单免费军营。分合不会凭空制造兵员或状态。",
+    rules: [
+      {
+        title: "分离前后队",
+        text: "选择一支存活、未溃散的我军点击分离。窗口暂停，逐组分配人数与五项状态、命名前后番号；两队都至少1人。训练、经验、装备随兵员保留；前队保留位置、状态和完整军令，后队在可达后方空位出现并撤向我方军营。没有空位或路线则整笔拒绝。",
+      },
+      {
+        title: "近距同兵种合并",
+        text: "Shift选两支同兵种、未溃散我军，距离≤6格且地面短途可达，暂停命名后合并。人数和初始人数基准相加；士气、组织、体力、粮食、军械储备按人数加权平均。任一交战则保留交战来源（含无显式军令的自动交战），敌军指向旧ID的军令同步更新。",
+      },
+      {
+        title: "容量与时间",
+        text: "番号1～24字，不能与现存军团重名。每军最多255兵员组，总军团最多128支、我方新分离最多120支。确认后保持暂停便于调度，取消恢复打开前状态。分合保留战史、荣誉、溃散及支援记录，不重置冲锋冷却。满编继承优先保留幸存者，默认增援受容量限制。",
+      },
+    ],
+  },
+  {
+    id: "victory",
+    title: "胜负、成长与存档",
+    subtitle: "THE CAMPAIGN CONTINUES",
+    lead: "赢得战场目标，并让老兵活着走向下一战。",
+    rules: [
+      {
+        title: "占领设施",
+        text: `非溃散部队进入设施5格内、且没有敌军在范围内争夺，持续控制${balance.campaign.captureMinutes}游戏分钟（3小时，1×约18秒）可易帜。离开、中断或争夺会清除占领进度；无需额外攻城按钮。`,
+      },
+      {
+        title: "三场战役",
+        text:
+          scenarios
+            .map(
+              (s) =>
+                `${s.name}：${s.kind === "defend" ? "守住关隘" : "夺取目标城池"}，时限${s.limit / 1440}游戏日`,
+            )
+            .join("；") +
+          "。守关目标失守立即失败；攻城超时失败；守关坚持至时限获胜；我方全部覆灭或溃散也会失败。",
+      },
+      {
+        title: "成长与继承",
+        text: "存活且参战/受击的兵员按交战记录获得经验，未参战者不白拿胜利经验；战损、训练、经验与荣誉写入档案，一场战役只结算一次。胜利后可继承幸存军团进入下一战，覆灭部队不免费复活。初始人数基准保留，每战战损重新统计，临时冲锋和本场集结记录重置。",
+      },
+      {
+        title: "保存、导入与退出",
+        text: "三个本地卷宗保存阶段、军令、随机状态和全部兵员档案，可导入/导出JSON。旧存档默认训练营，读取失败不覆盖原卷宗。战中返回主菜单先暂停，可选择保存后返回、不保存返回或取消；保存失败留在战场，取消恢复原时间状态。训练营战绩不转入待开发模式。",
+      },
+    ],
+  },
+];
+
+export function WarManual({ onClose }: { onClose: () => void }) {
+  const [chapter, setChapter] = useState("start"),
+    [query, setQuery] = useState("");
+  const pane = useRef<HTMLDivElement>(null),
+    needle = query.trim().toLowerCase();
+  const shown = needle
+    ? chapters.filter((c) =>
+        [
+          c.title,
+          c.lead,
+          ...c.rules.flatMap((r) => [r.title, r.text]),
+          ...(c.id === "units" ? Object.values(units).map((u) => u.name) : []),
+        ]
+          .join(" ")
+          .toLowerCase()
+          .includes(needle),
+      )
+    : chapters.filter((c) => c.id === chapter);
+  useEffect(() => {
+    if (pane.current) pane.current.scrollTop = 0;
+  }, [chapter, query]);
+  return (
+    <div className="war-manual">
+      <span className="eyebrow">THE FIELD MANUAL · V1.4</span>
+      <div className="manual-heading">
+        <h2>
+          <BookOpen size={28} />
+          战争手册
+        </h2>
+        <span>
+          <Flag size={14} />
+          知兵，知势，知进退
+        </span>
+      </div>
+      <p className="manual-intro">
+        从第一道军令到军团重整，按当前实装规则整理。打开时战局暂停，关闭后恢复原时间状态。
+      </p>
+      <label className="manual-search">
+        <Search size={17} />
+        <input
+          aria-label="搜索战争规则"
+          placeholder="搜索规则，例如：骑兵、侧翼、补给、支援……"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+        />
+        {query && (
+          <button aria-label="清空规则搜索" onClick={() => setQuery("")}>
+            ×
+          </button>
+        )}
+      </label>
+      <div className="manual-layout">
+        <nav className="manual-navigation" aria-label="战争手册章节">
+          {chapters.map((c, i) => (
+            <button
+              key={c.id}
+              aria-label={c.title}
+              aria-pressed={!needle && c.id === chapter}
+              onClick={() => {
+                setQuery("");
+                setChapter(c.id);
+              }}
+            >
+              <small>{String(i + 1).padStart(2, "0")}</small>
+              {c.title}
+              <ChevronRight size={13} />
+            </button>
+          ))}
+        </nav>
+        <div
+          className="manual-content"
+          ref={pane}
+          tabIndex={0}
+          aria-label="战争规则正文"
+        >
+          {needle && (
+            <div className="manual-result-count">
+              搜索“{query.trim()}” · {shown.length}个相关章节
+            </div>
+          )}
+          {!shown.length && (
+            <div className="manual-empty">
+              <Search size={32} />
+              <h3>没有找到相关规则</h3>
+              <p>试试“溃散”“防御”“弓弩”或“支援”。</p>
+            </div>
+          )}
+          {shown.map((c) => (
+            <article key={c.id}>
+              <span className="eyebrow">{c.subtitle}</span>
+              <h3>{c.title}</h3>
+              <p className="manual-lead">{c.lead}</p>
+              {c.id === "units" && (
+                <div className="manual-table-wrap">
+                  <table aria-label="兵种属性">
+                    <thead>
+                      <tr>
+                        <th>兵种</th>
+                        <th>攻击</th>
+                        <th>防御</th>
+                        <th>机动</th>
+                        <th>射程/格</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {Object.values(units).map((u) => (
+                        <tr key={u.name}>
+                          <td>{u.name}</td>
+                          <td>{u.attack}</td>
+                          <td>{u.defense}</td>
+                          <td>{u.mobility}</td>
+                          <td>{u.range}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+              {c.rules.map((r) => (
+                <section key={r.title}>
+                  <h4>
+                    <Shield size={13} />
+                    {r.title}
+                  </h4>
+                  <p>{r.text}</p>
+                </section>
+              ))}
+              {c.id === "tactics" && (
+                <details className="manual-formula">
+                  <summary>展开进阶伤害与成长公式</summary>
+                  <p>
+                    基础战力 = min(人数,1400) × 兵种人数加权攻击 /100 ×
+                    (0.55+训练×0.006) × (0.75+经验×0.005) × (0.30+士气×0.007) ×
+                    (0.30+组织×0.007) × (0.50+体力×0.005) × (0.50+携粮×0.005) ×
+                    (0.70+兵员装备×0.003)。
+                  </p>
+                  <p>
+                    每步伤害 = 基础战力 × 0.0012 ÷ (方阵/防守倍率 ×
+                    地形防御倍率) × 100/(50+目标兵种防御) × 侧背倍率 ×
+                    冲锋倍率。小数损伤累积后取整减员；每点计算伤害使目标士气-0.03、组织-0.045，交战体力每步-0.015。
+                  </p>
+                  <p>
+                    参战经验增长 = min(12,√交战步数/8) ×
+                    (1−原经验/100)，只对存活参战组结算。移动速度还受兵种机动、地形和体力共同影响。
+                  </p>
+                </details>
+              )}
+            </article>
+          ))}
+        </div>
+      </div>
+      <footer className="manual-footer">
+        <span>敌我同规则 · 当前为战场训练营</span>
+        <button className="primary-button" onClick={onClose}>
+          返回战场
+          <ChevronRight size={16} />
+        </button>
+      </footer>
+    </div>
+  );
+}

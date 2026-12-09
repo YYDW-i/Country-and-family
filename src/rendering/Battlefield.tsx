@@ -12,6 +12,7 @@ import type { Army, Observation, Point, TroopType } from "../core/types";
 import { strength } from "../core/world";
 import { distance, screenToWorld, findPath } from "../systems/map";
 import { useUI } from "../store/ui";
+import { armyInitialStrength } from "../systems/rally";
 import { layoutArmyHeaders } from "./labels";
 import { mapArtwork, soldierArtwork } from "./art";
 interface Props {
@@ -481,7 +482,7 @@ export function Battlefield(props: Props) {
               7 *
                 Math.min(
                   1,
-                  strength(a) / Math.max(strength(a), a.initialStrength),
+                  strength(a) / Math.max(strength(a), armyInitialStrength(a)),
                 ),
               0.42,
               0.1,

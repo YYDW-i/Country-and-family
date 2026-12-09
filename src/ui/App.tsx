@@ -43,6 +43,8 @@ import scenarios from "../../data/scenarios.json";
 import { SaveManager } from "./SaveManager";
 import { Reorganization } from "./Reorganization";
 import { mergeProblem } from "../systems/reorganization";
+import { WarManual } from "./WarManual";
+import { armyInitialStrength, routStrengthLine } from "../systems/rally";
 const statusNames = {
   idle: "待命",
   marching: "行军",
@@ -73,6 +75,7 @@ export function TrainingApp({
     world = worldRef.current;
   const returnPause = useRef(true);
   const reorgPause = useRef(true);
+  const manualPause = useRef(true);
   const dialogRef = useRef<HTMLDivElement>(null);
   const ui = useUI(),
     [revision, setRevision] = useState(0),
@@ -284,6 +287,9 @@ export function TrainingApp({
     if (modal === "exit" || modal === "exit-save") {
       setModal("");
       ui.setPaused(returnPause.current);
+    } else if (modal === "manual") {
+      setModal("");
+      ui.setPaused(manualPause.current);
     } else if (modal === "split" || modal === "merge") {
       setModal("");
       ui.setPaused(reorgPause.current);
@@ -293,6 +299,11 @@ export function TrainingApp({
     reorgPause.current = useUI.getState().paused;
     ui.setPaused(true);
     setModal(kind);
+  };
+  const openManual = () => {
+    manualPause.current = useUI.getState().paused;
+    ui.setPaused(true);
+    setModal("manual");
   };
   const completeReorganization = (id: string, removedId?: string) => {
     const live = new Set(
@@ -382,7 +393,7 @@ export function TrainingApp({
           <button title="存档管理" onClick={() => setModal("save")}>
             <Save size={18} />
           </button>
-          <button title="设置" onClick={() => setModal("help")}>
+          <button title="设置" onClick={() => setModal("settings")}>
             <Settings size={18} />
           </button>
         </div>
@@ -467,7 +478,7 @@ export function TrainingApp({
                   <span className="mini-bar">
                     <i
                       style={{
-                        width: `${Math.min(100, (strength(a) / Math.max(1, a.initialStrength)) * 100)}%`,
+                        width: `${Math.min(100, (strength(a) / Math.max(1, armyInitialStrength(a))) * 100)}%`,
                       }}
                     />
                   </span>
@@ -510,6 +521,9 @@ export function TrainingApp({
                 onClick={() => {
                   if (world.phase === "deployment") {
                     world.armies.forEach((a) => {
+                      a.formationStrength ??= a.initialStrength;
+                      delete a.strengthRoutTriggered;
+                      delete a.rallyBlockedSupportIds;
                       a.initialStrength = strength(a);
                       for (const c of a.cohorts) {
                         c.battleStartCount = c.count;
@@ -702,9 +716,13 @@ export function TrainingApp({
             <b>知地形者，胜</b>
             <p>临水仅桥渡可通。骑兵善于平原机动；林地与山丘会延缓行军。</p>
           </div>
-          <button className="help-button" onClick={() => setModal("help")}>
+          <button
+            className="help-button"
+            aria-label="战争手册"
+            onClick={openManual}
+          >
             <BookOpen size={14} />
-            行军指南 <span>?</span>
+            战争手册 <span>?</span>
           </button>
         </aside>
       </main>
@@ -724,6 +742,25 @@ export function TrainingApp({
             <em>目标脱离视野，仅搜索旧报位置</em>
           )}
         </span>
+        {army && (
+          <small
+            className={
+              army.status === "routed"
+                ? "routed-help"
+                : "initial-strength-readout"
+            }
+          >
+            初始 {armyInitialStrength(army).toLocaleString()} 人 · 兵力溃散线
+            &lt;
+            {routStrengthLine(army).toLocaleString(undefined, {
+              maximumFractionDigits: 2,
+            })}{" "}
+            人
+            {army.status === "routed"
+              ? " · 请将未溃散友军调至6格内支援，重整组织50/士气100"
+              : ""}
+          </small>
+        )}
         <span>
           {army && inFormation(army) && (
             <b className="formation-badge">步兵防御方阵 · 防御×1.50</b>
@@ -859,7 +896,7 @@ export function TrainingApp({
       </footer>
       <div className="statusbar">
         <span>
-          山河兵略 <b>V1.3</b> · 战场训练营
+          山河兵略 <b>V1.4</b> · 战场训练营
         </span>
         <span>
           {army
@@ -885,7 +922,7 @@ export function TrainingApp({
             aria-modal="true"
             aria-label="战场训练营面板"
             tabIndex={-1}
-            className={`modal ${modal === "camp" || modal === "split" || modal === "merge" ? "wide-modal" : ""} ${modal === "menu" ? "menu-modal" : ""} ${modal === "split" || modal === "merge" ? "reorg-modal" : ""}`}
+            className={`modal ${modal === "camp" || modal === "split" || modal === "merge" ? "wide-modal" : ""} ${modal === "menu" ? "menu-modal" : ""} ${modal === "split" || modal === "merge" ? "reorg-modal" : ""} ${modal === "manual" ? "manual-modal" : ""}`}
             onClick={(e) => e.stopPropagation()}
           >
             <button
@@ -895,7 +932,9 @@ export function TrainingApp({
             >
               ×
             </button>
-            {modal === "split" || modal === "merge" ? (
+            {modal === "manual" ? (
+              <WarManual onClose={closeModal} />
+            ) : modal === "split" || modal === "merge" ? (
               <Reorganization
                 kind={modal}
                 world={world}
@@ -955,7 +994,9 @@ export function TrainingApp({
                 <Dialogs
                   modal={modal}
                   world={world}
-                  onModal={setModal}
+                  onModal={(kind) =>
+                    kind === "manual" ? openManual() : setModal(kind)
+                  }
                   onUpdate={() => setRevision((n) => n + 1)}
                   onMessage={setToast}
                   onReplace={(n) => {

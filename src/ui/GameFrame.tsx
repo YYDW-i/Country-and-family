@@ -273,7 +273,7 @@ export function App() {
       )}
       <footer className="frame-footer">
         <span>
-          V1.3.0 <i /> 山河初展，兵略相承
+          V1.4.0 <i /> 山河初展，兵略相承
         </span>
         <button onClick={() => setScreen("settings")}>
           <Settings size={15} />
