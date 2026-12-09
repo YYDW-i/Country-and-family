@@ -5,6 +5,7 @@ import units from "../../data/units.json";
 import balance from "../../data/balance.json";
 import { directionalModifier, terrainDefense } from "./territory";
 import { defenseFormation, activateImpact, chargeMultiplier } from "./tactics";
+import { routStrengthLine } from "./rally";
 export function inflictLosses(a: Army, amount: number) {
   const n = strength(a),
     loss = Math.min(n, Math.max(0, Math.floor(amount)));
@@ -121,11 +122,14 @@ export function resolveCombat(w: World) {
         report.incoming = hits;
         a.combat = report;
       }
+      const lowStrength = strength(a) < routStrengthLine(a);
+      if (!lowStrength) a.strengthRoutTriggered = false;
       if (
         a.morale < balance.combat.routMorale ||
         a.organization < balance.combat.routOrganization ||
-        strength(a) < a.initialStrength * 0.12
+        (lowStrength && !a.strengthRoutTriggered)
       ) {
+        if (lowStrength) a.strengthRoutTriggered = true;
         a.status = "routed";
         a.orders = [];
       } else if (a.status !== "retreating" && attackers.has(a.id))

@@ -4,6 +4,7 @@ import { controlGrid, reachable } from "./territory";
 import { distance } from "./map";
 import { inflictLosses } from "./combat";
 import balance from "../../data/balance.json";
+import { updateRally } from "./rally";
 export function updateLogistics(w: World) {
   if (w.tick % 60 === 0) {
     const grid = controlGrid(w);
@@ -56,14 +57,6 @@ export function updateLogistics(w: World) {
       a.stamina = clamp(a.stamina + rate * supply);
       a.organization = clamp(a.organization + rate * 0.65 * supply);
       a.morale = clamp(a.morale + rate * 0.3 * supply);
-      if (a.status === "routed" && a.morale > 35 && a.organization > 40) {
-        a.status = "idle";
-        w.events.push({
-          tick: w.tick,
-          text: `${a.name}重新集结，已恢复指挥。`,
-          factionId: a.factionId,
-        });
-      }
     }
     if (a.food < 20) {
       a.morale = clamp(a.morale - 0.008);
@@ -72,4 +65,5 @@ export function updateLogistics(w: World) {
         inflictLosses(a, Math.max(1, Math.floor(n * 0.001)));
     }
   }
+  updateRally(w);
 }

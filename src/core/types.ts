@@ -73,6 +73,9 @@ export interface ArmyHistory {
   training: number;
 }
 export interface Army {
+  formationStrength?: number;
+  strengthRoutTriggered?: boolean;
+  rallyBlockedSupportIds?: string[];
   charge?: {
     orderId: string;
     phase: "preparing" | "charging" | "impact" | "cooldown";

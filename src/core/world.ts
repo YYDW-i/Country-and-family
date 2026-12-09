@@ -67,6 +67,7 @@ export function createWorld(scenarioId = "linchuan", seed = 1948): World {
         battlesWon: 0,
         history: [],
         initialStrength: count,
+        formationStrength: count,
         lossCarry: 0,
         supplied: true,
         honors: [],

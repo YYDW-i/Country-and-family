@@ -6,6 +6,7 @@ import { canStand, FRIENDLY_SEPARATION } from "./spacing";
 import { updateIntelligence } from "./intelligence";
 import balance from "../../data/balance.json";
 import { MAX_PLAYER_ARMIES } from "./deployment";
+import { armyInitialStrength } from "./rally";
 export const attributeKeys = [
   "morale",
   "organization",
@@ -230,6 +231,8 @@ export function splitBattleArmy(
     ),
   );
   rear.initialStrength = a.initialStrength - front.initialStrength;
+  front.formationStrength = Math.round(armyInitialStrength(a) * fraction);
+  rear.formationStrength = armyInitialStrength(a) - front.formationStrength;
   front.lossCarry = a.lossCarry * fraction;
   rear.lossCarry = a.lossCarry - front.lossCarry;
   if (a.recruitsTotal !== undefined) {
@@ -322,6 +325,16 @@ export function mergeBattleArmies(
   for (const key of attributeKeys)
     merged[key] = (a[key] * n + b[key] * m) / (n + m);
   merged.initialStrength = a.initialStrength + b.initialStrength;
+  merged.formationStrength = armyInitialStrength(a) + armyInitialStrength(b);
+  merged.strengthRoutTriggered = !!(
+    a.strengthRoutTriggered || b.strengthRoutTriggered
+  );
+  merged.rallyBlockedSupportIds = [
+    ...new Set([
+      ...(a.rallyBlockedSupportIds ?? []),
+      ...(b.rallyBlockedSupportIds ?? []),
+    ]),
+  ];
   merged.lossCarry = a.lossCarry + b.lossCarry;
   merged.recruitsTotal = (a.recruitsTotal ?? 0) + (b.recruitsTotal ?? 0);
   merged.honors = [...new Set([...a.honors, ...b.honors])];
@@ -357,6 +370,12 @@ export function mergeBattleArmies(
     .filter((x) => x.id !== b.id)
     .map((x) => (x.id === a.id ? merged : x));
   for (const army of w.armies) {
+    if (army.rallyBlockedSupportIds)
+      army.rallyBlockedSupportIds = [
+        ...new Set(
+          army.rallyBlockedSupportIds.map((id) => (id === b.id ? a.id : id)),
+        ),
+      ].filter((id) => id !== army.id);
     for (const o of army.orders)
       if (o.targetArmyId === b.id) o.targetArmyId = a.id;
     if (army.combat?.targetArmyId === b.id) {

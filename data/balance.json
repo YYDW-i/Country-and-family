@@ -9,6 +9,7 @@
     "casualtyRate": 0.0012,
     "routMorale": 12,
     "routOrganization": 10,
+    "routStrengthRatio": 0.12,
     "moraleLoss": 0.03,
     "organizationLoss": 0.045
   },
@@ -25,6 +26,14 @@
     "foodPerMinute": 0.018,
     "resupplyPerMinute": 0.12,
     "restPerMinute": 0.035
+  },
+  "rally": {
+    "supportRadius": 6,
+    "maxPathLength": 12,
+    "organization": 50,
+    "morale": 100,
+    "naturalMorale": 35,
+    "naturalOrganization": 40
   },
   "training": {
     "base": 1.5,

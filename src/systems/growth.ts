@@ -232,6 +232,9 @@ export function nextCampaign(w: World): World {
     delete a.charge;
     delete a.combat;
     a.orders = [];
+    a.formationStrength ??= a.initialStrength;
+    delete a.strengthRoutTriggered;
+    delete a.rallyBlockedSupportIds;
     a.initialStrength = strength(a);
     a.lossCarry = 0;
     a.cohorts.forEach((c) => {

@@ -10,7 +10,8 @@ const hash = (s: string) => {
   return (h >>> 0).toString(16);
 };
 export function serialize(w: World) {
-  if (w.mode !== undefined && w.mode !== "training") throw new Error("存档模式不支持");
+  if (w.mode !== undefined && w.mode !== "training")
+    throw new Error("存档模式不支持");
   const payload = JSON.stringify({ ...w, mode: "training" });
   return JSON.stringify({
     format: "shanhe-save",
@@ -38,6 +39,7 @@ export function deserialize(text: string): World {
     }
     validate(w);
     w.mode = "training";
+    for (const a of w.armies) a.formationStrength ??= a.initialStrength;
     settleFriendlyPositions(w);
     return w;
   } catch (e) {
@@ -47,7 +49,8 @@ export function deserialize(text: string): World {
   }
 }
 function validate(w: World) {
-  if (w.mode !== undefined && w.mode !== "training") throw new Error("存档模式不支持");
+  if (w.mode !== undefined && w.mode !== "training")
+    throw new Error("存档模式不支持");
   const ensure = (v: unknown, message: string) => {
     if (!v) throw new Error(message);
   };
@@ -127,6 +130,18 @@ function validate(w: World) {
   const ids = new Set<string>(),
     cohortIds = new Set<string>();
   for (const a of w.armies) {
+    ensure(
+      (a.formationStrength === undefined || int(a.formationStrength)) &&
+        (a.strengthRoutTriggered === undefined ||
+          typeof a.strengthRoutTriggered === "boolean") &&
+        (a.rallyBlockedSupportIds === undefined ||
+          (Array.isArray(a.rallyBlockedSupportIds) &&
+            a.rallyBlockedSupportIds.length <= 128 &&
+            a.rallyBlockedSupportIds.every(str) &&
+            new Set(a.rallyBlockedSupportIds).size ===
+              a.rallyBlockedSupportIds.length)),
+      "军团初始人数或集结记录无效",
+    );
     if (a.charge) {
       const c = a.charge;
       ensure(

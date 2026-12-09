@@ -1,5 +1,6 @@
 import type { World, TroopType } from "../core/types";
-import { average } from "../core/world";
+import { average, strength } from "../core/world";
+import { armyInitialStrength } from "./rally";
 import units from "../../data/units.json";
 import { settleFriendlyPositions } from "./spacing";
 export interface ArmySetup {
@@ -39,6 +40,7 @@ export function applyArmySetup(
   }
   for (const c of configs) {
     const a = w.armies.find((a) => a.id === c.armyId)!,
+      initial = c.count!==strength(a) ? c.count : armyInitialStrength(a),
       equipment = average(a, "equipment") || 76,
       v = Math.round((c.count * c.veteranPercent) / 100),
       cohorts = [
@@ -67,6 +69,9 @@ export function applyArmySetup(
       ];
     a.cohorts = cohorts.filter((g) => g.count > 0);
     a.initialStrength = c.count;
+    a.formationStrength = initial;
+    delete a.strengthRoutTriggered;
+    delete a.rallyBlockedSupportIds;
     a.lossCarry = 0;
     a.orders = [];
     a.status = "idle";
