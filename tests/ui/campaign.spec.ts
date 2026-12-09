@@ -1,9 +1,11 @@
+import { startTraining } from "./fixtures";
 import { test, expect } from "@playwright/test";
 test("选战、训练预览、部署、保存和恢复形成可用闭环", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto("/");
-  await page.getByRole("button", { name: "选择战役", exact: true }).click();
+  await page.getByRole("button", { name: "战场训练营", exact: true }).click();
+  await page.getByRole("button", { name: "开始新训练", exact: true }).click();
   await page.getByRole("button", { name: /第二章.*限时防守/ }).click();
   await expect(
     page.getByRole("heading", { name: "战前军营", exact: true }),
@@ -51,7 +53,7 @@ test("Shift多选、右键军令、编组和图层可操作且离线无外链", 
       externals.push(r.url());
   });
   await page.goto("/");
-  await page.getByRole("button", { name: "进入战场", exact: true }).click();
+  await startTraining(page);
   await page.locator(".army-card").nth(0).click();
   await page
     .locator(".army-card")

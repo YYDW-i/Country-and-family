@@ -10,7 +10,8 @@ const hash = (s: string) => {
   return (h >>> 0).toString(16);
 };
 export function serialize(w: World) {
-  const payload = JSON.stringify(w);
+  if (w.mode !== undefined && w.mode !== "training") throw new Error("存档模式不支持");
+  const payload = JSON.stringify({ ...w, mode: "training" });
   return JSON.stringify({
     format: "shanhe-save",
     version: 1,
@@ -36,6 +37,7 @@ export function deserialize(text: string): World {
       w = { ...parsed, schemaVersion: 1, campDays: parsed.campDays ?? 0 };
     }
     validate(w);
+    w.mode = "training";
     settleFriendlyPositions(w);
     return w;
   } catch (e) {
@@ -45,6 +47,7 @@ export function deserialize(text: string): World {
   }
 }
 function validate(w: World) {
+  if (w.mode !== undefined && w.mode !== "training") throw new Error("存档模式不支持");
   const ensure = (v: unknown, message: string) => {
     if (!v) throw new Error(message);
   };

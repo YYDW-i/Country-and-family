@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Swords,
   Flag,
@@ -27,10 +27,10 @@ import {
   Wind,
   Zap,
 } from "lucide-react";
-import { createWorld, average, strength, veterans } from "../core/world";
+import { average, strength, veterans } from "../core/world";
 import { advance } from "../core/engine";
 import { issueOrder, issueAttack } from "../core/commands";
-import type { Observation, OrderKind, Point } from "../core/types";
+import type { OrderKind, Point, World } from "../core/types";
 import { Battlefield } from "../rendering/Battlefield";
 import { useUI, type Layer } from "../store/ui";
 import units from "../../data/units.json";
@@ -40,7 +40,7 @@ import { playDrum } from "./audio";
 import { settleBattle } from "../systems/growth";
 import { inFormation, isCavalry } from "../systems/tactics";
 import scenarios from "../../data/scenarios.json";
-export let world = createWorld();
+import { SaveManager } from "./SaveManager";
 const statusNames = {
   idle: "待命",
   marching: "行军",
@@ -60,15 +60,14 @@ const layers: { id: Layer; label: string; icon: typeof Layers }[] = [
   { id: "terrain", label: "地形", icon: Mountain },
   { id: "status", label: "军情", icon: Heart },
 ];
-function snapshot(): Observation {
-  return observe(world, "sheng");
-}
-export function App() {
+export function TrainingApp({ initialWorld, onExit }: { initialWorld: World; onExit: () => void }) {
+  const worldRef = useRef(initialWorld), world = worldRef.current;
+  const returnPause = useRef(true);
   const ui = useUI(),
     [revision, setRevision] = useState(0),
     [toast, setToast] = useState(""),
-    [modal, setModal] = useState("menu");
-  const s = snapshot(),
+    [modal, setModal] = useState(initialWorld.phase === "camp" ? "camp" : initialWorld.phase === "report" ? "report" : "");
+  const s = observe(world, "sheng"),
     scenario = scenarios.find((c) => c.id === world.scenarioId)!,
     selected = s.armies.filter((a) => ui.selected.includes(a.id)),
     army = selected[0] ?? s.armies[0];
@@ -91,7 +90,7 @@ export function App() {
       const now = performance.now(),
         state = useUI.getState();
       advance(
-        world,
+        worldRef.current,
         Math.min((now - last) / 1000, 0.5),
         state.speed,
         state.paused,
@@ -118,7 +117,7 @@ export function App() {
       )
         return;
       if (e.key === "Escape") {
-        setModal((v) => (v ? "" : "menu"));
+        closeModal();
         return;
       }
       if (modal) return;
@@ -126,7 +125,6 @@ export function App() {
         e.preventDefault();
         ui.setPaused(!useUI.getState().paused);
       }
-      if (e.key === "Escape") setModal((v) => (v ? "" : "menu"));
       if (/^F[1-4]$/.test(e.key)) {
         e.preventDefault();
         ui.setLayer(layers[Number(e.key[1]) - 1].id);
@@ -219,10 +217,22 @@ export function App() {
   }, [s.result?.tick, s.scenarioId]);
   const camera = (value: number | string) =>
     window.dispatchEvent(new CustomEvent("battle-camera", { detail: value }));
+  const requestExit = () => {
+    returnPause.current = useUI.getState().paused;
+    ui.setPaused(true);
+    if (world.phase === "battle" && !world.result) setModal("exit");
+    else onExit();
+  };
+  const closeModal = () => {
+    if (modal === "exit" || modal === "exit-save") {
+      setModal("");
+      ui.setPaused(returnPause.current);
+    } else setModal(modal ? "" : "menu");
+  };
   return (
     <div className="game-shell">
       <header className="topbar">
-        <button className="brand" onClick={() => setModal("menu")}>
+        <button className="brand" aria-label="战场菜单" onClick={() => setModal("menu")}>
           <span className="brand-seal">
             山<br />河
           </span>
@@ -253,6 +263,7 @@ export function App() {
           </span>
         </div>
         <div className="top-actions">
+          <button onClick={requestExit}>返回主菜单</button>
           <button
             onClick={() => {
               if (
@@ -726,7 +737,7 @@ export function App() {
       </footer>
       <div className="statusbar">
         <span>
-          山河兵略 <b>V1.2</b> · 战争沙盘
+          山河兵略 <b>V1.3</b> · 战场训练营
         </span>
         <span>
           {army
@@ -744,7 +755,7 @@ export function App() {
       {modal && (
         <div
           className={`modal-backdrop ${modal === "menu" ? "menu-backdrop" : ""}`}
-          onClick={() => setModal("")}
+          onClick={closeModal}
         >
           <div
             className={`modal ${modal === "camp" ? "wide-modal" : ""} ${modal === "menu" ? "menu-modal" : ""}`}
@@ -753,18 +764,31 @@ export function App() {
             <button
               aria-label="关闭面板"
               className="close-modal"
-              onClick={() => setModal("")}
+              onClick={closeModal}
             >
               ×
             </button>
-            <Dialogs
+            {modal === "exit" ? <>
+              <span className="eyebrow">LEAVE THE TRAINING FIELD</span>
+              <h2>返回游戏主菜单</h2>
+              <p>战局已暂停。请保存当前训练进度，或放弃本次未保存的变化。</p>
+              <div className="inline-actions exit-actions">
+                <button className="primary-button" onClick={() => setModal("exit-save")}>保存后返回</button>
+                <button onClick={onExit}>不保存返回</button>
+                <button onClick={closeModal}>取消返回</button>
+              </div>
+            </> : modal === "exit-save" ? <>
+              <p>选择要保存的卷宗；点击保存后返回主菜单。已有卷宗将由您选择覆盖。</p>
+              <SaveManager world={world} onMessage={setToast} onLoad={(n) => { worldRef.current = n; setModal(n.phase === "camp" ? "camp" : n.phase === "report" ? "report" : ""); ui.resetOrders(); ui.select([n.armies.find(a => a.factionId === "sheng")!.id]); setRevision(v => v + 1); }} onSaved={onExit} />
+              <button onClick={closeModal}>取消返回</button>
+            </> : <><nav className="training-breadcrumb"><span>战场训练营</span><button onClick={requestExit}>返回游戏主菜单</button></nav><Dialogs
               modal={modal}
               world={world}
               onModal={setModal}
               onUpdate={() => setRevision((n) => n + 1)}
               onMessage={setToast}
               onReplace={(n) => {
-                world = n;
+                worldRef.current = n;
                 ui.resetOrders();
                 ui.setPaused(true);
                 ui.select(
@@ -775,7 +799,7 @@ export function App() {
                 );
                 setRevision((v) => v + 1);
               }}
-            />
+            /></>}
           </div>
         </div>
       )}

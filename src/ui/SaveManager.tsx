@@ -12,10 +12,14 @@ export function SaveManager({
   world,
   onLoad,
   onMessage,
+  readOnly = false,
+  onSaved,
 }: {
-  world: World;
+  world?: World;
   onLoad: (w: World) => void;
   onMessage: (s: string) => void;
+  readOnly?: boolean;
+  onSaved?: () => void;
 }) {
   const [revision, setRevision] = useState(0);
   const slots = listSlots();
@@ -28,6 +32,7 @@ export function SaveManager({
     }
   };
   const download = () => {
+    if (!world || readOnly) return;
     if (window.shanheDesktop) {
       void window.shanheDesktop
         .exportSave(serialize(world))
@@ -62,16 +67,17 @@ export function SaveManager({
                     : "空白卷宗"}
                 </small>
               </span>
-              <button
+              {!readOnly && world && <button
                 onClick={() =>
                   attempt(() => {
                     saveSlot(id, world);
                     onMessage("战役已保存至本地");
+                    onSaved?.();
                   })
                 }
               >
                 保存
-              </button>
+              </button>}
               <button
                 disabled={!s}
                 onClick={() => attempt(() => onLoad(loadSlot(id)))}
@@ -89,9 +95,9 @@ export function SaveManager({
         })}
       </div>
       <div className="inline-actions">
-        <button className="primary-button" onClick={download}>
+        {!readOnly && world && <button className="primary-button" onClick={download}>
           导出存档文件
-        </button>
+        </button>}
         {window.shanheDesktop && (
           <button
             className="primary-button"

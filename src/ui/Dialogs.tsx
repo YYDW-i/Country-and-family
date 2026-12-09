@@ -227,7 +227,7 @@ export function Dialogs({
         <div className="menu-seal">
           兵<br />略
         </div>
-        <h2>山河兵略</h2>
+        <h2>战场训练营</h2>
         <p>
           山川为局，旌旗为子。
           <br />
@@ -263,7 +263,7 @@ export function Dialogs({
             行军指南
           </button>
         </div>
-        <small className="menu-version">V1.2 · 本地单机 · 军团战争</small>
+        <small className="menu-version">V1.3 · 战场训练营 · 军团战争</small>
       </div>
     );
   return (

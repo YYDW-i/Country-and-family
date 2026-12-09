@@ -155,6 +155,7 @@ export interface Resources {
   recruits: number;
 }
 export interface World {
+  mode?: "training";
   schemaVersion: 1;
   scenarioId: string;
   seed: number;

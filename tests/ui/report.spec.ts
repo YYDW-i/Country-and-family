@@ -9,7 +9,8 @@ test("胜利后整编能返回战报并继承进入下一战", async ({ page }) 
   w.result = { winner: "sheng", reason: "已攻克临川城", tick: 200 };
   w.armies[0].cohorts[0].engagement = 100;
   await page.goto("/");
-  await page.getByRole("button", { name: "存档卷宗", exact: true }).click();
+  await page.getByRole("button", { name: "战场训练营", exact: true }).click();
+  await page.getByRole("button", { name: "读取存档", exact: true }).click();
   await page.locator("input[type=file]").setInputFiles({
     name: "胜利.json",
     mimeType: "application/json",

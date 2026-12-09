@@ -63,3 +63,12 @@ export function createFixture() {
     settled: false,
   };
 }
+
+export async function startTraining(page: import("@playwright/test").Page) {
+  await page.getByRole("button", { name: "战场训练营", exact: true }).click();
+  await page.getByRole("button", { name: "开始新训练", exact: true }).click();
+  await page.getByRole("button", { name: /第一章.*目标占领/ }).click();
+  await page.getByRole("button", { name: "完成配置，进入部署", exact: true }).click();
+  await page.getByRole("button", { name: "开始战役", exact: true }).click();
+  await page.keyboard.press("Space");
+}

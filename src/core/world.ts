@@ -92,6 +92,7 @@ export function createWorld(scenarioId = "linchuan", seed = 1948): World {
     map.facilities.find((f) => f.id === "pass")!.owner = "sheng";
   return {
     schemaVersion: 1,
+    mode: "training",
     scenarioId,
     seed,
     rng: seed,

@@ -67,7 +67,8 @@ async function loadBattle(page: Page) {
     ),
   );
   await page.goto("/");
-  await page.getByRole("button", { name: "存档卷宗", exact: true }).click();
+  await page.getByRole("button", { name: "战场训练营", exact: true }).click();
+  await page.getByRole("button", { name: "读取存档", exact: true }).click();
   await page.locator("input[type=file]").setInputFiles({
     name: "战场.json",
     mimeType: "application/json",

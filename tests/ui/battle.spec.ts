@@ -1,9 +1,10 @@
+import { startTraining } from "./fixtures";
 import { test, expect } from "@playwright/test";
 test("地图、军团、暂停倍速与指南可以操作", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto("/");
-  await page.getByRole("button", { name: "进入战场", exact: true }).click();
+  await startTraining(page);
   await expect(page.locator("canvas")).toBeVisible();
   await expect(page.locator(".army-card")).toHaveCount(6);
   await page.locator(".army-card").nth(2).click();
