@@ -7,11 +7,12 @@ import type { Observation, OrderKind, Point } from '../core/types';
 import { Battlefield } from '../rendering/Battlefield';
 import { useUI, type Layer } from '../store/ui';
 import units from '../../data/units.json';
+import { observe } from '../systems/intelligence';
 export let world=createWorld();
 const statusNames={idle:'待命',marching:'行军',defending:'防御',resting:'休整',fighting:'交战',retreating:'撤退',routed:'溃散'};
 export const timeLabel=(tick:number)=>`第 ${Math.floor(tick/1440)+1} 日 · ${String(Math.floor(tick%1440/60)+6>=24?Math.floor(tick%1440/60)-18:Math.floor(tick%1440/60)+6).padStart(2,'0')}:${String(tick%60).padStart(2,'0')}`;
 const layers:{id:Layer;label:string;icon:typeof Layers}[]=[{id:'standard',label:'舆图',icon:Layers},{id:'territory',label:'控制',icon:Flag},{id:'supply',label:'补给',icon:Wheat},{id:'intel',label:'情报',icon:Eye},{id:'terrain',label:'地形',icon:Mountain},{id:'status',label:'军情',icon:Heart}];
-function snapshot():Observation{return {tick:world.tick,scenarioId:world.scenarioId,map:world.map,armies:world.armies.filter(a=>a.factionId==='sheng'),contacts:world.armies.filter(a=>a.factionId==='shuo').map(a=>({id:a.id,name:a.name,position:a.position,facing:a.facing,count:strength(a),type:a.cohorts[0].troopType,seenAt:world.tick,level:'detailed',current:true,factionId:'shuo'})),events:world.events,resources:world.resources.sheng,phase:world.phase,result:world.result,difficulty:world.difficulty};}
+function snapshot():Observation{return observe(world,'sheng');}
 export function App(){
  const ui=useUI(),[revision,setRevision]=useState(0),[toast,setToast]=useState(''),[modal,setModal]=useState(''),[mode,setMode]=useState<OrderKind>('move');const s=snapshot(),selected=s.armies.filter(a=>ui.selected.includes(a.id)),army=selected[0]??s.armies[0];
  useEffect(()=>{let last=performance.now();const timer=setInterval(()=>{const now=performance.now(),state=useUI.getState();advance(world,Math.min((now-last)/1000,.5),state.speed,state.paused);last=now;setRevision(n=>n+1);},100);return()=>clearInterval(timer);},[]);
