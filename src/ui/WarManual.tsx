@@ -91,6 +91,30 @@ const chapters: Chapter[] = [
     ],
   },
   {
+    id: "ambush",
+    title: "地形埋伏",
+    subtitle: "WAIT IN SILENCE · STRIKE THE FLANK",
+    lead: "提前把军团藏进山地或丛林，让敌军经过，再由你决定何时突然现身。",
+    rules: [
+      {
+        title: "设伏位置与准备",
+        text: `选择军团点击“埋伏”：已在丘陵山地/森林时就地设伏，否则右键这两种地形前往。到位准备${balance.ambush.preparationTicks / 10}秒（1×），当前或目标${balance.ambush.safeDistance}格内有已见敌军、正在交战或已溃散不能设伏；准备时近敌或受击会打断。陡峭山峰仍不可通行，不算可设伏的山地。`,
+      },
+      {
+        title: "隐蔽待命",
+        text: "准备完成显示“潜伏”：敌军与AI看不到实时位置、不能普通攻击；你仍可见半透明兵阵和潜伏标识。已被敌军发现过的位置会留下旧报，旧报不是实时跟踪。潜伏部队不会自动接敌/射击，不占领、不提供控制区或支援集结，但仍消耗粮食、可以观察。",
+      },
+      {
+        title: "主动伏击侧翼",
+        text: `敌军进入${balance.ambush.triggerDistance}格后，点击“伏击”再点具体敌军或右侧目标。军团立即现身，正常沿合法路线向敌侧翼接近，不瞬移。首次接触指定目标后${balance.ambush.impactTicks / 10}秒内，突袭伤害×1.30，并至少按侧击×${balance.combat.flankBonus.toFixed(2)}结算；若实际从背后打中，背击×1.25仍生效。加成只给指定目标，不叠加骑兵冲锋。`,
+      },
+      {
+        title: "时限、取消与存档",
+        text: `现身后${balance.ambush.approachTicks / 10}秒内需接敌，否则突袭资格失效，转普通攻击。敌军消灭/重新隐蔽也会结束突袭。点击“取消埋伏”立即现身并原地防御，改其他军令也解除潜伏。设伏/潜伏时须先取消才能分合，突袭分离只有前队保留、合并清除加成。保存保留准备、潜伏和突袭状态；暂停不会推进计时，进入下一战会清理。`,
+      },
+    ],
+  },
+  {
     id: "tactics",
     title: "攻防与战术",
     subtitle: "THE SHAPE OF BATTLE",
@@ -290,7 +314,7 @@ export function WarManual({ onClose }: { onClose: () => void }) {
   }, [chapter, query]);
   return (
     <div className="war-manual">
-      <span className="eyebrow">THE FIELD MANUAL · V1.4</span>
+      <span className="eyebrow">THE FIELD MANUAL · V1.5</span>
       <div className="manual-heading">
         <h2>
           <BookOpen size={28} />

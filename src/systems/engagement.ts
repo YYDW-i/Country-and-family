@@ -5,7 +5,8 @@ import balance from "../../data/balance.json";
 import { distance } from "./map";
 export function autoEngage(w: World) {
   for (const a of [...w.armies].sort((a, b) => a.id.localeCompare(b.id))) {
-    if (!strength(a) || a.status === "routed") continue;
+    if (!strength(a) || a.status === "routed" || a.orders[0]?.kind === "ambush")
+      continue;
     let order = a.orders[0];
     if (
       order?.targetArmyId &&

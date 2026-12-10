@@ -2,6 +2,7 @@ import type { Faction, Observation, World } from "../core/types";
 import { strength } from "../core/world";
 import { distance, terrainAt } from "./map";
 import balance from "../../data/balance.json";
+import { isConcealed } from "./ambush";
 export function updateIntelligence(w: World) {
   for (const faction of ["sheng", "shuo"] as const) {
     const contacts = w.intelligence[faction];
@@ -28,6 +29,7 @@ export function updateIntelligence(w: World) {
     for (const enemy of w.armies.filter(
       (a) => a.factionId !== faction && strength(a) > 0,
     )) {
+      if (isConcealed(enemy)) continue;
       const d = Math.min(
         ...friends.map(
           (a) =>

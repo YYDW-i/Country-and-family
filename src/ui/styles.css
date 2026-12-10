@@ -6,6 +6,35 @@
   font-weight: 400;
   font-size: 13px;
 }
+.ambush-actions {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  padding: 0 16px 12px;
+}
+.ambush-actions button {
+  border: 1px solid #8c9f6c66;
+  color: #bfc999;
+  font-size: 11px;
+  padding: 8px 2px;
+  background: #102c2633;
+}
+.ambush-actions button.active,
+.ambush-actions button:not(:disabled):hover {
+  background: #5b704052;
+  border-color: #c2b979;
+  color: #ebd49b;
+}
+.ambush-readout {
+  border-left: 2px solid #c6a55e;
+  padding-left: 9px;
+  color: #e1c78b;
+  font-size: 11px;
+}
+.ambush-readout.concealed {
+  color: #a8d1ae;
+  border-left-color: #75a884;
+}
 .modal.manual-modal {
   width: min(1100px, 94vw);
   max-width: 1100px;

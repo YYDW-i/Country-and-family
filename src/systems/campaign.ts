@@ -3,6 +3,7 @@ import { strength } from "../core/world";
 import { distance } from "./map";
 import scenarios from "../../data/scenarios.json";
 import balance from "../../data/balance.json";
+import { isConcealed } from "./ambush";
 export function finishBattle(w: World, winner: Faction, reason: string) {
   if (w.result) return;
   w.result = { winner, reason, tick: w.tick };
@@ -18,6 +19,7 @@ export function checkVictory(w: World) {
         (a) =>
           strength(a) > 0 &&
           a.status !== "routed" &&
+          !isConcealed(a) &&
           distance(a.position, f.position) < 5,
       ),
       sheng = nearby.some((a) => a.factionId === "sheng"),

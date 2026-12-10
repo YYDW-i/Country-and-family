@@ -23,6 +23,7 @@ export interface SplitOptions {
 }
 export const MERGE_DISTANCE = 6;
 const orderNames = {
+  ambush: "埋伏",
   move: "行军",
   attack: "进攻",
   charge: "冲锋",
@@ -61,6 +62,8 @@ function controllable(w: World, id: string) {
   if (!a || a.factionId !== "sheng" || !strength(a))
     throw new Error("请选择存活的我方军团");
   if (a.status === "routed") throw new Error("溃散部队须先重新集结，不能分合");
+  if (a.ambush && ["preparing", "hidden"].includes(a.ambush.phase))
+    throw new Error("请先取消埋伏，再分离或合并军团");
   return a;
 }
 function validName(w: World, name: string, exclude: string[]) {
@@ -190,6 +193,7 @@ export function splitBattleArmy(
     rear = structuredClone(a);
   front.name = frontName;
   rear.id = rearId;
+  delete rear.ambush;
   rear.name = rearName;
   rear.position = position;
   rear.orders = [];
@@ -372,6 +376,7 @@ export function mergeBattleArmies(
   }
   if (merged.orders[0]?.kind === "charge") merged.orders[0].kind = "attack";
   delete merged.combat;
+  delete merged.ambush;
   w.armies = w.armies
     .filter((x) => x.id !== b.id)
     .map((x) => (x.id === a.id ? merged : x));

@@ -2,6 +2,7 @@ import type { Army, World } from "../core/types";
 import { strength } from "../core/world";
 import { distance, findPath } from "./map";
 import balance from "../../data/balance.json";
+import { isConcealed } from "./ambush";
 
 export const armyInitialStrength = (a: Army) =>
   a.formationStrength ?? a.initialStrength;
@@ -42,7 +43,7 @@ export function updateRally(w: World) {
   if (w.phase !== "battle" || w.result) return;
   // Snapshot excludes initially routed armies; a newly restored army cannot chain-rally this tick.
   const available = w.armies.filter(
-    (a) => strength(a) > 0 && a.status !== "routed",
+    (a) => strength(a) > 0 && a.status !== "routed" && !isConcealed(a),
   );
   for (const a of [...w.armies].sort((a, b) => a.id.localeCompare(b.id))) {
     if (!strength(a)) continue;

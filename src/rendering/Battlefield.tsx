@@ -13,6 +13,7 @@ import { strength } from "../core/world";
 import { distance, screenToWorld, findPath } from "../systems/map";
 import { useUI } from "../store/ui";
 import { armyInitialStrength } from "../systems/rally";
+import { isConcealed } from "../systems/ambush";
 import { layoutArmyHeaders } from "./labels";
 import { mapArtwork, soldierArtwork } from "./art";
 interface Props {
@@ -462,6 +463,8 @@ export function Battlefield(props: Props) {
           }
           node.position.set(a.position.x, a.position.y);
           node.visible = true;
+          node.alpha=isConcealed(a)?.55:1;
+          if(isConcealed(a))overlays.circle(a.position.x,a.position.y,4).stroke({color:"#3d7869",width:.14,alpha:.7});
           const ring = node.children[0] as Graphics;
           ring.clear();
           if (selected.includes(a.id))
@@ -470,7 +473,7 @@ export function Battlefield(props: Props) {
               .fill({ color: "#f8efba", alpha: 0.2 })
               .stroke({ color: "#faf0b9", width: 0.18 });
           placeHeader(node, a.id, false);
-          (node.getChildByLabel("unit-name") as Text).text = a.name;
+          (node.getChildByLabel("unit-name") as Text).text = a.name+(isConcealed(a)?" · 潜":"");
           (node.children.at(-1) as Text).text = strength(a).toLocaleString();
           const hp = node.getChildByLabel("healthbar") as Graphics;
           hp.clear()

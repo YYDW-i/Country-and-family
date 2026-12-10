@@ -6,6 +6,7 @@ import balance from "../../data/balance.json";
 import { directionalModifier, terrainDefense } from "./territory";
 import { defenseFormation, activateImpact, chargeMultiplier } from "./tactics";
 import { routStrengthLine } from "./rally";
+import { isConcealed, ambushBonus, cancelAmbush } from "./ambush";
 export function inflictLosses(a: Army, amount: number) {
   const n = strength(a),
     loss = Math.min(n, Math.max(0, Math.floor(amount)));
@@ -25,6 +26,7 @@ export function inflictLosses(a: Army, amount: number) {
     }
   }
   for (const c of shares) a.cohorts[c.i].count -= c.loss;
+  if (!strength(a)) cancelAmbush(a);
 }
 export function battlePower(a: Army) {
   const n = strength(a);
@@ -45,6 +47,9 @@ export function battlePower(a: Army) {
 export function canStrike(w: World, a: Army, b: Army) {
   const range = units[a.cohorts[0].troopType].range;
   return (
+    !isConcealed(a) &&
+    !isConcealed(b) &&
+    a.orders[0]?.kind !== "ambush" &&
     strength(a) > 0 &&
     strength(b) > 0 &&
     a.factionId !== b.factionId &&
@@ -78,14 +83,19 @@ export function resolveCombat(w: World) {
     if (!b) continue;
     attackers.add(a.id);
     activateImpact(w, a);
-    const directionMultiplier = directionalModifier(a, b),
+    const surprise = ambushBonus(w, a, b),
+      directionMultiplier = Math.max(
+        directionalModifier(a, b),
+        surprise > 1 ? balance.combat.flankBonus : 1,
+      ),
       defenseMultiplier = defenseFormation(b) * terrainDefense(w, b),
       charge = chargeMultiplier(w, a);
     const loss =
       ((battlePower(a) * balance.combat.casualtyRate) / defenseMultiplier) *
       (100 / (50 + units[b.cohorts[0].troopType].defense)) *
       directionMultiplier *
-      charge;
+      charge *
+      surprise;
     damage.set(b.id, (damage.get(b.id) ?? 0) + loss);
     feedback.set(a.id, {
       tick: w.tick,
@@ -101,12 +111,23 @@ export function resolveCombat(w: World) {
             : "front",
       directionMultiplier,
       chargeMultiplier: charge,
+      ambushMultiplier: surprise,
       defenseMultiplier,
     });
   }
   for (const a of live) {
     const hits = damage.get(a.id) ?? 0;
     if (attackers.has(a.id) || hits > 0) {
+      if (hits > 0 && a.ambush?.phase === "preparing") {
+        cancelAmbush(a);
+        a.orders = [];
+        a.status = "idle";
+        w.events.push({
+          tick: w.tick,
+          factionId: a.factionId,
+          text: `${a.name}设伏遭攻击打断，恢复普通行动。`,
+        });
+      }
       a.lossCarry += hits;
       const loss = Math.floor(a.lossCarry);
       a.lossCarry -= loss;
@@ -131,6 +152,7 @@ export function resolveCombat(w: World) {
       ) {
         if (lowStrength) a.strengthRoutTriggered = true;
         a.status = "routed";
+        cancelAmbush(a);
         a.orders = [];
       } else if (a.status !== "retreating" && attackers.has(a.id))
         a.status = "fighting";

@@ -24,7 +24,7 @@ export type ArmyStatus =
   | "retreating"
   | "routed";
 export type OrderKind =
-  "move" | "attack" | "charge" | "defend" | "rest" | "retreat";
+  "move" | "attack" | "charge" | "defend" | "rest" | "retreat" | "ambush";
 export interface Point {
   x: number;
   y: number;
@@ -73,6 +73,14 @@ export interface ArmyHistory {
   training: number;
 }
 export interface Army {
+  ambush?: {
+    phase: "preparing" | "hidden" | "attacking" | "impact";
+    orderId: string;
+    progress: number;
+    targetArmyId?: string;
+    expiresAt: number;
+    impactUntil: number;
+  };
   formationStrength?: number;
   strengthRoutTriggered?: boolean;
   rallyBlockedSupportIds?: string[];
@@ -85,6 +93,7 @@ export interface Army {
     readyAt: number;
   };
   combat?: {
+    ambushMultiplier?: number;
     tick: number;
     targetArmyId: string;
     targetName: string;

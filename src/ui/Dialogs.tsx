@@ -263,7 +263,7 @@ export function Dialogs({
             战争手册
           </button>
         </div>
-        <small className="menu-version">V1.4 · 战场训练营 · 军团战争</small>
+        <small className="menu-version">V1.5 · 战场训练营 · 军团战争</small>
       </div>
     );
   return (

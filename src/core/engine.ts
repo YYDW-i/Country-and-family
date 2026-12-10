@@ -11,14 +11,28 @@ import { prepareCharge } from "../systems/tactics";
 import { autoEngage } from "../systems/engagement";
 import { attemptStep, engagementPath, pathForArmy } from "../systems/spacing";
 import balance from "../../data/balance.json";
+import { updateAmbush, isConcealed, flankApproach } from "../systems/ambush";
 export function step(w: World) {
   if (w.phase !== "battle" || w.result) return;
   w.tick++;
-  if (w.tick % 10 === 1) updateIntelligence(w);
+  if (
+    w.tick % 10 === 1 ||
+    w.armies.some((a) => a.ambush?.phase === "preparing")
+  )
+    updateIntelligence(w);
+  let visibilityChanged = false;
+  for (const a of w.armies)
+    visibilityChanged = updateAmbush(w, a) || visibilityChanged;
+  if (visibilityChanged) updateIntelligence(w);
   autoEngage(w);
   for (const a of [...w.armies].sort((a, b) => a.id.localeCompare(b.id))) {
     if (!strength(a)) continue;
     const order = a.orders[0];
+    if (
+      isConcealed(a) ||
+      (a.ambush?.phase === "preparing" && !order?.path.length)
+    )
+      continue;
     const chargingUp = prepareCharge(w, a);
     if (!order) continue;
     if (
@@ -42,15 +56,19 @@ export function step(w: World) {
       }
       if (
         contact?.current &&
-        (distance(contact.position, order.target) > 0.5 || !order.path.length)
+        (distance(contact.position, order.target) > 0.5 ||
+          (!order.path.length && a.ambush?.phase !== "attacking"))
       ) {
         order.target = { ...contact.position };
-        const approach = engagementPath(
-          w,
-          a,
-          order.target,
-          units[a.cohorts[0].troopType].range,
-        );
+        const approach =
+          a.ambush?.phase === "attacking"
+            ? flankApproach(w, a, contact)
+            : engagementPath(
+                w,
+                a,
+                order.target,
+                units[a.cohorts[0].troopType].range,
+              );
         if (approach) {
           order.destination = approach.destination;
           order.path = approach.path;

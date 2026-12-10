@@ -1,10 +1,11 @@
 import { create } from "zustand";
 import type { OrderKind } from "../core/types";
+export type OrderMode = OrderKind | "ambushAttack";
 export type Layer =
   "standard" | "territory" | "supply" | "intel" | "terrain" | "status";
 interface UIState {
-  orderModes: Record<string, OrderKind>;
-  setOrderMode: (ids: string[], kind: OrderKind) => void;
+  orderModes: Record<string, OrderMode>;
+  setOrderMode: (ids: string[], kind: OrderMode) => void;
   resetOrders: () => void;
   selected: string[];
   paused: boolean;

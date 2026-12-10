@@ -3,6 +3,7 @@ import { passable } from "../systems/map";
 import units from "../../data/units.json";
 import scenarios from "../../data/scenarios.json";
 import { settleFriendlyPositions } from "../systems/spacing";
+import { ambushTerrain } from "../systems/ambush";
 const hash = (s: string) => {
   let h = 2166136261;
   for (let i = 0; i < s.length; i++)
@@ -131,6 +132,37 @@ function validate(w: World) {
     cohortIds = new Set<string>();
   for (const a of w.armies) {
     ensure(
+      a.ambush === undefined ||
+        (a.ambush !== null && typeof a.ambush === "object"),
+      "埋伏状态损坏",
+    );
+    if (a.ambush) {
+      const s = a.ambush,
+        o = a.orders?.[0];
+      ensure(
+        ["preparing", "hidden", "attacking", "impact"].includes(s.phase) &&
+          str(s.orderId) &&
+          num(s.progress, 0, 100) &&
+          int(s.expiresAt) &&
+          int(s.impactUntil) &&
+          o?.id === s.orderId &&
+          (s.targetArmyId === undefined ||
+            w.armies.some(
+              (b) => b.id === s.targetArmyId && b.factionId !== a.factionId,
+            )),
+        "埋伏状态损坏",
+      );
+      ensure(
+        ["preparing", "hidden"].includes(s.phase)
+          ? o.kind === "ambush" &&
+              ambushTerrain(w, o.target) &&
+              (s.phase !== "hidden" ||
+                (ambushTerrain(w, a.position) && !o.path.length))
+          : o.kind === "attack" && s.targetArmyId === o.targetArmyId,
+        "埋伏军令或地形无效",
+      );
+    }
+    ensure(
       (a.formationStrength === undefined || int(a.formationStrength)) &&
         (a.strengthRoutTriggered === undefined ||
           typeof a.strengthRoutTriggered === "boolean") &&
@@ -212,9 +244,15 @@ function validate(w: World) {
           (o.source === undefined || ["manual", "auto"].includes(o.source)) &&
           (o.destination === undefined ||
             (point(o.destination) && passable(w.map, o.destination))) &&
-          ["move", "attack", "charge", "defend", "rest", "retreat"].includes(
-            o.kind,
-          ) &&
+          [
+            "move",
+            "attack",
+            "charge",
+            "defend",
+            "rest",
+            "retreat",
+            "ambush",
+          ].includes(o.kind) &&
           (o.targetArmyId === undefined ||
             (str(o.targetArmyId) &&
               w.armies.some(

@@ -6,6 +6,13 @@ import { isCavalry } from "../systems/tactics";
 import balance from "../../data/balance.json";
 import units from "../../data/units.json";
 import {
+  ambushTerrain,
+  nearbyKnownEnemy,
+  cancelAmbush,
+  isConcealed,
+  flankApproach,
+} from "../systems/ambush";
+import {
   findFreePosition,
   destinationReservations,
   pathForArmy,
@@ -100,6 +107,27 @@ export function issueOrder(
     if (a!.status === "fighting" && kind === "rest")
       return { ok: false, message: "交战中无法休整，请先撤退" };
   }
+  if (kind === "ambush") {
+    if (append)
+      return {
+        ok: false,
+        message: "埋伏是持续待命军令，请直接下令，不追加队列",
+      };
+    const view = { ...w, intelligence: structuredClone(w.intelligence) };
+    updateIntelligence(view);
+    for (const a of armies) {
+      if (
+        a!.status === "fighting" ||
+        !ambushTerrain(w, target ?? a!.position) ||
+        nearbyKnownEnemy(view, a!) ||
+        nearbyKnownEnemy(view, a!, target ?? a!.position)
+      )
+        return {
+          ok: false,
+          message: "须在丘陵山地或森林设伏，脱离交战且当前/目标8格内无已见敌军",
+        };
+    }
+  }
   const orders = [],
     reserved: Point[] = [];
   for (const a of armies) {
@@ -122,6 +150,20 @@ export function issueOrder(
         return { ok: false, message: "敌军附近无可通行的接敌位置" };
       destination = approach.destination;
       path = approach.path;
+    } else if (kind === "ambush") {
+      if (
+        !canStand(w, army, pos) ||
+        reserved.some(
+          (p) =>
+            Math.hypot(p.x - pos.x, p.y - pos.y) <
+            balance.movement.friendlySeparation,
+        )
+      )
+        return { ok: false, message: "该处设伏空间不足，请选择空闲丘陵或森林" };
+      path = pathForArmy(w, army, from, pos);
+      reserved.push(pos);
+      if (!path.length) return { ok: false, message: "设伏地点不可达" };
+      if (Math.hypot(from.x - pos.x, from.y - pos.y) < 1e-7) path = [];
     } else if (["move", "attack", "charge", "retreat"].includes(kind)) {
       const free = findFreePosition(
         w,
@@ -144,6 +186,7 @@ export function issueOrder(
       return { ok: false, message: "目标不可达：河流须经桥渡，山峰无法通行" };
     orders.push({ army, pos, path, destination });
   }
+  let visibilityChanged = false;
   for (const { army, pos, path, destination } of orders) {
     const previous = army.status;
     const queued = append && army.orders.length > 0;
@@ -162,6 +205,21 @@ export function issueOrder(
       army.orders.push({ ...order, state: queued ? "queued" : "active" });
     else army.orders = [order];
     if (queued) continue;
+    visibilityChanged = isConcealed(army) || visibilityChanged;
+    cancelAmbush(army);
+    if (kind === "ambush") {
+      army.ambush = {
+        phase: "preparing",
+        orderId: order.id,
+        progress: 0,
+        expiresAt: 0,
+        impactUntil: 0,
+      };
+      if (army.charge) {
+        army.charge.phase = "cooldown";
+        army.charge.impactUntil = 0;
+      }
+    }
     army.status =
       kind === "rest"
         ? "resting"
@@ -173,7 +231,97 @@ export function issueOrder(
               ? "defending"
               : "marching";
   }
+  if (visibilityChanged) updateIntelligence(w);
   return { ok: true, message: `${armies.length}支军团已接令` };
+}
+export function issueAmbushAttack(
+  w: World,
+  faction: Faction,
+  ids: string[],
+  targetId: string,
+) {
+  const selected = new Set(ids),
+    draft: World = {
+      ...w,
+      armies: w.armies.map((a) =>
+        selected.has(a.id) ? structuredClone(a) : a,
+      ),
+      intelligence: structuredClone(w.intelligence),
+    };
+  updateIntelligence(draft);
+  const c = draft.intelligence[faction][targetId],
+    armies = ids.map((id) => draft.armies.find((a) => a.id === id));
+  if (
+    w.phase !== "battle" ||
+    w.result ||
+    !ids.length ||
+    new Set(ids).size !== ids.length ||
+    armies.some((a) => !a || a.factionId !== faction || !isConcealed(a))
+  )
+    return { ok: false, message: "请选择已经隐蔽的存活我方军团" };
+  if (
+    !c?.current ||
+    c.destroyed ||
+    c.kind === "facility" ||
+    c.factionId === faction ||
+    armies.some(
+      (a) =>
+        Math.hypot(a!.position.x - c.position.x, a!.position.y - c.position.y) >
+        balance.ambush.triggerDistance,
+    )
+  )
+    return { ok: false, message: "伏击须指定6格内当前可见敌军" };
+  const reserved: Point[] = [],
+    plans: NonNullable<ReturnType<typeof flankApproach>>[] = [];
+  for (const a of armies) {
+    const plan = flankApproach(draft, a!, c, reserved);
+    if (!plan)
+      return {
+        ok: false,
+        message: "敌军侧翼没有短途可达的接敌位置，仍保持隐蔽",
+      };
+    plans.push(plan);
+    reserved.push(plan.destination);
+  }
+  const result = issueOrder(
+    draft,
+    faction,
+    ids,
+    "attack",
+    c.position,
+    false,
+    targetId,
+  );
+  if (!result.ok) return result;
+  armies.forEach((a, i) => {
+    const o = a!.orders[0];
+    o.path = plans[i].path;
+    o.destination = plans[i].destination;
+    a!.ambush = {
+      phase: "attacking",
+      orderId: o.id,
+      progress: 100,
+      targetArmyId: targetId,
+      expiresAt: w.tick + balance.ambush.approachTicks,
+      impactUntil: 0,
+    };
+  });
+  for (const a of armies)
+    Object.assign(
+      w.armies.find((b) => b.id === a!.id)!,
+      a,
+    );
+  w.nextOrder = draft.nextOrder;
+  updateIntelligence(w);
+  w.events.push({
+    tick: w.tick,
+    factionId: faction,
+    text: `${armies.map((a) => a!.name).join("、")}现身伏击${c.name}，向侧翼接敌，首次接触突袭×1.30。`,
+  });
+  return {
+    ok: true,
+    message: `伏击 → ${c.name}：现身绕侧，接敌后3秒突袭×1.30、至少侧击×1.12`,
+  };
 }
 export function issueAttack(
   w: World,

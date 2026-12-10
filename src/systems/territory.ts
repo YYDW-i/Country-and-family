@@ -2,11 +2,17 @@ import type { Army, Faction, Point, World } from "../core/types";
 import { strength } from "../core/world";
 import { distance, passable, terrainAt } from "./map";
 import balance from "../../data/balance.json";
+import { isConcealed } from "./ambush";
 export function controlAt(w: World, p: Point): Faction | "contested" | null {
   let sheng = false,
     shuo = false;
   for (const a of w.armies) {
-    if (strength(a) && a.status !== "routed" && distance(a.position, p) <= 8) {
+    if (
+      strength(a) &&
+      a.status !== "routed" &&
+      !isConcealed(a) &&
+      distance(a.position, p) <= 8
+    ) {
       if (a.factionId === "sheng") sheng = true;
       else shuo = true;
     }
@@ -16,7 +22,7 @@ export function controlAt(w: World, p: Point): Faction | "contested" | null {
 export function controlGrid(w: World) {
   const grid = new Uint8Array(128 * 128);
   for (const a of w.armies) {
-    if (!strength(a) || a.status === "routed") continue;
+    if (!strength(a) || a.status === "routed" || isConcealed(a)) continue;
     for (
       let y = Math.max(0, Math.floor(a.position.y - 8));
       y < Math.min(128, a.position.y + 9);

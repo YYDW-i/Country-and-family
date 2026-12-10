@@ -29,10 +29,10 @@ import {
 } from "lucide-react";
 import { average, strength, veterans } from "../core/world";
 import { advance } from "../core/engine";
-import { issueOrder, issueAttack } from "../core/commands";
+import { issueOrder, issueAttack, issueAmbushAttack } from "../core/commands";
 import type { OrderKind, Point, World } from "../core/types";
 import { Battlefield } from "../rendering/Battlefield";
-import { useUI, type Layer } from "../store/ui";
+import { useUI, type Layer, type OrderMode } from "../store/ui";
 import units from "../../data/units.json";
 import { observe } from "../systems/intelligence";
 import { Dialogs } from "./Dialogs";
@@ -45,6 +45,9 @@ import { Reorganization } from "./Reorganization";
 import { mergeProblem } from "../systems/reorganization";
 import { WarManual } from "./WarManual";
 import { armyInitialStrength, routStrengthLine } from "../systems/rally";
+import { ambushTerrain, isConcealed } from "../systems/ambush";
+import { distance } from "../systems/map";
+import balance from "../../data/balance.json";
 const statusNames = {
   idle: "待命",
   marching: "行军",
@@ -95,6 +98,7 @@ export function TrainingApp({
     ? (ui.orderModes[army.id] ?? army.orders[0]?.kind ?? "move")
     : "move";
   const orderNames: Record<OrderKind, string> = {
+    ambush: "埋伏",
     move: "行军",
     attack: "进攻",
     charge: "冲锋",
@@ -200,12 +204,32 @@ export function TrainingApp({
     window.addEventListener("keydown", fn);
     return () => window.removeEventListener("keydown", fn);
   }, [ui, modal]);
-  const command = (kind: OrderKind) => {
+  const command = (kind: OrderMode) => {
     if (!selected.length) {
       setToast("请选择我方军团");
       return;
     }
     playDrum();
+    if (kind === "ambushAttack") {
+      if (selected.some((a) => !isConcealed(a))) {
+        setToast("伏击须选择已经隐蔽的军团");
+        return;
+      }
+      ui.setOrderMode(ui.selected, kind);
+      setToast("伏击：点击6格内具体敌军，现身绕侧接敌，突袭×1.30");
+      return;
+    }
+    if (kind === "ambush") {
+      ui.setOrderMode(ui.selected, kind);
+      if (selected.every((a) => ambushTerrain(world, a.position)))
+        setToast(issueOrder(world, "sheng", ui.selected, "ambush").message);
+      else
+        setToast(
+          "埋伏：右键丘陵山地或森林前往设伏；到位准备2秒，8格内有已见敌军不能隐蔽",
+        );
+      setRevision((n) => n + 1);
+      return;
+    }
     if (kind === "charge" && selected.some((a) => !isCavalry(a))) {
       setToast("蓄力冲锋仅适用于骑兵，请选择骑兵军团");
       return;
@@ -240,8 +264,18 @@ export function TrainingApp({
     playDrum();
     const messages: string[] = [];
     for (const a of selected) {
-      const intent = ui.orderModes[a.id] ?? a.orders[0]?.kind ?? "move",
-        kind = intent === "charge" ? "charge" : "attack";
+      const intent = ui.orderModes[a.id] ?? a.orders[0]?.kind ?? "move";
+      if (intent === "ambushAttack") {
+        const result = issueAmbushAttack(world, "sheng", [a.id], id);
+        messages.push(result.message);
+        if (result.ok) ui.setOrderMode([a.id], "attack");
+        continue;
+      }
+      if (intent === "ambush" && isConcealed(a)) {
+        messages.push(`${a.name}保持潜伏，请先点击“伏击”再指定敌军`);
+        continue;
+      }
+      const kind = intent === "charge" ? "charge" : "attack";
       const result = issueAttack(world, "sheng", [a.id], id, append, kind);
       messages.push(result.message);
       if (result.ok) ui.setOrderMode([a.id], kind);
@@ -255,7 +289,7 @@ export function TrainingApp({
     const groups = new Map<OrderKind, string[]>();
     for (const a of selected) {
       const kind = ui.orderModes[a.id] ?? a.orders[0]?.kind ?? "move";
-      if (kind === "attack" || kind === "charge") {
+      if (kind === "attack" || kind === "charge" || kind === "ambushAttack") {
         messages.push(`${a.name}：请点击具体敌军，锁定进攻对象`);
         continue;
       }
@@ -447,6 +481,53 @@ export function TrainingApp({
               合并军团
             </button>
           </div>
+          <div className="ambush-actions">
+            <button
+              aria-label="埋伏"
+              className={mode === "ambush" ? "active" : ""}
+              disabled={
+                world.phase !== "battle" ||
+                !!world.result ||
+                !selected.length ||
+                selected.some(
+                  (a) => a.status === "routed" || a.status === "fighting",
+                )
+              }
+              title="就地或右键丘陵/森林设伏，到位准备2秒，8格内不能有已见敌军"
+              onClick={() => command("ambush")}
+            >
+              埋伏
+            </button>
+            <button
+              aria-label="伏击"
+              className={mode === "ambushAttack" ? "active" : ""}
+              disabled={
+                !selected.length ||
+                selected.some((a) => !isConcealed(a)) ||
+                !s.contacts.some(
+                  (c) =>
+                    c.current &&
+                    selected.every(
+                      (a) =>
+                        distance(a.position, c.position) <=
+                        balance.ambush.triggerDistance,
+                    ),
+                )
+              }
+              title="敌军进入6格内后，点击伏击，再点地图敌军或右侧目标；接敌后突袭×1.30"
+              onClick={() => command("ambushAttack")}
+            >
+              伏击
+            </button>
+            <button
+              aria-label="取消埋伏"
+              disabled={!selected.some((a) => a.ambush)}
+              title="立即现身并转为原地防御"
+              onClick={() => command("defend")}
+            >
+              取消埋伏
+            </button>
+          </div>
           <div className="army-list">
             {s.armies.map((a, i) => (
               <button
@@ -466,7 +547,11 @@ export function TrainingApp({
                   <span className="army-name">
                     {a.name}
                     <small className={a.status === "fighting" ? "danger" : ""}>
-                      {statusNames[a.status]}
+                      {a.ambush?.phase === "hidden"
+                        ? "潜伏"
+                        : a.ambush?.phase === "preparing"
+                          ? "设伏"
+                          : statusNames[a.status]}
                     </small>
                   </span>
                   <span className="army-subtitle">
@@ -727,6 +812,19 @@ export function TrainingApp({
         </aside>
       </main>
       <div className="army-order-readout" aria-live="polite">
+        {army?.ambush && (
+          <span
+            className={`ambush-readout ${army.ambush.phase === "hidden" ? "concealed" : ""}`}
+          >
+            {army.ambush.phase === "preparing"
+              ? `设伏准备 ${army.ambush.progress.toFixed(0)}% · 到位后2秒`
+              : army.ambush.phase === "hidden"
+                ? "潜伏中 · 敌军看不到 · 等待6格内目标后主动伏击"
+                : army.ambush.phase === "attacking"
+                  ? "伏击现身 · 侧翼接敌 · 首次接触触发突袭"
+                  : `伏击突袭×1.30 · 侧击至少×1.12 · 剩余${Math.max(0, (army.ambush.impactUntil - s.tick) / 10).toFixed(1)}秒（1×）`}
+          </span>
+        )}
         <span>
           <Flag size={13} />
           {army?.name ?? "未选军团"} · 当前军令：
@@ -896,7 +994,7 @@ export function TrainingApp({
       </footer>
       <div className="statusbar">
         <span>
-          山河兵略 <b>V1.4</b> · 战场训练营
+          山河兵略 <b>V1.5</b> · 战场训练营
         </span>
         <span>
           {army

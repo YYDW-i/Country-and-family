@@ -80,6 +80,7 @@ export function applyArmySetup(
     a.stamina = 100;
     a.food = 100;
     delete a.charge;
+    delete a.ambush;
     delete a.combat;
   }
   if (configs.length) settleFriendlyPositions(w);
