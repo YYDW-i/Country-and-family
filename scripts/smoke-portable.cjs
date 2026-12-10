@@ -11,7 +11,7 @@ const fs = require("node:fs");
   const port = server.address().port;
   await new Promise((resolve) => server.close(resolve));
   const child = spawn(
-    path.join(root, "release/Shanhe-Binglue-1.4.0-Windows.exe"),
+    path.join(root, "release/Shanhe-Binglue-1.5.0-Windows.exe"),
     [
       `--remote-debugging-port=${port}`,
       `--user-data-dir=${path.join(root, "test-results/portable-profile")}`,
@@ -42,7 +42,7 @@ const fs = require("node:fs");
       throw new Error("便携版主菜单残留画布");
     await page.getByRole("button", { name: "战场训练营", exact: true }).click();
     await page.getByRole("button", { name: "读取存档", exact: true }).click();
-    const file = path.join(root, "test-results/V1.4-桌面导出存档.json");
+    const file = path.join(root, "test-results/V1.5-桌面导出存档.json");
     if (!fs.existsSync(file))
       throw new Error("请先运行 npm run test:desktop 生成真实导出存档");
     await page.locator('input[type="file"]').setInputFiles(file);
@@ -71,7 +71,7 @@ const fs = require("node:fs");
     )
       throw new Error("便携版读档兵员不符");
     await page.screenshot({
-      path: path.join(root, "test-results/V1.4-单文件便携版.png"),
+      path: path.join(root, "test-results/V1.5-单文件便携版.png"),
     });
     if (errors.length) throw new Error(JSON.stringify(errors));
     console.log(

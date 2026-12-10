@@ -20,7 +20,7 @@ const fs = require("node:fs");
     if (await page.locator("canvas").count())
       throw new Error("主菜单残留战场画布");
     await page.screenshot({
-      path: path.join(root, "test-results/V1.4-桌面主菜单.png"),
+      path: path.join(root, "test-results/V1.5-桌面主菜单.png"),
     });
     await page.getByRole("button", { name: "战场训练营", exact: true }).click();
     await page.getByRole("button", { name: "开始新训练", exact: true }).click();
@@ -58,7 +58,7 @@ const fs = require("node:fs");
     )
       throw new Error("桌面战争手册缺少支援规则");
     await page.screenshot({
-      path: path.join(root, "test-results/V1.4-桌面战争手册.png"),
+      path: path.join(root, "test-results/V1.5-桌面战争手册.png"),
     });
     await page.getByRole("button", { name: "返回战场", exact: true }).click();
     await page.locator(".army-card").first().click();
@@ -84,7 +84,7 @@ const fs = require("node:fs");
       ).includes("5,000")
     )
       throw new Error("桌面合并兵员不守恒");
-    const exportPath = path.join(root, "test-results/V1.4-桌面导出存档.json");
+    const exportPath = path.join(root, "test-results/V1.5-桌面导出存档.json");
     if (fs.existsSync(exportPath)) fs.unlinkSync(exportPath);
     await app.evaluate(({ dialog }, filePath) => {
       dialog.showSaveDialog = async () => ({ canceled: false, filePath });
@@ -128,7 +128,7 @@ const fs = require("node:fs");
     routed.orders = [];
     routed.rallyBlockedSupportIds = [];
     supporter.position = { x: routed.position.x + 4, y: routed.position.y };
-    const rallyPath = path.join(root, "test-results/V1.4-桌面支援演练.json");
+    const rallyPath = path.join(root, "test-results/V1.5-桌面支援演练.json");
     fs.writeFileSync(rallyPath, JSON.stringify(rallyWorld));
     await app.evaluate(({ dialog }, filePath) => {
       dialog.showOpenDialog = async () => ({
@@ -152,6 +152,52 @@ const fs = require("node:fs");
       ).includes("溃散")
     )
       throw new Error("桌面友军支援未恢复指挥");
+    const ambushWorld = JSON.parse(envelope.payload);
+    ambushWorld.schemaVersion = 0;
+    const scout = ambushWorld.armies.find((a) => a.name === "桌面演武合军"),
+      enemy = ambushWorld.armies.find((a) => a.factionId === "shuo");
+    ambushWorld.armies = [scout, enemy];
+    scout.orders = [];
+    scout.status = "idle";
+    delete scout.ambush;
+    scout.position = { x: 32, y: 60 };
+    enemy.orders = [];
+    enemy.status = "idle";
+    enemy.position = { x: 42, y: 60 };
+    // Keep the native exercise identical to the browser fixture: a forest
+    // pocket with a clear passing route, rather than AI detouring around it.
+    ambushWorld.map.cells.fill("plain");
+    for (let y = 57; y <= 63; y++)
+      for (let x = 29; x <= 34; x++)
+        ambushWorld.map.cells[y * 128 + x] = "forest";
+    const ambushPath = path.join(root, "test-results/V1.5-桌面伏击演练.json");
+    fs.writeFileSync(ambushPath, JSON.stringify(ambushWorld));
+    await app.evaluate(({ dialog }, filePath) => {
+      dialog.showOpenDialog = async () => ({
+        canceled: false,
+        filePaths: [filePath],
+      });
+    }, ambushPath);
+    await page.getByRole("button", { name: "存档管理", exact: true }).click();
+    await page
+      .getByRole("button", { name: "读取磁盘存档", exact: true })
+      .click();
+    await page.getByRole("button", { name: "埋伏", exact: true }).click();
+    await page.getByRole("button", { name: "4×", exact: true }).click();
+    await page.getByRole("button", { name: "继续战役", exact: true }).click();
+    await page.locator(".ambush-readout").filter({ hasText: "潜伏" }).waitFor();
+    await page.getByRole("button", { name: "伏击", exact: true }).click();
+    await page
+      .getByRole("button", { name: `攻击 ${enemy.name}`, exact: true })
+      .click();
+    await page
+      .locator(".ambush-readout")
+      .filter({ hasText: "突袭×1.30" })
+      .waitFor();
+    await page.keyboard.press("Space");
+    await page.screenshot({
+      path: path.join(root, "test-results/V1.5-桌面主动伏击.png"),
+    });
     await page.getByRole("button", { name: "返回主菜单", exact: true }).click();
     await page.getByRole("button", { name: "保存后返回", exact: true }).click();
     await page
@@ -211,6 +257,7 @@ const fs = require("node:fs");
         reorganization: "PASS",
         rally: "PASS",
         handbook: "PASS",
+        ambush: "PASS",
       }),
     );
   } finally {
