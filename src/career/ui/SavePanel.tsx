@@ -15,10 +15,12 @@ export function SavePanel({
   state,
   onLoad,
   onMessage,
+  onNameChange,
 }: {
   state: CareerState | null;
   onLoad: (s: CareerState) => void;
   onMessage: (text: string) => void;
+  onNameChange?: (name: string) => void;
 }) {
   const [name, setName] = useState(state?.ui.draft.saveName || "生涯卷宗"),
     [revision, refresh] = useState(0),
@@ -70,7 +72,10 @@ export function SavePanel({
               aria-label="卷宗名称"
               maxLength={40}
               value={name}
-              onChange={(e) => setName(e.target.value)}
+              onChange={(e) => {
+                setName(e.target.value);
+                onNameChange?.(e.target.value);
+              }}
             />
           </label>
         )}

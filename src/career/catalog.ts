@@ -28,6 +28,7 @@ export const RANKS: Rank[] = [
 export const POSITIONS: Position[] = [
   {
     id: "clerk",
+    budgetAreas: [],
     name: "县署书办",
     rankId: "rank-0",
     location: "临川县",
@@ -43,6 +44,7 @@ export const POSITIONS: Position[] = [
   },
   {
     id: "assistant-registrar",
+    budgetAreas: [],
     name: "县署主簿佐",
     rankId: "rank-1",
     location: "临川县",
@@ -58,6 +60,7 @@ export const POSITIONS: Position[] = [
   },
   {
     id: "warehouse-assistant",
+    budgetAreas: ["works", "reserve"],
     name: "仓曹佐",
     rankId: "rank-2",
     location: "临川县",
@@ -73,6 +76,7 @@ export const POSITIONS: Position[] = [
   },
   {
     id: "registrar",
+    budgetAreas: ["security", "reserve"],
     name: "县署主簿",
     rankId: "rank-3",
     location: "临川县",
@@ -88,6 +92,7 @@ export const POSITIONS: Position[] = [
   },
   {
     id: "deputy-magistrate",
+    budgetAreas: ["relief", "works", "reserve"],
     name: "县丞",
     rankId: "rank-4",
     location: "临川县",
@@ -108,6 +113,7 @@ export const POSITIONS: Position[] = [
   },
   {
     id: "magistrate",
+    budgetAreas: ["relief", "works", "security", "school", "reserve"],
     name: "县令",
     rankId: "rank-5",
     location: "临川县",

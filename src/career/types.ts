@@ -25,6 +25,7 @@ export interface Position {
   superiorId: string;
   salary: number;
   budgetLimit: number;
+  budgetAreas: (keyof Budget)[];
   delegation: number;
   minTenure: number;
   minAbility: number;
@@ -92,6 +93,7 @@ export interface CareerTask {
   result: string;
   assignedPersonId: string | null;
   attempts: number;
+  resolvedMonth: number | null;
 }
 export interface AppointmentOffer {
   id: string;

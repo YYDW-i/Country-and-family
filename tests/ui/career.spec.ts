@@ -75,15 +75,13 @@ test("核验草稿断点恢复、跨模式坏档拒绝且训练目录不变", as
   const before = await page.evaluate(() =>
     localStorage.getItem("shanhe-free-career-v1:manual-1"),
   );
-  await page
-    .getByLabel("导入自由模式存档")
-    .setInputFiles({
-      name: "训练营存档.json",
-      mimeType: "application/json",
-      buffer: Buffer.from(
-        JSON.stringify({ mode: "training", format: "shanhe-save" }),
-      ),
-    });
+  await page.getByLabel("导入自由模式存档").setInputFiles({
+    name: "训练营存档.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(
+      JSON.stringify({ mode: "training", format: "shanhe-save" }),
+    ),
+  });
   await expect(page.getByRole("status")).toContainText("无法读取");
   expect(
     await page.evaluate(() =>
@@ -132,6 +130,21 @@ test("保存写入失败不误报，书办越权签批被拒绝，工作窗焦�
     .click();
   await expect(page.getByRole("status")).toContainText("保存卷宗失败");
   await expect(page.getByRole("dialog")).toBeVisible();
+});
+
+test("长数字草稿仍可保存，卷宗改名在关闭重开后保留", async ({ page }) => {
+  await begin(page);
+  await page.getByRole("button", { name: "核对粮册", exact: true }).click();
+  await page.getByLabel("核实差额").fill("1".repeat(101));
+  await page.keyboard.press("Control+s");
+  await page.getByLabel("卷宗名称").fill("保留改名");
+  await page
+    .getByRole("button", { name: "保存到手动槽1", exact: true })
+    .click();
+  await expect(page.getByRole("status")).toContainText("已保存");
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Control+s");
+  await expect(page.getByLabel("卷宗名称")).toHaveValue("保留改名");
 });
 
 for (const viewport of [

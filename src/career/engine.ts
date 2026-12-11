@@ -215,6 +215,7 @@ function generateTasks(s: CareerState) {
       result: "",
       assignedPersonId: null,
       attempts: 0,
+      resolvedMonth: null,
     });
   }
 }
@@ -330,6 +331,8 @@ export function resolveTask(
   const task = state.tasks.find((t) => t.id === taskId);
   if (!task) throw new Error("公务不存在");
   if (!unresolved(task)) return state;
+  if (task.status === "review" && choice === "verify" && task.answer === answer)
+    return state;
   if (!currentPosition(state)) throw new Error("当前没有处理公务的职务权限");
   if (!["verify", "report", "delegate"].includes(choice))
     throw new Error("公务选项无效");
@@ -343,6 +346,7 @@ export function resolveTask(
     t = s.tasks.find((t) => t.id === taskId)!;
   s.ap--;
   t.attempts++;
+  t.resolvedMonth = s.month;
   if (choice === "verify") {
     t.answer = answer!;
     if (answer === t.ledger.recorded - t.ledger.received) {
@@ -372,7 +376,7 @@ export function resolveTask(
   } else {
     const position = currentPosition(s)!;
     const already = s.tasks.filter(
-      (x) => x.month === s.month && x.status === "delegated",
+      (x) => x.resolvedMonth === s.month && x.status === "delegated",
     ).length;
     // 书办只能把紧急文书交上级安排，不能私自调人或动用县库。
     if (already >= Math.max(1, position.delegation))
@@ -544,19 +548,23 @@ export function acceptAppointment(
   s.player.positionId = position.id;
   s.player.rankId = position.rankId;
   s.player.tenure = 0;
-  s.budget = emptyBudget();
-  s.ui.draft.budget = emptyBudget();
   s.appointments = [];
-  for (const t of s.tasks.filter(unresolved)) {
-    t.status = "reported";
-    t.result = "调任交接，已上呈原主管";
+  const samePosition = state.player.positionId === position.id;
+  if (!samePosition) {
+    s.budget = emptyBudget();
+    s.ui.draft.budget = emptyBudget();
+    for (const t of s.tasks.filter(unresolved)) {
+      t.status = "reported";
+      t.resolvedMonth = s.month;
+      t.result = "调任交接，已上呈原主管";
+    }
   }
   log(
     s,
     "appointment",
     `${offer.kind === "demotion" ? "降任" : offer.kind === "transfer" ? "续任调任" : "正式任用"}：${position.name}（${RANKS.find((r) => r.id === position.rankId)!.name}），月度授权${position.budgetLimit}两`,
   );
-  generateTasks(s);
+  if (!samePosition) generateTasks(s);
   return s;
 }
 export function declineAppointment(
@@ -583,6 +591,7 @@ export function resign(state: CareerState): CareerState {
   s.appointments = [];
   for (const t of s.tasks.filter(unresolved)) {
     t.status = "reported";
+    t.resolvedMonth = s.month;
     t.result = "辞官交接，上呈原主管";
   }
   log(s, "resign", "辞官归家：保留官品资格与履历，停止俸禄及职务授权");
@@ -610,6 +619,8 @@ export function setBudget(state: CareerState, budget: Budget): CareerState {
   )
     throw new Error("预算必须为非负整数");
   const total = keys.reduce((n, k) => n + budget[k], 0);
+  if (keys.some((k) => budget[k] > 0 && !position.budgetAreas.includes(k)))
+    throw new Error("预算项目超出本任书授权范围");
   if (total > position.budgetLimit || total > state.treasury.county)
     throw new Error(
       `预算超过批准额度${Math.min(position.budgetLimit, state.treasury.county)}两`,

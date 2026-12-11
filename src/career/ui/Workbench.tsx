@@ -106,7 +106,9 @@ export function TaskWorkbench({ state: s, update, patchUI }: Props) {
         <label className="career-answer">
           核实差额
           <input
-            type="number"
+            type="text"
+            inputMode="numeric"
+            maxLength={9}
             aria-label="核实差额"
             value={s.ui.draft.answer}
             disabled={done}
@@ -125,7 +127,7 @@ export function TaskWorkbench({ state: s, update, patchUI }: Props) {
         <div className="career-consequence">
           亲自核验：1 行动 · 正确提高政绩与信任，错误进入复核。
           <br />
-          如实呈报：1 行动 · 由有权上级处置。委派：消耗官署预算，仍需承担责任。
+          如实呈报：1 行动 · 由有权上级处置。委派：使用官署人力，仍需承担责任。
         </div>
         <div className="career-button-row">
           <button
@@ -219,7 +221,7 @@ export function BudgetWorkbench({ state: s, update, patchUI }: Props) {
               max={Math.max(320, limit)}
               step="10"
               value={draft[key]}
-              disabled={!limit}
+              disabled={!limit || !position?.budgetAreas.includes(key)}
               onChange={(e) =>
                 patchUI({
                   draft: {
@@ -229,7 +231,10 @@ export function BudgetWorkbench({ state: s, update, patchUI }: Props) {
                 })
               }
             />
-            <output>{draft[key]} 两</output>
+            <output>
+              {draft[key]} 两
+              {limit && !position?.budgetAreas.includes(key) ? " · 未授权" : ""}
+            </output>
           </label>
         ))}
       </div>

@@ -287,17 +287,105 @@ describe("自由生涯内核", () => {
     state.player.positionId = POSITIONS[2].id;
     state.player.rankId = RANKS[2].id;
     state = setBudget(state, {
-      relief: 20,
-      works: 0,
+      relief: 0,
+      works: 20,
       security: 0,
       school: 0,
       reserve: 0,
     });
-    expect(previewMonth(state).countyEffects.livelihood).toBeGreaterThan(0);
+    expect(previewMonth(state).countyEffects.waterworks).toBeGreaterThan(0);
     const next = advanceMonth(state, state.month);
-    expect(next.county.livelihood).toBeGreaterThan(state.county.livelihood);
-    expect(next.monthlyLedger[0].countyEffects.livelihood).toBe(
-      next.county.livelihood - state.county.livelihood,
+    expect(next.county.waterworks).toBeGreaterThan(state.county.waterworks);
+    expect(next.monthlyLedger[0].countyEffects.waterworks).toBe(
+      next.county.waterworks - state.county.waterworks,
     );
+  });
+  it("办理往月逾期任务占用实际办理月份的委派人力", () => {
+    let state = start();
+    const oldTaskId = state.tasks[0].id;
+    state = advanceMonth(state, state.month);
+    const currentTaskId = state.tasks.find(
+      (t) => t.month === state.month && t.urgent,
+    )!.id;
+    state = resolveTask(state, oldTaskId, "delegate");
+    expect(() => resolveTask(state, currentTaskId, "delegate")).toThrow(/人力/);
+    expect(state.tasks.find((t) => t.id === oldTaskId)!.resolvedMonth).toBe(2);
+    expect(resolveTask(state, oldTaskId, "delegate")).toBe(state);
+  });
+  it("同职续任保留未办公务与当前草稿，不能免费消去月末责任", () => {
+    let state = start();
+    for (let i = 0; i < 6; i++) {
+      for (const t of state.tasks.filter((t) => t.status === "pending"))
+        state = resolveTask(
+          state,
+          t.id,
+          "verify",
+          t.ledger.recorded - t.ledger.received,
+        );
+      state = advanceMonth(state, state.month);
+    }
+    state.ui.draft.taskId = state.tasks.at(-1)!.id;
+    state.ui.draft.answer = "尚未算完";
+    const transfer = appointmentCandidates(state).find(
+      (o) => o.kind === "transfer",
+    )!;
+    const next = acceptAppointment(state, transfer.id);
+    expect(next.tasks).toEqual(state.tasks);
+    expect(next.ui.draft).toEqual(state.ui.draft);
+    expect(previewMonth(next).overdueTaskIds).toEqual(
+      previewMonth(state).overdueTaskIds,
+    );
+    expect(next.ap).toBe(state.ap);
+  });
+  it("复查中相同错误答案重复提交幂等，不同答案才消耗行动", () => {
+    const state = start(),
+      id = state.tasks[0].id;
+    const wrong = resolveTask(state, id, "verify", 999);
+    expect(resolveTask(wrong, id, "verify", 999)).toBe(wrong);
+    const revised = resolveTask(wrong, id, "verify", 998);
+    expect(revised.ap).toBe(wrong.ap - 1);
+    expect(revised.player.trust).toBe(wrong.player.trust - 2);
+    expect(revised.tasks[0].attempts).toBe(wrong.tasks[0].attempts + 1);
+    const correct = resolveTask(
+      revised,
+      id,
+      "verify",
+      state.tasks[0].ledger.recorded - state.tasks[0].ledger.received,
+    );
+    expect(correct.tasks[0].status).toBe("completed");
+  });
+  it.each([
+    [2, "relief"],
+    [2, "security"],
+    [2, "school"],
+    [3, "relief"],
+    [3, "works"],
+    [3, "school"],
+    [4, "security"],
+    [4, "school"],
+  ] as const)("第%d级即使未超总额度也拒绝范围外%s项目", (level, area) => {
+    const state = start();
+    state.player.positionId = POSITIONS[level].id;
+    state.player.rankId = RANKS[level].id;
+    expect(() =>
+      setBudget(state, {
+        relief: 0,
+        works: 0,
+        security: 0,
+        school: 0,
+        reserve: 0,
+        [area]: 1,
+      }),
+    ).toThrow(/范围|项目|授权/);
+  });
+  it("职位配置明确区分可支配项目，县令才可配置全部项目", () => {
+    expect(POSITIONS.map((p) => p.budgetAreas)).toEqual([
+      [],
+      [],
+      ["works", "reserve"],
+      ["security", "reserve"],
+      ["relief", "works", "reserve"],
+      ["relief", "works", "security", "school", "reserve"],
+    ]);
   });
 });

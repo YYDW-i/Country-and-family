@@ -536,6 +536,9 @@ export function CareerApp({ onExit }: { onExit: () => void }) {
               state={{ ...s, ui: { ...s.ui, panel: savedPanelRef.current } }}
               onLoad={load}
               onMessage={message}
+              onNameChange={(name) =>
+                patchUI({ draft: { ...s.ui.draft, saveName: name } })
+              }
             />
           ) : s.ui.panel === "menu" ? (
             <div className="career-menu">

@@ -152,6 +152,12 @@ function validateCareer(value: unknown): asserts value is CareerState {
   );
   validateIndicators(s.county);
   validateBudget(s.budget);
+  ensure(
+    (Object.keys(s.budget) as (keyof CareerState["budget"])[]).every(
+      (k) => s.budget[k] === 0 || position?.budgetAreas.includes(k),
+    ),
+    "预算项目超出职位授权范围",
+  );
   const total = Object.values(s.budget).reduce((sum, n) => sum + n, 0);
   ensure(
     total <= (position?.budgetLimit ?? 0) && total <= s.treasury.county,
@@ -218,7 +224,7 @@ function validateCareer(value: unknown): asserts value is CareerState {
   for (const task of s.tasks) {
     exact(
       task,
-      "id templateId title description kind month dueMonth urgent status ledger answer result assignedPersonId attempts",
+      "id templateId title description kind month dueMonth urgent status ledger answer result assignedPersonId attempts resolvedMonth",
     );
     ensure(
       [
@@ -255,6 +261,16 @@ function validateCareer(value: unknown): asserts value is CareerState {
         typeof task.urgent === "boolean" &&
         integer(task.attempts, 0, 100000),
       "公务时限无效",
+    );
+    ensure(
+      task.resolvedMonth === null ||
+        integer(task.resolvedMonth, task.month, s.month),
+      "公务办理月份无效",
+    );
+    ensure(
+      (task.attempts === 0 && task.status !== "delegated") ||
+        task.resolvedMonth !== null,
+      "公务办理月份缺失",
     );
     ensure(
       task.answer === null || integer(task.answer, -1_000_000, 1_000_000),

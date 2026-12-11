@@ -255,4 +255,40 @@ describe("自由卷宗隔离与恢复", () => {
     ).toBe(true);
     expect(() => loadCareerSlot("manual-2", storage)).toThrow(/空/);
   });
+  it("往月委派实际办理月经存档恢复后继续限制当月人力", () => {
+    let state = start();
+    const id = state.tasks[0].id;
+    state = resolveTask(advanceMonth(state, 1), id, "delegate");
+    const restored = deserializeCareer(serializeCareer(state));
+    expect(() =>
+      resolveTask(
+        restored,
+        restored.tasks.find((t) => t.month === 2 && t.urgent)!.id,
+        "delegate",
+      ),
+    ).toThrow(/人力/);
+    expect(restored.tasks.find((t) => t.id === id)!.resolvedMonth).toBe(2);
+  });
+  it("拒绝未来或缺失的办理月份，即使卷宗校验匹配", () => {
+    let state = start();
+    state = resolveTask(state, state.tasks[0].id, "delegate");
+    const valid = serializeCareer(state);
+    expect(() =>
+      deserializeCareer(tamper(valid, (s) => (s.tasks[0].resolvedMonth = 2))),
+    ).toThrow();
+    expect(() =>
+      deserializeCareer(
+        tamper(valid, (s) => (s.tasks[0].resolvedMonth = null)),
+      ),
+    ).toThrow();
+  });
+  it("反序列化拒绝总额合法但项目越权的已签预算", () => {
+    const state = start();
+    state.player.positionId = "warehouse-assistant";
+    state.player.rankId = "rank-2";
+    const valid = serializeCareer(state);
+    expect(() =>
+      deserializeCareer(tamper(valid, (s) => (s.budget.relief = 1))),
+    ).toThrow(/授权|项目|范围/);
+  });
 });
