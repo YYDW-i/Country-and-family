@@ -14,6 +14,7 @@ import { TrainingApp } from "./App";
 import { Dialogs } from "./Dialogs";
 import { SaveManager } from "./SaveManager";
 import { setSoundEnabled, soundEnabled } from "./audio";
+import { CareerApp } from "../career/ui/CareerApp";
 
 type Screen =
   "home" | "training" | "scenarios" | "load" | "history" | "free" | "settings";
@@ -43,7 +44,7 @@ const modes = [
     seal: "国",
     icon: Crown,
     desc: "山河辽阔，由你落笔。不拘预设剧情与发展路线，探索自己的治国与征战之路。",
-    state: "待开发",
+    state: "生涯初启",
   },
 ] as const;
 
@@ -140,6 +141,7 @@ export function App() {
     setScreen("home");
     setMessage("");
   };
+  if (screen === "free") return <CareerApp onExit={home} />;
   return (
     <main className={`game-frame frame-${screen}`}>
       <Landscape />
@@ -161,7 +163,7 @@ export function App() {
               <button
                 key={m.id}
                 aria-label={m.title}
-                className={`mode-card ${m.id === "training" ? "available" : "planned"}`}
+                className={`mode-card ${m.id !== "history" ? "available" : "planned"}`}
                 onClick={() => setScreen(m.id)}
               >
                 <div className="mode-card-top">
@@ -176,7 +178,11 @@ export function App() {
                 <h2>{m.title}</h2>
                 <p>{m.desc}</p>
                 <div className="mode-card-bottom">
-                  {m.id === "training" ? "步入演武场" : "静候新篇"}
+                  {m.id === "training"
+                    ? "步入演武场"
+                    : m.id === "free"
+                      ? "开启一世生涯"
+                      : "静候新篇"}
                   <ChevronRight size={18} />
                 </div>
               </button>
@@ -273,7 +279,7 @@ export function App() {
       )}
       <footer className="frame-footer">
         <span>
-          V1.5.0 <i /> 山河初展，兵略相承
+          V1.6.0 <i /> 山河初展，生涯初启
         </span>
         <button onClick={() => setScreen("settings")}>
           <Settings size={15} />

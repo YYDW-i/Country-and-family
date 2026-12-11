@@ -35,13 +35,11 @@ test("旧军营和部署按原阶段恢复，新档导出再导入，坏文件�
   const original = await page.evaluate(() =>
     localStorage.getItem("shanhe-save-slots-v1"),
   );
-  await page
-    .locator('input[type="file"]')
-    .setInputFiles({
-      name: "坏档.json",
-      mimeType: "application/json",
-      buffer: Buffer.from("{invalid"),
-    });
+  await page.locator('input[type="file"]').setInputFiles({
+    name: "坏档.json",
+    mimeType: "application/json",
+    buffer: Buffer.from("{invalid"),
+  });
   await expect(page.getByRole("status")).toContainText("无法读取存档");
   expect(
     await page.evaluate(() => localStorage.getItem("shanhe-save-slots-v1")),
@@ -52,13 +50,11 @@ test("旧军营和部署按原阶段恢复，新档导出再导入，坏文件�
   ]);
   const data = readFileSync((await download.path())!);
   expect(JSON.parse(JSON.parse(data.toString()).payload).mode).toBe("training");
-  await page
-    .locator('input[type="file"]')
-    .setInputFiles({
-      name: "新训练档.json",
-      mimeType: "application/json",
-      buffer: data,
-    });
+  await page.locator('input[type="file"]').setInputFiles({
+    name: "新训练档.json",
+    mimeType: "application/json",
+    buffer: data,
+  });
   await expect(page.locator("canvas")).toHaveCount(1);
   await expect(page.locator(".army-card").first()).toContainText("2,000");
 });
@@ -75,7 +71,7 @@ test("损坏的目录显示原因且不被当成空槽覆盖", async ({ page }) 
     await page.evaluate(() => localStorage.getItem("shanhe-save-slots-v1")),
   ).toBe("{broken-index");
 });
-test("冷启动三模式同级、占位不产生战局或存档，训练可选已有三战", async ({
+test("冷启动三模式同级、历史占位不产生战局或存档，训练可选已有三战", async ({
   page,
 }) => {
   await page.goto("/");
@@ -83,7 +79,7 @@ test("冷启动三模式同级、占位不产生战局或存档，训练可选�
     page.getByRole("heading", { name: "山河兵略", exact: true }),
   ).toBeVisible();
   await expect(page.locator("canvas")).toHaveCount(0);
-  for (const mode of ["历史模式", "自由模式"]) {
+  for (const mode of ["历史模式"]) {
     await page.getByRole("button", { name: mode, exact: true }).click();
     await expect(
       page.getByRole("heading", { name: `${mode} · 待开发`, exact: true }),

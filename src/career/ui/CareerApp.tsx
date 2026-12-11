@@ -1,0 +1,591 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  BookOpen,
+  Building2,
+  Map,
+  Users,
+  ScrollText,
+  Save,
+  Menu,
+  ChevronRight,
+  CircleHelp,
+  ArrowLeft,
+  Coins,
+} from "lucide-react";
+import type { CareerState } from "../types";
+import { createCareer } from "../engine";
+import { POSITIONS, RANKS } from "../catalog";
+import { saveCareerSlot } from "../persistence";
+import { CharacterCreation } from "./CharacterCreation";
+import { backgrounds, portraits } from "./assets";
+import { Dialogue, WorkWindow, dateLabel } from "./Primitives";
+import {
+  TaskWorkbench,
+  BudgetWorkbench,
+  MonthWorkbench,
+  AppointmentWorkbench,
+  PersonWorkbench,
+  RecordWorkbench,
+  LedgerWorkbench,
+} from "./Workbench";
+import { SavePanel } from "./SavePanel";
+import "./career.css";
+
+const panelNames: Record<string, string> = {
+  tasks: "案牍核验",
+  budget: "地方治理预算",
+  month: "月末结算",
+  appointments: "官员任用",
+  person: "人物会面",
+  record: "生涯档案",
+  ledger: "钱粮账本",
+  save: "生涯卷宗",
+  menu: "生涯菜单",
+  help: "入仕指引",
+};
+export function CareerApp({ onExit }: { onExit: () => void }) {
+  const [state, setState] = useState<CareerState | null>(null),
+    [entryLoad, setEntryLoad] = useState(false),
+    [toast, setToast] = useState("");
+  const stateRef = useRef(state);
+  stateRef.current = state;
+  const savedPanelRef = useRef("");
+  const message = useCallback((text: string) => setToast(text), []);
+  const patchUI = useCallback(
+    (patch: Partial<CareerState["ui"]>) =>
+      setState((s) => {
+        if (!s) return s;
+        if (patch.panel === "save" && s.ui.panel !== "save")
+          savedPanelRef.current = s.ui.panel;
+        return { ...s, ui: { ...s.ui, ...patch } };
+      }),
+    [],
+  );
+  const open = (panel: string) => patchUI({ panel });
+  const close = useCallback(() => {
+    setEntryLoad(false);
+    setState((s) =>
+      s
+        ? {
+            ...s,
+            ui: {
+              ...s.ui,
+              panel: s.ui.panel === "save" ? savedPanelRef.current : "",
+            },
+          }
+        : s,
+    );
+  }, []);
+  const update = (fn: (state: CareerState) => CareerState, text: string) => {
+    const live = stateRef.current;
+    if (!live) return;
+    try {
+      const next = fn(live);
+      stateRef.current = next;
+      setState(next);
+      message(text);
+    } catch (e) {
+      message(e instanceof Error ? e.message : "暂时无法办理");
+    }
+  };
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => setToast(""), 5000);
+    return () => clearTimeout(t);
+  }, [toast]);
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
+        e.preventDefault();
+        if (stateRef.current) patchUI({ panel: "save" });
+      }
+      if (e.key === "Escape" && !e.defaultPrevented) {
+        e.preventDefault();
+        if (stateRef.current)
+          patchUI({ panel: stateRef.current.ui.panel ? "" : "menu" });
+        else setEntryLoad((v) => !v);
+      }
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [patchUI]);
+  const load = (s: CareerState) => {
+    const safe = {
+      ...s,
+      ui: {
+        ...s.ui,
+        panel: ["save", "menu"].includes(s.ui.panel) ? "" : s.ui.panel,
+      },
+    };
+    stateRef.current = safe;
+    setState(safe);
+    setEntryLoad(false);
+    message("卷宗已恢复");
+  };
+  const month = (s: CareerState) => {
+    // 结算先在内存产生完整新状态；存档失败不撤销已完成的月结，也不谎报保存成功。
+    const next = { ...s, ui: { ...s.ui, panel: "" } };
+    stateRef.current = next;
+    setState(next);
+    try {
+      saveCareerSlot(
+        next,
+        `auto-${((next.month - 1) % 3) + 1}`,
+        `${dateLabel(next.month)}月初`,
+      );
+      message("月结完成，已自动保存");
+    } catch (e) {
+      message(
+        `月结完成，自动存档失败：${e instanceof Error ? e.message : "存储不可用"}，请导出卷宗`,
+      );
+    }
+  };
+  if (!state)
+    return (
+      <>
+        <CharacterCreation
+          onCreate={(options) => {
+            try {
+              const next = createCareer(options);
+              setState(next);
+              stateRef.current = next;
+            } catch (e) {
+              message(e instanceof Error ? e.message : "无法创建角色");
+            }
+          }}
+          onLoad={() => setEntryLoad(true)}
+          onExit={onExit}
+        />
+        {entryLoad && (
+          <div className="career">
+            <WorkWindow title="生涯卷宗" onClose={close} wide>
+              <SavePanel state={null} onLoad={load} onMessage={message} />
+            </WorkWindow>
+          </div>
+        )}
+        {toast && (
+          <div className="career-toast" role="status">
+            {toast}
+          </div>
+        )}
+      </>
+    );
+  const s = state,
+    position = POSITIONS.find((p) => p.id === s.player.positionId),
+    rank = RANKS.find((r) => r.id === s.player.rankId),
+    town = s.ui.scene === "town",
+    people = s.ui.scene === "people",
+    record = s.ui.scene === "home";
+  const currentTasks = s.tasks.filter(
+      (t) =>
+        t.month === s.month ||
+        ["pending", "review", "overdue"].includes(t.status),
+    ),
+    pending = currentTasks.filter((t) =>
+      ["pending", "review", "overdue"].includes(t.status),
+    );
+  const props = { state: s, update, patchUI, onMonth: month };
+  const go = (scene: CareerState["ui"]["scene"]) =>
+    patchUI({ scene, panel: "" });
+  return (
+    <main className={`career career-game scene-${s.ui.scene}`}>
+      <header className="career-topbar" inert={!!s.ui.panel}>
+        <button
+          className="career-brand"
+          onClick={() => open("menu")}
+          aria-label="打开生涯菜单"
+        >
+          <span>
+            山<br />河
+          </span>
+          <div>
+            <b>山河兵略</b>
+            <small>自由模式 · 生涯第一卷</small>
+          </div>
+        </button>
+        <div className="career-date" data-testid="career-date">
+          {dateLabel(s.month)}
+          <small>大晟 · 临川县</small>
+        </div>
+        <div className="career-top-right">
+          <span data-testid="career-ap">
+            <BookOpen size={17} /> 行动 <b>{s.ap} / 3</b>
+          </span>
+          <button onClick={() => open("save")}>
+            <Save size={17} /> 存档 <kbd>Ctrl S</kbd>
+          </button>
+          <button onClick={() => open("menu")} aria-label="生涯菜单">
+            <Menu size={21} />
+          </button>
+        </div>
+      </header>
+      <div
+        className="career-stage"
+        inert={!!s.ui.panel}
+        style={{
+          backgroundImage: `url(${town ? backgrounds.town : backgrounds.office})`,
+        }}
+      >
+        <div className="career-scene-shade" />
+        <nav className="career-nav" aria-label="生涯导航">
+          {(
+            [
+              { id: "office", text: "县署", icon: Building2 },
+              { id: "town", text: "县城", icon: Map },
+              { id: "people", text: "人物", icon: Users },
+              { id: "home", text: "履历", icon: ScrollText },
+            ] as const
+          ).map((item) => (
+            <button
+              key={item.id}
+              aria-pressed={s.ui.scene === item.id}
+              onClick={() => go(item.id)}
+            >
+              <item.icon size={21} strokeWidth={1.4} />
+              <span>{item.text}</span>
+            </button>
+          ))}
+          <i />
+          <button onClick={() => open("ledger")}>
+            <Coins size={21} strokeWidth={1.4} />
+            <span>钱粮</span>
+          </button>
+          <button onClick={() => open("help")}>
+            <CircleHelp size={21} strokeWidth={1.4} />
+            <span>指引</span>
+          </button>
+        </nav>
+        <div className="career-location">
+          <small>
+            {town
+              ? "一方水土 / 烟火人间"
+              : people
+                ? "以诚相待 / 共理政事"
+                : record
+                  ? "纪年手卷 / 来路可寻"
+                  : "案牍之间 / 初识民生"}
+          </small>
+          <h1>
+            {town
+              ? "临川县城"
+              : people
+                ? "故人名录"
+                : record
+                  ? "生涯档案"
+                  : "临川县署"}
+          </h1>
+          <p>
+            {s.player.name}{" "}
+            <span>
+              {rank?.name} · {position?.name ?? "在野"}
+            </span>
+          </p>
+        </div>
+        {!people && !record && (
+          <>
+            <img
+              key={town ? "zhuge-liang" : "xiao-he"}
+              className="career-scene-person"
+              src={portraits[town ? "zhuge-liang" : "xiao-he"]}
+              alt={town ? "诸葛亮人物立绘" : "萧何人物立绘"}
+            />
+            {town ? (
+              <>
+                <button
+                  className="career-hotspot town-office"
+                  onClick={() => go("office")}
+                >
+                  <Building2 size={18} /> 县衙<small>返回案牍</small>
+                </button>
+                <button
+                  className="career-hotspot town-market"
+                  onClick={() => open("budget")}
+                >
+                  <Coins size={18} /> 街市民情<small>地方治理与预算</small>
+                </button>
+                <button
+                  className="career-hotspot town-river"
+                  onClick={() => open("budget")}
+                >
+                  <Map size={18} /> 临川河堤<small>修缮与民生</small>
+                </button>
+              </>
+            ) : (
+              <>
+                <button
+                  className="career-hotspot office-ledger"
+                  aria-label="核对粮册"
+                  onClick={() => {
+                    const first =
+                      pending.find((t) => t.kind === "ledger") ?? pending[0];
+                    patchUI({
+                      panel: "tasks",
+                      draft: {
+                        ...s.ui.draft,
+                        taskId: first?.id ?? "",
+                        answer: "",
+                      },
+                    });
+                  }}
+                >
+                  <BookOpen size={18} /> 核对粮册<small>比较账簿与凭证</small>
+                </button>
+                <button
+                  className="career-hotspot office-docs"
+                  onClick={() => open("tasks")}
+                >
+                  <ScrollText size={18} /> 来文匣<small>办理当月公务</small>
+                </button>
+                <button
+                  className="career-hotspot office-register"
+                  onClick={() => open("appointments")}
+                >
+                  <Users size={18} /> 任书与考绩<small>查看职权与空缺</small>
+                </button>
+              </>
+            )}
+            <aside className="career-agenda">
+              <small>{town ? "地方月报" : "案头待办"}</small>
+              {town ? (
+                <>
+                  <h3>临川 · 一县之责</h3>
+                  {Object.entries(s.county).map(([key, value]) => (
+                    <div className="career-county-index" key={key}>
+                      <span>
+                        {
+                          {
+                            livelihood: "民生",
+                            security: "治安",
+                            waterworks: "河工",
+                            education: "文教",
+                          }[key]
+                        }
+                      </span>
+                      <meter min="0" max="100" value={value} />
+                      <b>{value}</b>
+                    </div>
+                  ))}
+                  <button onClick={() => open("budget")}>
+                    查看治理预算 <ChevronRight size={13} />
+                  </button>
+                </>
+              ) : (
+                <>
+                  <h3>
+                    {pending.length
+                      ? `${pending.length} 件公务待办`
+                      : "本月案牍已清"}
+                  </h3>
+                  {currentTasks.slice(0, 3).map((t) => (
+                    <button
+                      key={t.id}
+                      onClick={() =>
+                        patchUI({
+                          panel: "tasks",
+                          draft: {
+                            ...s.ui.draft,
+                            taskId: t.id,
+                            answer: t.answer?.toString() ?? "",
+                          },
+                        })
+                      }
+                    >
+                      <span className={t.urgent ? "urgent" : ""}>
+                        {t.urgent ? "急" : "常"}
+                      </span>
+                      <div>
+                        {t.title}
+                        <small>
+                          {["pending", "review", "overdue"].includes(t.status)
+                            ? `截止 ${dateLabel(t.dueMonth)}`
+                            : t.result || "已办理"}
+                        </small>
+                      </div>
+                      <ChevronRight size={13} />
+                    </button>
+                  ))}
+                </>
+              )}
+              <div className="career-agenda-foot">
+                家财 {s.treasury.household} 两
+                <span>县库 {s.treasury.county} 两</span>
+              </div>
+            </aside>
+            <Dialogue
+              name={town ? "诸葛亮" : "萧何"}
+              role={town ? "地方政务顾问" : "县署度支顾问 · 历史名臣"}
+              lines={
+                town
+                  ? [
+                      "治一县如理丝。先听民情，再量财力，方可议定赈济与河工。",
+                      "书办不可越权动用县库。待任书授权后，每一笔支出都要留下凭据。",
+                    ]
+                  : [
+                      "新任书办到了。案上的粮册与仓单尚有出入，请先核对，再将差额如实报来。",
+                      "每月只有三次行动。急件须先办理，若须委托，也要记清责任与费用。",
+                    ]
+              }
+              actions={
+                <button
+                  onClick={() => {
+                    patchUI({
+                      selectedPersonId: town ? "zhuge-liang" : "xiao-he",
+                      panel: "person",
+                    });
+                  }}
+                >
+                  当面请教 <ChevronRight size={13} />
+                </button>
+              }
+            />
+          </>
+        )}
+        {people && (
+          <section className="career-people-page">
+            <div className="career-people-heading">
+              <p>跨时代架空同世 · 能力与关系源于当前生涯</p>
+              <span>已相识 {s.people.filter((p) => p.met).length} 人</span>
+            </div>
+            <div className="career-people-grid">
+              {s.people
+                .filter((p) => p.met && portraits[p.id])
+                .map((p) => (
+                  <button
+                    key={p.id}
+                    aria-label={`会面${p.name}`}
+                    onClick={() =>
+                      patchUI({ selectedPersonId: p.id, panel: "person" })
+                    }
+                  >
+                    <img src={portraits[p.id]} alt={`${p.name}肖像`} />
+                    <div>
+                      <small>
+                        {p.historical ? "历史名臣 / 已相识" : "同僚"}
+                      </small>
+                      <h2>{p.name}</h2>
+                      <p>{p.specialty.split("：")[0]}</p>
+                      <span>
+                        信任 {p.trust} · 好感 {p.affection}
+                      </span>
+                    </div>
+                    <ChevronRight size={20} />
+                  </button>
+                ))}
+            </div>
+            <p className="career-people-note">
+              请教与共事依照可用时间与行动点结算。未相识人物不会公开详细能力。
+            </p>
+            <details>
+              <summary>查看已相识同僚名册</summary>
+              <div className="career-colleague-list">
+                {s.people
+                  .filter((p) => p.met && !portraits[p.id])
+                  .map((p) => (
+                    <button
+                      key={p.id}
+                      onClick={() =>
+                        patchUI({ selectedPersonId: p.id, panel: "person" })
+                      }
+                    >
+                      {p.name} · {p.location} · {p.personality}
+                    </button>
+                  ))}
+              </div>
+            </details>
+          </section>
+        )}
+        {record && (
+          <section className="career-record-page">
+            <RecordWorkbench {...props} />
+          </section>
+        )}
+      </div>
+      <footer className="career-footer" inert={!!s.ui.panel}>
+        <span>
+          <i /> 自由生涯 <small>F0.2 · 场景样板</small>
+        </span>
+        <p>公务与俸禄按月结算，品秩与职务分别记录。</p>
+        <button onClick={() => open("month")}>
+          月末结算 <ChevronRight size={18} />
+        </button>
+      </footer>
+      {s.ui.panel && (
+        <WorkWindow
+          key={s.ui.panel}
+          title={panelNames[s.ui.panel] ?? "政务工作窗"}
+          subtitle={`${dateLabel(s.month)} / ${s.player.name} · ${position?.name ?? "在野"}`}
+          onClose={close}
+          wide={["tasks", "save", "person"].includes(s.ui.panel)}
+        >
+          {s.ui.panel === "tasks" ? (
+            <TaskWorkbench {...props} />
+          ) : s.ui.panel === "budget" ? (
+            <BudgetWorkbench {...props} />
+          ) : s.ui.panel === "month" ? (
+            <MonthWorkbench {...props} />
+          ) : s.ui.panel === "appointments" ? (
+            <AppointmentWorkbench {...props} />
+          ) : s.ui.panel === "person" ? (
+            <PersonWorkbench {...props} />
+          ) : s.ui.panel === "record" ? (
+            <RecordWorkbench {...props} />
+          ) : s.ui.panel === "ledger" ? (
+            <LedgerWorkbench {...props} />
+          ) : s.ui.panel === "save" ? (
+            <SavePanel
+              state={{ ...s, ui: { ...s.ui, panel: savedPanelRef.current } }}
+              onLoad={load}
+              onMessage={message}
+            />
+          ) : s.ui.panel === "menu" ? (
+            <div className="career-menu">
+              <button className="career-primary" onClick={close}>
+                继续生涯 <ChevronRight size={17} />
+              </button>
+              <button onClick={() => open("save")}>保存 / 读取生涯卷宗</button>
+              <button onClick={() => open("help")}>入仕指引</button>
+              <button
+                onClick={() => {
+                  if (window.confirm("返回主菜单？请先保存需要保留的进度。"))
+                    onExit();
+                }}
+              >
+                <ArrowLeft size={17} /> 返回主菜单
+              </button>
+            </div>
+          ) : (
+            <>
+              <h3>从案牍开始，走进一方山河</h3>
+              <ol className="career-guide">
+                <li>
+                  点击场景中的粮册或来文匣，对照账面、实核与原始凭证，输入差额并提交。
+                </li>
+                <li>
+                  每月三点行动。请教能提升能力，共事能积累关系；急件仍待处理时须保留公务行动。
+                </li>
+                <li>
+                  月末先核对账本预览，确认后推进月份；俸禄与事件收益均不会重复发放。
+                </li>
+                <li>
+                  季度刷新任用空缺。任期、能力、信任与履历达标后，查看任书接受或婉拒。低阶不得签批县库。
+                </li>
+                <li>
+                  顶部存档、Ctrl+S 或 Esc
+                  菜单随时可用。可保留10份手动卷宗和3份自动卷宗。
+                </li>
+              </ol>
+              <p className="career-notice">
+                当前为策划要求的首阶段样板：从九至正七、三套场景与生涯闭环。家庭、完整小游戏、自由战役与高阶结局将在审美验收后分期接入。
+              </p>
+            </>
+          )}
+        </WorkWindow>
+      )}
+      {toast && (
+        <div className="career-toast" role="status">
+          {toast}
+        </div>
+      )}
+    </main>
+  );
+}
