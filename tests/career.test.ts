@@ -46,6 +46,16 @@ describe("自由生涯内核", () => {
     expect(new Set(POSITIONS.map((p) => p.rankId)).size).toBe(6);
     expect(POSITIONS[0].budgetLimit).toBe(0);
     expect(POSITIONS[5].budgetLimit).toBe(320);
+    expect(RANKS.slice(10).map((r) => r.description.split("：")[0])).toEqual([
+      "州属参议／部司参议",
+      "州牧／侍郎佐",
+      "布政副使／侍郎",
+      "布政使／尚书佐",
+      "巡抚／尚书",
+      "总督／都御史",
+      "参知政事／副宰辅",
+      "宰辅／大都督",
+    ]);
   });
   it("正确核账、错误复查与重复提交只产生一次真实结果", () => {
     const original = start();
