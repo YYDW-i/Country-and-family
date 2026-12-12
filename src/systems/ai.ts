@@ -1,77 +1,216 @@
-import type { Faction, OrderKind, World } from "../core/types";
+import type { Army, Faction, OrderKind, Point, World } from "../core/types";
 import { strength } from "../core/world";
-import { issueOrder, issueAttack } from "../core/commands";
+import { issueOrder, issueAttack, issueAmbushAttack } from "../core/commands";
 import { distance } from "./map";
 import { observe } from "./intelligence";
-import scenarios from "../../data/scenarios.json";
+import { ambushTerrain, isConcealed } from "./ambush";
+import { canStand, pathForArmy } from "./spacing";
+import units from "../../data/units.json";
+import { allScenarios as scenarios } from "../history/catalog";
+import {
+  detachForManeuver,
+  localWithdrawal,
+  nearbyRefuge,
+  recordDecision,
+  selectVisibleTarget,
+  stateFor,
+} from "./aiTactics";
+
 export function random(w: World) {
   w.rng = (Math.imul(w.rng, 1664525) + 1013904223) >>> 0;
   return w.rng / 4294967296;
 }
+function order(
+  w: World,
+  a: Army,
+  kind: OrderKind,
+  target: Point,
+  task: string,
+  targetId?: string,
+) {
+  const current = a.orders[0];
+  if (
+    current?.kind === kind &&
+    current.targetArmyId === targetId &&
+    (targetId || distance(current.target, target) < 3)
+  )
+    return true;
+  const result = targetId
+    ? issueAttack(w, a.factionId, [a.id], targetId)
+    : issueOrder(w, a.factionId, [a.id], kind, target);
+  if (result.ok) recordDecision(w, a, task);
+  return result.ok;
+}
 export function updateAI(w: World, faction: Faction = "shuo") {
+  if (w.phase !== "battle" || w.result) return;
   const view = observe(w, faction),
-    scenario = scenarios.find((s) => s.id === w.scenarioId)!;
-  for (const a of view.armies) {
+    scenario = scenarios.find((s) => s.id === w.scenarioId),
+    visible = view.contacts.filter(
+      (c) =>
+        c.current &&
+        !c.destroyed &&
+        c.kind !== "facility" &&
+        c.factionId !== faction,
+    ),
+    ownIds = view.armies.map((a) => a.id);
+  // Planning uses this observation; actual friendly entities are resolved by own ID only.
+  for (let i = 0; i < ownIds.length; i++) {
+    const a = w.armies.find((b) => b.id === ownIds[i])!;
     if (!strength(a) || a.status === "routed") continue;
-    const enemy = view.contacts
-      .filter((c) => c.current)
-      .sort(
-        (x, y) =>
-          distance(x.position, a.position) - distance(y.position, a.position),
-      )[0];
-    const objective = view.map.facilities.find(
-      (f) =>
-        f.id ===
-        (faction === "shuo"
-          ? scenario.kind === "defend"
+    const state = stateFor(a, i),
+      target = selectVisibleTarget(a, visible),
+      nearest = visible.reduce(
+        (n, c) => Math.min(n, distance(a.position, c.position)),
+        Infinity,
+      ),
+      objectiveId =
+        faction === "shuo"
+          ? scenario?.kind === "defend"
             ? scenario.target
             : "west"
-          : scenario.target),
-    )!.position;
-    const candidates = [
-      {
-        score: 20 + random(w) * 5,
-        targetArmyId: undefined as string | undefined,
-        task: "夺取目标",
-        kind: "attack" as OrderKind,
-        target: objective,
-      },
-      {
-        score: enemy ? 70 - distance(enemy.position, a.position) : -1,
-        targetArmyId: enemy?.id,
-        task: "拦截可见敌军",
-        kind: "attack" as OrderKind,
-        target: enemy?.position ?? objective,
-      },
-      {
-        score: a.organization < 35 || a.morale < 30 || a.food < 20 ? 100 : -1,
-        targetArmyId: undefined as string | undefined,
-        task: "撤退补给",
-        kind: "retreat" as OrderKind,
-        target:
-          view.map.facilities.find(
-            (f) => f.owner === faction && f.type !== "bridge",
-          )?.position ?? a.position,
-      },
-      {
-        score: a.stamina < 35 ? 95 : -1,
-        targetArmyId: undefined as string | undefined,
-        task: "就地休整",
-        kind: "rest" as OrderKind,
-        target: a.position,
-      },
-    ].sort((a, b) => b.score - a.score);
-    const { kind, target, task, targetArmyId } = candidates[0];
-    if (a.status === "fighting" && kind === "attack") continue;
-    if (a.orders[0]?.kind === kind && distance(a.orders[0].target, target) < 3)
+          : scenario?.target,
+      objective =
+        view.map.facilities.find((f) => f.id === objectiveId)?.position ??
+        view.map.facilities.find((f) => f.owner !== faction)?.position ??
+        a.position;
+    const weak =
+      a.organization < 35 || a.morale < 30 || a.food < 20 || a.stamina < 35;
+    if (weak) state.recovering = true;
+    if (state.recovering) {
+      if (
+        a.organization >= 65 &&
+        a.morale >= 55 &&
+        a.food >= 45 &&
+        a.stamina >= 70
+      ) {
+        state.recovering = false;
+        state.decisionAt = 0;
+      } else {
+        const refuge = nearbyRefuge({ ...w, map: view.map }, faction, a);
+        if (refuge && distance(a.position, refuge) > 6)
+          order(w, a, "retreat", refuge, "撤退补给：恢复后再参战");
+        else if (nearest < 10 && target) {
+          if (a.orders[0]?.kind !== "retreat" || !a.orders[0].path.length) {
+            const escape = localWithdrawal(w, a, target);
+            if (escape)
+              order(w, a, "retreat", escape, "补给点不可用，按可见敌情脱离");
+          }
+        } else if (a.status !== "fighting")
+          order(w, a, "rest", a.position, "就地休整：等待组织/士气/携粮恢复");
+        else if (refuge) order(w, a, "retreat", refuge, "撤离交战区");
+        state.decisionAt = w.tick + 120;
+        continue;
+      }
+    }
+    if (isConcealed(a)) {
+      const close = visible
+        .filter((c) => distance(a.position, c.position) <= 6)
+        .sort(
+          (x, y) =>
+            distance(a.position, x.position) - distance(a.position, y.position),
+        )[0];
+      if (close && issueAmbushAttack(w, faction, [a.id], close.id).ok) {
+        recordDecision(w, a, "主动伏击可见敌军侧翼");
+        state.decisionAt = w.tick + 300;
+      } else if (w.tick >= state.ambushUntil) {
+        if (order(w, a, "attack", objective, "结束潜伏，恢复机动")) {
+          state.ambushUntil = w.tick + 1200;
+          state.decisionAt = w.tick + 240;
+        }
+      }
       continue;
+    }
     if (
-      (targetArmyId
-        ? issueAttack(w, faction, [a.id], targetArmyId)
-        : issueOrder(w, faction, [a.id], kind, target)
-      ).ok
+      a.ambush?.phase === "preparing" ||
+      a.ambush?.phase === "attacking" ||
+      a.ambush?.phase === "impact"
     )
-      w.aiLog.push({ tick: w.tick, armyId: a.id, task });
+      continue;
+    if (w.tick < state.decisionAt && a.orders.length) continue;
+    const child = detachForManeuver(w, a, visible);
+    if (child) {
+      const offset = { x: objective.x, y: objective.y + 9 };
+      if (!order(w, child, "move", offset, "支队侧翼机动"))
+        order(w, child, "attack", objective, "支队掩护主力前进");
+      stateFor(child).decisionAt = w.tick + 240;
+    }
+    if (
+      state.role === "guard" &&
+      nearest > 8 &&
+      a.status !== "fighting" &&
+      w.tick >= state.ambushUntil
+    ) {
+      if (
+        ambushTerrain(w, a.position) &&
+        order(w, a, "ambush", a.position, "山林设伏，隐蔽待敌")
+      ) {
+        state.ambushUntil = w.tick + 1200;
+        state.decisionAt = w.tick + 120;
+        continue;
+      }
+      const terrainSlots: Point[] = [];
+      for (let y = -6; y <= 6; y += 2)
+        for (let x = -6; x <= 6; x += 2) {
+          const p = { x: a.position.x + x, y: a.position.y + y };
+          if (
+            ambushTerrain(w, p) &&
+            canStand(w, a, p) &&
+            visible.every((c) => distance(c.position, p) > 8)
+          )
+            terrainSlots.push(p);
+        }
+      terrainSlots.sort(
+        (x, y) => distance(x, objective) - distance(y, objective),
+      );
+      const cover = terrainSlots.find(
+        (p) => pathForArmy(w, a, a.position, p).length,
+      );
+      if (cover && order(w, a, "ambush", cover, "前往山林布设伏兵")) {
+        state.ambushUntil = w.tick + 1200;
+        state.decisionAt = w.tick + 240;
+        continue;
+      }
+      const crossing = view.map.facilities
+        .filter((f) => f.type === "bridge" && f.owner === faction)
+        .sort(
+          (x, y) =>
+            distance(a.position, x.position) - distance(a.position, y.position),
+        )[0];
+      if (
+        !target &&
+        crossing &&
+        distance(a.position, crossing.position) <= 10
+      ) {
+        order(w, a, "defend", a.position, "守备桥渡，阻断通路");
+        state.decisionAt = w.tick + 240;
+        continue;
+      }
+    }
+    if (target) {
+      const range = units[a.cohorts[0].troopType].range;
+      if (
+        state.role === "flank" &&
+        nearest > range + 6 &&
+        a.status !== "fighting"
+      ) {
+        const side = i % 2 ? 1 : -1,
+          angle = target.facing + (side * Math.PI) / 2,
+          flank = {
+            x: target.position.x + Math.cos(angle) * (range + 4),
+            y: target.position.y + Math.sin(angle) * (range + 4),
+          };
+        if (
+          distance(a.position, flank) > 3 &&
+          order(w, a, "move", flank, "侧翼包抄可见目标")
+        ) {
+          state.decisionAt = w.tick + 240;
+          continue;
+        }
+      }
+      order(w, a, "attack", target.position, "集火拦截可见敌军", target.id);
+    } else {
+      order(w, a, "attack", objective, "机动夺取战役目标");
+    }
+    state.decisionAt = w.tick + 120;
   }
-  w.aiLog = w.aiLog.slice(-200);
 }
