@@ -39,7 +39,7 @@ import { Dialogs } from "./Dialogs";
 import { playDrum } from "./audio";
 import { settleBattle } from "../systems/growth";
 import { inFormation, isCavalry } from "../systems/tactics";
-import scenarios from "../../data/scenarios.json";
+import { allScenarios as scenarios } from "../history/catalog";
 import { SaveManager } from "./SaveManager";
 import { Reorganization } from "./Reorganization";
 import { mergeProblem } from "../systems/reorganization";
@@ -47,6 +47,9 @@ import { WarManual } from "./WarManual";
 import { armyInitialStrength, routStrengthLine } from "../systems/rally";
 import { ambushTerrain, isConcealed } from "../systems/ambush";
 import { distance } from "../systems/map";
+import { marchStage } from "../history/catalog";
+import { MarchBriefing, MarchMission } from "../history/LongMarch";
+import { MiniMap } from "./MiniMap";
 import balance from "../../data/balance.json";
 const statusNames = {
   idle: "待命",
@@ -94,9 +97,15 @@ export function TrainingApp({
     scenario = scenarios.find((c) => c.id === world.scenarioId)!,
     selected = s.armies.filter((a) => ui.selected.includes(a.id)),
     army = selected[0] ?? s.armies[0];
+  const historic = marchStage(world.scenarioId);
   const mode = army
     ? (ui.orderModes[army.id] ?? army.orders[0]?.kind ?? "move")
     : "move";
+  useEffect(() => {
+    const fn = () => setModal("march");
+    window.addEventListener("march-briefing", fn);
+    return () => window.removeEventListener("march-briefing", fn);
+  }, []);
   const orderNames: Record<OrderKind, string> = {
     ambush: "埋伏",
     move: "行军",
@@ -391,7 +400,9 @@ export function TrainingApp({
             <h1>
               {scenario.name} <ChevronDown size={13} />
             </h1>
-            <span>景和三年 · 秋 · {scenario.region}</span>
+            <span>
+              {historic ? historic.date : "景和三年 · 秋"} · {scenario.region}
+            </span>
           </div>
         </div>
         <div className="top-resources">
@@ -410,6 +421,10 @@ export function TrainingApp({
           <button onClick={requestExit}>返回主菜单</button>
           <button
             onClick={() => {
+              if (world.longMarch) {
+                setModal("march");
+                return;
+              }
               if (
                 world.tick === 0 ||
                 world.phase === "camp" ||
@@ -422,7 +437,7 @@ export function TrainingApp({
             }}
           >
             <Tent size={17} />
-            军营
+            {historic ? "作战简报" : "军营"}
           </button>
           <button title="存档管理" onClick={() => setModal("save")}>
             <Save size={18} />
@@ -437,9 +452,9 @@ export function TrainingApp({
           <div className="roster-title">
             <div>
               <span className="eyebrow">THE IMPERIAL ARMY</span>
-              <h2>大晟 · 靖安军</h2>
+              <h2>{historic ? "中国工农红军" : "大晟 · 靖安军"}</h2>
             </div>
-            <span className="faction-symbol">晟</span>
+            <span className="faction-symbol">{historic ? "红" : "晟"}</span>
           </div>
           <div className="roster-summary">
             <span>
@@ -644,7 +659,11 @@ export function TrainingApp({
             />
             <div className="map-title">
               <span>{scenario.region}</span>
-              <small>LINCHUAN · BATTLEFIELD</small>
+              <small>
+                {historic
+                  ? "LONG MARCH · HISTORICAL CAMPAIGN"
+                  : "MANEUVER · BATTLEFIELD"}
+              </small>
             </div>
             {s.phase === "deployment" && (
               <div className="deployment-note">
@@ -653,13 +672,13 @@ export function TrainingApp({
             )}
             <div className="map-weather">
               <Wind size={15} />
-              秋高 · 东北风
+              {historic ? "长路如铁 · 保存主力" : "秋高 · 东北风"}
             </div>
             <div className="compass">
               <Compass size={50} strokeWidth={0.7} />
               <b>北</b>
             </div>
-            <div className="map-locations">
+            <div className="map-locations" hidden={!!historic}>
               <span className="location-west">靖安大营</span>
               <span className="location-city">
                 临川城 <Flag size={11} />
@@ -668,17 +687,18 @@ export function TrainingApp({
             <div className="map-legend">
               <span>
                 <i className="friendly" />
-                大晟军
+                {historic ? "红军" : "大晟军"}
               </span>
               <span>
                 <i className="enemy" />
-                北朔军
+                {historic ? "追堵部队" : "北朔军"}
               </span>
               <span>
                 <i className="objective" />
                 战略要地
               </span>
             </div>
+            <MiniMap snapshot={s} />
             <div className="zoom-controls">
               <button title="放大地图" onClick={() => camera(1.2)}>
                 <Plus size={16} />
@@ -724,16 +744,23 @@ export function TrainingApp({
             <h3>{scenario.objective}</h3>
             <p>{scenario.brief}</p>
           </div>
+          {historic && <MarchMission world={world} />}
           <div className="objectives">
             <div>
               <span className="objective-check">一</span>
               <p>
                 <b>
-                  {scenario.kind === "defend"
-                    ? "守住苍梧隘"
-                    : `占领${world.map.facilities.find((f) => f.id === scenario.target)?.name}`}
+                  {historic
+                    ? scenario.objective
+                    : scenario.kind === "defend"
+                      ? "守住苍梧隘"
+                      : `占领${world.map.facilities.find((f) => f.id === scenario.target)?.name}`}
                 </b>
-                <small>主目标 · 控制城池并稳固阵地</small>
+                <small>
+                  {historic
+                    ? "参见作战简报中的进度和胜败条件"
+                    : "主目标 · 控制城池并稳固阵地"}
+                </small>
               </p>
               <Flag size={15} />
             </div>
@@ -994,7 +1021,7 @@ export function TrainingApp({
       </footer>
       <div className="statusbar">
         <span>
-          山河兵略 <b>V1.5</b> · 战场训练营
+          山河兵略 <b>V2.1</b> · 战场训练营
         </span>
         <span>
           {army
@@ -1030,7 +1057,9 @@ export function TrainingApp({
             >
               ×
             </button>
-            {modal === "manual" ? (
+            {modal === "march" ? (
+              <MarchBriefing world={world} onClose={closeModal} />
+            ) : modal === "manual" ? (
               <WarManual onClose={closeModal} />
             ) : modal === "split" || modal === "merge" ? (
               <Reorganization

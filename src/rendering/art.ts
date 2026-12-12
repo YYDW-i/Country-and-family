@@ -4,7 +4,8 @@ export function mapArtwork(map: GameMap): HTMLCanvasElement {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 2560;
   const c = canvas.getContext("2d")!;
-  const s = 20;
+  const s = 2560 / map.size,
+    scale = map.size / 128;
   c.fillStyle = "#d6d3ad";
   c.fillRect(0, 0, 2560, 2560);
   const colors = {
@@ -17,9 +18,9 @@ export function mapArtwork(map: GameMap): HTMLCanvasElement {
     road: "#d6d3ad",
     bridge: "#8eafb0",
   };
-  for (let y = 0; y < 128; y++)
-    for (let x = 0; x < 128; x++) {
-      c.fillStyle = colors[map.cells[y * 128 + x]];
+  for (let y = 0; y < map.size; y++)
+    for (let x = 0; x < map.size; x++) {
+      c.fillStyle = colors[map.cells[y * map.size + x]];
       c.fillRect(x * s, y * s, s, s);
     }
   const soft = document.createElement("canvas");
@@ -40,9 +41,9 @@ export function mapArtwork(map: GameMap): HTMLCanvasElement {
     c.fillRect(rand() * 2560, rand() * 2560, rand() * 3 + 1, rand() * 2 + 1);
   }
   c.globalAlpha = 1;
-  for (let y = 2; y < 126; y += 2)
-    for (let x = 2; x < 126; x += 2) {
-      const t = map.cells[y * 128 + x],
+  for (let y = 2; y < map.size - 2; y += 2)
+    for (let x = 2; x < map.size - 2; x += 2) {
+      const t = map.cells[y * map.size + x],
         px = (x + rand()) * s,
         py = (y + rand()) * s;
       if (t === "forest") {
@@ -93,54 +94,62 @@ export function mapArtwork(map: GameMap): HTMLCanvasElement {
         c.globalAlpha = 1;
       }
     }
-  for (let k = 0; k < 3; k++) {
-    c.strokeStyle = ["#789d9f", "#b6cccc", "#6e959a"][k];
-    c.lineWidth = k === 0 ? 3 : 1;
-    c.beginPath();
-    for (let y = 0; y < 128; y += 0.25) {
-      const x = (riverX(y) + (k - 1) * 2.5) * s;
-      if (!y) c.moveTo(x, y * s);
-      else c.lineTo(x, y * s);
-    }
-    c.stroke();
-  }
-  for (const y of [41, 83]) {
-    c.setLineDash([5, 6]);
-    c.strokeStyle = "#a2936c";
-    c.lineWidth = 5;
-    c.beginPath();
-    c.moveTo(13 * s, y * s);
-    c.bezierCurveTo(40 * s, (y - 1) * s, 95 * s, (y + 1) * s, 115 * s, y * s);
-    c.stroke();
-    c.setLineDash([]);
-    const x = riverX(y) * s;
-    c.fillStyle = "#847353";
-    c.fillRect(x - 65, y * s - 12, 130, 24);
-    c.strokeStyle = "#bfa87a";
-    c.lineWidth = 2;
-    for (let i = -60; i < 66; i += 9) {
+  if (!map.id.startsWith("lm-")) {
+    for (let k = 0; k < 3; k++) {
+      c.strokeStyle = ["#789d9f", "#b6cccc", "#6e959a"][k];
+      c.lineWidth = k === 0 ? 3 : 1;
       c.beginPath();
-      c.moveTo(x + i, y * s - 12);
-      c.lineTo(x + i, y * s + 12);
+      for (let y = 0; y < map.size; y += 0.25) {
+        const x = (riverX(y / scale) + (k - 1) * 2.5) * scale * s;
+        if (!y) c.moveTo(x, y * s);
+        else c.lineTo(x, y * s);
+      }
       c.stroke();
     }
-    c.strokeStyle = "#665e47";
-    c.strokeRect(x - 65, y * s - 14, 130, 28);
+    for (const y of [41 * scale, 83 * scale]) {
+      c.setLineDash([5, 6]);
+      c.strokeStyle = "#a2936c";
+      c.lineWidth = 5;
+      c.beginPath();
+      c.moveTo(13 * s, y * s);
+      c.bezierCurveTo(40 * s, (y - 1) * s, 95 * s, (y + 1) * s, 115 * s, y * s);
+      c.stroke();
+      c.setLineDash([]);
+      const x = riverX(y / scale) * scale * s;
+      c.fillStyle = "#847353";
+      c.fillRect(x - 65, y * s - 12, 130, 24);
+      c.strokeStyle = "#bfa87a";
+      c.lineWidth = 2;
+      for (let i = -60; i < 66; i += 9) {
+        c.beginPath();
+        c.moveTo(x + i, y * s - 12);
+        c.lineTo(x + i, y * s + 12);
+        c.stroke();
+      }
+      c.strokeStyle = "#665e47";
+      c.strokeRect(x - 65, y * s - 14, 130, 28);
+    }
+    c.font = '32px "KaiTi", "STKaiti", serif';
+    c.fillStyle = "#687962";
+    c.globalAlpha = 0.7;
+    c.fillText("苍 梧 山", 250, 480);
+    c.fillText("青 岚 林", 480, 1660);
+    c.fillText("落 雁 泽", 1610, 2300);
+    c.save();
+    c.translate(1380, 1050);
+    c.rotate(Math.PI / 2);
+    c.fillStyle = "#51787a";
+    c.font = "38px serif";
+    c.fillText("临    水", 0, 0);
+    c.restore();
+    c.globalAlpha = 1;
   }
-  c.font = '32px "KaiTi", "STKaiti", serif';
-  c.fillStyle = "#687962";
-  c.globalAlpha = 0.7;
-  c.fillText("苍 梧 山", 250, 480);
-  c.fillText("青 岚 林", 480, 1660);
-  c.fillText("落 雁 泽", 1610, 2300);
-  c.save();
-  c.translate(1380, 1050);
-  c.rotate(Math.PI / 2);
-  c.fillStyle = "#51787a";
-  c.font = "38px serif";
-  c.fillText("临    水", 0, 0);
-  c.restore();
-  c.globalAlpha = 1;
+  if (map.id.startsWith("lm-")) {
+    for (const f of map.facilities.filter((f) => f.type === "bridge")) {
+      c.fillStyle = "#ac9467";
+      c.fillRect((f.position.x - 9) * s, (f.position.y - 2) * s, 18 * s, 4 * s);
+    }
+  }
   // 边缘渐暗，保持沙盘纸张质感。
   const gradient = c.createRadialGradient(1280, 1280, 650, 1280, 1280, 1720);
   gradient.addColorStop(0, "#393e2500");
@@ -157,6 +166,45 @@ export function soldierArtwork(
   canvas.width = 48;
   canvas.height = 64;
   const c = canvas.getContext("2d")!;
+  if (["rifleInfantry", "machineGunners", "engineers"].includes(type)) {
+    c.fillStyle = "#17231e55";
+    c.beginPath();
+    c.ellipse(25, 56, 16, 5, 0, 0, 7);
+    c.fill();
+    c.fillStyle = "#2c3938";
+    c.fillRect(15, 38, 7, 18);
+    c.fillRect(27, 38, 7, 18);
+    c.fillStyle = enemy ? "#80745a" : "#70837a";
+    c.fillRect(12, 24, 25, 24);
+    c.fillStyle = "#b69c7e";
+    c.beginPath();
+    c.arc(24, 18, 7, 0, 7);
+    c.fill();
+    c.fillStyle = enemy ? "#69634c" : "#657d77";
+    c.fillRect(16, 9, 17, 8);
+    c.fillRect(13, 15, 23, 3);
+    if (!enemy) {
+      c.fillStyle = "#ad4435";
+      c.fillRect(23, 11, 3, 3);
+    }
+    c.fillStyle = "#564631";
+    c.fillRect(12, 33, 26, 4);
+    c.fillStyle = "#252e2b";
+    c.fillRect(30, 31, type === "machineGunners" ? 17 : 14, 3);
+    c.fillStyle = "#514c39";
+    c.fillRect(17, 37, 18, 3);
+    if (type === "engineers") {
+      c.fillStyle = "#a79162";
+      c.fillRect(4, 28, 8, 17);
+      c.strokeStyle = "#c6bd97";
+      c.lineWidth = 2;
+      c.beginPath();
+      c.moveTo(7, 22);
+      c.lineTo(10, 48);
+      c.stroke();
+    }
+    return canvas;
+  }
   const red = enemy ? "#9a5145" : "#365f65",
     light = enemy ? "#d59c7c" : "#8caeb0",
     cavalry = type.includes("Cavalry");

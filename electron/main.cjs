@@ -5,6 +5,7 @@ const {
   dialog,
   protocol,
   net,
+  shell,
 } = require("electron");
 const path = require("node:path");
 const fs = require("node:fs/promises");
@@ -45,7 +46,20 @@ app.whenReady().then(() => {
       sandbox: true,
     },
   });
-  window.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+  window.webContents.setWindowOpenHandler(({ url }) => {
+    const allowed = new Set([
+      "www.81.mil.cn",
+      "www.mod.gov.cn",
+      "www.12371.cn",
+      "dangshi.people.com.cn",
+    ]);
+    try {
+      const source = new URL(url);
+      if (source.protocol === "https:" && allowed.has(source.hostname))
+        void shell.openExternal(source.href);
+    } catch {}
+    return { action: "deny" };
+  });
   window.webContents.on("will-navigate", (event, url) => {
     if (!url.startsWith("shanhe://game/")) event.preventDefault();
   });

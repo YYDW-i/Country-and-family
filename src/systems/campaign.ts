@@ -1,7 +1,8 @@
 import type { Faction, World } from "../core/types";
 import { strength } from "../core/world";
 import { distance } from "./map";
-import scenarios from "../../data/scenarios.json";
+import { allScenarios as scenarios } from "../history/catalog";
+import { marchOutcome } from "../history/campaign";
 import balance from "../../data/balance.json";
 import { isConcealed } from "./ambush";
 export function finishBattle(w: World, winner: Faction, reason: string) {
@@ -51,6 +52,11 @@ export function checkVictory(w: World) {
         }
       } else f.capture = 0;
     } else f.capture = 0;
+  }
+  if (w.longMarch) {
+    const result = marchOutcome(w);
+    if (result) finishBattle(w, result.winner, result.reason);
+    return;
   }
   if (scenario.kind === "capture" && target.owner === "sheng")
     finishBattle(w, "sheng", `已攻克${target.name}，诸军告捷！`);

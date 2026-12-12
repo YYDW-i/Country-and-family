@@ -1,7 +1,12 @@
 import type { World } from "../core/types";
+import { packMap, unpackMap } from "./mapCodec";
 import { passable } from "../systems/map";
 import units from "../../data/units.json";
-import scenarios from "../../data/scenarios.json";
+import {
+  allScenarios as scenarios,
+  longMarchStages,
+  marchStage,
+} from "../history/catalog";
 import { settleFriendlyPositions } from "../systems/spacing";
 import { ambushTerrain } from "../systems/ambush";
 const hash = (s: string) => {
@@ -13,7 +18,11 @@ const hash = (s: string) => {
 export function serialize(w: World) {
   if (w.mode !== undefined && w.mode !== "training")
     throw new Error("存档模式不支持");
-  const payload = JSON.stringify({ ...w, mode: "training" });
+  const payload = JSON.stringify({
+    ...w,
+    map: packMap(w.map),
+    mode: "training",
+  });
   return JSON.stringify({
     format: "shanhe-save",
     version: 1,
@@ -38,6 +47,7 @@ export function deserialize(text: string): World {
       if (parsed.schemaVersion !== 0) throw new Error("未知存档格式");
       w = { ...parsed, schemaVersion: 1, campDays: parsed.campDays ?? 0 };
     }
+    w.map = unpackMap(w.map);
     validate(w);
     w.mode = "training";
     for (const a of w.armies) a.formationStrength ??= a.initialStrength;
@@ -62,11 +72,29 @@ function validate(w: World) {
   const str = (v: unknown) =>
     typeof v === "string" && v.length > 0 && v.length < 2000;
   const point = (p: { x: number; y: number }) =>
-    p && num(p.x, 0, 127.999) && num(p.y, 0, 127.999);
+    p &&
+    num(p.x, 0, (w.map?.size ?? 0) - 0.000001) &&
+    num(p.y, 0, (w.map?.size ?? 0) - 0.000001);
   ensure(
     w && w.schemaVersion === 1 && scenarios.some((s) => s.id === w.scenarioId),
     "战役或数据版本无效",
   );
+  if (marchStage(w.scenarioId)) {
+    const h = w.longMarch;
+    ensure(
+      h &&
+        int(h.stage, 0, 12) &&
+        longMarchStages[h.stage]?.id === w.scenarioId.slice(3) &&
+        Array.isArray(h.completed) &&
+        h.completed.length <= 13 &&
+        h.completed.every((id) =>
+          longMarchStages.slice(0, h.stage).some((s) => `lm-${s.id}` === id),
+        ) &&
+        int(h.initialStrength, 1) &&
+        int(h.detachedStrength),
+      "长征进度损坏",
+    );
+  } else ensure(w.longMarch === undefined, "战役与长征进度不符");
   ensure(
     int(w.tick) &&
       num(w.accumulator, 0, 0.100001) &&
@@ -86,9 +114,9 @@ function validate(w: World) {
   ensure(
     w.map &&
       w.map.id === w.scenarioId &&
-      w.map.size === 128 &&
+      [128, 256, 384].includes(w.map.size) &&
       Array.isArray(w.map.cells) &&
-      w.map.cells.length === 16384 &&
+      w.map.cells.length === w.map.size * w.map.size &&
       w.map.cells.every((c) =>
         [
           "plain",
@@ -131,6 +159,15 @@ function validate(w: World) {
   const ids = new Set<string>(),
     cohortIds = new Set<string>();
   for (const a of w.armies) {
+    if (a.ai)
+      ensure(
+        ["main", "flank", "guard"].includes(a.ai.role) &&
+          int(a.ai.decisionAt) &&
+          int(a.ai.ambushUntil) &&
+          typeof a.ai.splitUsed === "boolean" &&
+          typeof a.ai.recovering === "boolean",
+        "AI状态损坏",
+      );
     ensure(
       a.ambush === undefined ||
         (a.ambush !== null && typeof a.ambush === "object"),
@@ -225,6 +262,19 @@ function validate(w: World) {
     );
     for (const c of a.cohorts) {
       ensure(
+        c.origin === undefined ||
+          [
+            "red1",
+            "red3",
+            "red5",
+            "red8",
+            "red9",
+            "column1",
+            "column2",
+          ].includes(c.origin),
+        "兵员建制来源无效",
+      );
+      ensure(
         str(c.id) &&
           !cohortIds.has(c.id) &&
           Object.hasOwn(units, c.troopType) &&
@@ -262,7 +312,7 @@ function validate(w: World) {
           int(o.issuedAt) &&
           ["active", "queued"].includes(o.state) &&
           Array.isArray(o.path) &&
-          o.path.length <= 16384 &&
+          o.path.length <= w.map.size * w.map.size &&
           o.path.every((p) => point(p) && passable(w.map, p)),
         "路径命令损坏",
       );

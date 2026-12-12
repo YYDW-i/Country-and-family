@@ -37,12 +37,13 @@ export function Dialogs({
   const [difficulty, setDifficulty] = useState<World["difficulty"]>("normal"),
     [sound, setSound] = useState(soundEnabled());
   const ui = useUI();
+  const [mapSize, setMapSize] = useState(256);
   const fresh = (id: string) => {
-    const n = createWorld(id);
+    const n = createWorld(id, 1948, mapSize);
     n.difficulty = difficulty;
-    n.phase = "camp";
+    n.phase = n.longMarch ? "battle" : "camp";
     onReplace(n);
-    onModal("camp");
+    onModal(n.longMarch ? "" : "camp");
   };
   if (modal === "camp")
     return (
@@ -96,6 +97,17 @@ export function Dialogs({
             <option value="easy">初阵 · 从容筹谋</option>
             <option value="normal">争锋 · 势均力敌</option>
             <option value="hard">名将 · 步步为营</option>
+          </select>
+        </label>
+        <label className="field">
+          战场规模
+          <select
+            aria-label="战场规模"
+            value={mapSize}
+            onChange={(e) => setMapSize(Number(e.target.value))}
+          >
+            <option value={256}>256 × 256 · 运动战大地图（面积4倍）</option>
+            <option value={128}>128 × 128 · 原版战场</option>
           </select>
         </label>
         <div className="scenario-list">
@@ -194,12 +206,15 @@ export function Dialogs({
           存活参战兵员获得经验；分组战损与成长已写入军团档案。此战结算只会执行一次。
         </p>
         <div className="inline-actions">
-          {w.result?.winner === "sheng" && w.scenarioId !== "dongan" ? (
+          {w.result?.winner === "sheng" &&
+          w.scenarioId !== "dongan" &&
+          w.scenarioId !== "lm-wuqi" ? (
             <button
               className="primary-button"
               onClick={() => {
-                onReplace(nextCampaign(w));
-                onModal("camp");
+                const next = nextCampaign(w);
+                onReplace(next);
+                onModal(next.longMarch ? "" : "camp");
               }}
             >
               继承军团，下一战 <ChevronRight size={16} />
@@ -263,7 +278,7 @@ export function Dialogs({
             战争手册
           </button>
         </div>
-        <small className="menu-version">V1.5 · 战场训练营 · 军团战争</small>
+        <small className="menu-version">V2.1 · 战场训练营 · 军团战争</small>
       </div>
     );
   return (

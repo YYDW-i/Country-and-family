@@ -40,5 +40,26 @@
     "defense": 70,
     "mobility": 80,
     "range": 2.8
+  },
+  "rifleInfantry": {
+    "name": "步枪兵",
+    "attack": 72,
+    "defense": 65,
+    "mobility": 64,
+    "range": 7
+  },
+  "machineGunners": {
+    "name": "机枪支援",
+    "attack": 90,
+    "defense": 55,
+    "mobility": 45,
+    "range": 10
+  },
+  "engineers": {
+    "name": "工兵与纵队",
+    "attack": 38,
+    "defense": 42,
+    "mobility": 45,
+    "range": 5
   }
 }

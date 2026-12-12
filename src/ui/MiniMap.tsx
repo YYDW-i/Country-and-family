@@ -1,0 +1,98 @@
+import { useMemo } from "react";
+import type { Observation } from "../core/types";
+import { strength } from "../core/world";
+export function MiniMap({ snapshot: s }: { snapshot: Observation }) {
+  const background = useMemo(() => {
+    const c = document.createElement("canvas");
+    c.width = c.height = 128;
+    const ctx = c.getContext("2d")!;
+    const colors: Record<string, string> = {
+      plain: "#b7bb96",
+      hill: "#919d78",
+      forest: "#486c51",
+      mountain: "#64725d",
+      marsh: "#748e83",
+      river: "#67979f",
+      bridge: "#c9b482",
+      road: "#d2c298",
+    };
+    for (let y = 0; y < 128; y++)
+      for (let x = 0; x < 128; x++) {
+        ctx.fillStyle =
+          colors[
+            s.map.cells[
+              Math.floor((y * s.map.size) / 128) * s.map.size +
+                Math.floor((x * s.map.size) / 128)
+            ]
+          ];
+        ctx.fillRect(x, y, 1, 1);
+      }
+    return c.toDataURL();
+  }, [s.map.id, s.map.size]);
+  const focus = (x: number, y: number) =>
+    window.dispatchEvent(
+      new CustomEvent("battle-camera", { detail: { x, y } }),
+    );
+  return (
+    <div className="mini-map">
+      <svg
+        viewBox={`0 0 ${s.map.size} ${s.map.size}`}
+        role="application"
+        aria-label="战场缩略图，点击定位"
+        onClick={(e) => {
+          const r = e.currentTarget.getBoundingClientRect();
+          focus(
+            ((e.clientX - r.left) / r.width) * s.map.size,
+            ((e.clientY - r.top) / r.height) * s.map.size,
+          );
+        }}
+      >
+        <image href={background} width={s.map.size} height={s.map.size} />
+        {s.map.facilities.map((f) => (
+          <rect
+            key={f.id}
+            x={f.position.x - 3}
+            y={f.position.y - 3}
+            width="6"
+            height="6"
+            fill="#eed68c"
+          />
+        ))}
+        {s.armies
+          .filter((a) => strength(a))
+          .map((a) => (
+            <circle
+              key={a.id}
+              cx={a.position.x}
+              cy={a.position.y}
+              r="3"
+              fill="#51e0c3"
+              stroke="#183c35"
+            />
+          ))}
+        {s.contacts
+          .filter((c) => c.current)
+          .map((c) => (
+            <circle
+              key={c.id}
+              cx={c.position.x}
+              cy={c.position.y}
+              r="3"
+              fill="#d66c58"
+            />
+          ))}
+      </svg>
+      <span>
+        {s.map.size} × {s.map.size} · 点击定位
+      </span>
+      <button
+        onClick={() => {
+          const a = s.armies.find((a) => strength(a));
+          if (a) focus(a.position.x, a.position.y);
+        }}
+      >
+        返回军团
+      </button>
+    </div>
+  );
+}

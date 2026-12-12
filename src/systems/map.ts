@@ -127,12 +127,31 @@ export function findPath(
 }
 export const riverX = (y: number) =>
   64 + Math.sin(y * 0.075) * 7 + Math.sin(y * 0.16) * 2;
-export function makeMap(id = "linchuan"): GameMap {
+export function makeMap(id = "linchuan", size = 128): GameMap {
+  if (![128, 256, 384].includes(size)) throw new Error("地图尺寸不支持");
   const maps: Record<string, GameMap> = {
     linchuan: linchuan as GameMap,
     cangling: cangling as GameMap,
     dongan: dongan as GameMap,
   };
   if (!maps[id]) throw new Error("地图ID无效");
-  return structuredClone(maps[id]);
+  const original = structuredClone(maps[id]);
+  if (size === original.size) return original;
+  const ratio = size / original.size;
+  return {
+    ...original,
+    size,
+    cells: Array.from(
+      { length: size * size },
+      (_, i) =>
+        original.cells[
+          Math.floor(Math.floor(i / size) / ratio) * original.size +
+            Math.floor((i % size) / ratio)
+        ],
+    ),
+    facilities: original.facilities.map((f) => ({
+      ...f,
+      position: { x: f.position.x * ratio, y: f.position.y * ratio },
+    })),
+  };
 }

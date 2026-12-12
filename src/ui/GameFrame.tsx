@@ -14,10 +14,18 @@ import { TrainingApp } from "./App";
 import { Dialogs } from "./Dialogs";
 import { SaveManager } from "./SaveManager";
 import { setSoundEnabled, soundEnabled } from "./audio";
+import { LongMarchLobby } from "../history/LongMarch";
 import { CareerApp } from "../career/ui/CareerApp";
 
 type Screen =
-  "home" | "training" | "scenarios" | "load" | "history" | "free" | "settings";
+  | "march"
+  | "home"
+  | "training"
+  | "scenarios"
+  | "load"
+  | "history"
+  | "free"
+  | "settings";
 const modes = [
   {
     id: "training",
@@ -191,12 +199,12 @@ export function App() {
         </section>
       ) : (
         <section
-          className={`frame-panel ${screen === "scenarios" ? "selection-panel" : ""}`}
+          className={`frame-panel ${screen === "scenarios" || screen === "march" ? "selection-panel" : ""}`}
         >
           <button
             className="frame-back"
             onClick={
-              screen === "scenarios" || screen === "load"
+              screen === "scenarios" || screen === "load" || screen === "march"
                 ? () => {
                     setScreen("training");
                     setMessage("");
@@ -205,7 +213,7 @@ export function App() {
             }
           >
             <ArrowLeft size={16} />
-            {screen === "scenarios" || screen === "load"
+            {screen === "scenarios" || screen === "load" || screen === "march"
               ? "返回训练营"
               : "返回主菜单"}
           </button>
@@ -225,6 +233,12 @@ export function App() {
                   <ChevronRight size={18} />
                 </button>
                 <button onClick={() => setScreen("load")}>读取存档</button>
+                <button
+                  className="march-entry"
+                  onClick={() => setScreen("march")}
+                >
+                  红军长征 · 大地图历史战役
+                </button>
               </div>
               <small className="frame-note">
                 三张战场 · 六类兵种 · 独立战役与军团继承
@@ -232,6 +246,8 @@ export function App() {
                 训练营的战绩、成长与资源独立保存。
               </small>
             </>
+          ) : screen === "march" ? (
+            <LongMarchLobby onEnter={enter} />
           ) : screen === "load" ? (
             <SaveManager readOnly onLoad={enter} onMessage={setMessage} />
           ) : screen === "scenarios" ? (
@@ -279,7 +295,7 @@ export function App() {
       )}
       <footer className="frame-footer">
         <span>
-          V2.0.0 <i /> 一代山河，出将入相
+          V2.1.0 <i /> 一代山河，出将入相
         </span>
         <button onClick={() => setScreen("settings")}>
           <Settings size={15} />

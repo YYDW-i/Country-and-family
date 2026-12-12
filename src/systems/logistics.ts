@@ -16,7 +16,9 @@ export function updateLogistics(w: World) {
       for (const a of w.armies.filter((a) => a.factionId === faction))
         a.supplied = regions.some(
           (r) =>
-            r[Math.floor(a.position.y) * 128 + Math.floor(a.position.x)] === 1,
+            r[
+              Math.floor(a.position.y) * w.map.size + Math.floor(a.position.x)
+            ] === 1,
         );
     }
   }

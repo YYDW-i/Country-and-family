@@ -20,21 +20,22 @@ export function controlAt(w: World, p: Point): Faction | "contested" | null {
   return sheng && shuo ? "contested" : sheng ? "sheng" : shuo ? "shuo" : null;
 }
 export function controlGrid(w: World) {
-  const grid = new Uint8Array(128 * 128);
+  const n = w.map.size,
+    grid = new Uint8Array(n * n);
   for (const a of w.armies) {
     if (!strength(a) || a.status === "routed" || isConcealed(a)) continue;
     for (
       let y = Math.max(0, Math.floor(a.position.y - 8));
-      y < Math.min(128, a.position.y + 9);
+      y < Math.min(n, a.position.y + 9);
       y++
     )
       for (
         let x = Math.max(0, Math.floor(a.position.x - 8));
-        x < Math.min(128, a.position.x + 9);
+        x < Math.min(n, a.position.x + 9);
         x++
       ) {
         if (distance(a.position, { x: x + 0.5, y: y + 0.5 }) <= 8)
-          grid[y * 128 + x] |= a.factionId === "sheng" ? 1 : 2;
+          grid[y * n + x] |= a.factionId === "sheng" ? 1 : 2;
       }
   }
   return grid;
@@ -45,18 +46,19 @@ export function reachable(
   from: Point,
   grid = controlGrid(w),
 ): Uint8Array {
-  const visited = new Uint8Array(16384),
-    queue = new Int32Array(16384);
+  const n = w.map.size,
+    visited = new Uint8Array(n * n),
+    queue = new Int32Array(n * n);
   if (!passable(w.map, from)) return visited;
-  const start = Math.floor(from.y) * 128 + Math.floor(from.x);
+  const start = Math.floor(from.y) * n + Math.floor(from.x);
   let head = 0,
     tail = 1;
   queue[0] = start;
   visited[start] = 1;
   while (head < tail) {
     const id = queue[head++],
-      x = id % 128,
-      y = id >> 7;
+      x = id % n,
+      y = Math.floor(id / n);
     for (const [dx, dy] of [
       [1, 0],
       [-1, 0],
@@ -65,12 +67,12 @@ export function reachable(
     ]) {
       const nx = x + dx,
         ny = y + dy,
-        nid = ny * 128 + nx;
+        nid = ny * n + nx;
       if (
         nx < 0 ||
         ny < 0 ||
-        nx >= 128 ||
-        ny >= 128 ||
+        nx >= n ||
+        ny >= n ||
         visited[nid] ||
         !passable(w.map, { x: nx, y: ny })
       )
@@ -86,7 +88,9 @@ export function reachable(
 export function connected(w: World, faction: Faction, from: Point, to: Point) {
   return (
     passable(w.map, to) &&
-    !!reachable(w, faction, from)[Math.floor(to.y) * 128 + Math.floor(to.x)]
+    !!reachable(w, faction, from)[
+      Math.floor(to.y) * w.map.size + Math.floor(to.x)
+    ]
   );
 }
 export function directionalModifier(a: Army, b: Army) {

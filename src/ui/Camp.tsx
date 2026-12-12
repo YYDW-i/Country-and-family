@@ -129,11 +129,20 @@ export function Camp({
                 value={d.troopType}
                 onChange={(e) => edit(a.id, "troopType", e.target.value)}
               >
-                {Object.entries(units).map(([id, u]) => (
-                  <option key={id} value={id}>
-                    {u.name}
-                  </option>
-                ))}
+                {Object.entries(units)
+                  .filter(
+                    ([id]) =>
+                      ![
+                        "rifleInfantry",
+                        "machineGunners",
+                        "engineers",
+                      ].includes(id),
+                  )
+                  .map(([id, u]) => (
+                    <option key={id} value={id}>
+                      {u.name}
+                    </option>
+                  ))}
               </select>
               <input
                 aria-label={a.name + "人数"}

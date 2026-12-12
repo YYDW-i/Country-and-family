@@ -1,6 +1,8 @@
 import type { Army, World, TroopType } from "./types";
 import { makeMap } from "../systems/map";
 import scenarios from "../../data/scenarios.json";
+import { marchStage } from "../history/catalog";
+import { configureLongMarch } from "../history/campaign";
 export const strength = (a: Army) => a.cohorts.reduce((s, c) => s + c.count, 0);
 export function average(a: Army, key: "training" | "experience" | "equipment") {
   const n = strength(a);
@@ -10,7 +12,14 @@ export const veterans = (a: Army) =>
   a.cohorts.filter((c) => c.experience >= 40).reduce((s, c) => s + c.count, 0);
 export const clamp = (v: number, min = 0, max = 100) =>
   Math.max(min, Math.min(max, v));
-export function createWorld(scenarioId = "linchuan", seed = 1948): World {
+export function createWorld(
+  scenarioId = "linchuan",
+  seed = 1948,
+  mapSize = 128,
+): World {
+  const history = marchStage(scenarioId);
+  if (history)
+    return configureLongMarch(createWorld("linchuan", seed, 384), history);
   const types: TroopType[] = [
     "heavyInfantry",
     "spearmen",
@@ -88,7 +97,12 @@ export function createWorld(scenarioId = "linchuan", seed = 1948): World {
       c.battleStartCount = c.count;
       c.battleStartExperience = c.experience;
     }
-  const map = makeMap(scenarioId);
+  const map = makeMap(scenarioId, mapSize);
+  if (mapSize !== 128)
+    for (const a of armies) {
+      a.position.x *= mapSize / 128;
+      a.position.y *= mapSize / 128;
+    }
   if (scenarioId === "cangling")
     map.facilities.find((f) => f.id === "pass")!.owner = "sheng";
   return {

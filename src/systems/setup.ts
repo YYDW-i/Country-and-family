@@ -14,6 +14,11 @@ export function applyArmySetup(
   w: World,
   configs: ArmySetup[],
 ): { ok: boolean; message: string } {
+  if (w.longMarch)
+    return {
+      ok: false,
+      message: "长征使用史实建制与连续兵员，不开放免费军营配置",
+    };
   if (!["camp", "report"].includes(w.phase))
     return { ok: false, message: "战役中不能修改军营配置" };
   const ids = new Set<string>();

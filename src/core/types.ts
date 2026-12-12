@@ -14,7 +14,10 @@ export type TroopType =
   | "spearmen"
   | "archers"
   | "lightCavalry"
-  | "heavyCavalry";
+  | "heavyCavalry"
+  | "rifleInfantry"
+  | "machineGunners"
+  | "engineers";
 export type ArmyStatus =
   | "idle"
   | "marching"
@@ -35,6 +38,7 @@ export interface Camera {
   zoom: number;
 }
 export interface SoldierCohort {
+  origin?: string;
   battleStartCount?: number;
   battleStartExperience?: number;
   id: string;
@@ -73,6 +77,13 @@ export interface ArmyHistory {
   training: number;
 }
 export interface Army {
+  ai?: {
+    role: "main" | "flank" | "guard";
+    decisionAt: number;
+    splitUsed: boolean;
+    recovering: boolean;
+    ambushUntil: number;
+  };
   ambush?: {
     phase: "preparing" | "hidden" | "attacking" | "impact";
     orderId: string;
@@ -167,6 +178,12 @@ export interface Resources {
   recruits: number;
 }
 export interface World {
+  longMarch?: {
+    stage: number;
+    completed: string[];
+    initialStrength: number;
+    detachedStrength: number;
+  };
   mode?: "training";
   schemaVersion: 1;
   scenarioId: string;

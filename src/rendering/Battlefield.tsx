@@ -38,7 +38,7 @@ export function Battlefield(props: Props) {
     fogCanvas.width = fogCanvas.height = 512;
     const fogContext = fogCanvas.getContext("2d")!;
     const fog = new Sprite(Texture.from(fogCanvas));
-    fog.width = fog.height = 128;
+    fog.width = fog.height = props.snapshot.map.size;
     const camera = { x: 0, y: 0, zoom: 6 },
       units = new Map<string, Container>(),
       textures = new Map<string, Texture>();
@@ -77,7 +77,7 @@ export function Battlefield(props: Props) {
       const terrain = new Sprite(
         Texture.from(mapArtwork(latest.current.snapshot.map)),
       );
-      terrain.width = terrain.height = 128;
+      terrain.width = terrain.height = latest.current.snapshot.map.size;
       root.addChild(terrain, fog, overlays, lines, unitLayer);
       app.stage.addChild(selection);
       for (const f of latest.current.snapshot.map.facilities) {
@@ -91,11 +91,27 @@ export function Battlefield(props: Props) {
         root.addChild(name);
       }
       const reset = () => {
-        camera.zoom = Math.min(app.screen.width / 115, app.screen.height / 80);
-        camera.x = app.screen.width / 2 - 64 * camera.zoom;
-        camera.y = app.screen.height / 2 - 62 * camera.zoom;
+        const size = latest.current.snapshot.map.size;
+        camera.zoom = Math.min(
+          app.screen.width / (size * 0.9),
+          app.screen.height / (size * 0.63),
+        );
+        camera.x =
+          app.screen.width / 2 -
+          (latest.current.snapshot.map.size / 2) * camera.zoom;
+        camera.y =
+          app.screen.height / 2 -
+          latest.current.snapshot.map.size * 0.484375 * camera.zoom;
       };
       reset();
+      if (latest.current.snapshot.map.size > 128) {
+        const a = latest.current.snapshot.armies[0];
+        if (a) {
+          camera.zoom = 6;
+          camera.x = app.screen.width / 2 - a.position.x * 6;
+          camera.y = app.screen.height / 2 - a.position.y * 6;
+        }
+      }
       for (const enemy of [false, true])
         for (const t of [
           "lightInfantry",
@@ -104,6 +120,9 @@ export function Battlefield(props: Props) {
           "archers",
           "lightCavalry",
           "heavyCavalry",
+          "rifleInfantry",
+          "machineGunners",
+          "engineers",
         ] as TroopType[])
           textures.set(t + enemy, Texture.from(soldierArtwork(t, enemy)));
       function makeArmy(
@@ -139,7 +158,13 @@ export function Battlefield(props: Props) {
           .stroke({ color: "#c6af75", width: 0.08 });
         node.addChild(flag);
         const flagText = new Text({
-          text: a.factionId === "sheng" ? "晟" : "朔",
+          text: latest.current.snapshot.scenarioId.startsWith("lm-")
+            ? a.factionId === "sheng"
+              ? "红"
+              : "敌"
+            : a.factionId === "sheng"
+              ? "晟"
+              : "朔",
           style: { fontFamily: "serif", fontSize: 12, fill: "#eee3bd" },
         });
         flagText.scale.set(0.1);
@@ -289,7 +314,7 @@ export function Battlefield(props: Props) {
           before = screenToWorld(p, camera);
         camera.zoom = Math.min(
           22,
-          Math.max(3, camera.zoom * Math.exp(-e.deltaY * 0.001)),
+          Math.max(0.6, camera.zoom * Math.exp(-e.deltaY * 0.001)),
         );
         camera.x = p.x - before.x * camera.zoom;
         camera.y = p.y - before.y * camera.zoom;
@@ -303,8 +328,17 @@ export function Battlefield(props: Props) {
       const viewEvent = (e: Event) => {
         const detail = (e as CustomEvent).detail;
         if (detail === "reset") reset();
-        else if (typeof detail === "number")
-          camera.zoom = Math.min(22, Math.max(3, camera.zoom * detail));
+        else if (
+          detail &&
+          typeof detail === "object" &&
+          Number.isFinite(detail.x) &&
+          Number.isFinite(detail.y)
+        ) {
+          camera.zoom = Math.max(4, camera.zoom);
+          camera.x = app.screen.width / 2 - detail.x * camera.zoom;
+          camera.y = app.screen.height / 2 - detail.y * camera.zoom;
+        } else if (typeof detail === "number")
+          camera.zoom = Math.min(22, Math.max(0.6, camera.zoom * detail));
       };
       window.addEventListener("battle-camera", viewEvent);
       app.ticker.add(() => {
@@ -367,21 +401,33 @@ export function Battlefield(props: Props) {
           fogContext.globalCompositeOperation = "destination-out";
           for (const a of s.armies) {
             if (!strength(a)) continue;
-            const x = a.position.x * 4,
-              y = a.position.y * 4,
-              g = fogContext.createRadialGradient(x, y, 68, x, y, 96);
+            const x = (a.position.x * 512) / s.map.size,
+              y = (a.position.y * 512) / s.map.size,
+              g = fogContext.createRadialGradient(
+                x,
+                y,
+                (17 * 512) / s.map.size,
+                x,
+                y,
+                (24 * 512) / s.map.size,
+              );
             g.addColorStop(0, "#000");
             g.addColorStop(1, "#0000");
             fogContext.fillStyle = g;
             fogContext.beginPath();
-            fogContext.arc(x, y, 96, 0, Math.PI * 2);
+            fogContext.arc(x, y, (24 * 512) / s.map.size, 0, Math.PI * 2);
             fogContext.fill();
           }
           fog.texture.source.update();
         }
         if (s.phase === "deployment")
           overlays
-            .rect(14, 12, 34, 104)
+            .rect(
+              (14 * s.map.size) / 128,
+              (12 * s.map.size) / 128,
+              (34 * s.map.size) / 128,
+              (104 * s.map.size) / 128,
+            )
             .fill({ color: "#487f70", alpha: 0.13 })
             .stroke({ color: "#f4e7b4", width: 0.15 });
         if (layer === "territory" || layer === "supply" || layer === "intel") {
@@ -410,9 +456,9 @@ export function Battlefield(props: Props) {
             mountain: "#515e63",
             river: "#4d87a8",
           };
-          for (let y = 0; y < 128; y += 2)
-            for (let x = 0; x < 128; x += 2) {
-              const color = colors[s.map.cells[y * 128 + x]];
+          for (let y = 0; y < s.map.size; y += 2)
+            for (let x = 0; x < s.map.size; x += 2) {
+              const color = colors[s.map.cells[y * s.map.size + x]];
               if (color) overlays.rect(x, y, 2, 2).fill({ color, alpha: 0.2 });
             }
         }
@@ -463,8 +509,11 @@ export function Battlefield(props: Props) {
           }
           node.position.set(a.position.x, a.position.y);
           node.visible = true;
-          node.alpha=isConcealed(a)?.55:1;
-          if(isConcealed(a))overlays.circle(a.position.x,a.position.y,4).stroke({color:"#3d7869",width:.14,alpha:.7});
+          node.alpha = isConcealed(a) ? 0.55 : 1;
+          if (isConcealed(a))
+            overlays
+              .circle(a.position.x, a.position.y, 4)
+              .stroke({ color: "#3d7869", width: 0.14, alpha: 0.7 });
           const ring = node.children[0] as Graphics;
           ring.clear();
           if (selected.includes(a.id))
@@ -473,7 +522,8 @@ export function Battlefield(props: Props) {
               .fill({ color: "#f8efba", alpha: 0.2 })
               .stroke({ color: "#faf0b9", width: 0.18 });
           placeHeader(node, a.id, false);
-          (node.getChildByLabel("unit-name") as Text).text = a.name+(isConcealed(a)?" · 潜":"");
+          (node.getChildByLabel("unit-name") as Text).text =
+            a.name + (isConcealed(a) ? " · 潜" : "");
           (node.children.at(-1) as Text).text = strength(a).toLocaleString();
           const hp = node.getChildByLabel("healthbar") as Graphics;
           hp.clear()
@@ -747,6 +797,6 @@ export function Battlefield(props: Props) {
       cleanup();
       if (app.renderer) app.destroy(true, { children: true, texture: true });
     };
-  }, [props.snapshot.map.id]);
+  }, [props.snapshot.map.id, props.snapshot.map.size]);
   return <div className="battle-canvas" ref={el} />;
 }

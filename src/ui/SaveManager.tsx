@@ -7,7 +7,7 @@ import {
   deleteSlot,
 } from "../persistence/slots";
 import { serialize, deserialize } from "../persistence/save";
-import scenarios from "../../data/scenarios.json";
+import { allScenarios as scenarios } from "../history/catalog";
 export function SaveManager({
   world,
   onLoad,

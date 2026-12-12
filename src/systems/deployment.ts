@@ -6,18 +6,19 @@ import { FRIENDLY_SEPARATION } from "./spacing";
 export const MAX_PLAYER_ARMIES = 120;
 // Inherited detachments must stay in the western deployment zone, even after many splits.
 export function placeInheritedArmies(w: World) {
+  const scale = w.map.size / 128;
   const slots: Point[] = [],
     reserved: Point[] = [];
-  for (let y = 12; y <= 116; y += 4.2)
-    for (let x = 12; x <= 48; x += 4.2) {
+  for (let y = 12 * scale; y <= 116 * scale; y += 4.2)
+    for (let x = 12 * scale; x <= 48 * scale; x += 4.2) {
       const p = { x, y };
       if (passable(w.map, p)) slots.push(p);
     }
   const valid = (p: Point) =>
     p.x >= 0 &&
-    p.x <= 48 &&
-    p.y >= 12 &&
-    p.y <= 116 &&
+    p.x <= 48 * scale &&
+    p.y >= 12 * scale &&
+    p.y <= 116 * scale &&
     passable(w.map, p) &&
     reserved.every((q) => distance(p, q) >= FRIENDLY_SEPARATION - 1e-7);
   for (const a of w.armies.filter(

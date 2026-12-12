@@ -3,6 +3,7 @@ import units from "../../data/units.json";
 import { average, clamp, createWorld, strength, veterans } from "../core/world";
 import balance from "../../data/balance.json";
 import scenarios from "../../data/scenarios.json";
+import { nextLongMarch } from "../history/campaign";
 import { placeInheritedArmies } from "./deployment";
 const ok = (message: string, id?: string) => ({ ok: true, message, id });
 const fail = (message: string) => ({
@@ -213,10 +214,14 @@ export function settleBattle(w: World) {
 export function nextCampaign(w: World): World {
   if (!w.result || w.result.winner !== "sheng")
     throw new Error("战役胜利后方可进入下一战");
+  if (w.longMarch) {
+    settleBattle(w);
+    return nextLongMarch(w);
+  }
   const index = scenarios.findIndex((s) => s.id === w.scenarioId);
   if (index >= scenarios.length - 1) throw new Error("三大战役已完成");
   settleBattle(w);
-  const next = createWorld(scenarios[index + 1].id, w.rng);
+  const next = createWorld(scenarios[index + 1].id, w.rng, w.map.size);
   next.campaignIndex = index + 1;
   next.nextOrder = w.nextOrder;
   next.phase = "camp";
