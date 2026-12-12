@@ -674,7 +674,10 @@ export function TrainingApp({
               <Wind size={15} />
               {historic ? "长路如铁 · 保存主力" : "秋高 · 东北风"}
             </div>
-            <div className="compass">
+            <div
+              className="compass"
+              style={historic ? { display: "none" } : undefined}
+            >
               <Compass size={50} strokeWidth={0.7} />
               <b>北</b>
             </div>

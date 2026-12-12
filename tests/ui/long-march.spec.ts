@@ -52,6 +52,9 @@ test("长征路线、分章演练、作战简报与384格存读", async ({ page 
   await expect(page.locator("canvas")).toBeVisible();
   await expect(page.locator(".mini-map")).toContainText("384 × 384");
   await expect(page.locator(".roster-title")).toContainText("中国工农红军");
+  await expect(page.locator(".march-mission")).toContainText(
+    "本图目标方向：右侧",
+  );
   await page
     .getByRole("button", { name: "作战简报", exact: true })
     .first()

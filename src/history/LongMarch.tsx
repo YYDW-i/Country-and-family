@@ -183,7 +183,7 @@ export function MarchMission({ world }: { world: World }) {
       <small>
         {s.goal === "assault"
           ? "夺路，勿恋战"
-          : "红军过河方向：" + (s.westward ? "向西（左）" : "向东（右）")}{" "}
+          : "本图目标方向：" + (s.westward ? "左侧" : "右侧")}{" "}
         · 史实框架/模拟战果
       </small>
       <button
