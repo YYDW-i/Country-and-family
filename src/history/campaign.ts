@@ -1,3 +1,4 @@
+import { compactHistoricalGroups } from "./reorganization";
 import type { Army, GameMap, World, Terrain } from "../core/types";
 import { createWorld, strength } from "../core/world";
 import {
@@ -62,8 +63,10 @@ export function marchMap(s: MarchStage): GameMap {
     {
       id: "south",
       name: s.crossings[1],
-      type: "bridge",
-      position: crossings[1],
+      type: ["dadu", "luding"].includes(s.id) ? "pass" : "bridge",
+      position: ["dadu", "luding"].includes(s.id)
+        ? { x: homeX, y: 240 }
+        : crossings[1],
       owner: null,
       food: 0,
       capture: 0,
@@ -175,6 +178,10 @@ export function configureLongMarch(w: World, s: MarchStage): World {
     return a;
   };
   const friends = roster(s).map((d, i) => build(d[0], d[1], d[2], i));
+  if (index === 10)
+    for (const a of friends) {
+      a.name = a.id === "lm-red9" ? "红三十二军" : a.name.replace("军团", "军");
+    }
   if (index >= 11) {
     friends[0].name = "陕甘支队第一纵队";
     friends[1].name = "陕甘支队第二纵队";
@@ -272,6 +279,23 @@ export function marchOutcome(
   const s = marchStage(w.scenarioId)!;
   const p = marchProgress(w);
   const own = w.armies.filter((a) => a.factionId === "sheng");
+  if (
+    s.id === "snow" &&
+    !own.some(
+      (a) =>
+        a.status !== "routed" &&
+        a.cohorts.some(
+          (c) =>
+            c.count > 0 &&
+            ["red1", "red3", "column1", "column2"].includes(c.origin ?? ""),
+        ),
+    )
+  )
+    return {
+      winner: "shuo",
+      reason:
+        "北上主线已无存活作战骨干，不能在其他部队分路后继续；本局长征推演结束。",
+    };
   const remaining = own
     .filter((a) => a.status !== "routed")
     .reduce((n, a) => n + strength(a), 0);
@@ -315,6 +339,20 @@ export function nextLongMarch(w: World): World {
   const stage = w.longMarch!.stage,
     nextStage = longMarchStages[stage + 1];
   if (!nextStage) throw new Error("中央红军长征主线已完成");
+  if (
+    stage === 10 &&
+    !w.armies.some(
+      (a) =>
+        a.factionId === "sheng" &&
+        a.status !== "routed" &&
+        a.cohorts.some(
+          (c) =>
+            c.count > 0 &&
+            ["red1", "red3", "column1", "column2"].includes(c.origin ?? ""),
+        ),
+    )
+  )
+    throw new Error("北上主线无存活骨干，无法继续；请读取之前的卷宗");
   const next = createWorld(marchScenarioId(nextStage), w.rng);
   let own = w.armies
     .filter((a) => a.factionId === "sheng" && strength(a) > 0)
@@ -326,23 +364,71 @@ export function nextLongMarch(w: World): World {
     for (const a of own) {
       const moving = a.cohorts.filter((c) => c.origin === "red8");
       if (moving.length) {
-        red8.push({ ...a, cohorts: moving });
+        const fraction =
+          moving.reduce((n, c) => n + c.count, 0) / Math.max(1, strength(a));
+        const initial = Math.round(
+          (a.formationStrength ?? a.initialStrength) * fraction,
+        );
+        red8.push({
+          ...a,
+          cohorts: moving,
+          formationStrength: initial,
+          lossCarry: a.lossCarry * fraction,
+        });
+        a.formationStrength =
+          (a.formationStrength ?? a.initialStrength) - initial;
+        a.lossCarry *= 1 - fraction;
         a.cohorts = a.cohorts.filter((c) => c.origin !== "red8");
       }
     }
     let five = own.find((a) => a.cohorts.some((c) => c.origin === "red5"));
     if (!five && red8.length) {
-      five = { ...red8[0], id: "lm-red5", name: "红五军团", cohorts: [] };
+      five = {
+        ...red8[0],
+        id: "lm-red5",
+        name: "红五军团",
+        cohorts: [],
+        formationStrength: 0,
+        lossCarry: 0,
+      };
       own.push(five);
     }
-    if (five)
+    if (five) {
+      const before = strength(five),
+        incoming = red8.reduce((n, a) => n + strength(a), 0),
+        total = before + incoming;
+      for (const key of [
+        "morale",
+        "organization",
+        "stamina",
+        "food",
+        "equipmentReserve",
+      ] as const)
+        five[key] =
+          (five[key] * before +
+            red8.reduce((n, a) => n + a[key] * strength(a), 0)) /
+          Math.max(1, total);
+      five.formationStrength =
+        (five.formationStrength ?? five.initialStrength) +
+        red8.reduce(
+          (n, a) => n + (a.formationStrength ?? a.initialStrength),
+          0,
+        );
+      five.lossCarry += red8.reduce((n, a) => n + a.lossCarry, 0);
       for (const a of red8)
         for (const c of a.cohorts) five.cohorts.push({ ...c, origin: "red5" });
-    if (five)
-      five.formationStrength = Math.max(
-        five.formationStrength ?? 0,
-        strength(five),
-      );
+      five.history = [
+        ...new Map(
+          [...five.history, ...red8.flatMap((a) => a.history)].map((h) => [
+            JSON.stringify(h),
+            h,
+          ]),
+        ).values(),
+      ];
+      five.honors = [
+        ...new Set([...five.honors, ...red8.flatMap((a) => a.honors)]),
+      ];
+    }
     own = own.filter((a) => strength(a) > 0);
   }
   if (stage === 10) {
@@ -355,22 +441,79 @@ export function nextLongMarch(w: World): World {
       );
     }
     own = own.filter((a) => strength(a) > 0);
-    // Regroup the two central columns without creating any new personnel.
-    const columns = own.filter((a) =>
-      a.cohorts.every((c) => c.origin?.startsWith("column")),
-    );
-    if (columns.length) {
-      const lead = columns[0];
-      lead.cohorts = columns.flatMap((a) => a.cohorts);
-      lead.name = "陕甘支队第三纵队";
-      own = own.filter((a) => !columns.includes(a) || a === lead);
-    }
-    for (const a of own) {
-      if (a.id === "lm-red1") a.name = "陕甘支队第一纵队";
-      if (a.id === "lm-red3") a.name = "陕甘支队第二纵队";
-    }
+    const groups = [
+      { key: "red1", name: "陕甘支队第一纵队", origins: ["red1"] },
+      { key: "red3", name: "陕甘支队第二纵队", origins: ["red3"] },
+      {
+        key: "column1",
+        name: "陕甘支队第三纵队",
+        origins: ["column1", "column2"],
+      },
+    ];
+    const remaining = own;
+    own = groups.flatMap((group) => {
+      const members = remaining
+        .map((a) => ({
+          army: a,
+          cohorts: a.cohorts.filter((c) =>
+            group.origins.includes(c.origin ?? ""),
+          ),
+        }))
+        .filter((m) => m.cohorts.some((c) => c.count > 0));
+      if (!members.length) return [];
+      const cohorts = members.flatMap((m) => m.cohorts),
+        count = cohorts.reduce((n, c) => n + c.count, 0);
+      const army: Army = {
+        ...structuredClone(members[0].army),
+        id: `lm-${group.key}`,
+        name: group.name,
+        cohorts,
+        formationStrength: members.reduce(
+          (n, m) =>
+            n +
+            Math.round(
+              ((m.army.formationStrength ?? m.army.initialStrength) *
+                m.cohorts.reduce((n, c) => n + c.count, 0)) /
+                Math.max(1, strength(m.army)),
+            ),
+          0,
+        ),
+      };
+      for (const key of [
+        "morale",
+        "organization",
+        "stamina",
+        "food",
+        "equipmentReserve",
+      ] as const)
+        army[key] =
+          members.reduce(
+            (n, m) =>
+              n + m.army[key] * m.cohorts.reduce((n, c) => n + c.count, 0),
+            0,
+          ) / count;
+      army.history = members.flatMap((m) => m.army.history);
+      return [army];
+    });
   }
+  if (["dadu", "luding"].includes(nextStage.id)) {
+    const point = own.find((a) =>
+      a.cohorts.some((c) => c.origin === "red1" && c.count > 0),
+    );
+    if (point)
+      point.name =
+        nextStage.id === "dadu"
+          ? "红一师一团（先遣代表）"
+          : "红二师四团（先遣代表）";
+  }
+  if (stage + 1 === 10)
+    for (const a of own) {
+      if (a.id === "lm-red9") a.name = "红三十二军";
+      else if (["lm-red1", "lm-red3", "lm-red5"].includes(a.id))
+        a.name = a.name.replace("军团", "军");
+    }
   own.forEach((a, i) => {
+    a.cohorts = compactHistoricalGroups(a.cohorts);
     a.position = { x: nextStage.westward ? 310 : 70, y: 32 + (i % 24) * 13 };
     // >24 player detachments fan out onto parallel columns.
     a.position.x += (nextStage.westward ? -1 : 1) * Math.floor(i / 24) * 5;
@@ -392,6 +535,16 @@ export function nextLongMarch(w: World): World {
       c.battleStartExperience = c.experience;
     });
   });
+  if (nextStage.id === "jinsha") {
+    let n = 0;
+    for (const a of own.filter((a) =>
+      a.cohorts.some((c) => c.origin === "red9" && c.count > 0),
+    )) {
+      a.name = "红九军团（独立牵制）";
+      a.position = { x: 70 + Math.floor(n / 6) * 5, y: 280 + (n % 6) * 5 };
+      n++;
+    }
+  }
   next.armies = [...own, ...next.armies.filter((a) => a.factionId === "shuo")];
   next.longMarch = {
     stage: stage + 1,

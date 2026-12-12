@@ -1,4 +1,37 @@
 import { test, expect } from "@playwright/test";
+test("真实行军完成护送后，战报可继承进入湘江而非跳回军营", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "战场训练营", exact: true }).click();
+  await page.getByRole("button", { name: "读取存档", exact: true }).click();
+  await page
+    .locator('input[type="file"]')
+    .setInputFiles(".superpowers/v21-ui/march-near.save.json");
+  await page
+    .locator(".army-card")
+    .filter({ hasText: "军委第一野战纵队" })
+    .click();
+  await page.evaluate(() =>
+    window.dispatchEvent(
+      new CustomEvent("battle-camera", { detail: { x: 232, y: 208 } }),
+    ),
+  );
+  await page.waitForTimeout(200);
+  const box = (await page.locator("canvas").boundingBox())!;
+  await page.mouse.click(box.x + box.width / 2 + 60, box.y + box.height / 2, {
+    button: "right",
+  });
+  await page.getByRole("button", { name: "4×", exact: true }).click();
+  await page.getByRole("button", { name: "继续战役", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: "山河告捷", exact: true }),
+  ).toBeVisible({ timeout: 20000 });
+  await page
+    .getByRole("button", { name: "继承军团，下一战", exact: false })
+    .click();
+  await expect(page.locator(".campaign-heading")).toContainText("湘江战役");
+  await expect(page.locator(".mini-map")).toContainText("384 × 384");
+  await expect(page.locator(".setup-panel")).toHaveCount(0);
+});
 test("长征路线、分章演练、作战简报与384格存读", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));

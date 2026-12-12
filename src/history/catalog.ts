@@ -266,6 +266,6 @@ export const allScenarios = [
     kind: "capture",
     target: "city",
     limit: 43200,
-    armyCount: i < 2 ? 7 : i < 11 ? 5 : 3,
+    armyCount: i < 2 ? 7 : i < 11 ? 6 : 3,
   })),
 ];

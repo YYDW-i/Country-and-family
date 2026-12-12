@@ -148,3 +148,26 @@ it("纵队即使混编在其他军团中，全损失也会护送失败", () => {
   checkVictory(w);
   expect(w.result?.winner).toBe("shuo");
 });
+it("安顺场和泸定桥分别仅有一处渡河设施，未伪造第二座桥", () => {
+  for (const id of ["dadu", "luding"]) {
+    const w = createWorld(`lm-${id}`);
+    expect(w.map.facilities.filter((f) => f.type === "bridge")).toHaveLength(1);
+  }
+});
+it("十三章连续进度每章可保存恢复，累计人数含离队守恒且结尾不越界", () => {
+  let w = createWorld("lm-ruijin");
+  const initial = w.longMarch!.initialStrength;
+  for (let i = 0; i < 13; i++) {
+    w = deserialize(serialize(w));
+    expect(w.longMarch!.stage).toBe(i);
+    expect(
+      w.armies
+        .filter((a) => a.factionId === "sheng")
+        .reduce((n, a) => n + strength(a), 0) + w.longMarch!.detachedStrength,
+    ).toBe(initial);
+    w.result = { winner: "sheng", reason: "章节衔接规则演练", tick: 100 };
+    w.phase = "report";
+    if (i < 12) w = nextCampaign(w);
+    else expect(() => nextCampaign(w)).toThrow();
+  }
+});

@@ -14,7 +14,7 @@ test("战争手册取代旧指南，章节搜索、兵种表、新溃散与支�
     page.getByRole("heading", { name: "战争手册", exact: true }),
   ).toBeVisible();
   await expect(page.locator(".live-status")).toContainText("战局已暂停");
-  await page.getByRole("button", { name: "六类兵种", exact: true }).click();
+  await page.getByRole("button", { name: "兵种与火力", exact: true }).click();
   await expect(page.getByRole("table", { name: "兵种属性" })).toBeVisible();
   for (const name of [
     "轻步兵",
@@ -61,13 +61,11 @@ test("新手可将友军移近溃散部队，看到重整事件并恢复指挥",
   await page.goto("/");
   await page.getByRole("button", { name: "战场训练营", exact: true }).click();
   await page.getByRole("button", { name: "读取存档", exact: true }).click();
-  await page
-    .locator('input[type="file"]')
-    .setInputFiles({
-      name: "溃散演练.json",
-      mimeType: "application/json",
-      buffer: Buffer.from(JSON.stringify(w)),
-    });
+  await page.locator('input[type="file"]').setInputFiles({
+    name: "溃散演练.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify(w)),
+  });
   await page.locator(".army-card").first().click();
   await expect(page.locator(".army-order-readout")).toContainText("支援");
   await expect(page.locator(".army-order-readout")).toContainText("2,000");

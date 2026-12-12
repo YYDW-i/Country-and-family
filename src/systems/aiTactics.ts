@@ -117,7 +117,7 @@ export function detachForManeuver(
     return {
       ...c,
       count: c.count - rearCount,
-      engagement: c.engagement * (1 - portion),
+      engagement: c.engagement - Math.round(c.engagement * portion),
       battleStartCount:
         (c.battleStartCount ?? c.count) -
         Math.round((c.battleStartCount ?? c.count) * portion),
