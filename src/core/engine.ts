@@ -95,7 +95,15 @@ export function step(w: World) {
           c.position.x - a.position.x,
         );
     }
-    if (a.status === "fighting" && !canFight) a.status = "marching";
+    const movingOnCommand =
+      order.kind === "move" ||
+      order.kind === "retreat" ||
+      (order.kind === "attack" &&
+        order.source !== "auto" &&
+        order.targetArmyId !== undefined &&
+        !preferred);
+    if (a.status === "fighting" && (!canFight || movingOnCommand))
+      a.status = "marching";
     if (a.status !== "fighting" && a.status !== "routed")
       a.status =
         order.kind === "rest"
@@ -107,7 +115,7 @@ export function step(w: World) {
               : "marching";
     if (
       order.path.length &&
-      (a.status !== "fighting" || order.kind === "retreat") &&
+      (a.status !== "fighting" || movingOnCommand) &&
       !preferred &&
       !chargingUp
     ) {

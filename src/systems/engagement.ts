@@ -16,8 +16,9 @@ export function autoEngage(w: World) {
       a.status = "idle";
       order = a.orders[0];
     }
-    if (order && ["defend", "rest", "retreat", "charge"].includes(order.kind))
-      continue;
+    // A move is an instruction to reach a position, not permission to chase.
+    // Missing source in older saves is also a player's explicit command.
+    if (order && order.kind !== "attack") continue;
     const candidates = Object.values(w.intelligence[a.factionId])
       .filter(
         (c) =>
@@ -34,14 +35,16 @@ export function autoEngage(w: World) {
       );
     if (order?.targetArmyId) {
       const contact = w.intelligence[a.factionId][order.targetArmyId];
-      if (order.source !== "auto" || contact?.current || !candidates.length)
+      if (
+        order.source !== "auto" ||
+        contact?.current ||
+        (!candidates.length && a.orders.length === 1)
+      )
         continue;
       a.orders.shift();
       a.status = "idle";
       order = a.orders[0];
-      if (order?.targetArmyId) continue;
-      if (order && ["defend", "rest", "retreat", "charge"].includes(order.kind))
-        continue;
+      if (order && (order.targetArmyId || order.kind !== "attack")) continue;
     }
     const target = candidates[0];
     if (!target) continue;
@@ -57,10 +60,11 @@ export function autoEngage(w: World) {
     );
     if (result.ok) {
       a.orders[0].source = "auto";
-      if (order && order.kind === "move")
-        a.orders.push(
-          ...previous.map((o) => ({ ...o, state: "queued" as const })),
-        );
+      // Area attacks may pause to fight; resume their route and preserve every
+      // subsequent command once that automatic target is gone.
+      a.orders.push(
+        ...previous.map((o) => ({ ...o, state: "queued" as const })),
+      );
     }
   }
 }

@@ -68,12 +68,13 @@ export function issueOrder(
     }
   }
   if (w.phase === "deployment") {
+    const scale = w.map.size / 128;
     if (
       kind !== "move" ||
       !target ||
-      target.x > 48 ||
-      target.y < 12 ||
-      target.y > 116 ||
+      target.x > 48 * scale ||
+      target.y < 12 * scale ||
+      target.y > 116 * scale ||
       !passable(w.map, target)
     )
       return { ok: false, message: "仅可部署于西岸划定区域的可通行地形" };
@@ -85,8 +86,8 @@ export function issueOrder(
         y: target.y + Math.floor(i / 3) * 4.5,
       };
       if (
-        p.x > 48 ||
-        p.y > 116 ||
+        p.x > 48 * scale ||
+        p.y > 116 * scale ||
         !canStand(w, armies[i]!, p, deploying, occupied)
       )
         return { ok: false, message: "编队部署空间不足" };
@@ -225,11 +226,13 @@ export function issueOrder(
         ? "resting"
         : kind === "retreat"
           ? "retreating"
-          : previous === "fighting"
-            ? "fighting"
-            : kind === "defend"
-              ? "defending"
-              : "marching";
+          : kind === "move"
+            ? "marching"
+            : previous === "fighting"
+              ? "fighting"
+              : kind === "defend"
+                ? "defending"
+                : "marching";
   }
   if (visibilityChanged) updateIntelligence(w);
   return { ok: true, message: `${armies.length}支军团已接令` };
