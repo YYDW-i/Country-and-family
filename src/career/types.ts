@@ -134,7 +134,7 @@ export interface MonthlyLedger {
   countyEffects: CountyIndicators;
 }
 export interface CareerUI {
-  scene: "office" | "town" | "people" | "home";
+  scene: "office" | "town" | "people" | "home" | "river";
   panel: string;
   selectedPersonId: string;
   draft: { taskId: string; answer: string; budget: Budget; saveName: string };

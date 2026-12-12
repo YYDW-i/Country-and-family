@@ -412,7 +412,7 @@ function validateCareer(value: unknown): asserts value is CareerState {
   ]);
   exact(ui, "scene panel selectedPersonId draft");
   ensure(
-    ["office", "town", "people", "home"].includes(ui.scene) &&
+    ["office", "town", "people", "home", "river"].includes(ui.scene) &&
       string(ui.panel, 80) &&
       (ui.selectedPersonId === "" || peopleIds.has(ui.selectedPersonId)),
     "界面状态无效",

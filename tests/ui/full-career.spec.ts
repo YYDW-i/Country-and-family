@@ -1,0 +1,173 @@
+import { expect, test } from "@playwright/test";
+import {
+  battleFixture,
+  docketFixture,
+  fullFixture,
+  gameFixture,
+  loadFull,
+} from "./full-fixtures";
+
+test("首月公署是急件分流和证物听证，均有实际不同操作", async ({ page }) => {
+  await loadFull(page, fullFixture());
+  await page.getByRole("button", { name: "公署", exact: true }).click();
+  await expect(page.getByRole("dialog")).toContainText("来文急缓与签批分流");
+  await page.getByLabel("拨款责任分流").selectOption("superior");
+  await page
+    .getByRole("button", { name: "签署处置 · 1行动", exact: true })
+    .click();
+  await expect(page.getByRole("status")).toContainText("已");
+  await page
+    .getByRole("navigation", { name: "卷宗目录" })
+    .getByRole("button", { name: /田界文契听证/ })
+    .click();
+  await page.getByLabel("印鉴底簿").check();
+  await page.getByLabel("里正方守正证言").check();
+  await page.getByLabel("处置意见").selectOption("rehear");
+  await page
+    .getByRole("button", { name: "签署处置 · 1行动", exact: true })
+    .click();
+  await expect(page.getByTestId("career-ap")).toContainText("1 / 3");
+  await expect(page.getByRole("dialog")).toContainText("结案");
+});
+
+test("家庭场景、人物寻访、事件小游戏和保存入口均可操作", async ({ page }) => {
+  await loadFull(page, fullFixture());
+  await page.getByRole("button", { name: "家庭", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: "家书与灯火", exact: true }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: /家书与亲属/ }).click();
+  await expect(page.getByRole("dialog")).toContainText("一家灯火");
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "事件", exact: true }).click();
+  await page
+    .getByRole("button", { name: /可选：账册配对/ })
+    .first()
+    .click();
+  await expect(page.getByRole("dialog")).toContainText("账册配对");
+  await page.getByRole("checkbox").first().check();
+  await page.keyboard.press("Control+s");
+  await page
+    .getByRole("button", { name: "保存到手动槽1", exact: true })
+    .click();
+  await expect(page.getByRole("status")).toContainText("已保存");
+  await page.reload();
+  await page.getByRole("button", { name: "自由模式", exact: true }).click();
+  await page.getByRole("button", { name: "读取生涯卷宗", exact: true }).click();
+  await page.getByRole("button", { name: "读取手动槽1", exact: true }).click();
+  await expect(page.getByRole("checkbox").first()).toBeChecked();
+});
+
+for (const viewport of [
+  { width: 1440, height: 900 },
+  { width: 1366, height: 768 },
+]) {
+  test(`所有政务游戏家庭军营与终章窗口可达 ${viewport.width}x${viewport.height}`, async ({
+    page,
+  }) => {
+    test.setTimeout(120000);
+    await page.setViewportSize(viewport);
+    for (const kind of [
+      "priority",
+      "evidence",
+      "patrol",
+      "engineering",
+      "grain",
+      "evaluation",
+      "policy",
+      "coordination",
+      "council",
+    ] as const) {
+      await loadFull(page, docketFixture(kind));
+      await expect(page.getByRole("dialog")).toBeVisible();
+      await page.screenshot({
+        path: `test-results/V2-${viewport.width}-${kind}.png`,
+      });
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+      ).toBe(true);
+    }
+    for (const kind of ["ledger", "water", "warehouse", "documents"] as const) {
+      await loadFull(page, gameFixture(kind));
+      await expect(page.getByRole("dialog")).toBeVisible();
+      if (kind === "water")
+        await expect(page.getByRole("button", { name: /水路第/ })).toHaveCount(
+          20,
+        );
+      if (kind === "warehouse")
+        await expect(page.getByRole("button", { name: /仓位\d/ })).toHaveCount(
+          20,
+        );
+      await page.screenshot({
+        path: `test-results/V2-${viewport.width}-${kind}.png`,
+      });
+    }
+    for (const panel of [
+      "family",
+      "events",
+      "military",
+      "ending",
+      "appointments",
+    ] as const) {
+      const s = fullFixture();
+      s.ui.panel = panel;
+      await loadFull(page, s);
+      await expect(page.getByRole("dialog")).toBeVisible();
+      await page.screenshot({
+        path: `test-results/V2-${viewport.width}-${panel}.png`,
+      });
+    }
+    for (const scene of [
+      "office",
+      "town",
+      "river",
+      "people",
+      "home",
+    ] as const) {
+      const s = fullFixture();
+      s.ui.scene = scene;
+      await loadFull(page, s);
+      await page.locator(".career-stage").evaluate(async (el) => {
+        const img = new Image();
+        img.src = getComputedStyle(el).backgroundImage.slice(5, -2);
+        await img.decode();
+        await Promise.all(
+          [...el.querySelectorAll("img")].map((img) => img.decode()),
+        );
+      });
+      if (scene !== "people")
+        await page
+          .getByRole("button", { name: "跳过文字", exact: true })
+          .click();
+      await expect(page.locator(".career-stage")).toBeVisible();
+      await page.screenshot({
+        path: `test-results/V2-${viewport.width}-${scene}.png`,
+      });
+    }
+  });
+}
+
+test("自由战役部署和开战断点都可保存，读取不会退回战前", async ({ page }) => {
+  await loadFull(page, battleFixture());
+  await expect(page.locator("canvas")).toHaveCount(1);
+  await page.getByRole("button", { name: "开始战役", exact: true }).click();
+  await page.getByRole("button", { name: "暂停战役", exact: true }).click();
+  await page.keyboard.press("Control+s");
+  await page
+    .getByRole("button", { name: "保存到手动槽1", exact: true })
+    .click();
+  await expect(page.locator(".career-toast")).toContainText("已保存");
+  await page.reload();
+  await page.getByRole("button", { name: "自由模式", exact: true }).click();
+  await page.getByRole("button", { name: "读取生涯卷宗", exact: true }).click();
+  await page.getByRole("button", { name: "读取手动槽1", exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: "继续战役", exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "开始战役", exact: true }),
+  ).toHaveCount(0);
+  await page.screenshot({ path: "test-results/V2-军役断点.png" });
+});

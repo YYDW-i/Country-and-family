@@ -1,0 +1,1113 @@
+import { useState } from "react";
+import type { CareerPerson } from "../types";
+import type { Duty, LifeUIProps, MiniGame } from "../lifeTypes";
+import { FOCUSES, POSITIONS } from "../catalog";
+import { eventTemplate, HISTORICAL_PEOPLE } from "../eventCatalog";
+import {
+  assignDuty,
+  chooseEnding,
+  continueCareer,
+  dismissPerson,
+  endingOptions,
+  familyAction,
+  getLife,
+  hireCapacity,
+  hirePerson,
+  interactLifePerson,
+  lifeLocation,
+  previewLifeChoice,
+  relocateFamily,
+  resolveLifeEvent,
+} from "../life";
+import {
+  cargoCells,
+  delegateMiniGame,
+  finishMiniGame,
+  pauseMiniGame,
+  placeCargo,
+  pipePorts,
+  removeCargo,
+  resetMiniGame,
+  rotatePipe,
+  setDocumentOrder,
+  startMiniGame,
+  toggleLedger,
+  waterFlow,
+} from "../minigames";
+import * as art from "./assets";
+const names: Record<Duty, string> = {
+  finance: "财政顾问",
+  supply: "军需管理",
+  administration: "政务委托",
+  livelihood: "民生项目",
+  reform: "改革执行",
+  supervision: "考成监督",
+  justice: "证据复核",
+  command: "授权统军",
+  cavalry: "骑兵训练",
+  readiness: "战前整备",
+  recovery: "休整恢复",
+  training: "新兵训练",
+  morale: "战后士气",
+};
+const games = {
+  ledger: "账册配对",
+  water: "水路拼接",
+  warehouse: "仓储整理",
+  documents: "文书排序",
+};
+const portrait = (p: CareerPerson) =>
+  (
+    art as unknown as { portraitForPerson?: (p: CareerPerson) => string }
+  ).portraitForPerson?.(p) ?? art.portraits[p.id];
+export function LifeWorkbench(props: LifeUIProps) {
+  const panel = props.state.ui.panel;
+  if (panel === "person-life" || panel === "person")
+    return <People {...props} />;
+  if (panel === "events") return <Events {...props} />;
+  if (panel === "minigames") return <MiniGames {...props} />;
+  if (panel === "ending") return <Ending {...props} />;
+  return <Family {...props} />;
+}
+function Family({ state: s, update, patchUI }: LifeUIProps) {
+  const l = getLife(s),
+    [partner, setPartner] = useState(""),
+    candidates = s.people.filter(
+      (p) =>
+        !p.historical &&
+        p.met &&
+        p.age >= 18 &&
+        p.location === lifeLocation(s) &&
+        !l.family.some((r) => r.adultPersonId === p.id),
+    );
+  const spouse = l.family.find((r) => r.relation === "spouse" && r.alive);
+  return (
+    <div>
+      <div className="career-page-intro">
+        <h3>一家灯火 · {l.familyHome}</h3>
+        <p>
+          年 {s.player.age} · 健康 {Math.round(s.player.health)} · 压力{" "}
+          {Math.round(s.player.stress)} · 家财{" "}
+          {Math.round(s.treasury.household)} 两。亲属 {l.family.length}
+          /8，人生止于本代。
+        </p>
+      </div>
+      <div className="career-button-row">
+        <button
+          onClick={() =>
+            update((w) => relocateFamily(w, "together"), "家人迁居安排已登记")
+          }
+        >
+          携家迁居 · 每人5两 / 1行动
+        </button>
+        <button
+          onClick={() =>
+            update(
+              (w) => relocateFamily(w, "alone"),
+              "独自赴任，旧居照料已安排",
+            )
+          }
+        >
+          独自赴任 · 3两
+        </button>
+        <button onClick={() => patchUI({ panel: "ending" })}>
+          查看生涯去向
+        </button>
+      </div>
+      <p className="career-hint">
+        每月亲属赡养每人1两；异地另加2两，子女教育另加3两。家财不足会影响健康与亲情。探亲、照料均用家财。
+      </p>
+      {l.family.map((r) => (
+        <article key={r.id} className="career-offer">
+          <h4>
+            {r.name} ·{" "}
+            {
+              { father: "父亲", mother: "母亲", spouse: "伴侣", child: "子女" }[
+                r.relation
+              ]
+            }
+          </h4>
+          <p>
+            {r.age}岁 /{" "}
+            {r.alive
+              ? `健康 ${Math.round(r.health)} · 情谊 ${Math.round(r.affection)} · ${r.location}`
+              : "已故，生平留存家卷"}
+            {r.health < 35 && r.alive ? " · 病重，需要照料" : ""}
+          </p>
+          {r.alive && (
+            <>
+              <div className="career-button-row">
+                <button
+                  onClick={() =>
+                    update(
+                      (w) => familyAction(w, "visit", r.id),
+                      "陪伴家人，近况已记入家卷",
+                    )
+                  }
+                >
+                  陪伴 · 1行动
+                  {r.location !== lifeLocation(s) ? " / 路费4两" : ""}
+                </button>
+                <button
+                  onClick={() =>
+                    update((w) => familyAction(w, "care", r.id), "已请医照料")
+                  }
+                >
+                  照料 · 1行动 / 5两
+                </button>
+                <button
+                  onClick={() =>
+                    update(
+                      (w) => familyAction(w, "leave", r.id),
+                      "请假探亲已登记，留意公务截止",
+                    )
+                  }
+                >
+                  请假探望 · 1行动 / 8两
+                </button>
+              </div>
+              {r.relation === "child" && r.age < 18 && (
+                <>
+                  <p>
+                    当前教养：
+                    {r.education
+                      ? {
+                          literature: "文读",
+                          military: "武艺",
+                          commerce: "经商",
+                        }[r.education]
+                      : "尚未选择"}
+                    ，累计{r.educationMonths}
+                    月。成年后成为普通人物，官职仍须合法任用。
+                  </p>
+                  <div className="career-button-row">
+                    {(["literature", "military", "commerce"] as const).map(
+                      (k) => (
+                        <button
+                          key={k}
+                          onClick={() =>
+                            update(
+                              (w) => familyAction(w, k, r.id),
+                              "教养方向已商定",
+                            )
+                          }
+                        >
+                          {
+                            {
+                              literature: "文读",
+                              military: "武艺",
+                              commerce: "经商",
+                            }[k]
+                          }{" "}
+                          · 1行动 / 3两
+                        </button>
+                      ),
+                    )}
+                  </div>
+                </>
+              )}
+            </>
+          )}
+        </article>
+      ))}
+      <article className="career-offer">
+        <h4>婚姻与子女 · 自愿安排</h4>
+        {!spouse ? (
+          <>
+            <p>
+              当前选择：
+              {l.marriagePreference === "unmarried" ? "不婚" : "愿意考虑婚姻"}
+              。成婚需要本地相识、好感≥65、信任≥45，双方成年且愿意；与相识者探访、请教或共事可逐步增进关系。
+            </p>
+            <label>
+              商议对象{" "}
+              <select
+                value={partner}
+                onChange={(e) => setPartner(e.target.value)}
+              >
+                <option value="">选择已相识的人</option>
+                {candidates.map((p) => (
+                  <option value={p.id} key={p.id}>
+                    {p.name} · 好感{Math.round(p.affection)} / 信任
+                    {Math.round(p.trust)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <div className="career-button-row">
+              <button
+                disabled={!partner || l.marriagePreference === "unmarried"}
+                onClick={() =>
+                  update(
+                    (w) => familyAction(w, "marry", partner),
+                    "双方同意成婚",
+                  )
+                }
+              >
+                商议成婚 · 1行动 / 8两
+              </button>
+              <button
+                onClick={() =>
+                  update(
+                    (w) =>
+                      familyAction(
+                        w,
+                        l.marriagePreference === "unmarried"
+                          ? "open-marriage"
+                          : "unmarried",
+                      ),
+                    "婚姻意愿已记录",
+                  )
+                }
+              >
+                {l.marriagePreference === "unmarried"
+                  ? "愿意考虑婚姻"
+                  : "选择不婚"}
+              </button>
+            </div>
+          </>
+        ) : (
+          <>
+            <p>
+              养育须伴侣同住、健康≥50、情谊≥60，并有亲属名额；不会强制生育。
+            </p>
+            <button
+              disabled={Boolean(l.pregnancyDue)}
+              onClick={() =>
+                update(
+                  (w) => familyAction(w, "plan-child"),
+                  "双方商议养育，准备费用已登记",
+                )
+              }
+            >
+              {l.pregnancyDue
+                ? `预计第${l.pregnancyDue}月添丁`
+                : "商议养育 · 1行动 / 6两"}
+            </button>
+          </>
+        )}
+      </article>
+      <h4>家用记录</h4>
+      <ul>
+        {l.familyLedger
+          .slice(-6)
+          .reverse()
+          .map((row) => (
+            <li key={row.month}>
+              第{row.month}月 · {row.cost}两 · {row.description}
+            </li>
+          ))}
+      </ul>
+    </div>
+  );
+}
+function People({ state: s, update }: LifeUIProps) {
+  const l = getLife(s),
+    p = s.people.find((p) => p.id === s.ui.selectedPersonId) ?? s.people[0],
+    hire = l.hires.find((h) => h.personId === p.id),
+    available =
+      p.availableMonth <= s.month &&
+      p.location === lifeLocation(s) &&
+      (!p.historical || l.activeHistoricalIds.includes(p.id));
+  const choices =
+    HISTORICAL_PEOPLE.find((h) => h.id === p.id)?.duties.map((d) => d.duty) ??
+    (["administration", "supervision"] as Duty[]);
+  const [primary, setPrimary] = useState<Duty | "">(hire?.primary ?? ""),
+    [secondary, setSecondary] = useState<Duty | "">(hire?.secondary ?? "");
+  if (!p) return <p>人物名录暂为空。</p>;
+  if (p.historical && !available && !p.met)
+    return (
+      <article>
+        <h3>尚未相识的名臣候选</h3>
+        <p>
+          此人的五维、行止与任职尚不可知。随地点、实际职务和生涯推进，一局将有6至8名名臣活跃；遇见后可请教或共事。
+        </p>
+      </article>
+    );
+  return (
+    <div className="career-person-detail">
+      {portrait(p) && <img src={portrait(p)} alt={`${p.name}半身立绘`} />}
+      <article>
+        <small>{p.historical ? "跨时代架空同世 · 历史原型" : "大晟人物"}</small>
+        <h3>{p.name}</h3>
+        {p.met ? (
+          <>
+            <p>
+              {p.age}岁 · {p.personality} · {p.stance} · {p.location}
+            </p>
+            <p>{p.prototype}</p>
+            <div className="career-abilities">
+              {FOCUSES.map((f) => (
+                <div key={f.id}>
+                  <span>{f.name}</span>
+                  <meter min={0} max={100} value={p.abilities[f.id]} />
+                  <b>{p.abilities[f.id]}</b>
+                </div>
+              ))}
+            </div>
+            <p>{p.specialty}</p>
+            <p>
+              信任{Math.round(p.trust)} · 好感{Math.round(p.affection)}
+            </p>
+          </>
+        ) : (
+          <p>此人刚到本地，五维与心事待相识后了解。</p>
+        )}
+        <blockquote className="career-meeting-line">
+          {p.stance === "法度"
+            ? "“每项决定都应有原始凭证；若你愿意，我们可把疑问一同查清。”"
+            : p.stance === "军务"
+              ? "“先看兵籍、军令与补给，才能谈如何使各队协同。”"
+              : "“愿听你说地方近况。与民生相连的每件小事，都值得留下实据。”"}
+        </blockquote>
+        <div className="career-button-row">
+          {(["learn", "work", "visit", "debate"] as const).map((k) => (
+            <button
+              key={k}
+              disabled={!available}
+              onClick={() =>
+                update(
+                  (w) => interactLifePerson(w, p.id, k),
+                  "会面与意见已记录",
+                )
+              }
+            >
+              {
+                {
+                  learn: "请教",
+                  work: "共事",
+                  visit: "探访",
+                  debate: "商议分歧",
+                }[k]
+              }{" "}
+              · 1行动
+            </button>
+          ))}
+        </div>
+        <h4>正式聘任与有限职责</h4>
+        <p>
+          文职名额 {l.hires.filter((h) => h.role === "adviser").length}/
+          {hireCapacity(s)}；军职名额{" "}
+          {l.hires.filter((h) => h.role === "general").length}/
+          {hireCapacity(s, "general")}
+          。须对方同意（信任≥55、好感≥40）、现职任期已满、预留三个月聘金，并具备任书授权。
+        </p>
+        {!hire ? (
+          <div className="career-button-row">
+            <button
+              disabled={!available}
+              onClick={() =>
+                update(
+                  (w) => hirePerson(w, p.id, "adviser", 12),
+                  "聘任达成，待分派职责",
+                )
+              }
+            >
+              聘为幕僚 · 1行动 / 月酬{p.historical ? 6 : 3}两
+            </button>
+            <button
+              disabled={!available}
+              onClick={() =>
+                update(
+                  (w) => hirePerson(w, p.id, "general", 12),
+                  "军职聘任达成，待分派职责",
+                )
+              }
+            >
+              推荐任将 · 1行动 / 月酬{p.historical ? 6 : 3}两
+            </button>
+          </div>
+        ) : (
+          <>
+            <p>
+              聘期：第{hire.since}至{hire.until}月，月酬{hire.wage}
+              两。意见持续冲突可拒绝或离职。
+            </p>
+            <label>
+              主职责{" "}
+              <select
+                value={primary}
+                onChange={(e) => setPrimary(e.target.value as Duty | "")}
+              >
+                <option value="">未定</option>
+                {choices.map((d) => (
+                  <option key={d} value={d}>
+                    {names[d]}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              副职责{" "}
+              <select
+                value={secondary}
+                onChange={(e) => setSecondary(e.target.value as Duty | "")}
+              >
+                <option value="">无</option>
+                {choices.map((d) => (
+                  <option key={d} value={d}>
+                    {names[d]}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <div className="career-button-row">
+              <button
+                onClick={() =>
+                  update(
+                    (w) =>
+                      assignDuty(w, p.id, primary || null, secondary || null),
+                    "职责已登记，同类效果只取最高",
+                  )
+                }
+              >
+                确认职责
+              </button>
+              <button
+                onClick={() =>
+                  update((w) => dismissPerson(w, p.id), "聘任已解除")
+                }
+              >
+                解除聘任
+              </button>
+            </div>
+            <p>
+              副职责使用半额特长；同类只取最高，百分比上限20%。诸葛亮的政务与军务特长择一。军务须实际军职授权。
+            </p>
+          </>
+        )}
+      </article>
+    </div>
+  );
+}
+function Events({ state: s, update, patchUI }: LifeUIProps) {
+  const l = getLife(s),
+    [archive, setArchive] = useState(false),
+    shown = l.events.filter((e) => archive || e.status === "open"),
+    selected = shown.find((e) => e.id === s.ui.draft.taskId) ?? shown[0],
+    t = selected && eventTemplate(selected.templateId);
+  return (
+    <div className="career-task-layout">
+      <nav aria-label="生涯事件">
+        <button aria-pressed={archive} onClick={() => setArchive(!archive)}>
+          {archive ? "仅看待办" : "显示处置与逾期记录"}
+        </button>
+        {shown.map((e) => (
+          <button
+            key={e.id}
+            aria-pressed={selected?.id === e.id}
+            onClick={() => patchUI({ draft: { ...s.ui.draft, taskId: e.id } })}
+          >
+            <small>
+              第{e.month}月 ·{" "}
+              {e.status === "open"
+                ? "待议"
+                : e.status === "resolved"
+                  ? "已处置"
+                  : "已截止"}
+            </small>
+            <b>{eventTemplate(e.templateId)?.title}</b>
+            <span>截止第{e.deadline}月</span>
+          </button>
+        ))}
+      </nav>
+      <article>
+        {selected && t ? (
+          <>
+            <div className="career-document-heading">
+              <small>
+                {t.category} · {selected.location} · 来文{selected.id}
+              </small>
+              <h3>{t.title}</h3>
+              <span className="career-stamp">截止第{selected.deadline}月</span>
+            </div>
+            <p>{t.description}</p>
+            <blockquote className="career-meeting-line">
+              {t.dialogue}
+            </blockquote>
+            {selected.status === "open" ? (
+              t.choices.map((c) => {
+                const p = previewLifeChoice(s, selected.id, c.id),
+                  g = l.minigames.find(
+                    (g) => g.eventInstanceId === selected.id,
+                  );
+                return (
+                  <section className="career-offer" key={c.id}>
+                    <h4>{c.label}</h4>
+                    <p>{c.description}</p>
+                    <p className="career-consequence">
+                      {c.ap}行动 · 家财{c.household}两 · 公款{c.publicCost}两
+                      {c.minRank ? ` · 至少${c.minRank + 1}级实权` : ""}
+                      <br />
+                      {p.risk}
+                    </p>
+                    <div className="career-button-row">
+                      {c.game && (
+                        <button
+                          onClick={() =>
+                            update(
+                              (w) => startMiniGame(w, selected.id, c.game!),
+                              "小游戏断点已打开",
+                            )
+                          }
+                        >
+                          {g
+                            ? `${games[g.kind]} · ${g.status === "completed" || g.status === "delegated" ? `完成${g.score}%` : "继续断点"}`
+                            : `可选：${games[c.game]}`}
+                          （附加收益≤20%）
+                        </button>
+                      )}
+                      <button
+                        disabled={!p.canAfford}
+                        onClick={() =>
+                          update(
+                            (w) => resolveLifeEvent(w, selected.id, c.id),
+                            "事件选择已结算，后续留在卷中",
+                          )
+                        }
+                      >
+                        采用此案
+                      </button>
+                    </div>
+                  </section>
+                );
+              })
+            ) : (
+              <p className="career-result">{selected.result}</p>
+            )}
+            <p className="career-hint">
+              小游戏可跳过或委托，不影响基础选项。关闭窗口、存读与跨月都保留同一事件；到期后进入记录。
+            </p>
+          </>
+        ) : (
+          <p>暂无待议生涯事件。人物会面、家庭与正常公务仍可进行。</p>
+        )}
+      </article>
+    </div>
+  );
+}
+function MiniGames(props: LifeUIProps) {
+  const { state: s, update, patchUI } = props,
+    l = getLife(s),
+    g =
+      l.minigames.find((g) => g.id === s.ui.draft.taskId) ?? l.minigames.at(-1);
+  if (!g)
+    return (
+      <div>
+        <h3>四类可选小游戏</h3>
+        <p>
+          在生涯事件的“可选”按钮进入账册配对、水路拼接、仓储整理或文书排序。每个棋盘与事件绑定，收益只结算一次。
+        </p>
+        <button onClick={() => patchUI({ panel: "events" })}>
+          前往生涯事件
+        </button>
+      </div>
+    );
+  const done = ["completed", "delegated"].includes(g.status),
+    disabled = g.status !== "playing",
+    event = l.events.find((e) => e.id === g.eventInstanceId),
+    available = event?.status === "open" && event.deadline >= s.month;
+  return (
+    <div>
+      <div className="career-page-intro">
+        <h3>
+          {games[g.kind]} ·{" "}
+          {done
+            ? `完成度${g.score}%`
+            : g.status === "paused"
+              ? "已暂停"
+              : "办理中"}
+        </h3>
+        <p>
+          步数 {g.moves}/{g.maxMoves}
+          ，无倒计时。完成只为关联事件提供最多20%附加收益。
+        </p>
+      </div>
+      <div className="career-button-row">
+        <button
+          disabled={done || !available}
+          onClick={() =>
+            update(
+              (w) => pauseMiniGame(w, g.id, g.status !== "paused"),
+              "小游戏暂停状态已保存",
+            )
+          }
+        >
+          {g.status === "paused" ? "继续" : "暂停"}
+        </button>
+        <button
+          disabled={done || !available}
+          onClick={() =>
+            update(
+              (w) => resetMiniGame(w, g.id),
+              "恢复同一种子棋盘，不重抽事件",
+            )
+          }
+        >
+          重置棋盘
+        </button>
+        <button
+          onClick={() => {
+            if (!done)
+              update((w) => pauseMiniGame(w, g.id, true), "已暂停并保留断点");
+            patchUI({
+              panel: "events",
+              draft: { ...s.ui.draft, taskId: g.eventInstanceId },
+            });
+          }}
+        >
+          退出并保留断点
+        </button>
+      </div>
+      <fieldset
+        disabled={disabled || !available}
+        style={{ border: 0, padding: 0 }}
+      >
+        {g.kind === "ledger" && (
+          <>
+            <p>对照原簿与凭证，标出3至5处差错，再提交。误标会扣准确度。</p>
+            <table className="career-table">
+              <thead>
+                <tr>
+                  <th>差错标记</th>
+                  <th>项目</th>
+                  <th>原簿</th>
+                  <th>凭证</th>
+                </tr>
+              </thead>
+              <tbody>
+                {g.ledger.map((r) => (
+                  <tr key={r.id}>
+                    <td>
+                      <input
+                        type="checkbox"
+                        aria-label={`标记${r.label}差错`}
+                        checked={g.marked.includes(r.id)}
+                        onChange={() =>
+                          update(
+                            (w) => toggleLedger(w, g.id, r.id),
+                            "差错标记已保留",
+                          )
+                        }
+                      />
+                    </td>
+                    <td>{r.label}</td>
+                    <td>{r.recorded}</td>
+                    <td>{r.voucher}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </>
+        )}
+        {g.kind === "water" && <Water {...props} game={g} />}{" "}
+        {g.kind === "warehouse" && <Warehouse {...props} game={g} />}{" "}
+        {g.kind === "documents" && (
+          <>
+            <p>
+              先按截止日从早到晚；同日急迫度高者先办；仍相同则权限层级低者先流转。点击上移/下移调整，也可用键盘聚焦按钮。
+            </p>
+            <ol>
+              {g.order.map((id, i) => {
+                const d = g.documents.find((d) => d.id === id)!;
+                return (
+                  <li key={id} className="career-offer">
+                    <b>{d.title}</b>
+                    <p>
+                      本月{d.date}日截止 · 急迫度{d.urgency} · 权限级
+                      {d.authority}
+                    </p>
+                    <button
+                      disabled={!i}
+                      onClick={() => {
+                        const order = [...g.order];
+                        [order[i], order[i - 1]] = [order[i - 1], order[i]];
+                        update(
+                          (w) => setDocumentOrder(w, g.id, order),
+                          "排序已保存",
+                        );
+                      }}
+                    >
+                      上移 {d.title}
+                    </button>
+                    <button
+                      disabled={i === g.order.length - 1}
+                      onClick={() => {
+                        const order = [...g.order];
+                        [order[i], order[i + 1]] = [order[i + 1], order[i]];
+                        update(
+                          (w) => setDocumentOrder(w, g.id, order),
+                          "排序已保存",
+                        );
+                      }}
+                    >
+                      下移 {d.title}
+                    </button>
+                  </li>
+                );
+              })}
+            </ol>
+          </>
+        )}
+      </fieldset>
+      <div className="career-button-row">
+        <button
+          className="career-primary"
+          disabled={disabled || !available}
+          onClick={() =>
+            update(
+              (w) => finishMiniGame(w, g.id),
+              "小游戏结果已保存，请返回事件采用方案",
+            )
+          }
+        >
+          提交结果
+        </button>
+        <button
+          onClick={() =>
+            patchUI({
+              panel: "events",
+              draft: { ...s.ui.draft, taskId: g.eventInstanceId },
+            })
+          }
+        >
+          返回关联事件
+        </button>
+      </div>
+      {!done && available && (
+        <label>
+          委托本地同僚 · 家财2两{" "}
+          <select
+            aria-label="委托小游戏同僚"
+            defaultValue=""
+            onChange={(e) => {
+              if (e.target.value)
+                update(
+                  (w) => delegateMiniGame(w, g.id, e.target.value),
+                  "同僚已完成小游戏复核，结果已保留",
+                );
+            }}
+          >
+            <option value="">选择相识同僚</option>
+            {s.people
+              .filter(
+                (p) =>
+                  p.met &&
+                  p.availableMonth <= s.month &&
+                  p.location === lifeLocation(s),
+              )
+              .map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name} · 政务{p.abilities.administration}
+                </option>
+              ))}
+          </select>
+        </label>
+      )}
+      {!available && (
+        <p className="career-notice">
+          关联事件已截止或处置，棋盘作为记录保留，不能重复领奖。
+        </p>
+      )}
+    </div>
+  );
+}
+function Water({
+  state: s,
+  update,
+  game: g,
+}: LifeUIProps & { game: MiniGame }) {
+  const flow = new Set(waterFlow(g)),
+    symbols: Record<string, string> = {
+      "0,2": "│",
+      "1,3": "─",
+      "0,1": "└",
+      "1,2": "┌",
+      "2,3": "┐",
+      "0,3": "┘",
+      "0,1,3": "┴",
+      "0,1,2": "├",
+      "1,2,3": "┬",
+      "0,2,3": "┤",
+    };
+  return (
+    <>
+      <p>
+        入口在左上格西侧，出口在右下格东侧。点击管道顺时针转90°，Tab选择后用Enter或空格旋转；蓝色表示已通水，48步内连通即可提交。
+      </p>
+      <div
+        role="group"
+        aria-label="4行5列水路棋盘"
+        className="career-mini-board"
+        style={{
+          display: "grid",
+          gridTemplateColumns: "repeat(5,minmax(42px,1fr))",
+          maxWidth: 330,
+          gap: 5,
+        }}
+      >
+        {g.pipes.map((p, i) => (
+          <button
+            key={i}
+            aria-label={`水路第${Math.floor(i / 5) + 1}行第${(i % 5) + 1}列，接向${pipePorts(
+              p,
+            )
+              .map((n) => ["北", "东", "南", "西"][n])
+              .join("、")}${flow.has(i) ? "，已通水" : ""}`}
+            onClick={() =>
+              update((w) => rotatePipe(w, g.id, i), "水路旋转已保留")
+            }
+            style={{
+              fontSize: 36,
+              height: 58,
+              color: flow.has(i) ? "#17556b" : "#344e41",
+              background: flow.has(i) ? "#c2dfe0" : "#e0dfc8",
+            }}
+          >
+            {symbols[[...pipePorts(p)].sort().join(",")]}
+          </button>
+        ))}
+      </div>
+      <p>入口 → 第1行第1列；第4行第5列 → 出口。已通水{flow.size}格。</p>
+    </>
+  );
+}
+function Warehouse({ update, game: g }: LifeUIProps & { game: MiniGame }) {
+  const [selected, setSelected] = useState(g.selectedCargo),
+    [rotation, setRotation] = useState(0),
+    [x, setX] = useState(0),
+    [y, setY] = useState(0);
+  const piece = g.cargo.find((c) => c.id === selected) ?? g.cargo[0],
+    positions = new Map<string, string>();
+  for (const c of g.cargo)
+    if (c.x !== null && c.y !== null)
+      for (const [dx, dy] of cargoCells(c))
+        positions.set(`${c.x + dx},${c.y + dy}`, c.id);
+  const place = (px: number, py: number, id = piece.id) =>
+    update((w) => placeCargo(w, g.id, id, px, py, rotation), "货物仓位已保存");
+  return (
+    <>
+      <p>
+        把5块四格货物拼入5×4仓位；不得重叠或越界。可拖货物到目标格，或选择货物后点击左上角定位格。键盘用下方坐标与放置按钮。
+      </p>
+      <div className="career-button-row">
+        {g.cargo.map((c) => (
+          <button
+            draggable
+            key={c.id}
+            aria-pressed={piece.id === c.id}
+            onDragStart={(e) => {
+              setSelected(c.id);
+              e.dataTransfer.setData("text/plain", c.id);
+            }}
+            onClick={() => {
+              setSelected(c.id);
+              setRotation(c.rotation);
+            }}
+          >
+            <b>{c.label}</b>
+            <pre style={{ fontSize: 16, margin: 3 }}>
+              {Array.from({ length: 3 }, (_, y) =>
+                Array.from({ length: 3 }, (_, x) =>
+                  cargoCells(c, rotation).some((p) => p[0] === x && p[1] === y)
+                    ? "■"
+                    : "·",
+                ).join(" "),
+              ).join("\n")}
+            </pre>
+            {c.x !== null ? "已入仓" : "待入仓"}
+          </button>
+        ))}
+      </div>
+      <div
+        role="group"
+        aria-label="5列4行仓储棋盘"
+        className="career-mini-board"
+        style={{
+          display: "grid",
+          gridTemplateColumns: "repeat(5,minmax(42px,1fr))",
+          gap: 4,
+          maxWidth: 330,
+          margin: "12px 0",
+        }}
+      >
+        {Array.from({ length: 20 }, (_, i) => {
+          const px = i % 5,
+            py = Math.floor(i / 5),
+            id = positions.get(`${px},${py}`),
+            index = g.cargo.findIndex((c) => c.id === id);
+          return (
+            <button
+              key={i}
+              aria-label={`仓位${px + 1}列${py + 1}行，${id ? g.cargo[index].label : "空"}`}
+              onClick={() => place(px, py)}
+              onDragOver={(e) => e.preventDefault()}
+              onDrop={(e) => {
+                e.preventDefault();
+                place(px, py, e.dataTransfer.getData("text/plain"));
+              }}
+              style={{
+                height: 52,
+                background: id
+                  ? ["#dac19c", "#afc2a7", "#d2ac9d", "#adc4d2", "#c7b4d0"][
+                      index
+                    ]
+                  : "#dddcc4",
+              }}
+            >
+              {id ? g.cargo[index].label : "·"}
+            </button>
+          );
+        })}
+      </div>
+      <label>
+        旋转{" "}
+        <select
+          aria-label="货物旋转"
+          value={rotation}
+          onChange={(e) => setRotation(Number(e.target.value))}
+        >
+          {[0, 1, 2, 3].map((r) => (
+            <option key={r} value={r}>
+              {r * 90}°
+            </option>
+          ))}
+        </select>
+      </label>{" "}
+      <label>
+        列{" "}
+        <input
+          aria-label="货物放置列"
+          type="number"
+          min={1}
+          max={5}
+          value={x + 1}
+          onChange={(e) => setX(Number(e.target.value) - 1)}
+          style={{ width: 60 }}
+        />
+      </label>{" "}
+      <label>
+        行{" "}
+        <input
+          aria-label="货物放置行"
+          type="number"
+          min={1}
+          max={4}
+          value={y + 1}
+          onChange={(e) => setY(Number(e.target.value) - 1)}
+          style={{ width: 60 }}
+        />
+      </label>
+      <div className="career-button-row">
+        <button onClick={() => place(x, y)}>放置{piece.label}</button>
+        <button
+          onClick={() =>
+            update((w) => removeCargo(w, g.id, piece.id), "货物已移回待入仓区")
+          }
+        >
+          取回{piece.label}
+        </button>
+      </div>
+    </>
+  );
+}
+function Ending({ state: s, update }: LifeUIProps) {
+  const l = getLife(s),
+    options = endingOptions(s),
+    [dynasty, setDynasty] = useState("承明"),
+    [era, setEra] = useState("元和");
+  if (l.ending)
+    return (
+      <article>
+        <small>生涯终章 · 第{l.ending.month}月</small>
+        <h2>{l.ending.title}</h2>
+        <h3>
+          {l.ending.dynasty} · {l.ending.era}
+        </h3>
+        {l.ending.paragraphs.map((p, i) => (
+          <p className="career-result" key={i}>
+            {p}
+          </p>
+        ))}
+        <p>本代卷宗已完结，可随时保存、导出或回顾履历。</p>
+      </article>
+    );
+  return (
+    <article>
+      <h3>一代人的生涯去向</h3>
+      <p>
+        政治支持{Math.round(l.politicalSupport)} · 王朝稳定
+        {Math.round(l.dynastyStability)} · 重要职务履历{l.importantMonths}月。
+      </p>
+      <p>
+        权臣需实际正二品及以上重要职责、任职履历≥12月、政绩≥60、朝廷信任≥60、政治支持≥65、无重大处分。王朝稳定≤45时可在朝局转折中选择新朝或尽忠；也可继续履职或退隐。
+      </p>
+      {options.includes("new-dynasty") && (
+        <section className="career-offer">
+          <h4>王朝转折</h4>
+          <label>
+            国号{" "}
+            <input
+              maxLength={8}
+              value={dynasty}
+              onChange={(e) => setDynasty(e.target.value)}
+            />
+          </label>
+          <label>
+            年号{" "}
+            <input
+              maxLength={8}
+              value={era}
+              onChange={(e) => setEra(e.target.value)}
+            />
+          </label>
+          <div className="career-button-row">
+            <button
+              onClick={() =>
+                update(
+                  (w) => chooseEnding(w, "new-dynasty", dynasty, era),
+                  "新朝终章已写入生涯卷",
+                )
+              }
+            >
+              开创新朝 · 进入终章
+            </button>
+            <button
+              onClick={() =>
+                update(
+                  (w) => chooseEnding(w, "loyalist"),
+                  "尽忠终章已写入生涯卷",
+                )
+              }
+            >
+              忠于旧朝 · 进入终章
+            </button>
+            <button
+              onClick={() => update(continueCareer, "继续履职，稳定方案已登记")}
+            >
+              继续履职
+            </button>
+          </div>
+        </section>
+      )}
+      <section className="career-offer">
+        <h4>归田与回顾</h4>
+        <p>
+          退隐将交还印信并结束本代生涯。终章汇总实际官职履历、亲属、地方治理与军功，不开启子女继承。
+        </p>
+        <button
+          onClick={() =>
+            update((w) => chooseEnding(w, "retired"), "退隐终章已写入生涯卷")
+          }
+        >
+          退隐归田 · 进入终章
+        </button>
+      </section>
+      <p>
+        当前实际职务：
+        {POSITIONS.find((p) => p.id === s.player.positionId)?.name ?? "在野"}
+        。自然终老与失势由健康、年龄和处分记录在月结时判定。
+      </p>
+    </article>
+  );
+}

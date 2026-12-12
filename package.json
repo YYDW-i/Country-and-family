@@ -1,7 +1,7 @@
 {
   "name": "shanhe-binglue",
   "private": true,
-  "version": "1.6.0",
+  "version": "2.0.0",
   "description": "山河兵略：离线古代军团战争沙盘",
   "author": "Country-and-family",
   "type": "module",
@@ -11,7 +11,7 @@
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:ui": "playwright test",
+    "test:ui": "vite-node scripts/create-full-fixtures.ts && playwright test",
     "preview": "vite preview --host 127.0.0.1",
     "desktop": "electron .",
     "test:desktop": "node scripts/smoke-desktop.cjs",

@@ -2,16 +2,18 @@ import type { Budget, CareerState } from "../types";
 import { POSITIONS, RANKS, FOCUSES } from "../catalog";
 import {
   acceptAppointment,
-  advanceMonth,
   appeal,
   appointmentCandidates,
   declineAppointment,
   interactPerson,
-  previewMonth,
   resign,
   resolveTask,
   setBudget,
 } from "../engine";
+import {
+  advanceFullMonth as advanceMonth,
+  previewFullMonth as previewMonth,
+} from "../fullCareer";
 import { dateLabel, signed } from "./Primitives";
 import { portraits } from "./assets";
 
@@ -182,21 +184,27 @@ export function BudgetWorkbench({ state: s, update, patchUI }: Props) {
     draft = s.ui.draft.budget;
   const total = Object.values(draft).reduce((a, b) => a + b, 0),
     limit = position?.budgetLimit ?? 0;
+  const central = s.expansion?.government.officeLocationId === "capital";
+  const accountName = central ? "国库" : "县库",
+    balance = central ? s.treasury.national : s.treasury.county;
   return (
     <>
       <div className="career-page-intro">
-        <h3>一县收支，皆须留痕</h3>
-        <p>家财与县库分别记账。预留款保留在县库，其余项目于月结实际拨付。</p>
+        <h3>公款收支，皆须留痕</h3>
+        <p>
+          家财与{accountName}
+          分别记账。预留款保留在公库，其余项目于月结实际拨付。
+        </p>
       </div>
       {position && (
         <p className="career-hint">
           本任书职责：{position.responsibilities.join("；")}
-          。只有县令可统筹全县预算；属官在已批准的分管额度内执行。
+          。本任书限定可办项目及月度额度，已办公务和事件支出共同占用额度。
         </p>
       )}
       <div className="career-balance-banner">
         <span>
-          县库结余 <b>{s.treasury.county} 两</b>
+          {accountName}结余 <b>{balance} 两</b>
         </span>
         <span>
           任书授权 <b>{limit} 两 / 月</b>
@@ -241,7 +249,7 @@ export function BudgetWorkbench({ state: s, update, patchUI }: Props) {
       <div className="career-button-row">
         <button
           className="career-primary"
-          disabled={!limit || total > limit || total > s.treasury.county}
+          disabled={!limit || total > limit || total > balance}
           onClick={() =>
             update((w) => setBudget(w, draft), "预算已登记，将在月末拨付")
           }
@@ -287,17 +295,26 @@ export function MonthWorkbench({ state: s, onMonth }: Props) {
         </thead>
         <tbody>
           <tr>
-            <td rowSpan={2}>个人家财</td>
+            <td rowSpan={3}>个人家财</td>
             <td>俸禄</td>
             <td>+{p.salary} 两</td>
-            <td rowSpan={2}>{p.householdAfter} 两</td>
+            <td rowSpan={3}>{p.householdAfter} 两</td>
+          </tr>
+          <tr>
+            <td>亲属与教养开支</td>
+            <td>−{p.familyCost} 两</td>
           </tr>
           <tr>
             <td>生活支出</td>
             <td>−{p.householdCost} 两</td>
           </tr>
           <tr>
-            <td rowSpan={3}>临川县库</td>
+            <td rowSpan={3}>
+              {s.expansion?.government.counties[
+                s.expansion.government.activeCountyId
+              ].name ?? "临川县"}
+              库
+            </td>
             <td>税粮折银入账</td>
             <td>+{p.countyIncome} 两</td>
             <td rowSpan={3}>{p.countyAfter} 两</td>
@@ -309,6 +326,12 @@ export function MonthWorkbench({ state: s, onMonth }: Props) {
           <tr>
             <td>委派费用</td>
             <td>−{p.delegationCost} 两</td>
+          </tr>
+          <tr>
+            <td>国库</td>
+            <td>中枢项目拨款</td>
+            <td>−{p.nationalExpense ?? 0} 两</td>
+            <td>{p.next.treasury.national} 两</td>
           </tr>
         </tbody>
       </table>
@@ -424,7 +447,7 @@ export function AppointmentWorkbench({ state: s, update }: Props) {
             >
               <b>{r.name}</b>
               <span>{r.description}</span>
-              <small>{i < 6 ? "首阶段开放" : "后续阶段"}</small>
+              <small>已开放</small>
             </li>
           ))}
         </ol>
@@ -522,7 +545,7 @@ export function PersonWorkbench({ state: s, update }: Props) {
           </button>
         </div>
         <p className="career-hint">
-          公职同僚并非私属。首阶段可请教与共事，正式聘任将在人物与家庭阶段接通。
+          公职同僚并非私属。正式聘任须满足任书、关系、任期和酬金条件，可在人物会面与任用中办理。
         </p>
       </article>
     </div>
@@ -609,6 +632,7 @@ export function LedgerWorkbench({ state: s }: Props) {
             <th>生活</th>
             <th>县收入</th>
             <th>项目拨款</th>
+            <th>中枢拨款</th>
             <th>委派</th>
           </tr>
         </thead>
@@ -620,6 +644,7 @@ export function LedgerWorkbench({ state: s }: Props) {
               <td>−{l.householdCost}</td>
               <td>{signed(l.countyIncome)}</td>
               <td>−{l.countyExpense}</td>
+              <td>−{l.nationalExpense ?? 0}</td>
               <td>−{l.delegationCost}</td>
             </tr>
           ))}

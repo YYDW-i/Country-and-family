@@ -92,7 +92,13 @@ export function SavePanel({
             <div key={slot.id}>
               <img
                 src={
-                  slot.scene === "town" ? backgrounds.town : backgrounds.office
+                  slot.scene === "town"
+                    ? backgrounds.town
+                    : slot.scene === "home"
+                      ? backgrounds.home
+                      : slot.scene === "river"
+                        ? backgrounds.river
+                        : backgrounds.office
                 }
                 alt="场景缩略图"
               />
