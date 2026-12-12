@@ -6,15 +6,16 @@ const fs = require("node:fs");
 
 (async () => {
   const root = path.resolve(__dirname, "..");
+  const version = require("../package.json").version;
   const server = net.createServer();
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   const port = server.address().port;
   await new Promise((resolve) => server.close(resolve));
   const child = spawn(
-    path.join(root, "release/Shanhe-Binglue-1.5.0-Windows.exe"),
+    path.join(root, `release/Shanhe-Binglue-${version}-Windows.exe`),
     [
       `--remote-debugging-port=${port}`,
-      `--user-data-dir=${path.join(root, "test-results/portable-profile")}`,
+      `--user-data-dir=${path.join(root, `test-results/portable-profile-${process.pid}`)}`,
     ],
     { cwd: root, stdio: "ignore", windowsHide: true },
   );

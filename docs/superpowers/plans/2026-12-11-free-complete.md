@@ -22,34 +22,34 @@
 
 ### 一 政务与官制
 
-- [ ] 先写不同机制、预算/调粮守恒、越权、18级可达与年考测试并验证失败。
-- [ ] 新增government.ts/governmentTypes.ts与GovernmentWorkbench.tsx，扩展catalog.ts18实职。接口initializeGovernment、generateDocket、submitDocket、settleGovernmentMonth、eligibleForOffice。
-- [ ] 接通五地点、三县、项目/县郡州部朝六组工作台，真实文书与政策后效；单测通过后中文提交。
+- [x] 先写不同机制、预算/调粮守恒、越权、18级可达与年考测试并验证失败。
+- [x] 新增government.ts/governmentTypes.ts与GovernmentWorkbench.tsx，扩展catalog.ts18实职。接口initializeGovernment、generateDocket、submitDocket、settleGovernmentMonth、eligibleForOffice。
+- [x] 接通五地点、三县、项目/县郡州部朝六组工作台，真实文书与政策后效；单测通过后中文提交。
 
 ### 二 人物家庭事件小游戏
 
-- [ ] 先测14池/24人物去重、招募资格、家庭账本、事件条件/成本/后续/幂等、四游戏操作与断点。
-- [ ] 新增lifeTypes.ts/life.ts/eventCatalog.ts/minigames.ts/LifeWorkbench.tsx；接口initializeLife、advanceLifeMonth及页面调用的纯操作函数。
-- [ ] 人物个人事件及家庭/朝局等72—80模板，8亲属封顶、婚育自愿、教育与成年NPC；名臣有限生效，结局条件与终章；中文提交。
+- [x] 先测14池/24人物去重、招募资格、家庭账本、事件条件/成本/后续/幂等、四游戏操作与断点。
+- [x] 新增lifeTypes.ts/life.ts/eventCatalog.ts/minigames.ts/LifeWorkbench.tsx；接口initializeLife、advanceLifeMonth及页面调用的纯操作函数。
+- [x] 人物个人事件及家庭/朝局等72—80模板，8亲属封顶、婚育自愿、教育与成年NPC；名臣有限生效，结局条件与终章；中文提交。
 
 ### 三 军职与授权战役
 
-- [ ] 先测低阶无全军、拒绝训练营结果、有限资源训练/补员、锁月、战损守恒、一次军功与断点恢复。
-- [ ] 新增militaryTypes.ts/military.ts/MilitaryWorkbench.tsx/CareerBattleView.tsx；接口initializeMilitary、军职/战役/整备/结算纯函数，Pixi战役UI可暂停与保存。
-- [ ] 不改训练营World和命令规则；返文职保留履历并移交军队；中文提交。
+- [x] 先测低阶无全军、拒绝训练营结果、有限资源训练/补员、锁月、战损守恒、一次军功与断点恢复。
+- [x] 新增militaryTypes.ts/military.ts/MilitaryWorkbench.tsx/CareerBattleView.tsx；接口initializeMilitary、军职/战役/整备/结算纯函数，Pixi战役UI可暂停与保存。
+- [x] 不改训练营World和命令规则；返文职保留履历并移交军队；中文提交。
 
 ### 四 整合美术与卷宗
 
-- [ ] 新增可选expansion状态，createCareer初始化、月结串联、任用接通18级；旧schema1迁移为扩展状态，严格校验嵌套状态。
-- [ ] 接通所有页面和场景入口、人物筛选/五维/会面与特长，补14肖像与家宅/河堤/军营/朝堂等独立素材及来源记录。
-- [ ] 所有新窗口支持保存/键盘/关窗恢复；战役保存先暂停并捕获固定步快照。
-- [ ] 统一制作源码版本及中文提交。
+- [x] 新增可选expansion状态，以createFullCareer/advanceFullMonth衔接旧内核初始化和月结、任用接通18级；旧schema1迁移为扩展状态，严格校验嵌套状态。
+- [x] 接通所有页面和场景入口、人物筛选/五维/会面与特长，补14肖像与家宅/河堤/军营/朝堂等独立素材及来源记录。
+- [x] 所有新窗口支持保存/键盘/关窗恢复；战役保存先暂停并捕获固定步快照。
+- [x] 统一制作源码版本及中文提交。
 
 ### 五 验证与主分支整合
 
-- [ ] 长期生涯/18级/不同结局、各游戏、家庭与军职闭环、新旧存档迁移、全训练营回归。
-- [ ] 全单测、typecheck/build、所有新界面1440×900与1366×768截图、Windows离线和便携版验收；独立审查及修复。
-- [ ] 更新逐条需求验收矩阵，未实现不得标完成；保留中文提交与版本标签。
+- [x] 长期生涯/18级/不同结局、各游戏、家庭与军职闭环、新旧存档迁移、全训练营回归。
+- [x] 全单测、typecheck/build、所有新界面1440×900与1366×768截图、Windows离线和便携版验收；独立审查及修复。
+- [x] 更新逐条需求验收矩阵，未实现不得标完成；保留中文提交与版本标签。
 - [ ] 核查历次分支祖先，合并codex/war-v1、v1.3、v1.4、v1.5、自由模式至main；不删除历史，不强推；推送main与最终标签并核对远端哈希。
 
 ## 审查重点
