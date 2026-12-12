@@ -20,10 +20,11 @@ const fs = require("node:fs");
     if (await page.locator("canvas").count())
       throw new Error("主菜单残留战场画布");
     await page.screenshot({
-      path: path.join(root, "test-results/V1.5-桌面主菜单.png"),
+      path: path.join(root, "test-results/V2.1-桌面主菜单.png"),
     });
     await page.getByRole("button", { name: "战场训练营", exact: true }).click();
     await page.getByRole("button", { name: "开始新训练", exact: true }).click();
+    await page.getByLabel("战场规模", { exact: true }).selectOption("128");
     await page.getByRole("button", { name: /第一章.*目标占领/ }).click();
     await page.getByLabel("玄甲军人数", { exact: true }).fill("5000");
     await page.getByLabel("玄甲军训练度", { exact: true }).fill("85");
@@ -58,7 +59,7 @@ const fs = require("node:fs");
     )
       throw new Error("桌面战争手册缺少支援规则");
     await page.screenshot({
-      path: path.join(root, "test-results/V1.5-桌面战争手册.png"),
+      path: path.join(root, "test-results/V2.1-桌面战争手册.png"),
     });
     await page.getByRole("button", { name: "返回战场", exact: true }).click();
     await page.locator(".army-card").first().click();
@@ -84,7 +85,7 @@ const fs = require("node:fs");
       ).includes("5,000")
     )
       throw new Error("桌面合并兵员不守恒");
-    const exportPath = path.join(root, "test-results/V1.5-桌面导出存档.json");
+    const exportPath = path.join(root, "test-results/V2.1-桌面导出存档.json");
     if (fs.existsSync(exportPath)) fs.unlinkSync(exportPath);
     await app.evaluate(({ dialog }, filePath) => {
       dialog.showSaveDialog = async () => ({ canceled: false, filePath });
@@ -128,7 +129,7 @@ const fs = require("node:fs");
     routed.orders = [];
     routed.rallyBlockedSupportIds = [];
     supporter.position = { x: routed.position.x + 4, y: routed.position.y };
-    const rallyPath = path.join(root, "test-results/V1.5-桌面支援演练.json");
+    const rallyPath = path.join(root, "test-results/V2.1-桌面支援演练.json");
     fs.writeFileSync(rallyPath, JSON.stringify(rallyWorld));
     await app.evaluate(({ dialog }, filePath) => {
       dialog.showOpenDialog = async () => ({
@@ -170,7 +171,7 @@ const fs = require("node:fs");
     for (let y = 57; y <= 63; y++)
       for (let x = 29; x <= 34; x++)
         ambushWorld.map.cells[y * 128 + x] = "forest";
-    const ambushPath = path.join(root, "test-results/V1.5-桌面伏击演练.json");
+    const ambushPath = path.join(root, "test-results/V2.1-桌面伏击演练.json");
     fs.writeFileSync(ambushPath, JSON.stringify(ambushWorld));
     await app.evaluate(({ dialog }, filePath) => {
       dialog.showOpenDialog = async () => ({
@@ -196,7 +197,7 @@ const fs = require("node:fs");
       .waitFor();
     await page.keyboard.press("Space");
     await page.screenshot({
-      path: path.join(root, "test-results/V1.5-桌面主动伏击.png"),
+      path: path.join(root, "test-results/V2.1-桌面主动伏击.png"),
     });
     await page.getByRole("button", { name: "返回主菜单", exact: true }).click();
     await page.getByRole("button", { name: "保存后返回", exact: true }).click();
@@ -221,6 +222,65 @@ const fs = require("node:fs");
       .locator(".army-card")
       .filter({ hasText: "桌面演武合军" })
       .waitFor();
+    await page.getByRole("button", { name: "返回主菜单", exact: true }).click();
+    await page.getByRole("button", { name: "不保存返回", exact: true }).click();
+    await page.getByRole("button", { name: "战场训练营", exact: true }).click();
+    await page
+      .getByRole("button", { name: "红军长征 · 大地图历史战役", exact: true })
+      .click();
+    await page.screenshot({
+      path: path.join(root, "test-results/V2.1-桌面长征路线.png"),
+    });
+    await page.getByRole("button", { name: "从瑞金启程", exact: true }).click();
+    await page.locator(".mini-map").filter({ hasText: "384 × 384" }).waitFor();
+    await page
+      .getByRole("button", { name: "作战简报", exact: true })
+      .first()
+      .click();
+    if (
+      !(await page.getByRole("dialog").textContent()).includes(
+        "不是逐军团史实人数",
+      )
+    )
+      throw new Error("长征简报未加载");
+    await page
+      .getByRole("button", { name: "返回行军图", exact: false })
+      .click();
+    const marchPath = path.join(root, "test-results/V2.1-桌面长征存档.json");
+    await app.evaluate(({ dialog }, filePath) => {
+      dialog.showSaveDialog = async () => ({ canceled: false, filePath });
+    }, marchPath);
+    await page.getByRole("button", { name: "存档管理", exact: true }).click();
+    await page
+      .getByRole("button", { name: "导出存档文件", exact: true })
+      .click();
+    await page
+      .getByRole("status")
+      .filter({ hasText: "已导出战役卷宗" })
+      .waitFor();
+    const marchData = JSON.parse(
+      JSON.parse(fs.readFileSync(marchPath, "utf8")).payload,
+    );
+    if (
+      marchData.map.size !== 384 ||
+      marchData.longMarch.stage !== 0 ||
+      !marchData.map.cellRuns.length
+    )
+      throw new Error("长征真实导出数据不符");
+    await page
+      .locator(".save-slots>div")
+      .first()
+      .getByRole("button", { name: "保存", exact: true })
+      .click();
+    await page
+      .locator(".save-slots>div")
+      .first()
+      .getByRole("button", { name: "读取", exact: true })
+      .click();
+    await page.locator(".mini-map").filter({ hasText: "384 × 384" }).waitFor();
+    await page.screenshot({
+      path: path.join(root, "test-results/V2.1-桌面长征大地图.png"),
+    });
     const prefs = await app.evaluate(({ BrowserWindow }) => {
       const p =
         BrowserWindow.getAllWindows()[0].webContents.getLastWebPreferences();
@@ -258,6 +318,7 @@ const fs = require("node:fs");
         rally: "PASS",
         handbook: "PASS",
         ambush: "PASS",
+        longMarch: "PASS",
       }),
     );
   } finally {

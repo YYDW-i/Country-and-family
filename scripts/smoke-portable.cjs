@@ -43,7 +43,7 @@ const fs = require("node:fs");
       throw new Error("便携版主菜单残留画布");
     await page.getByRole("button", { name: "战场训练营", exact: true }).click();
     await page.getByRole("button", { name: "读取存档", exact: true }).click();
-    const file = path.join(root, "test-results/V1.5-桌面导出存档.json");
+    const file = path.join(root, "test-results/V2.1-桌面导出存档.json");
     if (!fs.existsSync(file))
       throw new Error("请先运行 npm run test:desktop 生成真实导出存档");
     await page.locator('input[type="file"]').setInputFiles(file);
@@ -72,7 +72,30 @@ const fs = require("node:fs");
     )
       throw new Error("便携版读档兵员不符");
     await page.screenshot({
-      path: path.join(root, "test-results/V1.5-单文件便携版.png"),
+      path: path.join(root, "test-results/V2.1-单文件便携版.png"),
+    });
+    await page.getByRole("button", { name: "返回主菜单", exact: true }).click();
+    await page.getByRole("button", { name: "不保存返回", exact: true }).click();
+    await page.getByRole("button", { name: "战场训练营", exact: true }).click();
+    await page.getByRole("button", { name: "读取存档", exact: true }).click();
+    await page
+      .locator('input[type="file"]')
+      .setInputFiles(path.join(root, "test-results/V2.1-桌面长征存档.json"));
+    await page.locator(".mini-map").filter({ hasText: "384 × 384" }).waitFor();
+    await page.getByRole("button", { name: "存档管理", exact: true }).click();
+    await page
+      .locator(".save-slots>div")
+      .first()
+      .getByRole("button", { name: "保存", exact: true })
+      .click();
+    await page
+      .locator(".save-slots>div")
+      .first()
+      .getByRole("button", { name: "读取", exact: true })
+      .click();
+    await page.locator(".mini-map").filter({ hasText: "384 × 384" }).waitFor();
+    await page.screenshot({
+      path: path.join(root, "test-results/V2.1-单文件长征.png"),
     });
     if (errors.length) throw new Error(JSON.stringify(errors));
     console.log(
@@ -80,6 +103,7 @@ const fs = require("node:fs");
         portable: "PASS",
         url: page.url(),
         saveLoad: "PASS",
+        longMarch: "PASS",
         errors,
       }),
     );
