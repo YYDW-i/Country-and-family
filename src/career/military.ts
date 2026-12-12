@@ -15,6 +15,7 @@ import { passable } from "../systems/map";
 import { serialize, deserialize } from "../persistence/save";
 import { specialtyEffects } from "./life";
 import type { Duty } from "./lifeTypes";
+import { onGovernmentAppointment } from "./government";
 
 function effect(s: CareerState, duty: Duty, key: string): number {
   if (!s.expansion?.life?.version) return 0;
@@ -379,9 +380,10 @@ export function replenishMilitaryArmy(
   const a = army(state, id),
     m = getMilitary(state),
     key = `recruit-${state.month}-${id}`;
-  if (!Number.isSafeInteger(count) || count < 1 || count > 600 - strength(a))
+  if (!Number.isSafeInteger(count) || count < 1 || count > 600)
     throw new Error("补员数超出既有编制空缺");
   if (m.monthlyActions.includes(key)) return state;
+  if (count > 600 - strength(a)) throw new Error("补员数超出既有编制空缺");
   canAct(state);
   const cost = count * 2;
   if (
@@ -576,6 +578,8 @@ export function beginCareerBattle(
   n.pending = {
     request,
     world: serialWorld,
+    simulatedTicks: 0,
+    completion: null,
     phase: "deployment",
     paused: true,
     speed: 1,
@@ -606,12 +610,14 @@ export function tickCareerBattle(
 ): void {
   if (!Number.isSafeInteger(ticks) || ticks < 0 || ticks > 20000)
     throw new Error("战役固定步数无效");
+  validateSimulation(p);
   for (
     let i = 0;
     i < ticks && p.world.phase === "battle" && !p.world.result;
     i++
   ) {
     step(p.world);
+    p.simulatedTicks++;
     if (!p.world.result && p.world.tick >= p.request.maxTicks) {
       const held =
         p.world.map.facilities.find(
@@ -623,6 +629,7 @@ export function tickCareerBattle(
         held ? "接防部队抵达，有限守隘目标完成" : "军令时限已至，关隘未能守住",
       );
     }
+    if (p.world.result) p.completion = structuredClone(p.world.result);
   }
   p.phase = p.world.phase as typeof p.phase;
   if (p.world.result) p.paused = true;
@@ -844,13 +851,13 @@ export function returnToCivilOffice(
   s.player.tenure = 0;
   s.ap--;
   s.appointments = [];
-  const v = s.expansion?.government?.vacancies?.find((v) => v.id === vacancyId);
-  if (v) v.filled = true;
   log(
     s,
     `依文职空缺奉任${target.name}，移交全部军团与军权；文武履历并存，同一时刻仅一正式职位`,
   );
-  return s;
+  return s.expansion?.government?.version === 1
+    ? onGovernmentAppointment(s, vacancy?.id)
+    : s;
 }
 
 const ensure = (condition: unknown, message: string): void => {
@@ -870,11 +877,29 @@ function validateArmies(armies: Army[], seed: number) {
   probe.armies = structuredClone(armies);
   deserialize(serialize(probe));
 }
+function validateSimulation(p: NonNullable<MilitaryState["pending"]>) {
+  const w = p.world;
+  ensure(
+    int(p.simulatedTicks, 0, p.request.maxTicks) && w.tick === p.simulatedTicks,
+    "世界历时与实际固定步计数不符",
+  );
+  if (w.result) {
+    ensure(
+      p.completion &&
+        p.completion.tick === p.simulatedTicks &&
+        p.completion.winner === w.result.winner &&
+        p.completion.reason === w.result.reason &&
+        p.completion.tick === w.result.tick,
+      "战果缺少实际演算结束事实或与世界不符",
+    );
+  } else ensure(p.completion === null, "未结束战役包含结算事实");
+}
 function validatePending(
   p: NonNullable<MilitaryState["pending"]>,
   s: CareerState,
 ) {
   ensure(p && typeof p === "object" && p.request && p.world, "待结算战役缺失");
+  validateSimulation(p);
   const r = p.request,
     w = p.world,
     o = getMilitary(s).office;

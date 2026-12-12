@@ -588,9 +588,8 @@ function spend(s: CareerState, amount: number, national = false) {
   const already = g.records
     .filter((r) => r.month === s.month && r.officeId === p.id)
     .reduce((sum, r) => sum + r.cost, 0);
-  const reserved = national
-    ? 0
-    : s.budget.relief + s.budget.works + s.budget.security + s.budget.school;
+  const reserved =
+    s.budget.relief + s.budget.works + s.budget.security + s.budget.school;
   const eventSpent =
     s.expansion?.life?.version === 1 ? lifePublicSpending(s) : 0;
   if (amount + already + eventSpent + reserved > p.budgetLimit)
@@ -628,7 +627,8 @@ function follow(
   });
 }
 function projectExpertise(s: CareerState, duties: Duty[], effects: string[]) {
-  if (s.expansion?.life?.version !== 1) return { multiplier: 1, note: "", percent: 0, name: "" };
+  if (s.expansion?.life?.version !== 1)
+    return { multiplier: 1, note: "", percent: 0, name: "" };
   const effect = duties
     .flatMap((duty) => specialtyEffects(s, duty))
     .filter((e) => e.unit === "percent" && effects.includes(e.effect))
@@ -739,7 +739,10 @@ export function submitDocket(
         const expert = projectExpertise(s, ["justice"], ["evidenceAccuracy"]);
         if (expert.percent > 0) {
           const originalAccuracy = score;
-          score = Math.min(99, Math.round(score + (100 - score) * expert.percent / 100));
+          score = Math.min(
+            99,
+            Math.round(score + ((100 - score) * expert.percent) / 100),
+          );
           result += `；${expert.name}依已采证物复核，降低剩余误判风险${expert.percent}%，证据准确评定${originalAccuracy}→${score}，未替代补证`;
         }
       }
@@ -888,12 +891,25 @@ export function submitDocket(
       });
       p.trust = clamp(p.trust + (accurate ? 2 : -3));
       result = `${p.name}实际办件${records.length}件、均分${Math.round(avg)}：${accurate ? "考语有据，已存任期档案" : "考语与办件不符，退回补证"}`;
-      if (accurate && records.length > 0 && payload.recommendation === "review") {
-        const expert = projectExpertise(s, ["supervision"], ["reviewCostReduction"]);
+      if (
+        accurate &&
+        records.length > 0 &&
+        payload.recommendation === "review"
+      ) {
+        const expert = projectExpertise(
+          s,
+          ["supervision"],
+          ["reviewCostReduction"],
+        );
         cost = Math.round(20 * (1 - expert.percent / 100));
         spend(s, cost, g.officeLocationId === "capital");
         result += `；据原卷正式复查，实支${cost}两${expert.percent > 0 ? `，${expert.name}按监督职责折减复查费${expert.percent}%（20→${cost}）` : ""}`;
-        follow(s, d, { kind: "coordination", personId, text: `${p.name}原始问题记录保留，程守言按采证卷宗完成复查，不抹除原有失误`, security: 2 });
+        follow(s, d, {
+          kind: "coordination",
+          personId,
+          text: `${p.name}原始问题记录保留，程守言按采证卷宗完成复查，不抹除原有失误`,
+          security: 2,
+        });
       }
       break;
     }
@@ -1064,13 +1080,28 @@ function makeReport(
       t.resolvedMonth <= toMonth &&
       ["completed", "delegated"].includes(t.status),
   );
-  const overdue = g.dockets.filter(
-    (d) => d.month >= fromMonth && d.month <= toMonth && d.status === "overdue",
-  ).length;
+  const overdue =
+    g.dockets.filter(
+      (d) =>
+        d.dueMonth >= fromMonth &&
+        d.dueMonth <= toMonth &&
+        (kind === "annual" || d.officeId === officeId) &&
+        (g.records.some((r) => r.docketId === d.id && !r.onTime) ||
+          d.status === "overdue"),
+    ).length +
+    old.filter(
+      (t) => t.resolvedMonth! > t.dueMonth || t.result.includes("延期"),
+    ).length;
   const completed = records.length + old.length;
   const average = completed
     ? Math.round(
-        (records.reduce((n, r) => n + r.score, 0) + old.length * 80) /
+        (records.reduce((n, r) => n + r.score, 0) +
+          old.reduce(
+            (n, t) =>
+              n +
+              (t.status === "delegated" && t.result.includes("延期") ? 45 : 80),
+            0,
+          )) /
           completed,
       )
     : 0;
@@ -1265,7 +1296,10 @@ export function travelGovernment(
   );
   return s;
 }
-export function onGovernmentAppointment(state: CareerState): CareerState {
+export function onGovernmentAppointment(
+  state: CareerState,
+  vacancyId?: string,
+): CareerState {
   const s = structuredClone(state),
     g = governmentState(s),
     next = s.player.positionId;
@@ -1286,8 +1320,10 @@ export function onGovernmentAppointment(state: CareerState): CareerState {
       v.month <= s.month &&
       v.expiresMonth >= s.month,
   );
-  const vacancy =
-    choices.find((v) => v.locationId === activeLocation(s)) ?? choices[0];
+  const vacancy = vacancyId
+    ? choices.find((v) => v.id === vacancyId)
+    : (choices.find((v) => v.locationId === activeLocation(s)) ?? choices[0]);
+  if (vacancyId && !vacancy) throw new Error("指定赴任空缺已失效或与文职不符");
   if (vacancy) vacancy.filled = true;
   g.termStartMonth = s.month;
   g.termOfficeId = next;
@@ -1340,8 +1376,12 @@ export function transferGovernmentOffice(
     d.status = "handed-over";
     d.result = "跨县平调，旧县卷宗移交";
   }
-  for (const task of s.tasks.filter(task => ["pending", "review", "overdue"].includes(task.status))) {
-    task.status = "reported"; task.resolvedMonth = s.month; task.result = "跨县平调，原县账册与复核责任已交接";
+  for (const task of s.tasks.filter((task) =>
+    ["pending", "review", "overdue"].includes(task.status),
+  )) {
+    task.status = "reported";
+    task.resolvedMonth = s.month;
+    task.result = "跨县平调，原县账册与复核责任已交接";
   }
   v.filled = true;
   g.activeCountyId = v.locationId as CountyId;

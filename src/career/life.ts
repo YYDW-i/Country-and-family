@@ -9,6 +9,7 @@ import type { Ability, CareerPerson, CareerState } from "./types";
 import type {
   Duty,
   EventChoice,
+  EventTemplate,
   LifeEnding,
   LifeEvent,
   LifeState,
@@ -69,7 +70,12 @@ function live(s: CareerState) {
   if (getLife(s).ending) throw new Error("生涯已进入终章，不能继续行动");
   if (ext(s).military?.pending) throw new Error("战役进行中，请先返回战报");
 }
-function spend(s: CareerState, ap: number, cost = 0, emergency = false) {
+function checkSpending(
+  s: CareerState,
+  ap: number,
+  cost = 0,
+  emergency = false,
+) {
   live(s);
   if (!Number.isSafeInteger(ap) || ap < 0 || s.ap < ap)
     throw new Error("本月行动点不足");
@@ -86,6 +92,9 @@ function spend(s: CareerState, ap: number, cost = 0, emergency = false) {
     throw new Error("最后一点行动须留给紧急公务，请先处理或委托");
   if (cost < 0 || !Number.isFinite(cost) || s.treasury.household < cost)
     throw new Error("家财不足，不能挪用公款");
+}
+function spend(s: CareerState, ap: number, cost = 0, emergency = false) {
+  checkSpending(s, ap, cost, emergency);
   s.ap -= ap;
   s.treasury.household -= cost;
 }
@@ -213,16 +222,8 @@ function createEvent(
 ) {
   const l = getLife(s),
     t = eventTemplate(templateId);
-  if (!t) return;
+  if (!t || !eventEligible(s, t)) return false;
   const id = `event-${s.seed}-${s.month}-${templateId}-${l.events.length}`;
-  if (
-    l.events.some(
-      (e) =>
-        e.status === "open" &&
-        eventTemplate(e.templateId)?.exclusive === t.exclusive,
-    )
-  )
-    return;
   const seed = Math.floor(random(s) * 4294967296);
   l.events.push({
     id,
@@ -238,31 +239,34 @@ function createEvent(
     followupOf,
   });
   l.cooldowns[t.id] = s.month;
+  return true;
 }
-export function eligibleLifeEvents(s: CareerState) {
+function eventEligible(s: CareerState, t: EventTemplate): boolean {
   const l = getLife(s),
     level = rank(s);
-  return EVENT_TEMPLATES.filter(
-    (t) =>
-      level >= t.minRank &&
-      level <= t.maxRank &&
-      (!t.locations.length || t.locations.includes(lifeLocation(s))) &&
-      (!t.militaryOnly || Boolean(ext(s).military?.office)) &&
-      (!t.personId ||
-        s.people.some(
-          (p) =>
-            p.id === t.personId &&
-            p.met &&
-            p.location === lifeLocation(s) &&
-            p.availableMonth <= s.month,
-        )) &&
-      (!l.cooldowns[t.id] || s.month - l.cooldowns[t.id] >= t.cooldown) &&
-      !l.events.some(
-        (e) =>
-          e.status === "open" &&
-          eventTemplate(e.templateId)?.exclusive === t.exclusive,
-      ),
+  return (
+    level >= t.minRank &&
+    level <= t.maxRank &&
+    (!t.locations.length || t.locations.includes(lifeLocation(s))) &&
+    (!t.militaryOnly || Boolean(ext(s).military?.office)) &&
+    (!t.personId ||
+      s.people.some(
+        (p) =>
+          p.id === t.personId &&
+          p.met &&
+          p.location === lifeLocation(s) &&
+          p.availableMonth <= s.month,
+      )) &&
+    (!l.cooldowns[t.id] || s.month - l.cooldowns[t.id] >= t.cooldown) &&
+    !l.events.some(
+      (e) =>
+        e.status === "open" &&
+        eventTemplate(e.templateId)?.exclusive === t.exclusive,
+    )
   );
+}
+export function eligibleLifeEvents(s: CareerState) {
+  return EVENT_TEMPLATES.filter((t) => eventEligible(s, t));
 }
 export function openLifeEvent(state: CareerState, eventId: string) {
   if (!getLife(state).events.some((e) => e.id === eventId))
@@ -281,17 +285,18 @@ export function previewLifeChoice(
     t = e && eventTemplate(e.templateId),
     c = t?.choices.find((c) => c.id === choiceId);
   if (!e || !c) throw new Error("事件选项不存在");
+  let canAfford = true;
+  try {
+    checkedLifeChoice(s, eventId, choiceId);
+  } catch {
+    canAfford = false;
+  }
   return {
     choice: c,
     apAfter: s.ap - c.ap,
     householdAfter: s.treasury.household - c.household,
-    publicAfter: s.treasury.county - c.publicCost,
-    canAfford:
-      s.ap >= c.ap &&
-      s.treasury.household >= c.household &&
-      s.treasury.county >= c.publicCost &&
-      rank(s) >= c.minRank &&
-      (!c.publicCost || (office(s)?.budgetLimit ?? 0) >= c.publicCost),
+    publicAfter: s.treasury[publicAccount(s)] - c.publicCost,
+    canAfford,
     risk: c.risk,
   };
 }
@@ -330,13 +335,25 @@ function publicAvailable(s: CareerState, cost: number, minRank: number) {
     .filter((r: any) => r.month === s.month && r.officeId === p.id)
     .reduce((n: number, r: any) => n + r.cost, 0);
   const reserved =
-    account === "county"
-      ? s.budget.relief + s.budget.works + s.budget.security + s.budget.school
-      : 0;
+    s.budget.relief + s.budget.works + s.budget.security + s.budget.school;
   if (cost + other + lifePublicSpending(s) + reserved > p.budgetLimit)
     throw new Error("政府公务、事件支出与预算预留超过本月任书授权额度");
   if (cost > s.treasury[account]) throw new Error("公库余额不足");
   return account;
+}
+function checkedLifeChoice(s: CareerState, eventId: string, choiceId: string) {
+  const event = getLife(s).events.find((e) => e.id === eventId),
+    t = event && eventTemplate(event.templateId),
+    c = t?.choices.find((c) => c.id === choiceId);
+  if (!event || !t || !c) throw new Error("事件或选项不存在");
+  if (event.status !== "open" || event.deadline < s.month)
+    throw new Error("事件已截止，不能重复办理");
+  if (rank(s) < c.minRank) throw new Error("当前品秩没有此项权限");
+  const account = c.publicCost
+    ? publicAvailable(s, c.publicCost, c.minRank)
+    : publicAccount(s);
+  checkSpending(s, c.ap, c.household, Boolean(t.urgent));
+  return { t, c, account };
 }
 export function resolveLifeEvent(
   state: CareerState,
@@ -345,16 +362,7 @@ export function resolveLifeEvent(
 ): CareerState {
   const life = getLife(state);
   if (life.settledEventIds.includes(eventId)) return state;
-  const event = life.events.find((e) => e.id === eventId),
-    t = event && eventTemplate(event.templateId),
-    c = t?.choices.find((c) => c.id === choiceId);
-  if (!event || !t || !c) throw new Error("事件或选项不存在");
-  if (event.status !== "open" || event.deadline < state.month)
-    throw new Error("事件已截止，不能重复办理");
-  if (rank(state) < c.minRank) throw new Error("当前品秩没有此项权限");
-  const account = c.publicCost
-    ? publicAvailable(state, c.publicCost, c.minRank)
-    : publicAccount(state);
+  const { t, c, account } = checkedLifeChoice(state, eventId, choiceId);
   const s = copy(state),
     l = getLife(s),
     e = l.events.find((e) => e.id === eventId)!;
@@ -446,7 +454,9 @@ export function resolveLifeEvent(
   e.choiceId = choiceId;
   e.result = `${c.outcome}${g ? ` 小游戏完成度${g.score}%，本次基础收益附加${Math.round(bonus * 100)}%。` : " 未参加小游戏不影响基础处置。"}`;
   l.settledEventIds.push(e.id);
-  if (c.followup) createEvent(s, c.followup, e.id);
+  if (c.followup && !createEvent(s, c.followup, e.id))
+    e.result +=
+      " 后续事项尚不具备所需权限、地点、人物或时间条件，待资格条件齐备后再议。";
   log(s, `${t.title}：${e.result}`);
   updatePower(s);
   return s;
@@ -863,6 +873,8 @@ export function relocateFamily(state: CareerState, mode: "together" | "alone") {
     for (const r of moving) {
       r.location = location;
       r.affection = clamp(r.affection + 4);
+      const person = s.people.find((p) => p.id === r.adultPersonId);
+      if (person) person.location = location;
     }
     l.familyHome = location;
     log(
@@ -1126,8 +1138,7 @@ export function advanceLifeMonth(state: CareerState): CareerState {
   for (const t of candidates) {
     if (generated >= 3) break;
     if (random(s) < Math.min(1, t.probability * elapsed)) {
-      createEvent(s, t.id, null);
-      generated++;
+      if (createEvent(s, t.id, null)) generated++;
     }
   }
   updatePower(s);

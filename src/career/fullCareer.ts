@@ -1,7 +1,6 @@
 import type { CareerState, CreateCareerOptions, MonthPreview } from "./types";
 import type { FullCareer } from "./expansion";
 import { createCareer, advanceMonth, previewMonth } from "./engine";
-import { POSITIONS } from "./catalog";
 import {
   initializeGovernment,
   generateDocket,
@@ -53,18 +52,6 @@ export function advanceFullMonth(
   if (!s.expansion) return s;
   const first = s.tasks.find((t) => t.month === s.month);
   s.tasks = s.tasks.filter((t) => t.month !== s.month || t === first);
-  if (s.expansion.military.office) {
-    const salary =
-      POSITIONS.find((p) => p.rankId === s.player.rankId)?.salary ?? 8;
-    s.treasury.household += salary;
-    s.monthlyLedger.at(-1)!.salary += salary;
-    s.history.push({
-      id: `military-salary-${expectedMonth}`,
-      month: expectedMonth,
-      kind: "month",
-      text: `军职俸禄${salary}两计入家财，未动用军费。`,
-    });
-  }
   s = settleGovernmentMonth(s);
   s = advanceLifeMonth(s);
   return s;

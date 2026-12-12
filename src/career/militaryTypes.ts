@@ -62,6 +62,8 @@ export interface MilitaryState {
   pending: null | {
     request: BattleRequest;
     world: World;
+    simulatedTicks: number;
+    completion: NonNullable<World["result"]> | null;
     phase: "deployment" | "battle" | "report";
     paused: boolean;
     speed: number;

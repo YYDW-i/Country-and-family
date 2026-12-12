@@ -1,6 +1,6 @@
 import { BACKGROUNDS, FOCUSES, POSITIONS, RANKS } from "./catalog";
 import { eligibleForOffice, onGovernmentAppointment } from "./government";
-import { lifePublicSpending } from "./life";
+import { lifePublicSpending, specialtyEffects } from "./life";
 import type {
   Abilities,
   Ability,
@@ -402,11 +402,22 @@ export function resolveTask(
     t.status = "delegated";
     t.assignedPersonId =
       position.delegation === 0 ? position.superiorId : colleague.id;
-    const success =
-      random(s) < Math.min(0.9, 0.5 + colleague.abilities.administration / 250);
+    const reduction = s.expansion
+      ? Math.min(
+          20,
+          specialtyEffects(s, "finance").find(
+            (e) => e.effect === "ledgerRiskReduction",
+          )?.value ?? 0,
+        )
+      : 0;
+    const failureRisk =
+      1 - Math.min(0.9, 0.5 + colleague.abilities.administration / 250);
+    const success = random(s) < 1 - failureRisk * (1 - reduction / 100);
     t.result = success
       ? "官署人力已接办并复核，责任仍由本官承担"
       : "官署已接办，预计延期；月结记录复查责任";
+    if (reduction > 0)
+      t.result += `；萧何按财政职责将核账差错风险降低${reduction}%`;
     if (success) {
       s.player.merit += 5;
       s.player.completedTasks++;
@@ -420,7 +431,11 @@ export function resolveTask(
   return s;
 }
 export function previewMonth(state: CareerState): MonthPreview {
-  const salary = currentPosition(state)?.salary ?? 0,
+  const salary =
+      currentPosition(state)?.salary ??
+      (state.expansion?.military.office
+        ? (POSITIONS.find((p) => p.rankId === state.player.rankId)?.salary ?? 8)
+        : 0),
     householdCost = Math.min(state.treasury.household + salary, 6);
   const countyIncome = 120,
     allocated =
