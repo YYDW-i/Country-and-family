@@ -1,0 +1,83 @@
+import type { Army, World } from "../core/types";
+import type { CareerState } from "./types";
+
+export interface MilitaryOffice {
+  id: string;
+  title: string;
+  level: number;
+  role: "supply" | "command";
+  appointedMonth: number;
+  authorizedArmyIds: string[];
+  monthlyBudget: number;
+}
+export interface BattleRequest {
+  mode: "free";
+  id: string;
+  scenarioId: "cangling";
+  mapId: "cangling";
+  armyIds: string[];
+  authorization: { officeId: string; level: number; armyIds: string[] };
+  objective: { kind: "defend"; facilityId: "pass"; text: string };
+  seed: number;
+  lockedMonth: number;
+  maxTicks: number;
+  initialArmies: Army[];
+  committedFood: number;
+}
+export interface BattleResult {
+  mode: "free";
+  requestId: string;
+  month: number;
+  objective: string;
+  won: boolean;
+  reason: string;
+  tick: number;
+  armies: {
+    id: string;
+    before: number;
+    survivors: number;
+    losses: number;
+    cohorts: Army["cohorts"];
+  }[];
+  foodUsed: number;
+  foodReturned: number;
+  report: string[];
+  meritFacts: string[];
+  militaryMerit: number;
+}
+export interface MilitaryState {
+  version: 1;
+  office: MilitaryOffice | null;
+  formerCivil: {
+    positionId: string;
+    rankId: string;
+    tenure: number;
+    month: number;
+  } | null;
+  armies: Army[];
+  stores: { food: number; recruits: number };
+  monthlyActions: string[];
+  grants: { id: string; month: number; amount: number; officeId: string }[];
+  nextRequest: number;
+  pending: null | {
+    request: BattleRequest;
+    world: World;
+    phase: "deployment" | "battle" | "report";
+    paused: boolean;
+    speed: number;
+    selected: string[];
+  };
+  settledRequestIds: string[];
+  reports: BattleResult[];
+}
+export interface MilitaryWorkbenchProps {
+  state: CareerState;
+  update: (fn: (s: CareerState) => CareerState, message: string) => void;
+  patchUI: (patch: Partial<CareerState["ui"]>) => void;
+}
+export interface CareerBattleViewProps {
+  state: CareerState;
+  update: (fn: (s: CareerState) => CareerState, message: string) => void;
+  onCheckpoint: (s: CareerState) => void;
+  onSave: (s: CareerState) => void;
+}

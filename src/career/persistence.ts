@@ -1,5 +1,8 @@
 import type { CareerState, CareerUI } from "./types";
 import { BACKGROUNDS, FOCUSES, POSITIONS, RANKS } from "./catalog";
+import { validateGovernment } from "./government";
+import { validateLife } from "./life";
+import { validateMilitary } from "./military";
 export const CAREER_STORAGE_PREFIX = "shanhe-free-career-v1:";
 export type CareerStorage = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 export interface CareerSlot {
@@ -44,7 +47,7 @@ function safeTree(value: unknown, depth = 0) {
   ensure(depth < 20, "卷宗嵌套过深");
   if (value === null || typeof value === "boolean") return;
   if (typeof value === "number") {
-    ensure(Number.isSafeInteger(value), "卷宗数值无效");
+    ensure(Number.isFinite(value), "卷宗数值无效");
     return;
   }
   if (typeof value === "string") {
@@ -89,9 +92,14 @@ function unique(values: string[]) {
 }
 function validateCareer(value: unknown): asserts value is CareerState {
   safeTree(value);
+  const expanded =
+    typeof value === "object" &&
+    value !== null &&
+    Object.hasOwn(value, "expansion");
   exact(
     value,
-    "mode schemaVersion seed rng month ap player treasury county budget tasks people appointments declinedOfferIds history monthlyLedger lastSettledMonth ui",
+    "mode schemaVersion seed rng month ap player treasury county budget tasks people appointments declinedOfferIds history monthlyLedger lastSettledMonth ui" +
+      (expanded ? " expansion" : ""),
   );
   const s = value as CareerState;
   ensure(s.mode === "free" && s.schemaVersion === 1, "存档模式或版本无效");
@@ -160,10 +168,20 @@ function validateCareer(value: unknown): asserts value is CareerState {
   );
   const total = Object.values(s.budget).reduce((sum, n) => sum + n, 0);
   ensure(
-    total <= (position?.budgetLimit ?? 0) && total <= s.treasury.county,
+    total <= (position?.budgetLimit ?? 0) &&
+      total <=
+        (s.expansion?.government.officeLocationId === "capital"
+          ? s.treasury.national
+          : s.treasury.county),
     "预算超出职位授权或县库余额",
   );
-  ensure(Array.isArray(s.people) && s.people.length === 26, "人物池无效");
+  ensure(
+    Array.isArray(s.people) &&
+      (expanded
+        ? s.people.length >= 38 && s.people.length <= 46
+        : s.people.length === 26),
+    "人物池无效",
+  );
   for (const person of s.people) {
     exact(
       person,
@@ -175,13 +193,13 @@ function validateCareer(value: unknown): asserts value is CareerState {
         person.id !== "player" &&
         string(person.name, 24) &&
         person.name.length > 0 &&
-        integer(person.age, 18, 250),
+        integer(person.age, expanded ? 0 : 18, 250),
       "人物身份无效",
     );
     ensure(
       typeof person.historical === "boolean" &&
         typeof person.met === "boolean" &&
-        integer(person.availableMonth, 1, 2400),
+        integer(person.availableMonth, 1, expanded ? 2147483647 : 2400),
       "人物状态无效",
     );
     ensure(
@@ -210,7 +228,7 @@ function validateCareer(value: unknown): asserts value is CareerState {
     "人物ID或姓名重复",
   );
   ensure(
-    s.people.filter((p) => p.historical).length === 2 &&
+    s.people.filter((p) => p.historical).length === (expanded ? 14 : 2) &&
       s.people.some(
         (p) => p.id === "xiao-he" && p.name === "萧何" && p.historical,
       ) &&
@@ -361,7 +379,8 @@ function validateCareer(value: unknown): asserts value is CareerState {
   s.monthlyLedger.forEach((entry, index) => {
     exact(
       entry,
-      "month salary householdCost countyIncome countyExpense delegationCost overdueTaskIds countyEffects",
+      "month salary householdCost countyIncome countyExpense delegationCost overdueTaskIds countyEffects" +
+        (Object.hasOwn(entry, "nationalExpense") ? " nationalExpense" : ""),
     );
     ensure(
       entry.month === index + 1 &&
@@ -374,6 +393,8 @@ function validateCareer(value: unknown): asserts value is CareerState {
         ].every((v) => integer(v)),
       "月结金额无效",
     );
+    if (entry.nationalExpense !== undefined)
+      ensure(integer(entry.nationalExpense), "国库月结无效");
     validateIndicators(entry.countyEffects);
     ensure(
       Array.isArray(entry.overdueTaskIds) &&
@@ -383,6 +404,12 @@ function validateCareer(value: unknown): asserts value is CareerState {
     );
   });
   const ui = s.ui;
+  const uiIds = new Set([
+    ...taskIds,
+    ...(s.expansion?.government.dockets.map((d) => d.id) ?? []),
+    ...(s.expansion?.life.events.map((e) => e.id) ?? []),
+    ...(s.expansion?.life.minigames.map((g) => g.id) ?? []),
+  ]);
   exact(ui, "scene panel selectedPersonId draft");
   ensure(
     ["office", "town", "people", "home"].includes(ui.scene) &&
@@ -392,12 +419,19 @@ function validateCareer(value: unknown): asserts value is CareerState {
   );
   exact(ui.draft, "taskId answer budget saveName");
   ensure(
-    (ui.draft.taskId === "" || taskIds.has(ui.draft.taskId)) &&
+    (ui.draft.taskId === "" || uiIds.has(ui.draft.taskId)) &&
       string(ui.draft.answer, 100) &&
       string(ui.draft.saveName, 40),
     "界面草稿无效",
   );
   validateBudget(ui.draft.budget);
+  if (expanded) {
+    const full = exact(s.expansion, "version government life military");
+    ensure(full.version === 1, "生涯扩展版本无效");
+    validateGovernment(full.government, s);
+    validateLife(full.life, s);
+    validateMilitary(full.military, s);
+  }
 }
 export function serializeCareer(state: CareerState): string {
   validateCareer(state);

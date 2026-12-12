@@ -1,4 +1,6 @@
 import { BACKGROUNDS, FOCUSES, POSITIONS, RANKS } from "./catalog";
+import { eligibleForOffice, onGovernmentAppointment } from "./government";
+import { lifePublicSpending } from "./life";
 import type {
   Abilities,
   Ability,
@@ -44,11 +46,17 @@ function random(s: { rng: number }): number {
   return s.rng / 4294967296;
 }
 function action(s: CareerState, emergency = false) {
+  if (s.expansion?.military.pending)
+    throw new Error("战役进行中，外层行动已锁定");
+  if (s.expansion?.life.ending) throw new Error("生涯已结束，请读取旧卷宗继续");
   if (s.ap <= 0) throw new Error("本月行动点已用尽");
   if (
     s.ap === 1 &&
     !emergency &&
-    s.tasks.some((t) => t.urgent && unresolved(t))
+    (s.tasks.some((t) => t.urgent && unresolved(t)) ||
+      s.expansion?.government.dockets.some(
+        (d) => d.urgent && ["pending", "overdue"].includes(d.status),
+      ))
   )
     throw new Error("最后一点行动须留给紧急公务，请先处理或委托");
 }
@@ -188,7 +196,8 @@ function generateTasks(s: CareerState) {
   for (let i = 0; i < 3; i++) {
     if (s.tasks.some((t) => t.id === `task-${s.seed}-${s.month}-${level}-${i}`))
       continue;
-    const kind = i === 0 ? kinds[level] : i === 1 ? "ledger" : "documents";
+    const kind =
+      i === 0 ? kinds[Math.min(level, 5)] : i === 1 ? "ledger" : "documents";
     const recorded = 100 + Math.floor(random(s) * 250);
     const difference = 2 + Math.floor(random(s) * 15);
     const received = recorded - difference;
@@ -199,7 +208,11 @@ function generateTasks(s: CareerState) {
       templateId: `${kind}-reconcile`,
       kind,
       title:
-        i === 0 ? titles[level] : i === 1 ? "税粮凭证复核" : "往来公文清点",
+        i === 0
+          ? titles[Math.min(level, 5)]
+          : i === 1
+            ? "税粮凭证复核"
+            : "往来公文清点",
       description:
         "对照申报数与三张实收凭证，核定差额；如实上呈或委托官署复核。核验不直接创造钱粮。",
       month: s.month,
@@ -224,10 +237,12 @@ function refreshAppointments(s: CareerState) {
   const current = POSITIONS.findIndex((p) => p.id === s.player.positionId);
   const rank = RANKS.findIndex((r) => r.id === s.player.rankId);
   const targets: { index: number; kind: AppointmentOffer["kind"] }[] = [];
+  const maxLevel = s.expansion ? 17 : 5;
   if (current < 0)
-    targets.push({ index: Math.min(rank, 5), kind: "reappointment" });
+    targets.push({ index: Math.min(rank, maxLevel), kind: "reappointment" });
   else {
-    if (current < 5) targets.push({ index: current + 1, kind: "promotion" });
+    if (current < maxLevel)
+      targets.push({ index: current + 1, kind: "promotion" });
     targets.push({ index: current, kind: "transfer" });
     if (current > 0 && s.player.discipline >= 3)
       targets.push({ index: current - 1, kind: "demotion" });
@@ -408,11 +423,16 @@ export function previewMonth(state: CareerState): MonthPreview {
   const salary = currentPosition(state)?.salary ?? 0,
     householdCost = Math.min(state.treasury.household + salary, 6);
   const countyIncome = 120,
-    countyExpense =
+    allocated =
       state.budget.relief +
       state.budget.works +
       state.budget.security +
       state.budget.school;
+  const capital = state.expansion?.government.officeLocationId === "capital";
+  const nationalExpense = capital ? allocated : 0,
+    countyExpense = capital ? 0 : allocated;
+  if (nationalExpense > state.treasury.national)
+    throw new Error("国库余额不足，不能结算");
   if (countyExpense > state.treasury.county + countyIncome)
     throw new Error("县库余额不足，不能结算");
   const overdueTaskIds = state.tasks
@@ -435,6 +455,7 @@ export function previewMonth(state: CareerState): MonthPreview {
     householdCost,
     countyIncome,
     countyExpense,
+    nationalExpense,
     delegationCost: 0,
     overdueTaskIds,
     countyEffects: effects,
@@ -451,6 +472,9 @@ export function advanceMonth(
   state: CareerState,
   expectedMonth: number,
 ): CareerState {
+  if (state.expansion?.military.pending)
+    throw new Error("战役尚未结算，外层月份锁定");
+  if (state.expansion?.life.ending) throw new Error("生涯已结束");
   if (!Number.isSafeInteger(expectedMonth) || expectedMonth < 1)
     throw new Error("确认月份无效");
   if (expectedMonth <= state.lastSettledMonth) return state;
@@ -460,6 +484,7 @@ export function advanceMonth(
     s = clone(state);
   s.treasury.household = preview.householdAfter;
   s.treasury.county = preview.countyAfter;
+  s.treasury.national -= preview.nationalExpense ?? 0;
   for (const key of Object.keys(s.county) as (keyof CountyIndicators)[])
     s.county[key] += preview.countyEffects[key];
   for (const id of preview.overdueTaskIds)
@@ -504,6 +529,7 @@ function eligible(
   offer: AppointmentOffer,
   position: Position,
 ) {
+  if (state.expansion) return eligibleForOffice(state, offer, position);
   const index = POSITIONS.findIndex((p) => p.id === state.player.positionId),
     target = POSITIONS.indexOf(position);
   if (
@@ -532,6 +558,8 @@ function eligible(
   );
 }
 export function appointmentCandidates(state: CareerState): AppointmentOffer[] {
+  if (state.expansion?.life.ending) return [];
+  if (state.expansion?.military.office) return [];
   return state.appointments.filter((o) => {
     const p = POSITIONS.find((p) => p.id === o.positionId);
     return p && eligible(state, o, p);
@@ -564,8 +592,8 @@ export function acceptAppointment(
     "appointment",
     `${offer.kind === "demotion" ? "降任" : offer.kind === "transfer" ? "续任调任" : "正式任用"}：${position.name}（${RANKS.find((r) => r.id === position.rankId)!.name}），月度授权${position.budgetLimit}两`,
   );
-  if (!samePosition) generateTasks(s);
-  return s;
+  if (!samePosition && !s.expansion) generateTasks(s);
+  return s.expansion ? onGovernmentAppointment(s) : s;
 }
 export function declineAppointment(
   state: CareerState,
@@ -608,6 +636,8 @@ export function appeal(state: CareerState): CareerState {
   return s;
 }
 export function setBudget(state: CareerState, budget: Budget): CareerState {
+  if (state.expansion?.military.pending || state.expansion?.life.ending)
+    throw new Error("当前阶段不能签批外层预算");
   const position = currentPosition(state);
   if (!position || position.budgetLimit === 0)
     throw new Error("当前职位没有县库预算签批权限");
@@ -619,9 +649,22 @@ export function setBudget(state: CareerState, budget: Budget): CareerState {
   )
     throw new Error("预算必须为非负整数");
   const total = keys.reduce((n, k) => n + budget[k], 0);
+  const spent =
+    state.expansion?.government.records
+      .filter(
+        (r) =>
+          r.month === state.month && r.officeId === state.player.positionId,
+      )
+      .reduce((n, r) => n + r.cost, 0) ?? 0;
+  if (total + spent + lifePublicSpending(state) > position.budgetLimit)
+    throw new Error("本月公务支出与预算合计超过授权额度");
   if (keys.some((k) => budget[k] > 0 && !position.budgetAreas.includes(k)))
     throw new Error("预算项目超出本任书授权范围");
-  if (total > position.budgetLimit || total > state.treasury.county)
+  const funds =
+    state.expansion?.government.officeLocationId === "capital"
+      ? state.treasury.national
+      : state.treasury.county;
+  if (total > position.budgetLimit || total > funds)
     throw new Error(
       `预算超过批准额度${Math.min(position.budgetLimit, state.treasury.county)}两`,
     );

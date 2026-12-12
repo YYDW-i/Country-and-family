@@ -24,7 +24,7 @@ export const RANKS: Rank[] = [
   level,
   description,
 }));
-// F0.1–F0.2 仅接通以下六级，后续品秩不会授予尚未实现的实权。
+// 官品资格与任书权限分离；十八个实职复用六组政务工作台。
 export const POSITIONS: Position[] = [
   {
     id: "clerk",
@@ -127,6 +127,40 @@ export const POSITIONS: Position[] = [
     minCompleted: 36,
     responsibilities: ["县库预算", "属员分工", "县级治理"],
   },
+  ...[
+    ["prefecture-inspector", "郡属功曹", "三县报告抽查", "官员考评建议"],
+    ["prefecture-judge", "通判", "三县调粮", "跨县司法复核"],
+    ["prefecture-deputy", "郡丞", "专项预算", "跨机构督办"],
+    ["prefect", "知郡", "三县年度计划", "跨县协调"],
+    ["regional-counsellor", "州属参议", "跨区联合议事", "专项调剂"],
+    ["governor", "州牧", "区域治理", "区域复查与预算"],
+    ["deputy-commissioner", "布政副使", "赋税政策听证", "区域财政复核"],
+    ["commissioner", "布政使", "部务执行", "官员任期考评"],
+    ["minister", "尚书", "部门政策", "大额预算合议送审"],
+    ["censor-general", "都御史", "跨区监察", "朝议复议"],
+    ["vice-chancellor", "参知政事", "跨部门议政", "督办责任分配"],
+    ["chancellor", "宰辅", "朝会议程", "最高统筹与复议"],
+  ].map(([id, name, duty, second], index): Position => {
+    const level = index + 6;
+    return {
+      id,
+      name,
+      rankId: `rank-${level}`,
+      location: level >= 12 ? "京城" : "临川县",
+      superiorId: level >= 15 ? "court-council" : "person-5",
+      salary: 65 + index * 15,
+      budgetLimit: [
+        120, 240, 360, 500, 650, 800, 1000, 1200, 1500, 1800, 2200, 3000,
+      ][index],
+      budgetAreas: ["relief", "works", "security", "school", "reserve"],
+      delegation: Math.min(5, 2 + Math.floor(index / 3)),
+      minTenure: level < 9 ? 9 : level < 15 ? 12 : 18,
+      minAbility: level < 9 ? 55 : level < 12 ? 60 : level < 15 ? 70 : 80,
+      minTrust: level < 12 ? 55 : level < 15 ? 60 : 75,
+      minCompleted: 36 + index * 6,
+      responsibilities: [duty, second, "任书额度内执行，重大事项须合议"],
+    };
+  }),
 ];
 export const BACKGROUNDS: {
   id: Background;

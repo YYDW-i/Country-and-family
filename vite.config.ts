@@ -12,5 +12,5 @@ export default defineConfig({
       },
     },
   },
-  test: { include: ["tests/**/*.test.ts"] },
+  test: { include: ["tests/**/*.test.ts"], maxWorkers:2 },
 } as Parameters<typeof defineConfig>[0]);

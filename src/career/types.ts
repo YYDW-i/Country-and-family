@@ -128,6 +128,7 @@ export interface MonthlyLedger {
   householdCost: number;
   countyIncome: number;
   countyExpense: number;
+  nationalExpense?: number;
   delegationCost: number;
   overdueTaskIds: string[];
   countyEffects: CountyIndicators;
@@ -140,6 +141,7 @@ export interface CareerUI {
 }
 export interface CareerState {
   mode: "free";
+  expansion?: import('./expansion').FullCareer;
   schemaVersion: 1;
   seed: number;
   rng: number;
