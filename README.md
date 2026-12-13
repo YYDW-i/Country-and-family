@@ -111,6 +111,8 @@ node scripts/smoke-career.cjs # 自由模式离线素材、卷宗导出和隔离
 node scripts/smoke-full-career.cjs # 九类政务、四游戏和战役断点的桌面检查
 node scripts/smoke-career-portable.cjs # 直接启动完整生涯单文件EXE并存读
 node scripts/smoke-portable.cjs # 桌面测试后，直接启动单文件便携版检查
+node scripts/smoke-v22.cjs # 已生成UI夹具并打包后，十三章/旧档/真实会合专项
+node scripts/smoke-v22.cjs --portable # 同一专项直接启动最终单文件EXE
 ```
 
 Playwright 默认使用本机 Chrome，路径见 `playwright.config.ts`；其他机器可调整 `executablePath` 或使用 Playwright Chromium。
