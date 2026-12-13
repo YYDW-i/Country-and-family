@@ -5,7 +5,8 @@ export const isCavalry = (a: Army) =>
     (c) =>
       !c.count ||
       c.troopType === "lightCavalry" ||
-      c.troopType === "heavyCavalry",
+      c.troopType === "heavyCavalry" ||
+      c.troopType === "mountedRifles",
   );
 export const isInfantry = (a: Army) =>
   a.cohorts.every(

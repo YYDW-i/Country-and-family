@@ -61,5 +61,12 @@
     "defense": 42,
     "mobility": 45,
     "range": 5
+  },
+  "mountedRifles": {
+    "name": "骑乘步枪兵",
+    "attack": 65,
+    "defense": 42,
+    "mobility": 105,
+    "range": 7
   }
 }

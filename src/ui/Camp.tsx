@@ -134,6 +134,7 @@ export function Camp({
                     ([id]) =>
                       ![
                         "rifleInfantry",
+                        "mountedRifles",
                         "machineGunners",
                         "engineers",
                       ].includes(id),

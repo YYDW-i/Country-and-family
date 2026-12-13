@@ -8,6 +8,10 @@ import { canStand, pathForArmy } from "./spacing";
 import units from "../../data/units.json";
 import { allScenarios as scenarios } from "../history/catalog";
 import {
+  marchEnemyObjective,
+  nextMarchPatrolObjective,
+} from "../history/enemyDeployment";
+import {
   detachForManeuver,
   localWithdrawal,
   nearbyRefuge,
@@ -58,7 +62,21 @@ export function updateAI(w: World, faction: Faction = "shuo") {
     const a = w.armies.find((b) => b.id === ownIds[i])!;
     if (!strength(a) || a.status === "routed") continue;
     const state = stateFor(a, i),
-      target = selectVisibleTarget(a, visible),
+      historical = Boolean(w.longMarch && faction === "shuo"),
+      historicalObjective = historical
+        ? marchEnemyObjective(view, a, state)
+        : undefined,
+      target = selectVisibleTarget(
+        a,
+        historical && state.role !== "flank" && historicalObjective
+          ? visible.filter(
+              (c) =>
+                (state.role !== "guard" &&
+                  distance(a.position, c.position) <= 24) ||
+                distance(historicalObjective.position, c.position) <= 28,
+            )
+          : visible,
+      ),
       nearest = visible.reduce(
         (n, c) => Math.min(n, distance(a.position, c.position)),
         Infinity,
@@ -70,6 +88,7 @@ export function updateAI(w: World, faction: Faction = "shuo") {
             : "west"
           : scenario?.target,
       objective =
+        historicalObjective?.position ??
         view.map.facilities.find((f) => f.id === objectiveId)?.position ??
         view.map.facilities.find((f) => f.owner !== faction)?.position ??
         a.position;
@@ -127,15 +146,28 @@ export function updateAI(w: World, faction: Faction = "shuo") {
     )
       continue;
     if (w.tick < state.decisionAt && a.orders.length) continue;
-    const child = detachForManeuver(w, a, visible);
+    // Do not split away the force already holding a historical choke point.
+    const child =
+      historical &&
+      state.role !== "flank" &&
+      distance(a.position, objective) <= 14
+        ? null
+        : detachForManeuver(w, a, visible);
     if (child) {
-      const offset = { x: objective.x, y: objective.y + 9 };
+      const angle =
+        Math.atan2(objective.y - a.position.y, objective.x - a.position.x) +
+        Math.PI / 2;
+      const offset = {
+        x: objective.x + Math.cos(angle) * 9,
+        y: objective.y + Math.sin(angle) * 9,
+      };
       if (!order(w, child, "move", offset, "支队侧翼机动"))
         order(w, child, "attack", objective, "支队掩护主力前进");
       stateFor(child).decisionAt = w.tick + 240;
     }
     if (
       state.role === "guard" &&
+      (!historical || distance(a.position, objective) <= 12) &&
       nearest > 8 &&
       a.status !== "fighting" &&
       w.tick >= state.ambushUntil
@@ -208,6 +240,21 @@ export function updateAI(w: World, faction: Faction = "shuo") {
         }
       }
       order(w, a, "attack", target.position, "集火拦截可见敌军", target.id);
+    } else if (historical && historicalObjective) {
+      if (state.role !== "flank" && distance(a.position, objective) <= 12) {
+        order(w, a, "defend", a.position, "守备任务通路，等待接敌");
+      } else if (
+        state.role === "flank" &&
+        distance(a.position, objective) <= 8
+      ) {
+        const next = nextMarchPatrolObjective(view, historicalObjective);
+        if (next) {
+          state.objectiveId = next.id;
+          order(w, a, "attack", next.position, "沿公开通路机动巡察");
+        } else order(w, a, "defend", a.position, "控制任务通路");
+      } else if (state.role === "guard")
+        order(w, a, "move", objective, "守备回位，恢复通路阻击");
+      else order(w, a, "attack", objective, "机动拦截任务通路");
     } else {
       order(w, a, "attack", objective, "机动夺取战役目标");
     }

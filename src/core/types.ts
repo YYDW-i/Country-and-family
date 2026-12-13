@@ -17,7 +17,8 @@ export type TroopType =
   | "heavyCavalry"
   | "rifleInfantry"
   | "machineGunners"
-  | "engineers";
+  | "engineers"
+  | "mountedRifles";
 export type ArmyStatus =
   | "idle"
   | "marching"
@@ -78,6 +79,7 @@ export interface ArmyHistory {
 }
 export interface Army {
   ai?: {
+    objectiveId?: string;
     role: "main" | "flank" | "guard";
     decisionAt: number;
     splitUsed: boolean;
@@ -148,10 +150,46 @@ export interface Facility {
   capture: number;
 }
 export interface GameMap {
+  battlefield?: HistoricalMap;
   id: string;
   size: number;
   cells: Terrain[];
   facilities: Facility[];
+}
+export interface NamedMapLine {
+  name: string;
+  points: Point[];
+  width: number;
+}
+export interface MapZone {
+  id: string;
+  name: string;
+  polygon: Point[];
+}
+export interface HistoricalMap {
+  revision: 2;
+  northUp: true;
+  palette: "southern" | "highland" | "loess";
+  title: string;
+  explanation: string;
+  sources: string[];
+  entry: Point;
+  arrival: Point;
+  rivers: NamedMapLine[];
+  roads: NamedMapLine[];
+  crossings: {
+    id: string;
+    name: string;
+    kind: "bridge" | "ferry" | "ford";
+    banks: [Point, Point];
+  }[];
+  landmarks: {
+    name: string;
+    position: Point;
+    kind: "town" | "ridge" | "battle" | "note";
+  }[];
+  objectives: MapZone[];
+  checkpoints: MapZone[];
 }
 export interface IntelContact {
   maxCount?: number;
@@ -183,6 +221,8 @@ export interface World {
     completed: string[];
     initialStrength: number;
     detachedStrength: number;
+    reachedObjectives?: string[];
+    holdTicks?: number;
   };
   mode?: "training";
   schemaVersion: 1;

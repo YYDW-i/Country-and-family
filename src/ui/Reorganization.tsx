@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { GitFork, Merge, Shield, ArrowDownRight } from "lucide-react";
 import type { Army, World } from "../core/types";
 import { strength } from "../core/world";
@@ -9,6 +9,8 @@ import {
   currentCommand,
   mergeBattleArmies,
   mergeProblem,
+  planMergeRendezvous,
+  issueMergeRendezvous,
   mergeCommandSource,
   splitBattleArmy,
   type AttributeKey,
@@ -28,6 +30,7 @@ type Props = {
   kind: "split" | "merge";
   onCancel: () => void;
   onComplete: (keptId: string, removedId?: string) => void;
+  onRendezvous?: (anchorId: string, partnerId: string) => void;
 };
 
 export function Reorganization(props: Props) {
@@ -240,15 +243,16 @@ function SplitPanel({ world, ids, onCancel, onComplete }: Props) {
     </>
   );
 }
-function MergePanel({ world, ids, onCancel, onComplete }: Props) {
-  const [name, setName] = useState(""),
-    [error, setError] = useState("");
-  const armies = ids.map((id) => world.armies.find((a) => a.id === id)!),
-    [a, b] = armies,
-    total = strength(a) + strength(b),
-    problem = mergeProblem(world, ids);
-  const fighting = armies.some((a) => a.status === "fighting"),
-    donor = mergeCommandSource(a, b);
+function MergePanel(props: Props) {
+  const { world, ids, onCancel } = props;
+  const [partnerId, setPartnerId] = useState(ids[1] ?? "");
+  const anchor = world.armies.find(
+    (a) => a.id === ids[0] && a.factionId === "sheng" && strength(a) > 0,
+  );
+  const candidates = world.armies.filter(
+    (a) => a.factionId === "sheng" && strength(a) > 0 && a.id !== anchor?.id,
+  );
+  const partner = candidates.find((a) => a.id === partnerId);
   return (
     <>
       <span className="eyebrow">UNITE THE BANNERS · SIMULATION PAUSED</span>
@@ -257,7 +261,95 @@ function MergePanel({ world, ids, onCancel, onComplete }: Props) {
         合并军团
       </h2>
       <p className="reorg-intro">
-        同兵种、距离不超过6格且地面连通时可以合并。任一军团正在交战，合军就继续交战；确认后战局仍暂停。
+        战局已暂停。先选择合并对象；同兵种、6格内且有短地面通路时可命名合并。距离较远可下令会合，到位后再次打开确认。任一部队交战，合军继续交战。
+      </p>
+      {anchor ? (
+        <>
+          <p className="reorg-intro">
+            锚定军团：<b>{anchor.name}</b>
+            。下令会合将使锚定军团原地防御，伙伴沿真实路线靠近；两军暂不合并。
+          </p>
+          <label className="field">
+            合并对象
+            <select
+              aria-label="合并对象"
+              value={partnerId}
+              onChange={(e) => setPartnerId(e.target.value)}
+            >
+              <option value="">请选择友军军团</option>
+              {candidates.map((a) => {
+                const reason = mergeProblem(world, [anchor.id, a.id]);
+                const status = !reason
+                  ? "可直接合并"
+                  : reason.includes("须靠近") || reason.includes("地形不连通")
+                    ? "选择后规划会合"
+                    : "不能合并";
+                return (
+                  <option key={a.id} value={a.id}>
+                    {a.name} ·{" "}
+                    {units[a.cohorts.find((c) => c.count)!.troopType].name} ·{" "}
+                    {distance(anchor.position, a.position).toFixed(1)}格 ·{" "}
+                    {status}
+                  </option>
+                );
+              })}
+            </select>
+          </label>
+          {partner ? (
+            <MergeDetails
+              key={`${anchor.id}:${partner.id}`}
+              {...props}
+              ids={[anchor.id, partner.id]}
+            />
+          ) : (
+            <>
+              <p className="reorg-intro">
+                {candidates.length
+                  ? "选择伙伴后，可查看可直接合并、需会合或无法会合的原因。"
+                  : "没有其他存活友军，无法合并。"}
+              </p>
+              <button onClick={onCancel}>取消合并</button>
+            </>
+          )}
+        </>
+      ) : (
+        <>
+          <p role="alert" className="reorg-error">
+            当前没有可用的锚定军团，请重新选择存活友军。
+          </p>
+          <button onClick={onCancel}>取消合并</button>
+        </>
+      )}
+    </>
+  );
+}
+function MergeDetails({
+  world,
+  ids,
+  onCancel,
+  onComplete,
+  onRendezvous,
+}: Props) {
+  const [name, setName] = useState(""),
+    [error, setError] = useState("");
+  const armies = ids.map((id) => world.armies.find((a) => a.id === id)!),
+    [a, b] = armies,
+    total = strength(a) + strength(b),
+    problem = mergeProblem(world, ids);
+  const fighting = armies.some((a) => a.status === "fighting"),
+    donor = mergeCommandSource(a, b);
+  const plan = useMemo(
+    () =>
+      problem
+        ? planMergeRendezvous(world, ids)
+        : ({ ok: false, message: "两军已可直接合并" } as const),
+    [world, ids[0], ids[1], problem],
+  );
+  return (
+    <>
+      <p className="reorg-intro">
+        <b>{!problem ? "可直接合并" : plan.ok ? "需会合" : "无法会合"}</b> ·{" "}
+        {distance(a.position, b.position).toFixed(1)}格 / 6格
       </p>
       <div className="merge-sources">
         {armies.map((a) => (
@@ -325,6 +417,7 @@ function MergePanel({ world, ids, onCancel, onComplete }: Props) {
       {(error || problem) && (
         <p role="alert" className="reorg-error">
           {error || problem}
+          {problem && !plan.ok ? `。${plan.message}` : ""}
         </p>
       )}
       <div className="inline-actions reorg-confirm">
@@ -342,6 +435,22 @@ function MergePanel({ world, ids, onCancel, onComplete }: Props) {
         >
           确认合并
         </button>
+        {!!problem && (
+          <button
+            disabled={!plan.ok}
+            onClick={() => {
+              const result = issueMergeRendezvous(world, ids);
+              if (!result.ok) {
+                setError(result.message);
+                return;
+              }
+              if (onRendezvous) onRendezvous(a.id, b.id);
+              else onCancel();
+            }}
+          >
+            下令会合
+          </button>
+        )}
         <button onClick={onCancel}>取消合并</button>
       </div>
     </>

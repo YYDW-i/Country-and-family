@@ -42,7 +42,7 @@ import { inFormation, isCavalry } from "../systems/tactics";
 import { allScenarios as scenarios } from "../history/catalog";
 import { SaveManager } from "./SaveManager";
 import { Reorganization } from "./Reorganization";
-import { mergeProblem } from "../systems/reorganization";
+import { mergeEntryProblem } from "../systems/reorganization";
 import { WarManual } from "./WarManual";
 import { armyInitialStrength, routStrengthLine } from "../systems/rally";
 import { ambushTerrain, isConcealed } from "../systems/ambush";
@@ -377,7 +377,7 @@ export function TrainingApp({
     setRevision((n) => n + 1);
     setToast("军团调整完成；战局保持暂停，可继续下达军令");
   };
-  const mergeReason = mergeProblem(world, ui.selected);
+  const mergeReason = mergeEntryProblem(world, ui.selected);
   return (
     <div className="game-shell">
       <header className="topbar">
@@ -451,7 +451,9 @@ export function TrainingApp({
         <aside className="roster">
           <div className="roster-title">
             <div>
-              <span className="eyebrow">THE IMPERIAL ARMY</span>
+              <span className="eyebrow">
+                {historic ? "THE RED ARMY" : "THE IMPERIAL ARMY"}
+              </span>
               <h2>{historic ? "中国工农红军" : "大晟 · 靖安军"}</h2>
             </div>
             <span className="faction-symbol">{historic ? "红" : "晟"}</span>
@@ -676,7 +678,11 @@ export function TrainingApp({
             </div>
             <div
               className="compass"
-              style={historic ? { display: "none" } : undefined}
+              style={
+                historic && !world.map.battlefield?.northUp
+                  ? { display: "none" }
+                  : undefined
+              }
             >
               <Compass size={50} strokeWidth={0.7} />
               <b>北</b>
@@ -1024,7 +1030,7 @@ export function TrainingApp({
       </footer>
       <div className="statusbar">
         <span>
-          山河兵略 <b>V2.1</b> · 战场训练营
+          山河兵略 <b>V2.2</b> · 战场训练营
         </span>
         <span>
           {army
@@ -1071,6 +1077,15 @@ export function TrainingApp({
                 ids={ui.selected}
                 onCancel={closeModal}
                 onComplete={completeReorganization}
+                onRendezvous={(anchorId, partnerId) => {
+                  ui.setOrderMode([anchorId], "defend");
+                  ui.setOrderMode([partnerId], "move");
+                  ui.select([anchorId, partnerId]);
+                  ui.setPaused(true);
+                  setModal("");
+                  setRevision((n) => n + 1);
+                  setToast("已下令会合；继续战局，到位后再次打开合并确认");
+                }}
               />
             ) : modal === "exit" ? (
               <>

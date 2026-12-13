@@ -2,7 +2,12 @@ import type { Army, Point, World } from "../core/types";
 import { strength } from "../core/world";
 import { issueOrder } from "../core/commands";
 import { distance, findPath } from "./map";
-import { canStand, FRIENDLY_SEPARATION } from "./spacing";
+import {
+  canStand,
+  destinationReservations,
+  pathForArmy,
+  FRIENDLY_SEPARATION,
+} from "./spacing";
 import { updateIntelligence } from "./intelligence";
 import balance from "../../data/balance.json";
 import { MAX_PLAYER_ARMIES } from "./deployment";
@@ -285,17 +290,7 @@ export function splitBattleArmy(
 }
 export function mergeProblem(w: World, ids: string[]): string {
   try {
-    if (ids.length !== 2 || ids[0] === ids[1])
-      throw new Error("按Shift选择两支不同军团进行合并");
-    const a = controllable(w, ids[0]),
-      b = controllable(w, ids[1]);
-    const types = new Set(
-      [...a.cohorts, ...b.cohorts]
-        .filter((c) => c.count)
-        .map((c) => c.troopType),
-    );
-    if (types.size !== 1)
-      throw new Error("仅两支同一兵种的军团可以合并（混编军团须先分离）");
+    const [a, b] = mergePair(w, ids);
     if (distance(a.position, b.position) > MERGE_DISTANCE + 1e-7)
       throw new Error(
         `两军距离${distance(a.position, b.position).toFixed(1)}格，须靠近至${MERGE_DISTANCE}格以内`,
@@ -303,14 +298,141 @@ export function mergeProblem(w: World, ids: string[]): string {
     const path = findPath(w.map, a.position, b.position);
     if (!path.length || pathLength(a.position, path) > MERGE_DISTANCE * 2)
       throw new Error("两军之间地形不连通，请先会合后合并");
-    if (a.cohorts.length + b.cohorts.length >= 256)
-      throw new Error("合并后的兵员分组超过存档容量，无法合并");
-    if (a.lossCarry + b.lossCarry > 128)
-      throw new Error("待结算损伤超过上限，无法合并");
     return "";
   } catch (e) {
     return e instanceof Error ? e.message : "无法合并";
   }
+}
+// Opening the planner is distinct from satisfying the final merge conditions.
+// A single selection can choose a partner; distant pairs can arrange a meeting.
+export function mergeEntryProblem(w: World, ids: string[]): string {
+  try {
+    if (!ids.length || ids.length > 2 || new Set(ids).size !== ids.length)
+      throw new Error("请选择一支军团，或按Shift选择两支不同军团");
+    ids.forEach((id) => controllable(w, id));
+    return "";
+  } catch (e) {
+    return e instanceof Error ? e.message : "无法打开合并面板";
+  }
+}
+function mergePair(w: World, ids: string[]): [Army, Army] {
+  if (ids.length !== 2 || ids[0] === ids[1])
+    throw new Error("请选择两支不同军团进行合并");
+  const a = controllable(w, ids[0]),
+    b = controllable(w, ids[1]);
+  const types = new Set(
+    [...a.cohorts, ...b.cohorts].filter((c) => c.count).map((c) => c.troopType),
+  );
+  if (types.size !== 1)
+    throw new Error("仅两支同一兵种的军团可以合并（混编军团须先分离）");
+  if (a.cohorts.length + b.cohorts.length >= 256)
+    throw new Error("合并后的兵员分组超过存档容量，无法合并");
+  if (a.lossCarry + b.lossCarry > 128)
+    throw new Error("待结算损伤超过上限，无法合并");
+  return [a, b];
+}
+export type MergeRendezvousPlan =
+  | { ok: true; destination: Point; path: Point[] }
+  | { ok: false; message: string };
+export function planMergeRendezvous(
+  w: World,
+  ids: string[],
+): MergeRendezvousPlan {
+  try {
+    const [anchor, moving] = mergePair(w, ids);
+    if (!mergeProblem(w, ids))
+      return { ok: false, message: "两军已可直接合并，无需重新下令会合" };
+    // A legal slot must share the anchor's terrain component. Reject a sealed
+    // river once instead of running dozens of full-map failed A* searches.
+    if (!findPath(w.map, moving.position, anchor.position).length)
+      return { ok: false, message: "没有可达的会合位置：请先打通渡口或山路" };
+    const reserved = destinationReservations(w, moving, new Set([anchor.id]));
+    const bearing = Math.atan2(
+      moving.position.y - anchor.position.y,
+      moving.position.x - anchor.position.x,
+    );
+    const candidates: Point[] = [];
+    for (const radius of [4.2, 5.3, FRIENDLY_SEPARATION + 0.3])
+      for (let i = 0; i < 16; i++) {
+        const angle = bearing + (i * Math.PI) / 8;
+        const p = {
+          x: anchor.position.x + Math.cos(angle) * radius,
+          y: anchor.position.y + Math.sin(angle) * radius,
+        };
+        if (
+          canStand(w, moving, p, new Set(), reserved) &&
+          reserved.every(
+            (q) => distance(p, q) >= balance.movement.destinationSpacing,
+          )
+        )
+          candidates.push(p);
+      }
+    candidates.sort(
+      (a, b) =>
+        distance(a, moving.position) - distance(b, moving.position) ||
+        a.x - b.x ||
+        a.y - b.y,
+    );
+    for (const destination of candidates) {
+      const near = findPath(w.map, anchor.position, destination);
+      if (
+        !near.length ||
+        pathLength(anchor.position, near) > MERGE_DISTANCE * 2
+      )
+        continue;
+      const path = pathForArmy(w, moving, moving.position, destination);
+      if (path.length) return { ok: true, destination, path };
+    }
+    return {
+      ok: false,
+      message: "没有可达的会合位置：请先打通渡口/山路，或将锚定军团移至开阔地",
+    };
+  } catch (e) {
+    return {
+      ok: false,
+      message: e instanceof Error ? e.message : "会合路线无法建立",
+    };
+  }
+}
+export function issueMergeRendezvous(
+  w: World,
+  ids: string[],
+): { ok: boolean; message: string } {
+  const plan = planMergeRendezvous(w, ids);
+  if (!plan.ok) return plan;
+  const selected = new Set(ids);
+  const draft: World = {
+    ...w,
+    armies: w.armies.map((a) => (selected.has(a.id) ? structuredClone(a) : a)),
+    intelligence: structuredClone(w.intelligence),
+    events: [...w.events],
+  };
+  const hold = issueOrder(draft, "sheng", [ids[0]], "defend");
+  if (!hold.ok) return hold;
+  // A meeting is an explicit request to approach inside the normal 9-grid
+  // formation destination spacing. Actual friendly separation (3.6) still
+  // applies. Suppress only this pair's anchor reservation in the draft.
+  const held = draft.armies.find((a) => a.id === ids[0])!.orders[0];
+  const anchorDestination = held.destination;
+  delete held.destination;
+  const move = issueOrder(draft, "sheng", [ids[1]], "move", plan.destination);
+  held.destination = anchorDestination;
+  if (!move.ok) return move;
+  const anchor = draft.armies.find((a) => a.id === ids[0])!,
+    moving = draft.armies.find((a) => a.id === ids[1])!;
+  const destination = moving.orders[0]?.destination;
+  if (!destination || distance(anchor.position, destination) > MERGE_DISTANCE)
+    return { ok: false, message: "会合站位已变化，请重新选择空闲位置" };
+  for (const a of w.armies)
+    if (selected.has(a.id)) {
+      const updated = draft.armies.find((b) => b.id === a.id)!;
+      if (!updated.ambush) delete a.ambush;
+      Object.assign(a, updated);
+    }
+  w.nextOrder = draft.nextOrder;
+  const message = `已下令会合：${anchor.name}原地防御，${moving.name}沿路线靠近；继续战局，到位后再次打开合并确认`;
+  log(w, message);
+  return { ok: true, message };
 }
 export function mergeBattleArmies(
   w: World,

@@ -4,6 +4,7 @@ import { distance, findPath } from "./map";
 import { canStand, FRIENDLY_SEPARATION } from "./spacing";
 
 export interface TacticalState {
+  objectiveId?: string;
   role: "main" | "flank" | "guard";
   decisionAt: number;
   splitUsed: boolean;
