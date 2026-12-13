@@ -52,6 +52,11 @@ app.whenReady().then(() => {
       "www.mod.gov.cn",
       "www.12371.cn",
       "dangshi.people.com.cn",
+      "cpc.people.com.cn",
+      "www.sdcs1935.com",
+      "www3.xinhuanet.com",
+      "www.dswxyjy.org.cn",
+      "wcm1.cnr.cn",
     ]);
     try {
       const source = new URL(url);

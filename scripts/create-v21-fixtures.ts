@@ -5,7 +5,7 @@ const w = createWorld("lm-ruijin");
 let i = 0;
 for (const a of w.armies.filter((a) => a.factionId === "sheng")) {
   a.position =
-    a.id === "lm-column1" ? { x: 232, y: 208 } : { x: 250, y: 180 + i++ * 7 };
+    a.id === "lm-column1" ? { x: 130, y: 273 } : { x: 100 + i++ * 8, y: 315 };
 }
 const data = serialize(w);
 deserialize(data);

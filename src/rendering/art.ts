@@ -1,6 +1,8 @@
 import type { GameMap, TroopType } from "../core/types";
 import { riverX } from "../systems/map";
+import { historicalArtwork } from "./historicalArt";
 export function mapArtwork(map: GameMap): HTMLCanvasElement {
+  if (map.battlefield) return historicalArtwork(map);
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 2560;
   const c = canvas.getContext("2d")!;
@@ -166,7 +168,22 @@ export function soldierArtwork(
   canvas.width = 48;
   canvas.height = 64;
   const c = canvas.getContext("2d")!;
-  if (["rifleInfantry", "machineGunners", "engineers"].includes(type)) {
+  if (
+    ["rifleInfantry", "machineGunners", "engineers", "mountedRifles"].includes(
+      type,
+    )
+  ) {
+    if (type === "mountedRifles") {
+      c.fillStyle = "#574936";
+      c.beginPath();
+      c.ellipse(24, 46, 19, 9, 0, 0, Math.PI * 2);
+      c.fill();
+      c.fillRect(6, 45, 4, 17);
+      c.fillRect(36, 45, 4, 17);
+      c.beginPath();
+      c.ellipse(40, 33, 5, 13, -0.3, 0, Math.PI * 2);
+      c.fill();
+    }
     c.fillStyle = "#17231e55";
     c.beginPath();
     c.ellipse(25, 56, 16, 5, 0, 0, 7);

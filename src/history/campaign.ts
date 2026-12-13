@@ -1,3 +1,11 @@
+import {
+  buildHistoricalMap,
+  deployHistoricalFriends,
+  historicalReady,
+} from "./cartography";
+import { historicalBattlefields } from "./battlefields";
+import { deployMarchEnemies } from "./enemyDeployment";
+import { updateIntelligence } from "../systems/intelligence";
 import { compactHistoricalGroups } from "./reorganization";
 import type { Army, GameMap, World, Terrain } from "../core/types";
 import { createWorld, strength } from "../core/world";
@@ -9,101 +17,9 @@ import {
 } from "./catalog";
 
 export function marchMap(s: MarchStage): GameMap {
-  const size = 384,
-    cells: Terrain[] = new Array(size * size).fill("plain");
-  const stage = longMarchStages.indexOf(s),
-    isSnow = s.goal === "endure";
-  for (let y = 0; y < size; y++)
-    for (let x = 0; x < size; x++) {
-      const wave = Math.sin(x * 0.09 + stage) * Math.cos(y * 0.08 - stage);
-      let t: Terrain = wave > 0.58 ? "forest" : wave < -0.55 ? "hill" : "plain";
-      if (isSnow) t = wave > 0.3 ? "marsh" : wave < -0.48 ? "mountain" : "hill";
-      // Valleys provide north, central and south approaches. Ridges are impassable.
-      if (x > 95 && x < 285 && Math.abs(Math.sin(y * 0.035 + stage)) > 0.96)
-        t = "mountain";
-      if ([96, 192, 288].some((c) => Math.abs(y - c) < 7)) t = "road";
-      const rx = 192 + Math.sin(y * 0.022 + stage) * 6;
-      if (!isSnow && Math.abs(x - rx) < 4) t = "river";
-      if ((x >= 55 && x <= 90) || (x >= 300 && x <= 325)) t = "plain";
-      if (x < 12 || y < 8 || x > 372 || y > 375) t = "mountain";
-      cells[y * size + x] = t;
-    }
-  const crossings = [96, 192, 288].map((y) => ({
-    x: 192 + Math.sin(y * 0.022 + stage) * 6,
-    y,
-  }));
-  crossings.forEach((p, i) => {
-    // Dadu and Luding have only one crossing; the other routes remain on shore.
-    if (["dadu", "luding"].includes(s.id) && i !== 0) return;
-    for (let y = Math.floor(p.y) - 3; y <= p.y + 3; y++)
-      for (let x = Math.floor(p.x) - 12; x <= p.x + 12; x++)
-        cells[y * size + x] = "bridge";
-  });
-  const homeX = s.westward ? 310 : 70,
-    goalX = s.westward ? 74 : 310;
-  const facilities: GameMap["facilities"] = [
-    {
-      id: "west",
-      name: "行军集结地",
-      type: "camp",
-      position: { x: homeX, y: 192 },
-      owner: "sheng",
-      food: isSnow ? 800 : 7000,
-      capture: 0,
-    },
-    {
-      id: "north",
-      name: s.crossings[0],
-      type: "bridge",
-      position: crossings[0],
-      owner: null,
-      food: 0,
-      capture: 0,
-    },
-    {
-      id: "south",
-      name: s.crossings[1],
-      type: ["dadu", "luding"].includes(s.id) ? "pass" : "bridge",
-      position: ["dadu", "luding"].includes(s.id)
-        ? { x: homeX, y: 240 }
-        : crossings[1],
-      owner: null,
-      food: 0,
-      capture: 0,
-    },
-    {
-      id: "city",
-      name:
-        s.goal === "assault"
-          ? s.id === "luding"
-            ? "泸定桥东岸"
-            : s.id === "dadu"
-              ? "安顺场桥头"
-              : s.name
-          : "主力接应区",
-      type: "pass",
-      position: { x: goalX, y: 96 },
-      owner: "shuo",
-      food: 1500,
-      capture: 0,
-    },
-    {
-      id: "pass",
-      name: s.crossings[2],
-      type: "pass",
-      position: { x: goalX, y: 288 },
-      owner: null,
-      food: isSnow ? 500 : 1200,
-      capture: 0,
-    },
-  ];
-  // Ensure all deployment/reception cells and their short approach are legal.
-  for (const f of facilities.filter((f) => f.type !== "bridge"))
-    for (let y = Math.floor(f.position.y) - 8; y <= f.position.y + 8; y++)
-      for (let x = Math.floor(f.position.x) - 8; x <= f.position.x + 8; x++)
-        cells[y * size + x] = "plain";
-  return { id: marchScenarioId(s), size, cells, facilities };
+  return buildHistoricalMap(s.id);
 }
+
 const definitions = [
   ["red1", "红一军团", 2200],
   ["red3", "红三军团", 2000],
@@ -202,25 +118,26 @@ export function configureLongMarch(w: World, s: MarchStage): World {
       : ["dadu", "luding"].includes(s.id)
         ? ["川军守备部队", "川军增援部队", "追击部队"]
         : ["堵截部队", "追击部队", "侧翼警戒部队"];
-  const foes =
-    s.goal === "endure"
-      ? []
-      : Array.from({ length: index === 1 ? 6 : 4 }, (_, i) =>
-          build(
-            `enemy${i}`,
-            `${enemyPrefix[i % 3]}${i >= 3 ? "支队" : ""}`,
-            index === 1 ? 2400 : 1800,
-            i,
-            true,
-          ),
-        );
+  const foes = historicalBattlefields[s.id].enemySites.map((site, i) =>
+    build(
+      `enemy${i}`,
+      s.id === "snow"
+        ? `松潘封锁支队${i + 1}`
+        : s.id === "wuqi"
+          ? `尾追骑兵${i + 1}`
+          : `${enemyPrefix[i % 3]}${i >= 3 ? "支队" : ""}`,
+      index === 1 ? 2400 : s.id === "ruijin" ? 700 : 1800,
+      i,
+      true,
+    ),
+  );
+  if (s.id === "wuqi")
+    for (const a of foes)
+      for (const c of a.cohorts) c.troopType = "mountedRifles";
   w.scenarioId = marchScenarioId(s);
   w.map = marchMap(s);
   w.armies = [...friends, ...foes];
-  for (const a of w.armies)
-    for (let y = Math.floor(a.position.y) - 2; y <= a.position.y + 2; y++)
-      for (let x = Math.floor(a.position.x) - 2; x <= a.position.x + 2; x++)
-        w.map.cells[y * 384 + x] = "plain";
+  deployHistoricalFriends(w);
   w.longMarch = {
     stage: index,
     completed: [],
@@ -238,6 +155,8 @@ export function configureLongMarch(w: World, s: MarchStage): World {
     },
   ];
   w.phase = "battle";
+  deployMarchEnemies(w, historicalBattlefields[s.id].enemySites);
+  updateIntelligence(w);
   return w;
 }
 export function marchProgress(w: World) {
@@ -245,7 +164,11 @@ export function marchProgress(w: World) {
   const own = w.armies.filter((a) => a.factionId === "sheng");
   const viable = own.filter((a) => strength(a) > 0 && a.status !== "routed");
   const across = (a: Army) =>
-    s.westward ? a.position.x < 150 : a.position.x > 234;
+    w.map.battlefield
+      ? historicalReady(w, a)
+      : s.westward
+        ? a.position.x < 150
+        : a.position.x > 234;
   const ready = viable.filter(across).reduce((n, a) => n + strength(a), 0);
   const baseline =
     w.longMarch?.initialStrength ??
@@ -266,11 +189,13 @@ export function marchProgress(w: World) {
     columnsSafe,
     target,
     text:
-      s.goal === "assault"
-        ? `目标控制：${target.owner === "sheng" ? "已夺取" : "未夺取"} · 保存主力至少40%`
-        : s.goal === "escort"
-          ? `过河主力 ${ready}/${Math.ceil(baseline * 0.6)} · 纵队${columnsSafe ? "已安全过河" : "尚需掩护"}`
-          : `通过险境 ${ready}/${Math.ceil(baseline * 0.7)}`,
+      s.goal === "defend" && w.map.battlefield
+        ? `吴起守备 ${Math.floor((w.longMarch?.holdTicks ?? 0) / 10)}/60秒（1×）`
+        : s.goal === "assault"
+          ? `目标控制：${target.owner === "sheng" ? "已夺取" : "未夺取"} · 保存主力至少40%`
+          : s.goal === "escort"
+            ? `过河主力 ${ready}/${Math.ceil(baseline * 0.6)} · 纵队${columnsSafe ? "已安全过河" : "尚需掩护"}`
+            : `通过险境 ${ready}/${Math.ceil(baseline * 0.7)}`,
   };
 }
 export function marchOutcome(
@@ -314,12 +239,20 @@ export function marchOutcome(
         ? "关键纵队覆灭，护送失败。"
         : "主力损失过重，无法继续战略转移。",
     };
+  const checkpointsDone =
+    !w.map.battlefield ||
+    w.map.battlefield.checkpoints.every((z) =>
+      w.longMarch?.reachedObjectives?.includes(z.id),
+    );
   const success =
-    s.goal === "assault"
-      ? p.target.owner === "sheng"
-      : s.goal === "escort"
-        ? p.ratio >= 0.6 && p.columnsSafe
-        : p.ratio >= 0.7;
+    checkpointsDone &&
+    (s.goal === "defend" && w.map.battlefield
+      ? (w.longMarch?.holdTicks ?? 0) >= 600
+      : s.goal === "assault"
+        ? p.target.owner === "sheng"
+        : s.goal === "escort"
+          ? p.ratio >= 0.6 && p.columnsSafe
+          : p.ratio >= 0.7);
   if (success)
     return {
       winner: "sheng",
@@ -555,6 +488,11 @@ export function nextLongMarch(w: World): World {
   next.nextOrder = w.nextOrder;
   next.difficulty = w.difficulty;
   next.resources.sheng = { ...w.resources.sheng, recruits: 0 };
+  if (next.map.battlefield) {
+    deployHistoricalFriends(next);
+    deployMarchEnemies(next, historicalBattlefields[nextStage.id].enemySites);
+    updateIntelligence(next);
+  }
   next.events.push({
     tick: 0,
     text: `连续行军：保存实际伤亡/经验；转场携粮-8、体力-6。转入其他路线的存活兵员累计${detached}，不计战亡。`,

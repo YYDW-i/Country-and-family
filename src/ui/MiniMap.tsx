@@ -28,7 +28,7 @@ export function MiniMap({ snapshot: s }: { snapshot: Observation }) {
         ctx.fillRect(x, y, 1, 1);
       }
     return c.toDataURL();
-  }, [s.map.id, s.map.size]);
+  }, [s.map.id, s.map.size, s.map.battlefield?.revision]);
   const focus = (x: number, y: number) =>
     window.dispatchEvent(
       new CustomEvent("battle-camera", { detail: { x, y } }),
@@ -48,6 +48,20 @@ export function MiniMap({ snapshot: s }: { snapshot: Observation }) {
         }}
       >
         <image href={background} width={s.map.size} height={s.map.size} />
+        {s.map.battlefield &&
+          [
+            ...s.map.battlefield.checkpoints,
+            ...s.map.battlefield.objectives,
+          ].map((z) => (
+            <polygon
+              key={z.id}
+              points={z.polygon.map((p) => `${p.x},${p.y}`).join(" ")}
+              fill="#e8ba5233"
+              stroke="#f3d49b"
+              strokeWidth="1.5"
+              strokeDasharray="4 3"
+            />
+          ))}
         {s.map.facilities.map((f) => (
           <rect
             key={f.id}

@@ -4,6 +4,7 @@ import type { World } from "../core/types";
 import { createWorld } from "../core/world";
 import { longMarchStages, marchScenarioId, marchStage } from "./catalog";
 import { marchProgress } from "./campaign";
+import { marchEnemyBriefing } from "./enemyDeployment";
 export function LongMarchLobby({ onEnter }: { onEnter: (w: World) => void }) {
   const [index, setIndex] = useState(0),
     [difficulty, setDifficulty] = useState<World["difficulty"]>("normal");
@@ -148,10 +149,40 @@ export function MarchBriefing({
       <blockquote>{s.lesson}</blockquote>
       <h3>本章作战目标</h3>
       <p>{p.text}</p>
+      {w.map.battlefield ? (
+        <>
+          <h3>{w.map.battlefield.title}</h3>
+          <p>{w.map.battlefield.explanation}</p>
+          <p>
+            地图上北下南；虚线框表示任务地域。终点：
+            {w.map.battlefield.objectives.map((z) => z.name).join("、")}。
+            {w.map.battlefield.checkpoints.length > 0 &&
+              `途中依次经过：${w.map.battlefield.checkpoints.map((z) => z.name).join(" → ")}。`}
+          </p>
+          <p>{marchEnemyBriefing(w.scenarioId)}</p>
+          <p>
+            据公开战史和地理关系编绘的战术示意图。实际路线由道路、山谷与可用渡点约束；渡口以通行带简化，不模拟舟船吞吐。
+          </p>
+          {w.map.battlefield.sources.map((url, i) => (
+            <p key={url}>
+              <a href={url} target="_blank" rel="noreferrer">
+                战场地理资料 {i + 1} ↗
+              </a>
+            </p>
+          ))}
+        </>
+      ) : (
+        <p>
+          此卷宗保留 V2.1
+          旧版地形、部队和原任务判定；下一章自动使用新版史实地图。从章节入口重新演练可体验本章新地图。
+        </p>
+      )}
       <p>
         {s.goal === "escort"
           ? "两支关键纵队必须存活并到达远岸，且至少60%开局模拟兵力脱离；其余渡河/行军章节需70%通过；夺取通路章节须控制标记目标。"
-          : "保存至少40%仍可作战兵力；全军失能或超时失败。"}
+          : s.goal === "defend" && w.map.battlefield
+            ? "进入吴起守备地域，控制据点并持续守备60秒（1×速度）；近敌进入据点9格内会中断计时。仍须保存40%主力。"
+            : "保存至少40%仍可作战兵力；渡河/险境章节需70%兵力进入指定接应区，夺路章节须控制目标；全军失能或超时失败。"}
       </p>
       <p>
         携粮、疲劳、骨干和战损跨章继承；每次转场携粮-8、体力-6，不自动补员。历史日期表示史实阶段，战场时钟是该阶段的战术推演。
@@ -176,16 +207,35 @@ export function MarchBriefing({
 }
 export function MarchMission({ world }: { world: World }) {
   const s = marchStage(world.scenarioId)!;
+  const meta = world.map.battlefield;
+  const next = meta?.checkpoints.find(
+    (z) => !world.longMarch?.reachedObjectives?.includes(z.id),
+  );
+  const focus = () => {
+    const p = next
+      ? {
+          x: (next.polygon[0].x + next.polygon[2].x) / 2,
+          y: (next.polygon[0].y + next.polygon[2].y) / 2,
+        }
+      : meta?.arrival;
+    if (p)
+      window.dispatchEvent(new CustomEvent("battle-camera", { detail: p }));
+  };
   return (
     <div className="march-mission">
       <Map size={15} />
       <b>{marchProgress(world).text}</b>
       <small>
-        {s.goal === "assault"
-          ? "夺路，勿恋战"
-          : "本图目标方向：" + (s.westward ? "左侧" : "右侧")}{" "}
+        {meta
+          ? next
+            ? `途中目标：${next.name}`
+            : `目标：${meta.objectives.map((z) => z.name).join("、")}`
+          : s.goal === "assault"
+            ? "夺路，勿恋战"
+            : "本图目标方向：" + (s.westward ? "左侧" : "右侧")}{" "}
         · 史实框架/模拟战果
       </small>
+      {meta && <button onClick={focus}>定位目标</button>}
       <button
         onClick={() => window.dispatchEvent(new CustomEvent("march-briefing"))}
       >

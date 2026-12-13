@@ -12,12 +12,12 @@ test("真实行军完成护送后，战报可继承进入湘江而非跳回军�
     .click();
   await page.evaluate(() =>
     window.dispatchEvent(
-      new CustomEvent("battle-camera", { detail: { x: 232, y: 208 } }),
+      new CustomEvent("battle-camera", { detail: { x: 130, y: 273 } }),
     ),
   );
   await page.waitForTimeout(200);
   const box = (await page.locator("canvas").boundingBox())!;
-  await page.mouse.click(box.x + box.width / 2 + 60, box.y + box.height / 2, {
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2 + 60, {
     button: "right",
   });
   await page.getByRole("button", { name: "4×", exact: true }).click();
@@ -52,9 +52,7 @@ test("长征路线、分章演练、作战简报与384格存读", async ({ page 
   await expect(page.locator("canvas")).toBeVisible();
   await expect(page.locator(".mini-map")).toContainText("384 × 384");
   await expect(page.locator(".roster-title")).toContainText("中国工农红军");
-  await expect(page.locator(".march-mission")).toContainText(
-    "本图目标方向：右侧",
-  );
+  await expect(page.locator(".march-mission")).toContainText("贡江南岸转移区");
   await page
     .getByRole("button", { name: "作战简报", exact: true })
     .first()

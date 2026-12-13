@@ -123,6 +123,7 @@ export function Battlefield(props: Props) {
           "rifleInfantry",
           "machineGunners",
           "engineers",
+          "mountedRifles",
         ] as TroopType[])
           textures.set(t + enemy, Texture.from(soldierArtwork(t, enemy)));
       function makeArmy(
@@ -134,7 +135,9 @@ export function Battlefield(props: Props) {
         const headerOffset = a.factionId === "sheng" ? 0 : -3;
         node.addChild(ring);
         const n = 20,
-          cavalry = a.cohorts[0].troopType.includes("Cavalry");
+          cavalry =
+            a.cohorts[0].troopType.includes("Cavalry") ||
+            a.cohorts[0].troopType === "mountedRifles";
         for (let i = 0; i < n; i++) {
           const soldier = new Sprite(
             textures.get(a.cohorts[0].troopType + (a.factionId === "shuo"))!,
@@ -797,6 +800,10 @@ export function Battlefield(props: Props) {
       cleanup();
       if (app.renderer) app.destroy(true, { children: true, texture: true });
     };
-  }, [props.snapshot.map.id, props.snapshot.map.size]);
+  }, [
+    props.snapshot.map.id,
+    props.snapshot.map.size,
+    props.snapshot.map.battlefield?.revision,
+  ]);
   return <div className="battle-canvas" ref={el} />;
 }

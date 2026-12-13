@@ -20,7 +20,7 @@ const ids = [
   "lazikou",
   "wuqi",
 ];
-it("长征13章节是384格可行军地图，近代建制不用弓箭和骑兵", () => {
+it("长征13章节是384格可行军地图，近代建制不用弓箭和古代骑兵", () => {
   for (const id of ids) {
     const w = createWorld(`lm-${id}`);
     expect(w.map.size).toBe(384);
@@ -37,9 +37,12 @@ it("长征13章节是384格可行军地图，近代建制不用弓箭和骑兵",
     expect(
       w.armies.every((a) =>
         a.cohorts.every((c) =>
-          ["rifleInfantry", "machineGunners", "engineers"].includes(
-            c.troopType,
-          ),
+          [
+            "rifleInfantry",
+            "machineGunners",
+            "engineers",
+            "mountedRifles",
+          ].includes(c.troopType),
         ),
       ),
     ).toBe(true);
@@ -60,7 +63,7 @@ it("护送目标不是占城替代，纵队未脱离不得胜利", () => {
   checkVictory(w);
   expect(w.result).toBeNull();
   for (const a of w.armies.filter((a) => a.factionId === "sheng"))
-    a.position = { x: 310, y: 190 };
+    a.position = { ...w.map.battlefield!.arrival };
   checkVictory(w);
   expect(w.result?.winner).toBe("sheng");
 });

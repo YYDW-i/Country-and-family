@@ -2,6 +2,7 @@ import type { Faction, World } from "../core/types";
 import { strength } from "../core/world";
 import { distance } from "./map";
 import { allScenarios as scenarios } from "../history/catalog";
+import { updateHistoricalObjectives } from "../history/cartography";
 import { marchOutcome } from "../history/campaign";
 import balance from "../../data/balance.json";
 import { isConcealed } from "./ambush";
@@ -54,6 +55,7 @@ export function checkVictory(w: World) {
     } else f.capture = 0;
   }
   if (w.longMarch) {
+    updateHistoricalObjectives(w);
     const result = marchOutcome(w);
     if (result) finishBattle(w, result.winner, result.reason);
     return;

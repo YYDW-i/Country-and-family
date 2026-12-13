@@ -9,6 +9,7 @@ import {
 } from "../history/catalog";
 import { settleFriendlyPositions } from "../systems/spacing";
 import { ambushTerrain } from "../systems/ambush";
+import { validateHistoricalMap } from "./historicalMap";
 const hash = (s: string) => {
   let h = 2166136261;
   for (let i = 0; i < s.length; i++)
@@ -91,7 +92,15 @@ function validate(w: World) {
           longMarchStages.slice(0, h.stage).some((s) => `lm-${s.id}` === id),
         ) &&
         int(h.initialStrength, 1) &&
-        int(h.detachedStrength),
+        int(h.detachedStrength) &&
+        (h.holdTicks === undefined || int(h.holdTicks)) &&
+        (h.reachedObjectives === undefined ||
+          (Array.isArray(h.reachedObjectives) &&
+            h.reachedObjectives.length <= 20 &&
+            new Set(h.reachedObjectives).size === h.reachedObjectives.length &&
+            h.reachedObjectives.every((id) =>
+              w.map.battlefield?.checkpoints.some((z) => z.id === id),
+            ))),
       "长征进度损坏",
     );
   } else ensure(w.longMarch === undefined, "战役与长征进度不符");
@@ -131,6 +140,11 @@ function validate(w: World) {
       ),
     "地图损坏",
   );
+  validateHistoricalMap(w.map.battlefield, w.map.size);
+  ensure(
+    !w.map.battlefield || !!marchStage(w.scenarioId),
+    "历史地图与战役不符",
+  );
   ensure(
     Array.isArray(w.map.facilities) && w.map.facilities.length === 5,
     "设施损坏",
@@ -165,7 +179,9 @@ function validate(w: World) {
           int(a.ai.decisionAt) &&
           int(a.ai.ambushUntil) &&
           typeof a.ai.splitUsed === "boolean" &&
-          typeof a.ai.recovering === "boolean",
+          typeof a.ai.recovering === "boolean" &&
+          (a.ai.objectiveId === undefined ||
+            w.map.facilities.some((f) => f.id === a.ai!.objectiveId)),
         "AI状态损坏",
       );
     ensure(

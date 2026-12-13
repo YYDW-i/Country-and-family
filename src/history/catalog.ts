@@ -6,7 +6,7 @@ export interface MarchStage {
   region: string;
   brief: string;
   lesson: string;
-  goal: "escort" | "cross" | "assault" | "endure";
+  goal: "escort" | "cross" | "assault" | "endure" | "defend";
   river: string;
   crossings: string[];
   westward: boolean;
@@ -126,7 +126,7 @@ export const longMarchStages: MarchStage[] = [
   {
     id: "chishui4",
     name: "四渡赤水",
-    date: "1935.03.21—03.22",
+    date: "1935.03.21—03.31",
     region: "川黔边 · 太平渡",
     brief:
       "由太平渡、二郎滩等地再次东渡，随即南渡乌江，向贵阳方向机动，跳出包围。",
@@ -227,13 +227,13 @@ export const longMarchStages: MarchStage[] = [
   },
   {
     id: "wuqi",
-    name: "吴起镇 · 到达陕北",
-    date: "1935.10.19",
+    name: "吴起镇 · 到达与切尾巴",
+    date: "1935.10.19—10.21",
     region: "陕北 · 吴起镇",
     brief:
-      "中央红军到达吴起镇，结束自身长征。1936年三大主力会师是后续历史，不与此日混为一谈。",
+      "10月19日中央红军到达吴起镇，21日阻击尾追骑兵。抵达与切尾巴分别叙述，1936年三大主力会师属于后续历史。",
     lesson: "保存骨干，完成最后行军；允许以自己的战损和补给结果抵达。",
-    goal: "cross",
+    goal: "defend",
     river: "陕北河谷",
     crossings: ["北上通路", "吴起接应路", "后卫路线"],
     westward: false,
@@ -256,13 +256,15 @@ export const allScenarios = [
     subtitle: s.date,
     brief: s.brief,
     objective:
-      s.goal === "escort"
-        ? "护送纵队，保存主力"
-        : s.goal === "assault"
-          ? "夺取通路，打开前路"
-          : s.goal === "endure"
-            ? "走出险境，保存骨干"
-            : "摆脱追堵，主力过河",
+      s.goal === "defend"
+        ? "控制吴起守备地域，阻击尾追骑兵并持续守备60秒（1×）"
+        : s.goal === "escort"
+          ? "护送纵队，保存主力"
+          : s.goal === "assault"
+            ? "夺取通路，打开前路"
+            : s.goal === "endure"
+              ? "走出险境，保存骨干"
+              : "摆脱追堵，主力过河",
     kind: "capture",
     target: "city",
     limit: 43200,
