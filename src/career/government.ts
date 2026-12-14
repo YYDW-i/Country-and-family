@@ -1,4 +1,5 @@
 import { POSITIONS, RANKS } from "./catalog";
+import { checkDuty, clockIn, reserveDutyPoint } from "./workday";
 import { lifePublicSpending, specialtyEffects } from "./life";
 import type { Duty } from "./lifeTypes";
 import type {
@@ -93,7 +94,7 @@ function log(
 function activeLocation(s: CareerState): LocationId {
   return office(s)?.location === "京城" ? "capital" : "linchuan";
 }
-function checkAction(s: CareerState, urgent = false) {
+function checkAction(s: CareerState) {
   const expansion = (
     s as unknown as {
       expansion?: {
@@ -107,14 +108,7 @@ function checkAction(s: CareerState, urgent = false) {
   if (expansion?.life?.ending)
     throw new Error("生涯已写成终章，不能继续消耗行动");
   if (s.ap <= 0) throw new Error("本月行动点已用尽");
-  if (
-    s.ap === 1 &&
-    !urgent &&
-    (governmentState(s).dockets.some((d) => d.urgent && pending(d)) ||
-      s.tasks.some(
-        (t) => t.urgent && ["pending", "review", "overdue"].includes(t.status),
-      ))
-  )
+  if (s.ap === 1 && reserveDutyPoint(s))
     throw new Error("最后一点行动须留给紧急公务");
 }
 function syncCounty(s: CareerState) {
@@ -681,9 +675,9 @@ export function submitDocket(
     (!pending(original) || governmentState(state).settledDocketIds.includes(id))
   )
     return state;
-  const d0 = checkedDocket(state, id);
+  checkedDocket(state, id);
   validatePayload(payload);
-  checkAction(state, d0.urgent);
+  checkDuty(state);
   const s = structuredClone(state),
     g = governmentState(s),
     d = g.dockets.find((d) => d.id === id)!;
@@ -1026,7 +1020,7 @@ export function submitDocket(
       break;
     }
   }
-  s.ap--;
+  clockIn(s);
   d.status = "completed";
   d.draft = structuredClone(payload);
   d.result = result;

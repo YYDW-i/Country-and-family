@@ -790,7 +790,7 @@ const publicTemplates: EventTemplate[] = publicStories.map(
           stress: 1,
           [id === "rest" ? "health" : "support"]: id === "rest" ? 5 : 1,
         },
-        "需要一次行动；未获拨款的工程仍等待批准。",
+        "未获拨款的工程仍等待批准。",
         `${verb}后，证据与异议分别列明。主管收下报告并约定下轮复核，既有账目保留原始记录。`,
         i % 3 === 0
           ? `public-${publicStories[(i + 1) % publicStories.length][0]}`

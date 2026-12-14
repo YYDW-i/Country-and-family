@@ -66,6 +66,7 @@ function log(s: CareerState, text: string) {
     text,
   });
 }
+import { clockIn, onDuty, reserveDutyPoint } from "./workday";
 function live(s: CareerState) {
   if (getLife(s).ending) throw new Error("生涯已进入终章，不能继续行动");
   if (ext(s).military?.pending) throw new Error("战役进行中，请先返回战报");
@@ -79,16 +80,7 @@ function checkSpending(
   live(s);
   if (!Number.isSafeInteger(ap) || ap < 0 || s.ap < ap)
     throw new Error("本月行动点不足");
-  const gov = ext(s).government;
-  const urgent =
-    s.tasks.some(
-      (t) => t.urgent && ["pending", "review", "overdue"].includes(t.status),
-    ) ||
-    gov?.dockets?.some(
-      (d: any) =>
-        d.urgent && ["pending", "open", "review", "overdue"].includes(d.status),
-    );
-  if (ap > 0 && s.ap - ap < 1 && urgent && !emergency)
+  if (ap > 0 && s.ap - ap < 1 && reserveDutyPoint(s) && !emergency)
     throw new Error("最后一点行动须留给紧急公务，请先处理或委托");
   if (cost < 0 || !Number.isFinite(cost) || s.treasury.household < cost)
     throw new Error("家财不足，不能挪用公款");
@@ -276,6 +268,20 @@ export function openLifeEvent(state: CareerState, eventId: string) {
   s.ui.draft.taskId = eventId;
   return s;
 }
+function isOfficeEvent(s: CareerState, id: string, ap: number) {
+  return (
+    !!s.player.positionId &&
+    ap > 0 &&
+    id.startsWith("public-") &&
+    ![
+      "public-ill-parent",
+      "public-reunion",
+      "public-child-study",
+      "public-rest",
+      "public-camp",
+    ].includes(id)
+  );
+}
 export function previewLifeChoice(
   s: CareerState,
   eventId: string,
@@ -285,15 +291,20 @@ export function previewLifeChoice(
     t = e && eventTemplate(e.templateId),
     c = t?.choices.find((c) => c.id === choiceId);
   if (!e || !c) throw new Error("事件选项不存在");
-  let canAfford = true;
+  const duty = isOfficeEvent(s, t!.id, c.ap);
+  let canAfford = true,
+    reason = "";
   try {
     checkedLifeChoice(s, eventId, choiceId);
-  } catch {
+  } catch (error) {
+    reason = error instanceof Error ? error.message : "暂不可办理";
     canAfford = false;
   }
   return {
     choice: c,
-    apAfter: s.ap - c.ap,
+    duty,
+    reason,
+    apAfter: s.ap - (duty && onDuty(s) ? 0 : c.ap),
     householdAfter: s.treasury.household - c.household,
     publicAfter: s.treasury[publicAccount(s)] - c.publicCost,
     canAfford,
@@ -352,8 +363,9 @@ function checkedLifeChoice(s: CareerState, eventId: string, choiceId: string) {
   const account = c.publicCost
     ? publicAvailable(s, c.publicCost, c.minRank)
     : publicAccount(s);
-  checkSpending(s, c.ap, c.household, Boolean(t.urgent));
-  return { t, c, account };
+  const duty = isOfficeEvent(s, t.id, c.ap);
+  checkSpending(s, duty && onDuty(s) ? 0 : c.ap, c.household, duty || t.urgent);
+  return { t, c, account, duty };
 }
 export function resolveLifeEvent(
   state: CareerState,
@@ -362,11 +374,12 @@ export function resolveLifeEvent(
 ): CareerState {
   const life = getLife(state);
   if (life.settledEventIds.includes(eventId)) return state;
-  const { t, c, account } = checkedLifeChoice(state, eventId, choiceId);
+  const { t, c, account, duty } = checkedLifeChoice(state, eventId, choiceId);
   const s = copy(state),
     l = getLife(s),
     e = l.events.find((e) => e.id === eventId)!;
-  spend(s, c.ap, c.household, Boolean(t.urgent));
+  if (duty) clockIn(s);
+  spend(s, duty ? 0 : c.ap, c.household, Boolean(t.urgent));
   s.treasury[account] -= c.publicCost;
   if (c.publicCost) {
     l.publicLedger.push({

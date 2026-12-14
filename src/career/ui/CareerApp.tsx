@@ -13,6 +13,7 @@ import {
   Coins,
 } from "lucide-react";
 import type { CareerState } from "../types";
+import { onDuty, startDuty } from "../workday";
 import { createFullCareer as createCareer, upgradeCareer } from "../fullCareer";
 import { onGovernmentAppointment, GOVERNMENT_LOCATIONS } from "../government";
 import { GovernmentWorkbench } from "./GovernmentWorkbench";
@@ -298,6 +299,19 @@ export function CareerApp({ onExit }: { onExit: () => void }) {
           <span data-testid="career-ap">
             <BookOpen size={17} /> 行动 <b>{s.ap} / 3</b>
           </span>
+          {position && !s.expansion?.life.ending && (
+            <button
+              className="career-duty"
+              disabled={!onDuty(s) && !s.ap}
+              onClick={() =>
+                onDuty(s)
+                  ? open("government")
+                  : update(startDuty, "已到署。本月再办公务不耗行动点。")
+              }
+            >
+              {onDuty(s) ? "已上班 · 阅卷" : "上班 · 1 点"}
+            </button>
+          )}
           <button onClick={() => open("save")}>
             <Save size={17} /> 存档 <kbd>Ctrl S</kbd>
           </button>
@@ -552,7 +566,7 @@ export function CareerApp({ onExit }: { onExit: () => void }) {
                     ]
                   : [
                       "新任书办到了。案上的粮册与仓单尚有出入，请先核对，再将差额如实报来。",
-                      "每月只有三次行动。急件须先办理，若须委托，也要记清责任与费用。",
+                      "本月到署一次，案上的公事便可一并办完。留些时间走一趟街市，也好听听百姓的说法。",
                     ]
               }
               actions={
@@ -817,7 +831,7 @@ export function CareerApp({ onExit }: { onExit: () => void }) {
                   点击场景中的粮册或来文匣，对照账面、实核与原始凭证，输入差额并提交。
                 </li>
                 <li>
-                  每月三点行动。请教能提升能力，共事能积累关系；急件仍待处理时须保留公务行动。
+                  每月三点行动。上班或首次办公扣一点，本月核账、复查、办案、签批与公务事件共享这一次。交往、家庭、差旅和军务单独计费。
                 </li>
                 <li>
                   月末先核对账本预览，确认后推进月份；俸禄与事件收益均不会重复发放。

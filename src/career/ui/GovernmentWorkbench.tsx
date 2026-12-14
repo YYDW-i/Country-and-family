@@ -19,6 +19,7 @@ import type {
   GovernmentWorkbenchProps,
 } from "../governmentTypes";
 import { dateLabel } from "./Primitives";
+import { onDuty } from "../workday";
 
 const paper: CSSProperties = {
   background: "#f2ead7",
@@ -714,15 +715,18 @@ export function GovernmentWorkbench({
               <legend>本官处置</legend>
               <DocketForm docket={d} state={s} change={change} />
               <p className="career-hint">
-                提交占1行动；方案支出、责任与后续复查按随卷材料结算。草稿自动留卷，可随时保存继续。
+                {onDuty(s)
+                  ? "本月已上班，继续办件不耗点。"
+                  : "首次办公自动上班，扣 1 点。本月后续办件免费。"}{" "}
+                阅卷和拟稿随时可办。
               </p>
               <button
                 className="career-primary"
                 type="button"
-                disabled={s.ap === 0}
+                disabled={!onDuty(s) && s.ap === 0}
                 onClick={submit}
               >
-                签署处置 · 1行动
+                {onDuty(s) ? "签署处置" : "上班并签署 · 1 点"}
               </button>
             </fieldset>
             {d.result && (

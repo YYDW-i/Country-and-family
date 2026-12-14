@@ -90,21 +90,14 @@ function log(s: CareerState, text: string) {
     text,
   });
 }
+import { reserveDutyPoint } from "./workday";
 function canAct(s: CareerState) {
   if (s.expansion?.life?.ending)
     throw new Error("生涯已经写成终章，不能再办理军务");
   if (getMilitary(s).pending)
     throw new Error("战役进行中，外层月历与军营事务已锁定");
   if (s.ap < 1) throw new Error("本月行动点已用尽");
-  if (
-    s.ap === 1 &&
-    (s.tasks.some(
-      (t) => t.urgent && ["pending", "review", "overdue"].includes(t.status),
-    ) ||
-      s.expansion?.government?.dockets?.some(
-        (t) => t.urgent && ["pending", "overdue"].includes(t.status),
-      ))
-  )
+  if (s.ap === 1 && reserveDutyPoint(s))
     throw new Error("最后一点行动须留给紧急公务");
 }
 function office(s: CareerState, command = false) {

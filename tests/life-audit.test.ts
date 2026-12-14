@@ -42,14 +42,14 @@ describe("生活专项审查回归", () => {
     );
   });
 
-  it.each(["额度", "任所", "实职", "急件"] as const)(
+  it.each(["额度", "任所", "实职", "上班点数"] as const)(
     "预览与实际都拒绝%s不足的选项",
     (kind) => {
       const s = appointed("warehouse-assistant", "rank-2");
       if (kind === "额度") s.budget.works = 20;
       if (kind === "任所") s.expansion!.government.locationId = "capital";
       if (kind === "实职") s.player.positionId = "clerk";
-      if (kind === "急件") s.ap = 1;
+      if (kind === "上班点数") s.ap = 0;
       const id = eventId(s);
       expect(previewLifeChoice(s, id, "fund").canAfford).toBe(false);
       expect(() => resolveLifeEvent(s, id, "fund")).toThrow();

@@ -99,7 +99,8 @@ function validateCareer(value: unknown): asserts value is CareerState {
   exact(
     value,
     "mode schemaVersion seed rng month ap player treasury county budget tasks people appointments declinedOfferIds history monthlyLedger lastSettledMonth ui" +
-      (expanded ? " expansion" : ""),
+      (expanded ? " expansion" : "") +
+      (Object.hasOwn(value as object, "dutyMonth") ? " dutyMonth" : ""),
   );
   const s = value as CareerState;
   ensure(s.mode === "free" && s.schemaVersion === 1, "存档模式或版本无效");
@@ -110,6 +111,9 @@ function validateCareer(value: unknown): asserts value is CareerState {
   ensure(
     integer(s.month, 1, 2400) &&
       integer(s.ap, 0, 3) &&
+      (s.dutyMonth === undefined ||
+        (integer(s.dutyMonth, 1, s.month) &&
+          (s.dutyMonth !== s.month || s.ap < 3))) &&
       integer(s.lastSettledMonth, 0, 2399) &&
       s.lastSettledMonth === s.month - 1,
     "月份、行动或结算标记无效",

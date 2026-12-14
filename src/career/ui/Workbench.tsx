@@ -16,6 +16,7 @@ import {
 } from "../fullCareer";
 import { dateLabel, signed } from "./Primitives";
 import { portraits } from "./assets";
+import { onDuty } from "../workday";
 
 type Props = {
   state: CareerState;
@@ -127,9 +128,12 @@ export function TaskWorkbench({ state: s, update, patchUI }: Props) {
           <span>石</span>
         </label>
         <div className="career-consequence">
-          亲自核验：1 行动 · 正确提高政绩与信任，错误进入复核。
+          {onDuty(s)
+            ? "已上班 · 本月办公不再耗点"
+            : "本月首次办公自动上班，扣 1 点"}
+          。核错会退回复查。
           <br />
-          如实呈报：1 行动 · 由有权上级处置。委派：使用官署人力，仍需承担责任。
+          呈报交由上级处置。委派占用官署人力，仍需承担责任。
         </div>
         <div className="career-button-row">
           <button
@@ -254,7 +258,7 @@ export function BudgetWorkbench({ state: s, update, patchUI }: Props) {
             update((w) => setBudget(w, draft), "预算已登记，将在月末拨付")
           }
         >
-          登记本月预算
+          登记本月预算{onDuty(s) ? "" : " · 上班 1 点"}
         </button>
         <button
           onClick={() =>

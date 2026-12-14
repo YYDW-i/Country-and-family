@@ -337,13 +337,13 @@ describe("自由生涯内核", () => {
     );
     expect(next.ap).toBe(state.ap);
   });
-  it("复查中相同错误答案重复提交幂等，不同答案才消耗行动", () => {
+  it("复查中相同错误答案重复提交幂等，改答影响考评但不再扣点", () => {
     const state = start(),
       id = state.tasks[0].id;
     const wrong = resolveTask(state, id, "verify", 999);
     expect(resolveTask(wrong, id, "verify", 999)).toBe(wrong);
     const revised = resolveTask(wrong, id, "verify", 998);
-    expect(revised.ap).toBe(wrong.ap - 1);
+    expect(revised.ap).toBe(wrong.ap);
     expect(revised.player.trust).toBe(wrong.player.trust - 2);
     expect(revised.tasks[0].attempts).toBe(wrong.tasks[0].attempts + 1);
     const correct = resolveTask(
@@ -379,7 +379,7 @@ describe("自由生涯内核", () => {
     ).toThrow(/范围|项目|授权/);
   });
   it("职位配置明确区分可支配项目，县令才可配置全部项目", () => {
-    expect(POSITIONS.slice(0,6).map((p) => p.budgetAreas)).toEqual([
+    expect(POSITIONS.slice(0, 6).map((p) => p.budgetAreas)).toEqual([
       [],
       [],
       ["works", "reserve"],

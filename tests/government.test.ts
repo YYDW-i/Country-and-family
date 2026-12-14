@@ -249,12 +249,28 @@ describe("十八品实权与多样案牍", () => {
       true,
     );
     expect(() => transferGovernmentOffice(t, vacancy.id)).toThrow(/空缺|任期/);
-    expect(t.tasks.filter(task => task.urgent && ["pending", "review", "overdue"].includes(task.status))).toHaveLength(0);
+    expect(
+      t.tasks.filter(
+        (task) =>
+          task.urgent && ["pending", "review", "overdue"].includes(task.status),
+      ),
+    ).toHaveLength(0);
     let afterTransfer = t;
-    for (const d of governmentState(t).dockets.filter(d => d.status === "pending")) {
-      afterTransfer = submitDocket(afterTransfer, d.id, d.kind === "priority" ? { order: ["flood", "register", "grant"], assignments: { grant: "superior" } } : { selected: ["seal", "witness"], decision: "rehear" });
+    for (const d of governmentState(t).dockets.filter(
+      (d) => d.status === "pending",
+    )) {
+      afterTransfer = submitDocket(
+        afterTransfer,
+        d.id,
+        d.kind === "priority"
+          ? {
+              order: ["flood", "register", "grant"],
+              assignments: { grant: "superior" },
+            }
+          : { selected: ["seal", "witness"], decision: "rehear" },
+      );
     }
-    expect(afterTransfer.ap).toBe(0);
+    expect(afterTransfer.ap).toBe(1);
   });
   it("每年只记一次考绩；所有18品可按真实履历逐级晋升", () => {
     let s = at(0);
@@ -446,31 +462,72 @@ describe("十八品实权与多样案牍", () => {
   });
   it("狄仁杰只改善证据齐备的复核准确性，不替玩家补齐缺证", () => {
     const { s: original, d } = docket("evidence", 6);
-    let s = initializeLife(original); s.month = 20;
-    const di = s.people.find(p => p.id === "di-renjie")!; di.location = "临川县"; di.availableMonth = 8; di.met = true; di.trust = 70; di.affection = 70;
+    let s = initializeLife(original);
+    s.month = 20;
+    const di = s.people.find((p) => p.id === "di-renjie")!;
+    di.location = "临川县";
+    di.availableMonth = 8;
+    di.met = true;
+    di.trust = 70;
+    di.affection = 70;
     s.expansion!.life.activeHistoricalIds.push(di.id);
     s = assignDuty(hirePerson(s, di.id, "adviser"), di.id, "justice");
-    const valid = submitDocket(s, d.id, { selected: ["seal", "witness"], decision: "rehear" });
-    const invalid = submitDocket(s, d.id, { selected: ["copy"], decision: "convict" });
+    const valid = submitDocket(s, d.id, {
+      selected: ["seal", "witness"],
+      decision: "rehear",
+    });
+    const invalid = submitDocket(s, d.id, {
+      selected: ["copy"],
+      decision: "convict",
+    });
     expect(governmentState(valid).records.at(-1)!.score).toBe(96);
     expect(governmentState(valid).records.at(-1)!.feedback).toContain("狄仁杰");
     expect(governmentState(invalid).records.at(-1)!.score).toBe(25);
   });
   it("张居正只折减有真实问题办件且已采证的复查费用", () => {
     const { s: original, d } = docket("evaluation", 6);
-    let s = initializeLife(original); s.month = 20;
-    const priority = governmentState(s).dockets.find(x => x.kind === "priority")!;
-    s = submitDocket(s, priority.id, { order: ["grant", "register", "flood"], assignments: { grant: "superior" } });
+    let s = initializeLife(original);
+    s.month = 20;
+    const priority = governmentState(s).dockets.find(
+      (x) => x.kind === "priority",
+    )!;
+    s = submitDocket(s, priority.id, {
+      order: ["grant", "register", "flood"],
+      assignments: { grant: "superior" },
+    });
     const evidence = governmentState(s).records.at(-1)!;
-    const plain = submitDocket(s, d.id, { personId: "person-2", selected: [evidence.id], recommendation: "review" });
-    const zhang = s.people.find(p => p.id === "zhang-juzheng")!; zhang.location = "临川县"; zhang.availableMonth = 8; zhang.met = true; zhang.trust = 70; zhang.affection = 70;
+    const plain = submitDocket(s, d.id, {
+      personId: "person-2",
+      selected: [evidence.id],
+      recommendation: "review",
+    });
+    const zhang = s.people.find((p) => p.id === "zhang-juzheng")!;
+    zhang.location = "临川县";
+    zhang.availableMonth = 8;
+    zhang.met = true;
+    zhang.trust = 70;
+    zhang.affection = 70;
     s.expansion!.life.activeHistoricalIds.push(zhang.id);
     s = assignDuty(hirePerson(s, zhang.id, "adviser"), zhang.id, "supervision");
-    const discounted = submitDocket(s, d.id, { personId: "person-2", selected: [evidence.id], recommendation: "review" });
+    const discounted = submitDocket(s, d.id, {
+      personId: "person-2",
+      selected: [evidence.id],
+      recommendation: "review",
+    });
     expect(governmentState(plain).records.at(-1)!.cost).toBe(20);
     expect(governmentState(discounted).records.at(-1)!.cost).toBe(17);
-    expect(governmentState(discounted).followups.at(-1)!.text).toContain("复查");
-    expect(governmentState(discounted).records.at(-1)!.feedback).toContain("张居正");
-    expect(() => submitDocket(s, d.id, { personId: "person-2", selected: ["fabricated"], recommendation: "review" })).toThrow(/记录/);
+    expect(governmentState(discounted).followups.at(-1)!.text).toContain(
+      "复查",
+    );
+    expect(governmentState(discounted).records.at(-1)!.feedback).toContain(
+      "张居正",
+    );
+    expect(() =>
+      submitDocket(s, d.id, {
+        personId: "person-2",
+        selected: ["fabricated"],
+        recommendation: "review",
+      }),
+    ).toThrow(/记录/);
   });
 });

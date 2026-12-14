@@ -141,12 +141,13 @@ export interface CareerUI {
 }
 export interface CareerState {
   mode: "free";
-  expansion?: import('./expansion').FullCareer;
+  expansion?: import("./expansion").FullCareer;
   schemaVersion: 1;
   seed: number;
   rng: number;
   month: number;
   ap: number;
+  dutyMonth?: number;
   player: CareerPlayer;
   treasury: {
     household: number;

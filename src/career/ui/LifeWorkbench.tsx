@@ -516,7 +516,7 @@ function Events({ state: s, update, patchUI }: LifeUIProps) {
           <>
             <div className="career-document-heading">
               <small>
-                {t.category} · {selected.location} · 来文{selected.id}
+                {t.category} · {selected.location} · 第{selected.month}月
               </small>
               <h3>{t.title}</h3>
               <span className="career-stamp">截止第{selected.deadline}月</span>
@@ -536,10 +536,15 @@ function Events({ state: s, update, patchUI }: LifeUIProps) {
                     <h4>{c.label}</h4>
                     <p>{c.description}</p>
                     <p className="career-consequence">
-                      {c.ap}行动 · 家财{c.household}两 · 公款{c.publicCost}两
+                      {p.duty
+                        ? p.apAfter === s.ap
+                          ? "本月已上班 · 不耗点"
+                          : "上班 · 1 点"
+                        : c.ap + " 点行动"}{" "}
+                      · 家财{c.household}两 · 公款{c.publicCost}两
                       {c.minRank ? ` · 至少${c.minRank + 1}级实权` : ""}
                       <br />
-                      {p.risk}
+                      {p.reason || p.risk}
                     </p>
                     <div className="career-button-row">
                       {c.game && (

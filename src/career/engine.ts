@@ -1,4 +1,5 @@
 import { BACKGROUNDS, FOCUSES, POSITIONS, RANKS } from "./catalog";
+import { clockIn, reserveDutyPoint } from "./workday";
 import { eligibleForOffice, onGovernmentAppointment } from "./government";
 import { lifePublicSpending, specialtyEffects } from "./life";
 import type {
@@ -45,19 +46,12 @@ function random(s: { rng: number }): number {
   s.rng = (Math.imul(s.rng, 1664525) + 1013904223) >>> 0;
   return s.rng / 4294967296;
 }
-function action(s: CareerState, emergency = false) {
+function action(s: CareerState) {
   if (s.expansion?.military.pending)
     throw new Error("战役进行中，外层行动已锁定");
   if (s.expansion?.life.ending) throw new Error("生涯已结束，请读取旧卷宗继续");
   if (s.ap <= 0) throw new Error("本月行动点已用尽");
-  if (
-    s.ap === 1 &&
-    !emergency &&
-    (s.tasks.some((t) => t.urgent && unresolved(t)) ||
-      s.expansion?.government.dockets.some(
-        (d) => d.urgent && ["pending", "overdue"].includes(d.status),
-      ))
-  )
+  if (s.ap === 1 && reserveDutyPoint(s))
     throw new Error("最后一点行动须留给紧急公务，请先处理或委托");
 }
 function abilities(value: number): Abilities {
@@ -356,10 +350,9 @@ export function resolveTask(
     (!Number.isSafeInteger(answer) || Math.abs(answer!) > 1000000)
   )
     throw new Error("请填写有效差额");
-  action(state, task.urgent);
   const s = clone(state),
     t = s.tasks.find((t) => t.id === taskId)!;
-  s.ap--;
+  clockIn(s);
   t.attempts++;
   t.resolvedMonth = s.month;
   if (choice === "verify") {
@@ -684,6 +677,7 @@ export function setBudget(state: CareerState, budget: Budget): CareerState {
       `预算超过批准额度${Math.min(position.budgetLimit, state.treasury.county)}两`,
     );
   const s = clone(state);
+  clockIn(s);
   s.budget = { ...budget };
   return s;
 }

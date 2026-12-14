@@ -13,7 +13,7 @@ test("首月公署是急件分流和证物听证，均有实际不同操作", as
   await expect(page.getByRole("dialog")).toContainText("来文急缓与签批分流");
   await page.getByLabel("拨款责任分流").selectOption("superior");
   await page
-    .getByRole("button", { name: "签署处置 · 1行动", exact: true })
+    .getByRole("button", { name: "上班并签署 · 1 点", exact: true })
     .click();
   await expect(page.getByRole("status")).toContainText("已");
   await page
@@ -23,10 +23,8 @@ test("首月公署是急件分流和证物听证，均有实际不同操作", as
   await page.getByLabel("印鉴底簿").check();
   await page.getByLabel("里正方守正证言").check();
   await page.getByLabel("处置意见").selectOption("rehear");
-  await page
-    .getByRole("button", { name: "签署处置 · 1行动", exact: true })
-    .click();
-  await expect(page.getByTestId("career-ap")).toContainText("1 / 3");
+  await page.getByRole("button", { name: "签署处置", exact: true }).click();
+  await expect(page.getByTestId("career-ap")).toContainText("2 / 3");
   await expect(page.getByRole("dialog")).toContainText("结案");
 });
 
