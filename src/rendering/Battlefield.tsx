@@ -16,7 +16,11 @@ import { armyInitialStrength } from "../systems/rally";
 import { isConcealed } from "../systems/ambush";
 import { layoutArmyHeaders } from "./labels";
 import { mapArtwork, soldierArtwork } from "./art";
+import { drawSupply, type SupplyView } from "./supplyArt";
 interface Props {
+  supply?: SupplyView;
+  onContext?: (target: Point, screen: Point) => void;
+  onPoint?: (target: Point) => void;
   snapshot: Observation;
   onOrder: (target: Point, append: boolean) => void;
   onSelect: (ids: string[]) => void;
@@ -44,6 +48,7 @@ export function Battlefield(props: Props) {
       textures = new Map<string, Texture>();
     let frame = 0;
     let labelOffsets = new Map<string, number>();
+    const labelScale = () => Math.max(1, Math.min(1.85, 11 / camera.zoom));
     let down: {
       x: number;
       y: number;
@@ -187,13 +192,18 @@ export function Battlefield(props: Props) {
         label.scale.set(0.1);
         label.position.set(0, -8.3 + headerOffset);
         const plaque = new Graphics()
-          .roundRect(-3.8, -9.05 + headerOffset, 7.6, 1.45, 0.15)
+          .roundRect(-3.8, -9.05 + headerOffset, 7.6, 2.95, 0.2)
           .fill(a.factionId === "sheng" ? "#254b50" : "#78473e");
         plaque.label = "unit-plaque";
         node.addChild(plaque, label);
         const count = new Text({
           text: "",
-          style: { fontFamily: "sans-serif", fontSize: 11, fill: "#344b43" },
+          style: {
+            fontFamily: "Segoe UI, Microsoft YaHei, sans-serif",
+            fontWeight: "600",
+            fontSize: 12,
+            fill: "#ffffff",
+          },
         });
         count.label = "unit-count";
         count.anchor.set(0.5);
@@ -222,10 +232,11 @@ export function Battlefield(props: Props) {
           .map((a) => ({
             ...a,
             score:
-              Math.abs(p.x - a.position.x) <= 4 &&
+              Math.abs(p.x - a.position.x) <= 4 * labelScale() &&
               p.y >=
                 a.position.y -
-                  (a.enemy ? 12.3 : 9.3) +
+                  (a.enemy ? 8.55 : 5.55) -
+                  3.75 * labelScale() +
                   (labelOffsets.get(a.id) ?? 0) &&
               p.y <=
                 a.position.y -
@@ -280,9 +291,15 @@ export function Battlefield(props: Props) {
         const world = screenToWorld(p, camera),
           drag = Math.hypot(p.x - start.x, p.y - start.y) > 6;
         if (start.pan && drag) return;
+        if (!drag && latest.current.onPoint && [0, 2].includes(start.button)) {
+          latest.current.onPoint(world);
+          return;
+        }
         const hit = hitAt(world);
         if (start.button === 2) {
           if (hit?.enemy) latest.current.onEnemyTarget(hit.id, e.shiftKey);
+          else if (latest.current.onContext && !e.shiftKey)
+            latest.current.onContext(world, p);
           else latest.current.onOrder(world, e.shiftKey);
           return;
         }
@@ -362,15 +379,24 @@ export function Battlefield(props: Props) {
             })),
           ],
           selected,
+          labelScale(),
         );
         const placeHeader = (node: Container, id: string, enemy: boolean) => {
-          const offset = labelOffsets.get(id) ?? 0,
-            base = enemy ? -3 : 0;
-          (node.getChildByLabel("unit-name") as Text).y = -8.3 + base + offset;
-          (node.getChildByLabel("unit-count") as Text).y =
-            -7.05 + base + offset;
-          node.getChildByLabel("unit-plaque")!.y = offset;
-          node.getChildByLabel("healthbar")!.y = offset;
+          const k = labelScale(),
+            base = enemy ? -3 : 0,
+            offset = (labelOffsets.get(id) ?? 0) + (base - 5.55) * (1 - k);
+          for (const name of ["unit-plaque", "healthbar"]) {
+            const child = node.getChildByLabel(name)!;
+            child.scale.set(k);
+            child.y = offset;
+          }
+          const title = node.getChildByLabel("unit-name") as Text;
+          const count = node.getChildByLabel("unit-count") as Text;
+          title.scale.set(0.1 * k);
+          if (title.width > 7.2 * k) title.width = 7.2 * k;
+          title.y = (-8.3 + base) * k + offset;
+          count.scale.set(0.1 * k);
+          count.y = (-6.98 + base) * k + offset;
         };
         lines.clear();
         overlays.clear();
@@ -465,7 +491,14 @@ export function Battlefield(props: Props) {
               if (color) overlays.rect(x, y, 2, 2).fill({ color, alpha: 0.2 });
             }
         }
-        if (layer === "supply") {
+        if (latest.current.supply) {
+          drawSupply(
+            lines,
+            latest.current.supply,
+            camera.zoom,
+            layer === "supply",
+          );
+        } else if (layer === "supply") {
           for (const a of s.armies.filter((a) => selected.includes(a.id))) {
             const home = s.map.facilities.find(
               (f) => f.owner === "sheng" && f.type === "camp",
@@ -524,9 +557,9 @@ export function Battlefield(props: Props) {
               .ellipse(0, 0.4, 3.7, 2.3)
               .fill({ color: "#f8efba", alpha: 0.2 })
               .stroke({ color: "#faf0b9", width: 0.18 });
-          placeHeader(node, a.id, false);
           (node.getChildByLabel("unit-name") as Text).text =
             a.name + (isConcealed(a) ? " · 潜" : "");
+          placeHeader(node, a.id, false);
           (node.children.at(-1) as Text).text = strength(a).toLocaleString();
           const hp = node.getChildByLabel("healthbar") as Graphics;
           hp.clear()
@@ -694,8 +727,10 @@ export function Battlefield(props: Props) {
             node.visible = true;
             node.position.set(p.x, p.y);
             node.alpha = contact.current ? 1 : 0.42;
+            (node.getChildByLabel("unit-name") as Text).text =
+              contact.name +
+              (contact.current && contact.status === "routed" ? " · 溃" : "");
             placeHeader(node, contact.id, true);
-            (node.getChildByLabel("unit-name") as Text).text = contact.name;
             const hp = node.getChildByLabel("healthbar") as Graphics;
             hp.clear()
               .roundRect(-3.6, -9.2, 7.2, 0.62, 0.15)

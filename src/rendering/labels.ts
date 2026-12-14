@@ -2,6 +2,7 @@ import type { Point } from "../core/types";
 export function layoutArmyHeaders(
   points: { id: string; position: Point; enemy: boolean }[],
   selected: string[] = [],
+  scale = 1,
 ) {
   const result = new Map<string, number>(),
     boxes: { x: number; y: number }[] = [];
@@ -12,17 +13,18 @@ export function layoutArmyHeaders(
       a.id.localeCompare(b.id),
   )) {
     let extra = 0;
-    const x = p.position.x - 3.9,
-      base = p.position.y + (p.enemy ? -12.05 : -9.05);
+    const x = p.position.x,
+      base = p.position.y + (p.enemy ? -8.55 : -5.55) - 3.5 * scale;
     for (let i = 0; i <= points.length * 2; i++) {
       if (
         boxes.every(
           (b) =>
-            Math.abs(x - b.x) >= 7.8 || Math.abs(base + extra - b.y) >= 3.7,
+            Math.abs(x - b.x) >= 7.8 * scale ||
+            Math.abs(base + extra - b.y) >= 3.7 * scale,
         )
       )
         break;
-      extra -= 4;
+      extra -= 4 * scale;
     }
     result.set(p.id, extra);
     boxes.push({ x, y: base + extra });

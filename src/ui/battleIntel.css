@@ -1,0 +1,171 @@
+.contacts-panel.enemy-intel {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 200px;
+  min-height: 0;
+  max-height: none;
+  overflow: hidden;
+  padding: 0 12px;
+  border-block: 1px solid #c2b77b40;
+}
+.contacts-panel.enemy-intel h3 {
+  display: flex;
+  justify-content: flex-start;
+  align-items: center;
+  gap: 7px;
+  padding: 10px 2px;
+  font-size: 16px;
+  font-weight: 600;
+  color: #f4d797;
+}
+.contacts-panel.enemy-intel h3 small {
+  margin-left: auto;
+  font-size: 13px;
+  font-weight: 400;
+  color: #c9d5bb;
+}
+.enemy-intel .enemy-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #b7ad7d #182d25;
+  padding-bottom: 6px;
+  font-variant-numeric: tabular-nums;
+}
+.enemy-intel .enemy-list p {
+  color: #b9cbb8;
+  font-size: 14px;
+  padding: 4px 2px;
+}
+.enemy-intel .enemy-target,
+.enemy-intel .enemy-old {
+  display: block;
+  border: 1px solid #bc987354;
+  border-left: 3px solid #be7c5e;
+  background: #192e27;
+  color: #d7e0cc;
+  font-size: 14px;
+  line-height: 1.48;
+  margin-bottom: 6px;
+  padding: 6px 9px;
+  overflow-wrap: anywhere;
+}
+.enemy-intel .enemy-target:hover,
+.enemy-intel .enemy-target.targeted {
+  border-color: #ebba76;
+  background: #423b2c;
+}
+.enemy-intel .enemy-title {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  margin-bottom: 2px;
+  color: #ffcab0;
+  font-size: 16px;
+}
+.enemy-title strong,
+.enemy-opponents,
+.battle-pair span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.enemy-state {
+  color: #dbcfae;
+  margin-left: auto;
+  flex: none;
+  font-size: 14px;
+}
+.enemy-state[data-state="fighting"],
+.enemy-opponents {
+  color: #f2d48d;
+}
+.enemy-state[data-state="routed"] {
+  color: #fff1d2;
+  background: #9b402e;
+  padding-left: 6px;
+  font-weight: 700;
+}
+.enemy-vitals,
+.enemy-opponents,
+.enemy-old span {
+  display: block;
+}
+.enemy-intel .enemy-old {
+  color: #c1c9bd;
+  border-color: #7d938452;
+  background: transparent;
+}
+
+.battle-feed {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  z-index: 2;
+  width: min(320px, calc(100% - 24px));
+  pointer-events: none;
+  user-select: none;
+  color: #f3e3be;
+  background: #102b24ee;
+  border: 1px solid #d2b47f8c;
+  border-left: 3px solid #ebc37d;
+  box-shadow: 0 3px 10px #10231c4d;
+  font-size: 15px;
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+}
+.battle-hit {
+  padding: 6px 11px;
+}
+.battle-hit + .battle-hit {
+  border-top: 1px solid #c9c8a64d;
+}
+.battle-pair,
+.battle-bonus {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.battle-pair {
+  font-weight: 600;
+  font-size: 16px;
+}
+.battle-pair .ally {
+  color: #bdebd0;
+}
+.battle-pair .foe {
+  color: #ffb79d;
+}
+.battle-bonus {
+  font-size: 14px;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  row-gap: 0;
+}
+.battle-bonus strong {
+  margin-left: auto;
+  color: #ffda85;
+  font-size: 16px;
+  white-space: nowrap;
+}
+@media (max-height: 750px), (max-width: 1240px) {
+  .enemy-intel.contacts-panel {
+    padding: 0 7px;
+  }
+  .contacts-panel.enemy-intel h3 {
+    padding: 6px 2px;
+    font-size: 15px;
+  }
+  .enemy-intel .enemy-target {
+    padding: 4px 7px;
+    line-height: 1.4;
+  }
+  .battle-feed {
+    width: min(288px, calc(100% - 24px));
+  }
+  .battle-hit {
+    padding: 4px 8px;
+  }
+}

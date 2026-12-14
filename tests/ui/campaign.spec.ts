@@ -6,7 +6,8 @@ test("选战、训练预览、部署、保存和恢复形成可用闭环", async
   await page.goto("/");
   await page.getByRole("button", { name: "战场训练营", exact: true }).click();
   await page.getByRole("button", { name: "开始新训练", exact: true }).click();
-  await page.getByRole("button", { name: /第二章.*限时防守/ }).click();
+  await page.getByLabel("胜利方式", { exact: true }).selectOption("defend");
+  await page.getByRole("button", { name: "苍岭之役", exact: true }).click();
   await expect(
     page.getByRole("heading", { name: "战前军营", exact: true }),
   ).toBeVisible();
@@ -16,7 +17,10 @@ test("选战、训练预览、部署、保存和恢复形成可用闭环", async
   await page.getByLabel("玄甲军训练度", { exact: true }).fill("90");
   await page.getByRole("button", { name: "应用配置", exact: true }).click();
   await expect(page.getByText("3,000 老兵", { exact: true })).toBeVisible();
-  await page.screenshot({path:'test-results/V1.2-自由军营.png',fullPage:true});
+  await page.screenshot({
+    path: "test-results/V1.2-自由军营.png",
+    fullPage: true,
+  });
   await expect(
     page.getByRole("button", { name: "分拆", exact: true }),
   ).toHaveCount(0);
@@ -66,6 +70,7 @@ test("Shift多选、右键军令、编组和图层可操作且离线无外链", 
   await expect(page.locator(".army-card.selected")).toHaveCount(2);
   const canvas = page.locator("canvas");
   await canvas.click({ position: { x: 310, y: 330 }, button: "right" });
+  await page.getByRole("button", { name: "行军至此" }).click();
   await expect(page.getByRole("status")).toBeVisible();
   for (const name of [
     "控制视图",

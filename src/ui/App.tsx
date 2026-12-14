@@ -24,7 +24,7 @@ import {
   Eye,
   Route,
   Heart,
-  Wind,
+  ScrollText,
   Zap,
 } from "lucide-react";
 import { average, strength, veterans } from "../core/world";
@@ -50,6 +50,9 @@ import { distance } from "../systems/map";
 import { marchStage } from "../history/catalog";
 import { MarchBriefing, MarchMission } from "../history/LongMarch";
 import { MiniMap } from "./MiniMap";
+import { BattleFeed, EnemyIntel } from "./BattleIntel";
+import { useFieldOrders } from "./FieldOrders";
+import { trainingMission } from "../systems/training";
 import balance from "../../data/balance.json";
 const statusNames = {
   idle: "待命",
@@ -96,7 +99,8 @@ export function TrainingApp({
   const s = observe(world, "sheng"),
     scenario = scenarios.find((c) => c.id === world.scenarioId)!,
     selected = s.armies.filter((a) => ui.selected.includes(a.id)),
-    army = selected[0] ?? s.armies[0];
+    army = selected[0];
+  const mission = world.training && trainingMission(world);
   const historic = marchStage(world.scenarioId);
   const mode = army
     ? (ui.orderModes[army.id] ?? army.orders[0]?.kind ?? "move")
@@ -190,10 +194,11 @@ export function TrainingApp({
       )
         return;
       if (e.key === "Escape") {
+        if (!modal && field.cancel()) return;
         closeModal();
         return;
       }
-      if (modal) return;
+      if (modal || field.editing) return;
       if (e.code === "Space") {
         e.preventDefault();
         ui.setPaused(!useUI.getState().paused);
@@ -212,7 +217,7 @@ export function TrainingApp({
     };
     window.addEventListener("keydown", fn);
     return () => window.removeEventListener("keydown", fn);
-  }, [ui, modal]);
+  });
   const command = (kind: OrderMode) => {
     if (!selected.length) {
       setToast("请选择我方军团");
@@ -249,7 +254,9 @@ export function TrainingApp({
         "sheng",
         ui.selected,
         kind,
-        kind === "retreat" ? { x: 24, y: 70 } : undefined,
+        kind === "retreat"
+          ? world.map.facilities.find((f) => f.id === "west")?.position
+          : undefined,
       );
       if (result.ok) ui.setOrderMode(ui.selected, kind);
       setToast(result.message);
@@ -377,9 +384,26 @@ export function TrainingApp({
     setRevision((n) => n + 1);
     setToast("军团调整完成；战局保持暂停，可继续下达军令");
   };
+  const field = useFieldOrders({
+    world,
+    army,
+    selected,
+    mode,
+    modal,
+    setModal,
+    order: (p) => {
+      if (mode === "ambush") return order(p, false);
+      const result = issueOrder(world, "sheng", ui.selected, "move", p);
+      if (result.ok) ui.setOrderMode(ui.selected, "move");
+      setToast(result.message);
+      setRevision((n) => n + 1);
+    },
+    notify: setToast,
+    refresh: () => setRevision((n) => n + 1),
+  });
   const mergeReason = mergeEntryProblem(world, ui.selected);
   return (
-    <div className="game-shell">
+    <div className="game-shell war-desk">
       <header className="topbar">
         <button
           className="brand"
@@ -395,7 +419,7 @@ export function TrainingApp({
           </span>
         </button>
         <div className="campaign-heading">
-          <span className="chapter">{scenario.chapter}</span>
+          <span className="chapter">{mission ? "演武" : scenario.chapter}</span>
           <div>
             <h1>
               {scenario.name} <ChevronDown size={13} />
@@ -406,16 +430,20 @@ export function TrainingApp({
           </div>
         </div>
         <div className="top-resources">
-          <span>
-            <Wheat size={15} />
-            <b>{(s.resources.food / 10000).toFixed(1)}万</b>
-            <small>粮草</small>
-          </span>
-          <span>
-            <Users size={15} />
-            <b>{s.resources.recruits.toLocaleString()}</b>
-            <small>预备兵</small>
-          </span>
+          {field.headline ?? (
+            <>
+              <span>
+                <Wheat size={15} />
+                <b>{(s.resources.food / 10000).toFixed(1)}万</b>
+                <small>粮草</small>
+              </span>
+              <span>
+                <Users size={15} />
+                <b>{s.resources.recruits.toLocaleString()}</b>
+                <small>预备兵</small>
+              </span>
+            </>
+          )}
         </div>
         <div className="top-actions">
           <button onClick={requestExit}>返回主菜单</button>
@@ -423,6 +451,10 @@ export function TrainingApp({
             onClick={() => {
               if (world.longMarch) {
                 setModal("march");
+                return;
+              }
+              if (world.training && world.result) {
+                setModal("report");
                 return;
               }
               if (
@@ -437,7 +469,11 @@ export function TrainingApp({
             }}
           >
             <Tent size={17} />
-            {historic ? "作战简报" : "军营"}
+            {historic
+              ? "作战简报"
+              : world.training && world.result
+                ? "战报"
+                : "军营"}
           </button>
           <button title="存档管理" onClick={() => setModal("save")}>
             <Save size={18} />
@@ -546,7 +582,7 @@ export function TrainingApp({
             </button>
           </div>
           <div className="army-list">
-            {s.armies.map((a, i) => (
+            {s.armies.map((a) => (
               <button
                 key={a.id}
                 className={`army-card ${ui.selected.includes(a.id) ? "selected" : ""}`}
@@ -558,17 +594,21 @@ export function TrainingApp({
               >
                 <span className="army-crest">
                   <Shield size={24} />
-                  <i>{["甲", "枪", "弓", "骑", "步", "骁"][i % 6]}</i>
+                  <i>{units[a.cohorts[0].troopType].name[0]}</i>
                 </span>
                 <span className="army-card-content">
                   <span className="army-name">
                     {a.name}
                     <small className={a.status === "fighting" ? "danger" : ""}>
-                      {a.ambush?.phase === "hidden"
-                        ? "潜伏"
-                        : a.ambush?.phase === "preparing"
-                          ? "设伏"
-                          : statusNames[a.status]}
+                      {!strength(a)
+                        ? "覆没"
+                        : world.economy && !a.food
+                          ? "断粮"
+                          : a.ambush?.phase === "hidden"
+                            ? "潜伏"
+                            : a.ambush?.phase === "preparing"
+                              ? "设伏"
+                              : statusNames[a.status]}
                     </small>
                   </span>
                   <span className="army-subtitle">
@@ -588,13 +628,7 @@ export function TrainingApp({
               </button>
             ))}
           </div>
-          <div className="roster-foot">
-            <Flag size={16} />
-            <div>
-              <b>将令所至，旌旗所向</b>
-              <span>Ctrl + 数字编组 · 数字选取</span>
-            </div>
-          </div>
+          {field.sidebar}
         </aside>
         <section className="map-section">
           <div className="map-toolbar">
@@ -620,6 +654,7 @@ export function TrainingApp({
                       : "暂停战役"
                 }
                 className="play-button"
+                disabled={field.editing}
                 onClick={() => {
                   if (world.phase === "deployment") {
                     world.armies.forEach((a) => {
@@ -655,27 +690,21 @@ export function TrainingApp({
           <div className="map-viewport">
             <Battlefield
               snapshot={s}
+              supply={field.supply}
+              onContext={field.onContext}
+              onPoint={field.onPoint}
               onEnemyTarget={targetEnemy}
               onOrder={order}
               onSelect={ui.select}
             />
-            <div className="map-title">
-              <span>{scenario.region}</span>
-              <small>
-                {historic
-                  ? "LONG MARCH · HISTORICAL CAMPAIGN"
-                  : "MANEUVER · BATTLEFIELD"}
-              </small>
-            </div>
+            {field.mapTools}
+            <BattleFeed s={s} />
             {s.phase === "deployment" && (
               <div className="deployment-note">
                 右键部署于西岸 · 完成后点击上方开始战役
               </div>
             )}
-            <div className="map-weather">
-              <Wind size={15} />
-              {historic ? "长路如铁 · 保存主力" : "秋高 · 东北风"}
-            </div>
+
             <div
               className="compass"
               style={
@@ -687,12 +716,7 @@ export function TrainingApp({
               <Compass size={50} strokeWidth={0.7} />
               <b>北</b>
             </div>
-            <div className="map-locations" hidden={!!historic}>
-              <span className="location-west">靖安大营</span>
-              <span className="location-city">
-                临川城 <Flag size={11} />
-              </span>
-            </div>
+
             <div className="map-legend">
               <span>
                 <i className="friendly" />
@@ -707,7 +731,7 @@ export function TrainingApp({
                 战略要地
               </span>
             </div>
-            <MiniMap snapshot={s} />
+            <MiniMap snapshot={s} supply={field.supply} />
             <div className="zoom-controls">
               <button title="放大地图" onClick={() => camera(1.2)}>
                 <Plus size={16} />
@@ -719,11 +743,6 @@ export function TrainingApp({
                 <Maximize size={15} />
               </button>
             </div>
-            {ui.paused && (
-              <div className="paused-note">
-                <Pause size={12} /> 帷幄之中，从容布阵 <kbd>SPACE</kbd>
-              </div>
-            )}
           </div>
           <div className="layer-bar">
             <div>
@@ -743,100 +762,67 @@ export function TrainingApp({
           </div>
         </section>
         <aside className="intel-panel">
-          <div className="intel-heading">
-            <Crosshair size={17} />
-            <h2>战役目标</h2>
-            <span>01</span>
-          </div>
-          <div className="mission-title">
-            <span>{scenario.subtitle}</span>
-            <h3>{scenario.objective}</h3>
-            <p>{scenario.brief}</p>
-          </div>
-          {historic && <MarchMission world={world} />}
-          <div className="objectives">
-            <div>
-              <span className="objective-check">一</span>
-              <p>
-                <b>
-                  {historic
-                    ? scenario.objective
-                    : scenario.kind === "defend"
-                      ? "守住苍梧隘"
-                      : `占领${world.map.facilities.find((f) => f.id === scenario.target)?.name}`}
-                </b>
-                <small>
-                  {historic
-                    ? "参见作战简报中的进度和胜败条件"
-                    : "主目标 · 控制城池并稳固阵地"}
-                </small>
-              </p>
-              <Flag size={15} />
+          <section className="objective-scroll" aria-label="战役目标">
+            <div className="intel-heading">
+              <Crosshair size={18} />
+              <h2>{mission?.name ?? "战役目标"}</h2>
+              {!historic && (
+                <span>
+                  剩余{" "}
+                  {Math.ceil(
+                    Math.max(0, (mission?.limit ?? scenario.limit) - s.tick) /
+                      60,
+                  )}{" "}
+                  时
+                </span>
+              )}
             </div>
-            <div>
-              <span className="objective-check">二</span>
-              <p>
-                <b>保存主力军团</b>
-                <small>军团幸存者将继承至下一战役</small>
-              </p>
-              <Shield size={15} />
-            </div>
-          </div>
-          <div className="intel-heading secondary">
-            <BookOpen size={15} />
-            <h2>战场纪要</h2>
-            <span>军报</span>
-          </div>
-          <div className="contacts-panel">
-            <h3>
-              敌军目标{" "}
-              <small>{s.contacts.filter((c) => c.current).length} 可见</small>
-            </h3>
-            {s.contacts.length ? (
-              s.contacts.map((c) => (
-                <button
-                  key={c.id}
-                  disabled={!c.current}
-                  aria-label={`攻击 ${c.name}`}
-                  className={
-                    activeOrder?.targetArmyId === c.id ? "targeted" : ""
-                  }
-                  onClick={() => targetEnemy(c.id)}
-                >
-                  <span>
-                    <b>{c.name}</b>
-                    <small>
-                      {c.current
-                        ? c.count === null
-                          ? "兵力不明"
-                          : `${c.level === "basic" ? "约 " : ""}${c.count.toLocaleString()} 人`
-                        : `旧报 · ${timeLabel(c.seenAt)}`}
-                    </small>
-                  </span>
-                  <Crosshair size={15} />
-                </button>
-              ))
+            {historic ? (
+              <MarchMission world={world} />
             ) : (
-              <p>尚未发现敌军。接近侦察后可点击锁定。</p>
+              <div className="mission-title">
+                <p>{mission?.description ?? scenario.objective}</p>
+                {(mission?.target ?? scenario.target) &&
+                  world.training?.victory !== "annihilate" && (
+                    <button
+                      onClick={() => {
+                        const f = s.map.facilities.find(
+                          (f) => f.id === (mission?.target ?? scenario.target),
+                        );
+                        if (f)
+                          window.dispatchEvent(
+                            new CustomEvent("battle-camera", {
+                              detail: f.position,
+                            }),
+                          );
+                      }}
+                    >
+                      定位目标
+                    </button>
+                  )}
+              </div>
             )}
-          </div>
-          <div className="event-list">
-            {s.events
-              .slice(-5)
-              .reverse()
-              .map((ev, i) => (
-                <div className="event" key={i}>
-                  <i />
-                  <small>{timeLabel(ev.tick)}</small>
-                  <p>{ev.text}</p>
-                </div>
-              ))}
-          </div>
-          <div className="strategic-note">
-            <Mountain size={20} />
-            <b>知地形者，胜</b>
-            <p>临水仅桥渡可通。骑兵善于平原机动；林地与山丘会延缓行军。</p>
-          </div>
+          </section>
+          <EnemyIntel s={s} onTarget={targetEnemy} />
+          <section className="journal">
+            <div className="intel-heading">
+              <ScrollText size={17} />
+              <h2>战场纪要</h2>
+            </div>
+            <div className="event-list">
+              {!s.events.length && <p>暂无军报</p>}
+              {s.events
+                .slice(-25)
+                .reverse()
+                .map((ev, i) => (
+                  <div className="event" key={i}>
+                    <i />
+                    <small>{timeLabel(ev.tick)}</small>
+                    <p>{ev.text}</p>
+                  </div>
+                ))}
+            </div>
+          </section>
           <button
             className="help-button"
             aria-label="战争手册"
@@ -891,7 +877,9 @@ export function TrainingApp({
             })}{" "}
             人
             {army.status === "routed"
-              ? " · 请将未溃散友军调至6格内支援，重整组织50/士气100"
+              ? world.economy && !army.food
+                ? " · 断粮溃散，等待粮车或友军送粮"
+                : " · 请将未溃散友军调至6格内支援，重整组织50/士气100"
               : ""}
           </small>
         )}
@@ -921,24 +909,13 @@ export function TrainingApp({
                 秒（1×）
               </b>
             )}
-          {army?.combat && s.tick - army.combat.tick < 30 && (
-            <small>
-              交战：{army.combat.targetName} ·{" "}
-              {army.combat.direction === "rear"
-                ? "背击 +25%"
-                : army.combat.direction === "flank"
-                  ? "侧击 +12%"
-                  : "正面接敌"}
-              {army.combat.chargeMultiplier > 1 ? " · 冲击 +60%" : ""}
-            </small>
-          )}
         </span>
       </div>
       <footer className="command-panel">
         <div className="selected-banner">
           <div className="large-crest">
             <Shield size={39} />
-            <span>甲</span>
+            <span>{historic ? "红" : "晟"}</span>
           </div>
           <div>
             <span className="eyebrow">
@@ -951,7 +928,12 @@ export function TrainingApp({
               {army
                 ? units[army.cohorts[0].troopType].name
                 : "左键选择 · 拖框多选"}{" "}
-              <span>· 靖安军</span>
+              {army && (
+                <span>
+                  · 训练 {average(army, "training").toFixed(0)} · 经验{" "}
+                  {average(army, "experience").toFixed(0)}
+                </span>
+              )}
             </p>
           </div>
         </div>
@@ -1028,17 +1010,7 @@ export function TrainingApp({
           </div>
         </div>
       </footer>
-      <div className="statusbar">
-        <span>
-          山河兵略 <b>V2.2</b> · 战场训练营
-        </span>
-        <span>
-          {army
-            ? `训练 ${average(army, "training").toFixed(0)} · 实战经验 ${average(army, "experience").toFixed(0)}`
-            : ""}
-        </span>
-        <span>点击敌军锁定目标 · 拖空地平移 · Shift拖框多选</span>
-      </div>
+
       {toast && (
         <div role="status" className="toast">
           <Flag size={16} />
@@ -1066,7 +1038,9 @@ export function TrainingApp({
             >
               ×
             </button>
-            {modal === "march" ? (
+            {modal === "headquarters" ? (
+              field.hq
+            ) : modal === "march" ? (
               <MarchBriefing world={world} onClose={closeModal} />
             ) : modal === "manual" ? (
               <WarManual onClose={closeModal} />

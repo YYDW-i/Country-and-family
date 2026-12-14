@@ -1,8 +1,16 @@
-import type { Faction, Observation, World } from "../core/types";
+import type { Army, Faction, Observation, World } from "../core/types";
 import { strength } from "../core/world";
 import { distance, terrainAt } from "./map";
 import balance from "../../data/balance.json";
 import { isConcealed } from "./ambush";
+
+// Army.combat retains the last strike even after the armies disengage.
+export function recentCombat(combat: Army["combat"], tick: number) {
+  return combat && combat.tick <= tick && tick - combat.tick <= 30
+    ? combat
+    : undefined;
+}
+
 export function updateIntelligence(w: World) {
   for (const faction of ["sheng", "shuo"] as const) {
     const contacts = w.intelligence[faction];
@@ -50,7 +58,12 @@ export function updateIntelligence(w: World) {
           : level === "basic"
             ? Math.max(500, Math.round(strength(enemy) / 500) * 500)
             : null;
+      const combat = level === "detailed" && recentCombat(enemy.combat, w.tick);
       contacts[enemy.id] = {
+        status: level === "detailed" ? enemy.status : undefined,
+        morale: level === "detailed" ? enemy.morale : undefined,
+        organization: level === "detailed" ? enemy.organization : undefined,
+        combat: combat ? { ...combat } : undefined,
         maxCount: Math.max(
           contacts[enemy.id]?.maxCount ?? 0,
           observedCount ?? 0,

@@ -1,0 +1,716 @@
+/* 战场工作区。中间三列只占剩余高度，各列表在所属区域内滚动。 */
+.war-desk {
+  --gold: #ead095;
+  --mist: #a7beb1;
+  --line: #b1b88e38;
+  --serif: "STZhongsong", "Songti SC", "SimSun", serif;
+  font:
+    15px/1.45 "Microsoft YaHei UI",
+    "PingFang SC",
+    sans-serif;
+  color: #e3e8d9;
+  background: #112622;
+  font-variant-numeric: tabular-nums;
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  scrollbar-color: #6a8271 #122b28;
+  scrollbar-width: thin;
+}
+.war-desk .topbar {
+  padding: 0 20px;
+  height: 72px;
+  gap: 24px;
+  background: linear-gradient(100deg, #173430, #0f2524 68%, #172e2a);
+  border-bottom: 1px solid #b4955966;
+}
+.war-desk .brand {
+  min-width: 0;
+}
+.war-desk .brand small {
+  font-size: 10px;
+  letter-spacing: 1.4px;
+}
+.war-desk .campaign-heading {
+  min-width: 0;
+  padding-left: 20px;
+  gap: 10px;
+}
+.war-desk .campaign-heading div {
+  min-width: 0;
+}
+.war-desk .campaign-heading h1 {
+  display: block;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  font: 600 21px var(--serif);
+}
+.war-desk .campaign-heading h1 svg {
+  display: none;
+}
+.war-desk .campaign-heading div > span {
+  font-size: 13px;
+  letter-spacing: 0;
+  margin-top: 3px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--mist);
+}
+.war-desk .chapter {
+  font-size: 12px;
+  letter-spacing: 1px;
+  white-space: nowrap;
+  color: var(--gold);
+}
+.war-desk .top-actions {
+  gap: 10px;
+  padding-left: 14px;
+  flex-shrink: 0;
+}
+.war-desk .top-actions button {
+  padding: 6px 8px;
+  color: #cad9cc;
+  font-size: 14px;
+}
+.war-desk .top-resources {
+  flex-shrink: 0;
+  gap: 18px;
+}
+.war-desk .top-resources small {
+  font-size: 13px;
+  color: var(--mist);
+}
+.war-desk .top-resources b {
+  color: var(--gold);
+  font-size: 18px;
+}
+.war-desk .war-room {
+  overflow: hidden;
+}
+.war-desk .roster,
+.war-desk .intel-panel {
+  background: linear-gradient(155deg, #203d35, #122b27 80%);
+  min-height: 0;
+  overflow: hidden;
+}
+.war-desk .roster {
+  width: clamp(219px, 18vw, 310px);
+}
+.war-desk .roster-title {
+  padding: 16px 16px 10px;
+}
+.war-desk .roster-title h2,
+.war-desk .selected-banner h2 {
+  font: 600 21px/1.25 var(--serif);
+  letter-spacing: 1px;
+  color: #f4e2b9;
+  margin: 3px 0;
+}
+.war-desk .eyebrow {
+  font-size: 11px;
+  color: var(--mist);
+}
+.war-desk .roster-summary {
+  padding: 6px 14px 12px;
+  font-size: 13px;
+  color: var(--mist);
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.war-desk .roster-summary b {
+  font-size: 16px;
+  color: #f5e1b7;
+}
+.war-desk .roster-section {
+  padding: 10px 15px;
+  font-size: 14px;
+}
+.war-desk .roster-section button {
+  font-size: 14px;
+  color: var(--gold);
+}
+.war-desk :is(.reorg-actions, .ambush-actions) {
+  padding: 0 12px 7px;
+  gap: 5px;
+}
+.war-desk :is(.reorg-actions, .ambush-actions) button {
+  padding: 6px 0;
+  font-size: 14px;
+  white-space: nowrap;
+  border-radius: 3px;
+}
+.war-desk .army-list {
+  padding: 3px 9px;
+  min-height: 0;
+}
+.war-desk .army-card {
+  padding: 9px 10px;
+  gap: 7px;
+  margin: 0;
+  min-height: 0;
+  border-bottom-color: var(--line);
+}
+.war-desk .army-card.selected {
+  background: linear-gradient(90deg, #346557, #234339);
+  border-color: #d5bb7277;
+}
+.war-desk .army-card:hover {
+  background-color: #467c6644;
+}
+.war-desk .army-name {
+  font-size: 15px;
+  letter-spacing: 0;
+  gap: 3px;
+  color: #f3ebce;
+  overflow-wrap: anywhere;
+}
+.war-desk .army-name small {
+  font-size: 12px;
+  white-space: nowrap;
+  color: #b3dac7;
+}
+.war-desk .army-name .danger {
+  color: #ffb59b;
+}
+.war-desk .army-subtitle {
+  font-size: 13px;
+  margin-top: 4px;
+  color: var(--mist);
+}
+.war-desk .army-subtitle b {
+  font-size: 14px;
+  color: #cbe5d8;
+}
+.war-desk .army-subtitle small {
+  font-size: 12px;
+  color: var(--mist);
+}
+.war-desk .mini-bar {
+  height: 4px;
+  margin-top: 5px;
+}
+.war-desk .mini-bar i {
+  background: linear-gradient(90deg, #4c9786, #8ddaba);
+}
+.war-desk .map-toolbar {
+  height: 44px;
+  padding: 0 13px;
+  background: #1a372f;
+  font-size: 14px;
+}
+.war-desk .time-controls button {
+  font-size: 14px;
+  min-width: 34px;
+}
+.war-desk .map-viewport {
+  min-height: 0;
+  isolation: isolate;
+  box-shadow: inset 0 0 30px #192a2144;
+}
+.war-desk .map-legend {
+  font-size: 12px;
+  left: 12px;
+  bottom: 12px;
+  background: #edebd7ed;
+  color: #2f4539;
+  pointer-events: none;
+}
+.war-desk .paused-note {
+  font-size: 13px;
+  pointer-events: none;
+  white-space: nowrap;
+  bottom: 12px;
+}
+.war-desk .paused-note kbd {
+  font-size: 11px;
+}
+.war-desk .compass {
+  pointer-events: none;
+  right: 14px;
+  top: 12px;
+}
+.war-desk .mini-map {
+  right: 12px;
+  bottom: 53px;
+  width: clamp(119px, 9.4vw, 170px);
+  box-shadow: 0 4px 15px #13282044;
+}
+.war-desk .mini-map span,
+.war-desk .mini-map button {
+  font-size: 12px;
+}
+.war-desk .zoom-controls {
+  right: 12px;
+  bottom: 12px;
+}
+.war-desk .layer-bar {
+  height: 41px;
+  padding: 0 8px;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.war-desk .layer-bar > div {
+  width: 100%;
+  justify-content: space-evenly;
+}
+.war-desk .layer-bar button {
+  font-size: 14px;
+  gap: 4px;
+  padding: 0 7px;
+  color: var(--mist);
+}
+.war-desk .layer-bar button.active {
+  color: var(--gold);
+}
+.war-desk .layer-bar > span {
+  display: none;
+}
+.war-desk .intel-panel {
+  width: clamp(247px, 20vw, 330px);
+  display: grid;
+  grid-template-rows: fit-content(32%) minmax(0, 1.65fr) minmax(0, 1fr) auto;
+}
+.war-desk .objective-scroll {
+  min-height: 0;
+  overflow: auto;
+  background: linear-gradient(130deg, #59573440, transparent);
+  border-bottom: 1px solid var(--line);
+}
+.war-desk .intel-heading {
+  padding: 12px 15px 8px;
+  color: var(--gold);
+}
+.war-desk .intel-heading h2 {
+  font: 600 17px var(--serif);
+  letter-spacing: 1px;
+}
+.war-desk .intel-heading > span {
+  font:
+    13px "Microsoft YaHei UI",
+    sans-serif;
+  color: #d7c590;
+}
+.war-desk .mission-title {
+  padding: 0 15px 11px;
+  margin: 0;
+  border: none;
+}
+.war-desk .mission-title p {
+  font-size: 14px;
+  color: #d9e4d6;
+  line-height: 1.6;
+  margin: 0;
+}
+.war-desk .mission-title button,
+.war-desk .march-mission button {
+  color: var(--gold);
+  font-size: 14px;
+  padding: 4px 0;
+}
+.war-desk .march-mission {
+  padding: 0 15px 9px;
+  background: none;
+  border: 0;
+  gap: 4px 9px;
+  line-height: 1.5;
+  font-size: 14px;
+}
+.war-desk .march-mission small {
+  font-size: 13px;
+  color: #cadccf;
+}
+.war-desk .march-mission > svg {
+  display: none;
+}
+.war-desk .intel-panel .contacts-panel {
+  min-height: 0;
+  max-height: none;
+  overflow: hidden;
+  margin: 0;
+}
+.war-desk .journal {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--line);
+  background: #0d211f33;
+}
+.war-desk .event-list {
+  min-height: 0;
+  padding: 0 14px 6px;
+  color: var(--mist);
+  font-size: 13px;
+}
+.war-desk .event {
+  padding-bottom: 10px;
+}
+.war-desk .event small {
+  color: #90afa3;
+  font-size: 12px;
+}
+.war-desk .event p {
+  margin-top: 1px;
+  font-size: 14px;
+  line-height: 1.55;
+  color: #d1dfcf;
+  overflow-wrap: anywhere;
+}
+.war-desk .help-button {
+  font-size: 15px;
+  color: var(--gold);
+  margin: 7px 12px;
+  padding: 9px;
+  justify-content: center;
+  border: 1px solid #ae995e66;
+  background: #b7974711;
+}
+.war-desk .army-order-readout {
+  padding: 6px 18px;
+  min-height: 37px;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 14px;
+  max-height: 12vh;
+  overflow: auto;
+  background: #122b28;
+}
+.war-desk .army-order-readout small,
+.war-desk .army-order-readout em {
+  font-size: 13px;
+}
+.war-desk .army-order-readout > span:empty {
+  display: none;
+}
+.war-desk .command-panel {
+  padding: 10px 18px;
+  gap: 15px;
+  height: auto;
+  background: linear-gradient(112deg, #25493f, #142d2a);
+}
+.war-desk .selected-banner {
+  width: clamp(195px, 18vw, 295px);
+  min-width: 0;
+  gap: 12px;
+  flex-shrink: 0;
+}
+.war-desk .selected-banner div {
+  min-width: 0;
+}
+.war-desk .selected-banner h2 {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.war-desk .selected-banner p,
+.war-desk .selected-banner p span,
+.war-desk .selected-banner .eyebrow {
+  font-size: 13px;
+  color: var(--mist);
+  letter-spacing: 0;
+}
+.war-desk .army-metrics {
+  gap: 14px;
+  padding: 0 18px;
+}
+.war-desk .strength-metric {
+  gap: 4px;
+}
+.war-desk .strength-metric :is(span, small, em),
+.war-desk .metric > span {
+  font-size: 13px;
+  color: var(--mist);
+  gap: 3px;
+  align-items: center;
+}
+.war-desk .metric b {
+  font:
+    600 17px/1.5 "Segoe UI",
+    sans-serif;
+  color: #eff1d8;
+}
+.war-desk .meter {
+  height: 5px;
+}
+.war-desk .command-actions {
+  min-width: 0;
+}
+.war-desk .command-actions > .eyebrow {
+  display: none;
+}
+.war-desk .command-actions > div {
+  margin: 0;
+  gap: 6px;
+}
+.war-desk .command-actions button {
+  font-size: 15px;
+  padding: 9px 0;
+  width: clamp(51px, 4.5vw, 78px);
+  border-radius: 4px;
+  gap: 5px;
+  color: #d2dfd1;
+  border-color: var(--line);
+  background: #34564850;
+}
+.war-desk .command-actions button:is(:hover, .active):enabled {
+  color: #ffe2a6;
+  border-color: #d1ad68;
+  background: linear-gradient(#9c83404d, #76623233);
+  box-shadow: inset 0 -2px #d6b476;
+}
+.war-desk .toast {
+  pointer-events: none;
+  z-index: 110;
+  font-size: 15px;
+}
+@media (max-width: 1250px) {
+  .war-desk .topbar {
+    gap: 14px;
+    padding: 0 10px;
+  }
+  .war-desk .top-actions {
+    padding-left: 5px;
+    gap: 3px;
+  }
+  .war-desk
+    :is(
+      .large-crest,
+      .army-crest,
+      .brand small,
+      .chapter,
+      .paused-note,
+      .toolbar-divider
+    ) {
+    display: none;
+  }
+  .war-desk .campaign-heading {
+    padding-left: 10px;
+  }
+  .war-desk .command-panel {
+    padding: 9px 12px;
+    gap: 9px;
+  }
+  .war-desk .army-metrics {
+    gap: 9px;
+    padding: 0 10px;
+    display: grid;
+    grid-template-columns: auto 1fr 1fr;
+  }
+  .war-desk .strength-metric {
+    grid-row: span 2;
+  }
+  .war-desk .metric .meter {
+    margin-top: 0;
+  }
+  .war-desk .time-controls {
+    gap: 2px;
+  }
+  .war-desk .live-status {
+    gap: 5px;
+    font-size: 13px;
+  }
+}
+@media (max-height: 800px) {
+  .war-desk .topbar {
+    height: 61px;
+  }
+  .war-desk .roster-title {
+    padding: 8px 14px 3px;
+  }
+  .war-desk .roster-title :is(.eyebrow, .faction-symbol),
+  .war-desk .paused-note {
+    display: none;
+  }
+  .war-desk .roster-summary {
+    padding: 2px 14px 5px;
+  }
+  .war-desk .roster-section,
+  .war-desk .intel-heading {
+    padding: 6px 13px;
+  }
+  .war-desk .army-card {
+    padding: 6px 9px;
+  }
+  .war-desk .command-panel {
+    padding-block: 6px;
+  }
+  .war-desk .mini-map {
+    width: 108px;
+  }
+  .war-desk .mini-map span {
+    display: none;
+  }
+  .war-desk .map-toolbar,
+  .war-desk .layer-bar {
+    height: 36px;
+  }
+}
+@media (max-width: 1020px) {
+  .war-desk .brand b,
+  .war-desk .map-legend,
+  .war-desk .layer-bar button svg {
+    display: none;
+  }
+  .war-desk .roster {
+    width: 192px;
+  }
+  .war-desk .intel-panel {
+    width: 216px;
+  }
+  .war-desk .selected-banner {
+    width: 150px;
+  }
+  .war-desk .command-actions button {
+    width: 42px;
+  }
+  .war-desk .map-toolbar {
+    padding-inline: 4px;
+  }
+}
+.war-desk .hq-entry,
+.war-desk .supply-dock button,
+.field-menu button,
+.route-editor button,
+.hq-panel button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  color: #f1d89e;
+  background: #304a3d;
+  border: 1px solid #c6ad694d;
+  border-radius: 3px;
+  padding: 7px 10px;
+  font-size: 14px;
+}
+.war-desk
+  :is(
+    .hq-entry,
+    .supply-dock button,
+    .field-menu button,
+    .route-editor button,
+    .hq-panel button
+  ):hover:enabled {
+  background: #476654;
+  color: #ffe8ae;
+}
+.war-desk .hq-entry {
+  align-self: center;
+}
+.supply-dock {
+  padding: 10px 12px;
+  background: #172d28;
+  border-top: 1px solid var(--line);
+}
+.supply-dock > div {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--gold);
+  font-size: 14px;
+  margin-bottom: 7px;
+}
+.supply-dock span {
+  margin-left: auto;
+  color: #bed4c5;
+  font-size: 13px;
+}
+.war-desk .supply-dock button {
+  flex: 1;
+  padding: 5px 2px;
+  gap: 3px;
+  white-space: nowrap;
+}
+.war-desk .supply-dock > button {
+  width: 100%;
+  background: transparent;
+  border-color: transparent;
+  color: #b7d5c4;
+  padding: 1px;
+}
+.field-menu,
+.route-editor {
+  position: absolute;
+  z-index: 12;
+  padding: 10px;
+  display: grid;
+  gap: 5px;
+  background: #142e29fa;
+  border: 1px solid #d2b572;
+  box-shadow: 0 5px 20px #08201966;
+  border-radius: 4px;
+}
+.field-menu {
+  width: 212px;
+}
+.field-menu header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  color: var(--gold);
+  font-size: 14px;
+}
+.field-menu header button {
+  padding: 2px;
+  background: transparent;
+  border: none;
+}
+.field-menu button {
+  justify-content: start;
+  padding: 5px 10px;
+}
+.field-menu small {
+  font-size: 13px;
+  color: var(--mist);
+  text-align: center;
+}
+.route-editor {
+  bottom: 10px;
+  left: 10px;
+  max-width: calc(100% - 20px);
+  font-size: 14px;
+  color: #f5ebd0;
+}
+.route-editor div {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.route-editor span {
+  font-size: 13px;
+  color: var(--mist);
+}
+.route-editor .accept {
+  background: #8b6534;
+  color: #fff2cb;
+}
+.hq-panel {
+  font-size: 15px;
+  line-height: 1.65;
+}
+.hq-panel h3 {
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+  margin-top: 15px;
+  font: 600 19px var(--serif);
+  color: var(--gold);
+}
+.war-desk .hq-panel p {
+  font-size: 15px;
+  color: #c0d2c4;
+  margin: 8px 0;
+}
+.hq-panel button,
+.hq-panel select {
+  margin: 5px 8px 5px 0;
+}
+@media (max-height: 800px) {
+  .supply-dock {
+    padding: 5px 9px;
+  }
+  .supply-dock > div {
+    margin-bottom: 3px;
+  }
+}

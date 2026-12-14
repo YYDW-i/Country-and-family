@@ -1,7 +1,14 @@
 import { useMemo } from "react";
 import type { Observation } from "../core/types";
 import { strength } from "../core/world";
-export function MiniMap({ snapshot: s }: { snapshot: Observation }) {
+import type { SupplyView } from "../rendering/supplyArt";
+export function MiniMap({
+  snapshot: s,
+  supply,
+}: {
+  snapshot: Observation;
+  supply?: SupplyView;
+}) {
   const background = useMemo(() => {
     const c = document.createElement("canvas");
     c.width = c.height = 128;
@@ -48,6 +55,15 @@ export function MiniMap({ snapshot: s }: { snapshot: Observation }) {
         }}
       >
         <image href={background} width={s.map.size} height={s.map.size} />
+        {supply && supply.route.length > 0 && (
+          <polyline
+            fill="none"
+            stroke="#ffda67"
+            strokeWidth="2.5"
+            vectorEffect="non-scaling-stroke"
+            points={supply.route.map((p) => p.x + "," + p.y).join(" ")}
+          />
+        )}
         {s.map.battlefield &&
           [
             ...s.map.battlefield.checkpoints,
@@ -84,6 +100,17 @@ export function MiniMap({ snapshot: s }: { snapshot: Observation }) {
               stroke="#183c35"
             />
           ))}
+        {supply?.convoys.map((c) => (
+          <circle
+            key={c.id}
+            cx={c.position.x}
+            cy={c.position.y}
+            r={s.map.size / 55}
+            stroke="#482f1a"
+            strokeWidth="1.5"
+            fill={c.factionId === "sheng" ? "#ffe182" : "#ff9870"}
+          />
+        ))}
         {s.contacts
           .filter((c) => c.current)
           .map((c) => (
