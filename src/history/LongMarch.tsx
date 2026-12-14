@@ -5,17 +5,35 @@ import { createWorld } from "../core/world";
 import { longMarchStages, marchScenarioId, marchStage } from "./catalog";
 import { marchProgress } from "./campaign";
 import { marchEnemyBriefing } from "./enemyDeployment";
-export function LongMarchLobby({ onEnter }: { onEnter: (w: World) => void }) {
-  const [index, setIndex] = useState(0),
-    [difficulty, setDifficulty] = useState<World["difficulty"]>("normal");
+import { initEconomy } from "../systems/economy";
+import {
+  fundsDraft,
+  fundsError,
+  readFunds,
+  TrainingFunds,
+} from "../ui/TrainingFunds";
+export function LongMarchLobby({
+  onEnter,
+  initialStage = 0,
+  initialDifficulty = "normal",
+}: {
+  onEnter: (w: World) => void;
+  initialStage?: number;
+  initialDifficulty?: World["difficulty"];
+}) {
+  const [index, setIndex] = useState(initialStage),
+    [difficulty, setDifficulty] =
+      useState<World["difficulty"]>(initialDifficulty);
   const s = longMarchStages[index];
+  const [funds, setFunds] = useState(() => fundsDraft());
+  const accounts = readFunds(funds);
   const point = (lon: number, lat: number) =>
     `${60 + (lon - 101) * 39},${430 - (lat - 25) * 29}`;
   return (
     <div className="long-march-lobby">
       <span className="eyebrow">THE LONG MARCH · 1934—1935</span>
       <h1>长路如铁</h1>
-      <p>中央红军长征 · 史实路线与建制 · 自由战术推演</p>
+      <p>中央红军长征 · 史实路线与建制 · 13 章连续剧情</p>
       <div className="march-atlas">
         <svg
           viewBox="0 0 700 485"
@@ -96,18 +114,32 @@ export function LongMarchLobby({ onEnter }: { onEnter: (w: World) => void }) {
               <option value="hard">艰难转移</option>
             </select>
           </label>
-          <button
-            className="primary-button"
-            onClick={() => {
-              const w = createWorld(marchScenarioId(s));
-              w.difficulty = difficulty;
-              onEnter(w);
-            }}
-          >
-            {index === 0 ? "从瑞金启程" : "从本章演练"}
-            <ArrowRight size={16} />
-          </button>
         </article>
+      </div>
+      <TrainingFunds draft={funds} onChange={setFunds} />
+      <div className="march-launch">
+        {accounts ? (
+          <p>
+            每 60
+            战场分钟结算收入。双方余额与收入随剧情继承，兵员按史实建制开局。
+          </p>
+        ) : (
+          <p role="alert">{fundsError}</p>
+        )}
+        <button
+          className="primary-button"
+          disabled={!accounts}
+          onClick={() => {
+            if (!accounts) return;
+            const w = createWorld(marchScenarioId(s));
+            w.difficulty = difficulty;
+            initEconomy(w, accounts);
+            onEnter(w);
+          }}
+        >
+          {index === 0 ? "从瑞金启程" : "从本章演练"}
+          <ArrowRight size={16} />
+        </button>
       </div>
       <nav className="march-chapters" aria-label="长征章节">
         {longMarchStages.map((s, i) => (

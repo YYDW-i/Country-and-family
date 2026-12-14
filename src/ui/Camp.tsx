@@ -1,8 +1,28 @@
 import { useState } from "react";
-import { ChevronRight, RotateCcw, Shield, Users, Check } from "lucide-react";
-import type { World, TroopType } from "../core/types";
+import {
+  ChevronRight,
+  RotateCcw,
+  Shield,
+  Users,
+  Check,
+  ArrowLeft,
+} from "lucide-react";
+import type { World, Faction, TroopType } from "../core/types";
 import { strength, average, veterans } from "../core/world";
-import { applyArmySetup, type ArmySetup } from "../systems/setup";
+import {
+  applyArmySetup,
+  trainingTroopTypes,
+  type ArmySetup,
+} from "../systems/setup";
+import { initEconomy } from "../systems/economy";
+import { trainingMission } from "../systems/training";
+import {
+  fundsDraft,
+  fundsError,
+  readFunds,
+  sides,
+  TrainingFunds,
+} from "./TrainingFunds";
 import units from "../../data/units.json";
 type Draft = {
   troopType: TroopType;
@@ -16,13 +36,21 @@ export function Camp({
   onUpdate,
   onStart,
   onMessage,
+  onChoose,
 }: {
   world: World;
   onUpdate: () => void;
   onStart: () => void;
   onMessage: (s: string) => void;
+  onChoose?: () => void;
 }) {
-  const armies = world.armies.filter((a) => a.factionId === "sheng");
+  const [side, setSide] = useState<Faction>("sheng");
+  const [funds, setFunds] = useState(() => fundsDraft(world));
+  const accounts = readFunds(funds);
+  const armies = world.armies.filter(
+    (a) => world.training || a.factionId === "sheng",
+  );
+  const shown = armies.filter((a) => a.factionId === side);
   const initial = () =>
     Object.fromEntries(
       armies.map((a) => [
@@ -44,11 +72,9 @@ export function Camp({
       ...d,
       [id]: { ...d[id], [field]: value, dirty: true },
     }));
-  const total = Object.values(drafts).reduce(
-      (n, d) => n + (Number(d.count) || 0),
-      0,
-    ),
-    veteranTotal = Object.values(drafts).reduce(
+  const current = shown.map((a) => drafts[a.id]);
+  const total = current.reduce((n, d) => n + (Number(d.count) || 0), 0),
+    veteranTotal = current.reduce(
       (n, d) =>
         n +
         Math.round(
@@ -57,12 +83,29 @@ export function Camp({
       0,
     );
   const apply = () => {
+    if (world.training && !accounts) {
+      onMessage(fundsError);
+      return false;
+    }
     const changes: ArmySetup[] = [];
     for (const a of armies) {
       const d = drafts[a.id];
       if (!d.dirty) continue;
-      if (!d.count.trim() || !d.veteranPercent.trim() || !d.training.trim()) {
-        onMessage("请填写人数、老兵比例和训练度");
+      if (
+        !d.count.trim() ||
+        !d.veteranPercent.trim() ||
+        !d.training.trim() ||
+        !Number.isInteger(Number(d.count)) ||
+        Number(d.count) < 1 ||
+        Number(d.count) > 100000 ||
+        [d.veteranPercent, d.training].some(
+          (value) => !(Number(value) >= 0 && Number(value) <= 100),
+        )
+      ) {
+        setSide(a.factionId);
+        onMessage(
+          `${a.name}的人数须为 1–100000 整数，老兵比例和训练度须为 0–100`,
+        );
         return false;
       }
       changes.push({
@@ -74,21 +117,56 @@ export function Camp({
       });
     }
     const result = applyArmySetup(world, changes);
-    onMessage(result.message);
-    if (!result.ok) return false;
+    if (!result.ok) {
+      onMessage(result.message);
+      return false;
+    }
+    if (world.training && accounts) initEconomy(world, accounts);
+    onMessage(world.training ? "双方军团与军费配置已应用" : result.message);
     onUpdate();
     setDrafts(initial());
     return true;
   };
   return (
-    <>
-      <span className="eyebrow">ARMY SETUP · READY FOR BATTLE</span>
-      <h2>战前军营</h2>
-      <p>选兵种，定人数，配置好便可出征。</p>
+    <section className="training-camp">
+      <header>
+        <h2>战前军营</h2>
+        {onChoose && (
+          <button onClick={onChoose}>
+            <ArrowLeft size={16} />
+            重选剧本
+          </button>
+        )}
+        <p>
+          {world.training
+            ? trainingMission(world).description
+            : "选兵种，定人数，配置好便可出征。"}
+        </p>
+      </header>
+      {world.training && (
+        <>
+          <TrainingFunds draft={funds} onChange={setFunds} />
+          {!accounts && <p role="alert">{fundsError}</p>}
+        </>
+      )}
       <div className="setup-summary">
+        {world.training && (
+          <div className="training-sides">
+            {sides.map((id) => (
+              <button
+                key={id}
+                className={id}
+                aria-pressed={side === id}
+                onClick={() => setSide(id)}
+              >
+                {id === "sheng" ? "我方军团" : "敌方军团"}
+              </button>
+            ))}
+          </div>
+        )}
         <span>
           <Shield size={17} />
-          {armies.length} 支军团
+          {shown.length} 支军团
         </span>
         <span>
           <Users size={17} />
@@ -97,7 +175,6 @@ export function Camp({
         <span>
           老兵 <b>{veteranTotal.toLocaleString()}</b> 人
         </span>
-        <small>自由配置 · 不消耗资源 · 无需等待</small>
       </div>
       <div className="setup-table">
         <div className="setup-header">
@@ -107,7 +184,7 @@ export function Camp({
           <span>老兵比例 %</span>
           <span>训练度 /100</span>
         </div>
-        {armies.map((a) => {
+        {shown.map((a) => {
           const d = drafts[a.id];
           return (
             <div
@@ -129,21 +206,11 @@ export function Camp({
                 value={d.troopType}
                 onChange={(e) => edit(a.id, "troopType", e.target.value)}
               >
-                {Object.entries(units)
-                  .filter(
-                    ([id]) =>
-                      ![
-                        "rifleInfantry",
-                        "mountedRifles",
-                        "machineGunners",
-                        "engineers",
-                      ].includes(id),
-                  )
-                  .map(([id, u]) => (
-                    <option key={id} value={id}>
-                      {u.name}
-                    </option>
-                  ))}
+                {trainingTroopTypes.map((id) => (
+                  <option key={id} value={id}>
+                    {units[id].name}
+                  </option>
+                ))}
               </select>
               <input
                 aria-label={a.name + "人数"}
@@ -159,7 +226,7 @@ export function Camp({
                 type="number"
                 min="0"
                 max="100"
-                step="1"
+                step="any"
                 value={d.veteranPercent}
                 onChange={(e) => edit(a.id, "veteranPercent", e.target.value)}
               />
@@ -168,7 +235,7 @@ export function Camp({
                 type="number"
                 min="0"
                 max="100"
-                step="1"
+                step="any"
                 value={d.training}
                 onChange={(e) => edit(a.id, "training", e.target.value)}
               />
@@ -176,11 +243,17 @@ export function Camp({
           );
         })}
       </div>
-      <p className="setup-note">
-        人数1–100000，老兵比例和训练度0–100。按人数计算老兵；普通兵经验18，老兵经验55，训练度独立配置。未修改的军团保留原有经验和档案。
+      <p className="camp-hint">
+        每军 1–100000 人，老兵比例与训练度 0–100。普通兵经验 18，老兵经验 55。
+        {world.training && "每 60 战场分钟结算收入。"}
       </p>
       <div className="setup-actions">
-        <button onClick={() => setDrafts(initial())}>
+        <button
+          onClick={() => {
+            setDrafts(initial());
+            setFunds(fundsDraft(world));
+          }}
+        >
           <RotateCcw size={14} />
           恢复当前配置
         </button>
@@ -198,6 +271,6 @@ export function Camp({
           <ChevronRight size={16} />
         </button>
       </div>
-    </>
+    </section>
   );
 }

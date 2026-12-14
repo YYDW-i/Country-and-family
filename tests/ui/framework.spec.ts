@@ -98,7 +98,7 @@ test("冷启动三模式同级、历史占位不产生战局或存档，训练�
   await page.getByRole("button", { name: "开始新训练", exact: true }).click();
   for (const name of ["临川会战", "苍岭之役", "东安决战"])
     await expect(
-      page.getByRole("heading", { name, exact: true }),
+      page.getByRole("button", { name, exact: true }),
     ).toBeVisible();
 });
 test("旧战役恢复，返回取消尊重运行状态，放弃返回后无残留画布并可重入", async ({

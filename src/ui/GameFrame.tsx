@@ -8,24 +8,15 @@ import {
   ArrowLeft,
 } from "lucide-react";
 import type { World } from "../core/types";
-import { createWorld } from "../core/world";
 import { useUI } from "../store/ui";
 import { TrainingApp } from "./App";
-import { Dialogs } from "./Dialogs";
+import { TrainingLobby } from "./TrainingLobby";
 import { SaveManager } from "./SaveManager";
 import { setSoundEnabled, soundEnabled } from "./audio";
-import { LongMarchLobby } from "../history/LongMarch";
 import { CareerApp } from "../career/ui/CareerApp";
 
 type Screen =
-  | "march"
-  | "home"
-  | "training"
-  | "scenarios"
-  | "load"
-  | "history"
-  | "free"
-  | "settings";
+  "home" | "training" | "scenarios" | "load" | "history" | "free" | "settings";
 const modes = [
   {
     id: "training",
@@ -33,7 +24,7 @@ const modes = [
     sub: "THE ART OF COMMAND",
     seal: "兵",
     icon: Flag,
-    desc: "研习兵法，整备军团。于三方战场演练攻守，在一场场征战中传承军魂。",
+    desc: "自定地图与双方军力，演练攻占、死守与全歼。也可沿史实路线，指挥红军长征。",
     state: "可进入",
   },
   {
@@ -119,7 +110,6 @@ export function App() {
     [session, setSession] = useState<World | null>(null);
   const [message, setMessage] = useState(""),
     [sound, setSound] = useState(soundEnabled);
-  const [preview] = useState(() => createWorld());
   const enter = (w: World) => {
     const ui = useUI.getState();
     ui.resetOrders();
@@ -199,30 +189,30 @@ export function App() {
         </section>
       ) : (
         <section
-          className={`frame-panel ${screen === "scenarios" || screen === "march" ? "selection-panel" : ""}`}
+          className={`frame-panel ${screen === "scenarios" ? "selection-panel" : ""}`}
         >
-          <button
-            className="frame-back"
-            onClick={
-              screen === "scenarios" || screen === "load" || screen === "march"
-                ? () => {
-                    setScreen("training");
-                    setMessage("");
-                  }
-                : home
-            }
-          >
-            <ArrowLeft size={16} />
-            {screen === "scenarios" || screen === "load" || screen === "march"
-              ? "返回训练营"
-              : "返回主菜单"}
-          </button>
+          {screen !== "scenarios" && (
+            <button
+              className="frame-back"
+              onClick={
+                screen === "load"
+                  ? () => {
+                      setScreen("training");
+                      setMessage("");
+                    }
+                  : home
+              }
+            >
+              <ArrowLeft size={16} />
+              {screen === "load" ? "返回训练营" : "返回主菜单"}
+            </button>
+          )}
           {screen === "training" ? (
             <>
               <span className="eyebrow">THE TRAINING GROUND</span>
               <h1>战场训练营</h1>
               <p>
-                卸下王朝之责，专注一场战争。自由整军，演练攻守，延续百战之师。
+                自选战场，整备双方军团。也可跟随中央红军，从瑞金一路行至吴起镇。
               </p>
               <div className="training-entry-actions">
                 <button
@@ -233,31 +223,19 @@ export function App() {
                   <ChevronRight size={18} />
                 </button>
                 <button onClick={() => setScreen("load")}>读取存档</button>
-                <button
-                  className="march-entry"
-                  onClick={() => setScreen("march")}
-                >
-                  红军长征 · 大地图历史战役
-                </button>
               </div>
               <small className="frame-note">
-                三张战场 · 六类兵种 · 独立战役与军团继承
+                三张独立地图 · 六类兵种 · 红军长征连续剧情
                 <br />
                 训练营的战绩、成长与资源独立保存。
               </small>
             </>
-          ) : screen === "march" ? (
-            <LongMarchLobby onEnter={enter} />
           ) : screen === "load" ? (
             <SaveManager readOnly onLoad={enter} onMessage={setMessage} />
           ) : screen === "scenarios" ? (
-            <Dialogs
-              modal="scenarios"
-              world={preview}
-              onModal={() => {}}
-              onReplace={enter}
-              onUpdate={() => {}}
-              onMessage={setMessage}
+            <TrainingLobby
+              onEnter={enter}
+              onBack={() => setScreen("training")}
             />
           ) : screen === "settings" ? (
             <>
@@ -295,7 +273,7 @@ export function App() {
       )}
       <footer className="frame-footer">
         <span>
-          V2.2.0 <i /> 一代山河，出将入相
+          V2.3.0 <i /> 一代山河，出将入相
         </span>
         <button onClick={() => setScreen("settings")}>
           <Settings size={15} />

@@ -1,0 +1,324 @@
+.game-frame.frame-scenarios .selection-panel {
+  width: min(1080px, 100%);
+  padding: clamp(22px, 3vw, 40px);
+  margin-block: auto;
+}
+.game-frame.frame-scenarios .selection-panel:has(.long-march-lobby) {
+  width: min(1210px, 100%);
+  margin-block: 20px;
+}
+.frame-training .frame-panel,
+.training-lobby,
+.training-camp,
+.long-march-lobby {
+  font-size: 17px;
+  color: #c7d5c3;
+}
+.frame-training .frame-note,
+.frame-training .frame-back,
+.training-lobby .frame-back {
+  font-size: 15px;
+  color: #c0d0bc;
+}
+.training-lobby .frame-back {
+  margin-bottom: 12px;
+  padding: 0;
+}
+.training-lobby header,
+.training-camp header,
+.march-launch {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 22px;
+}
+.training-lobby header h2,
+.training-camp header h2 {
+  font:
+    34px "STKaiti",
+    "KaiTi",
+    serif;
+  color: #f5dda1;
+  letter-spacing: 4px;
+  margin: 0;
+}
+.training-camp header p,
+.training-lobby header p,
+.march-launch p {
+  flex: 1 1 340px;
+  font-size: 16px;
+  line-height: 1.6;
+}
+.training-rules,
+.training-maps {
+  margin: 22px 0 16px;
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.training-rules label {
+  display: grid;
+  gap: 9px;
+}
+.training-rules select,
+.long-march-lobby .march-brief select,
+.training-camp .setup-row input,
+.training-camp .setup-row select,
+.training-funds input {
+  font: inherit;
+  font-size: 17px;
+  font-variant-numeric: tabular-nums;
+  width: 100%;
+  min-width: 0;
+  color: #efe5c6;
+  border: 1px solid #839e8090;
+  background: #102a24;
+  border-radius: 3px;
+  padding: 9px;
+}
+.training-lobby select:focus,
+.training-camp .setup-row :focus,
+.training-funds input:focus {
+  outline: 2px solid #d2be89;
+  outline-offset: 1px;
+}
+.training-maps button,
+.training-lobby .training-story {
+  display: flex;
+  gap: 10px;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 22px 24px 16px;
+  border: 1px solid #a9bca266;
+  border-top: 3px solid #88af98;
+  background: linear-gradient(128deg, #44685a70, #2649455c);
+  text-align: left;
+}
+.training-maps button:nth-child(2) {
+  border-top-color: #bcac78;
+  background: linear-gradient(128deg, #6562466b, #3a47345c);
+}
+.training-maps button:nth-child(3) {
+  border-top-color: #799aa6;
+  background: linear-gradient(128deg, #3c5e6475, #243f435c);
+}
+.training-maps button > svg,
+.training-story > svg {
+  color: #e3c992;
+}
+.training-maps h3,
+.training-story h3 {
+  font:
+    28px "STKaiti",
+    "KaiTi",
+    serif;
+  letter-spacing: 3px;
+  color: #f2ddb0;
+}
+.training-maps button span,
+.training-story span {
+  font-size: 16px;
+  line-height: 1.6;
+}
+.training-maps b,
+.training-story b,
+.training-camp header button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #f1d493;
+  font-weight: 500;
+  font-size: 17px;
+}
+.training-maps b {
+  justify-content: space-between;
+  width: 100%;
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid #cdc59936;
+}
+.training-lobby .training-story {
+  align-items: center;
+  gap: 12px 20px;
+  flex-direction: row;
+  flex-wrap: wrap;
+  width: 100%;
+  padding-block: 16px;
+  border: 1px solid #ba8769;
+  border-left: 4px solid #cb8b62;
+  background: linear-gradient(105deg, #7446378c, #5838303b);
+}
+.training-story b {
+  margin-left: auto;
+}
+.training-maps button:hover,
+.training-lobby .training-story:hover {
+  border-color: #f4d69a;
+  box-shadow: inset 0 0 36px #efd38315;
+}
+.modal:has(.training-lobby),
+.modal:has(.training-camp),
+.modal:has(.long-march-lobby) {
+  width: min(1080px, 96vw);
+  max-height: 94dvh;
+  padding: 20px 32px;
+}
+.modal:has(.training-camp) .training-breadcrumb,
+.modal:has(.training-lobby) .training-breadcrumb {
+  font-size: 15px;
+  margin-bottom: 14px;
+  padding-bottom: 10px;
+}
+.training-camp header button {
+  order: 1;
+  font-size: 16px;
+}
+.training-funds {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-block: 14px 4px;
+}
+.training-funds > div {
+  display: grid;
+  grid-template-columns: auto 1fr 1fr;
+  gap: 12px;
+  align-items: center;
+  background: #101f1c4d;
+  padding: 9px 14px;
+  border-left: 3px solid currentColor;
+}
+.training-funds .sheng,
+.training-sides .sheng {
+  color: #a4e1c7;
+}
+.training-funds .shuo,
+.training-sides .shuo {
+  color: #efb29b;
+}
+.training-funds label {
+  font-size: 15px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  color: #d0dcc8;
+  gap: 6px;
+}
+.training-funds input {
+  flex: 1 1 96px;
+  min-width: 94px;
+  padding: 7px;
+}
+.training-camp [role="alert"],
+.march-launch [role="alert"] {
+  color: #f7ad90;
+}
+.training-camp .setup-summary {
+  margin-top: 0;
+  padding: 12px 0;
+  color: #c2d2be;
+  font-size: 16px;
+}
+.training-sides {
+  display: flex;
+  gap: 6px;
+}
+.training-sides button {
+  padding: 9px 21px;
+  border: 1px solid #8ca78c55;
+}
+.training-sides button[aria-pressed="true"] {
+  background: #c5e5c718;
+  border-color: currentColor;
+  box-shadow: inset 0 -2px currentColor;
+}
+.training-camp .setup-table {
+  margin-top: 0;
+}
+.training-camp .setup-header,
+.training-camp .setup-row {
+  grid-template-columns: 1.1fr 1.2fr repeat(3, minmax(100px, 1fr));
+  gap: 18px;
+}
+.training-camp .setup-header {
+  font-size: 15px;
+  color: #c2d0b6;
+}
+.training-camp .setup-row {
+  padding: 7px 0;
+}
+.training-camp .setup-army-name b {
+  font-size: 19px;
+}
+.training-camp .setup-army-name small {
+  color: #abc4ac;
+  font-size: 14px;
+  margin-top: 3px;
+}
+.training-camp .camp-hint {
+  font-size: 15px;
+  margin: 12px 0;
+  line-height: 1.7;
+}
+.training-camp .setup-actions {
+  flex-wrap: wrap;
+  position: sticky;
+  bottom: -20px;
+  background: #1c3229;
+  padding: 12px 0;
+}
+.training-camp .setup-actions button {
+  font-size: 17px;
+  color: #dfdebd;
+  padding: 10px 18px;
+}
+.training-camp .setup-actions .primary-button,
+.march-launch button {
+  color: #ffe4a8;
+  white-space: nowrap;
+  background: #826c3759;
+}
+.long-march-lobby .march-atlas {
+  margin-block: 16px;
+  gap: 24px;
+}
+.long-march-lobby .march-brief {
+  line-height: 1.65;
+}
+.long-march-lobby .march-brief h2 {
+  margin: 5px 0;
+}
+.long-march-lobby .march-units,
+.long-march-lobby .march-brief small,
+.long-march-lobby .march-chapters small,
+.long-march-lobby .march-chapters span,
+.long-march-lobby .march-boundary {
+  font-size: 15px;
+}
+.long-march-lobby .march-brief label {
+  white-space: nowrap;
+  margin: 10px 0 0;
+}
+.march-launch {
+  margin-block: 12px 22px;
+}
+.long-march-lobby .march-boundary {
+  margin-top: 16px;
+}
+@media (max-width: 880px) {
+  .training-rules,
+  .training-maps,
+  .training-funds {
+    grid-template-columns: 1fr;
+  }
+  .training-maps button {
+    padding: 16px;
+  }
+  .training-camp .setup-table {
+    overflow-x: auto;
+  }
+  .training-camp .setup-row,
+  .training-camp .setup-header {
+    min-width: 660px;
+  }
+}
