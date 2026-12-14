@@ -253,6 +253,7 @@ export function BudgetWorkbench({ state: s, update, patchUI }: Props) {
       <div className="career-button-row">
         <button
           className="career-primary"
+          aria-label="登记本月预算"
           disabled={!limit || total > limit || total > balance}
           onClick={() =>
             update((w) => setBudget(w, draft), "预算已登记，将在月末拨付")

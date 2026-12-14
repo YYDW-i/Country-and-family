@@ -12,7 +12,6 @@ export function onDuty(s: CareerState) {
 export function reserveDutyPoint(s: CareerState) {
   return (
     !onDuty(s) &&
-    !!s.player.positionId &&
     (s.tasks.some(
       (t) => t.urgent && ["pending", "review", "overdue"].includes(t.status),
     ) ||
