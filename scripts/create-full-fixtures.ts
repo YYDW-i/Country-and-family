@@ -3,7 +3,13 @@ import { createFullCareer, advanceFullMonth } from "../src/career/fullCareer";
 import { POSITIONS } from "../src/career/catalog";
 import { onGovernmentAppointment } from "../src/career/government";
 import { startMiniGame } from "../src/career/minigames";
-import { applyMilitaryOffice, beginCareerBattle } from "../src/career/military";
+import {
+  applyMilitaryOffice,
+  beginCareerBattle,
+  startCareerBattle,
+  stepCareerBattle,
+  checkpointCareerBattle,
+} from "../src/career/military";
 import { serializeCareer } from "../src/career/persistence";
 import type { CareerState } from "../src/career/types";
 import type { DocketKind } from "../src/career/governmentTypes";
@@ -80,4 +86,10 @@ for (const kind of [
 for (const kind of ["ledger", "water", "warehouse", "documents"] as const)
   write(`game-${kind}`, gameFixture(kind));
 write("battle", battleFixture());
+write(
+  "report",
+  checkpointCareerBattle(
+    stepCareerBattle(startCareerBattle(battleFixture()), 1800),
+  ),
+);
 console.log("完整生涯UI夹具已校验并生成");

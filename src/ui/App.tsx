@@ -73,13 +73,39 @@ const layers: { id: Layer; label: string; icon: typeof Layers }[] = [
   { id: "terrain", label: "地形", icon: Mountain },
   { id: "status", label: "军情", icon: Heart },
 ];
-export function TrainingApp({
-  initialWorld,
-  onExit,
-}: {
+interface CampaignSession {
+  mission: { name: string; description: string; target: string; limit: number };
+  date: string;
+  food: number;
+  blocked: boolean;
+  begin: () => void;
+  advance: (seconds: number, speed: number) => void;
+  save: () => void;
+  report: (
+    close: () => void,
+    manual: () => void,
+    save: () => void,
+  ) => React.ReactNode;
+}
+
+export function TrainingApp(props: {
   initialWorld: World;
   onExit: () => void;
 }) {
+  return <BattleDesk {...props} />;
+}
+
+export function BattleDesk({
+  initialWorld,
+  onExit,
+  session,
+}: {
+  initialWorld: World;
+  onExit: () => void;
+  session?: CampaignSession;
+}) {
+  const currentSession = useRef(session);
+  currentSession.current = session;
   const worldRef = useRef(initialWorld),
     world = worldRef.current;
   const returnPause = useRef(true);
@@ -100,7 +126,8 @@ export function TrainingApp({
     scenario = scenarios.find((c) => c.id === world.scenarioId)!,
     selected = s.armies.filter((a) => ui.selected.includes(a.id)),
     army = selected[0];
-  const mission = world.training && trainingMission(world);
+  const mission =
+    session?.mission ?? (world.training && trainingMission(world));
   const historic = marchStage(world.scenarioId);
   const mode = army
     ? (ui.orderModes[army.id] ?? army.orders[0]?.kind ?? "move")
@@ -126,12 +153,15 @@ export function TrainingApp({
     const timer = setInterval(() => {
       const now = performance.now(),
         state = useUI.getState();
-      advance(
-        worldRef.current,
-        Math.min((now - last) / 1000, 0.5),
-        state.speed,
-        state.paused,
-      );
+      const dt = Math.min((now - last) / 1000, 0.5);
+      const active = currentSession.current;
+      if (!active) advance(worldRef.current, dt, state.speed, state.paused);
+      else if (
+        !active.blocked &&
+        !state.paused &&
+        worldRef.current.phase === "battle"
+      )
+        active.advance(dt, state.speed);
       last = now;
       setRevision((n) => n + 1);
     }, 100);
@@ -187,6 +217,12 @@ export function TrainingApp({
   }, [modal]);
   useEffect(() => {
     const fn = (e: KeyboardEvent) => {
+      if (session?.blocked) return;
+      if (session && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
+        e.preventDefault();
+        saveSession();
+        return;
+      }
       if (
         ["INPUT", "SELECT", "TEXTAREA"].includes(
           (e.target as HTMLElement).tagName,
@@ -201,7 +237,8 @@ export function TrainingApp({
       if (modal || field.editing) return;
       if (e.code === "Space") {
         e.preventDefault();
-        ui.setPaused(!useUI.getState().paused);
+        if (!session || world.phase === "battle")
+          ui.setPaused(!useUI.getState().paused);
       }
       if (/^F[1-4]$/.test(e.key)) {
         e.preventDefault();
@@ -320,7 +357,7 @@ export function TrainingApp({
   };
   useEffect(() => {
     if (world.result) {
-      settleBattle(world);
+      if (!session) settleBattle(world);
       ui.setPaused(true);
       setModal("report");
     }
@@ -333,6 +370,15 @@ export function TrainingApp({
     if (world.phase === "battle" && !world.result) setModal("exit");
     else onExit();
   };
+  function saveSession() {
+    ui.setPaused(true);
+    setModal("");
+    session?.save();
+  }
+  const openMenu = () => {
+    if (session) ui.setPaused(true);
+    setModal(session ? "orders" : "menu");
+  };
   const closeModal = () => {
     if (modal === "exit" || modal === "exit-save") {
       setModal("");
@@ -343,7 +389,8 @@ export function TrainingApp({
     } else if (modal === "split" || modal === "merge") {
       setModal("");
       ui.setPaused(reorgPause.current);
-    } else setModal(modal ? "" : "menu");
+    } else if (modal) setModal("");
+    else openMenu();
   };
   const openReorganization = (kind: "split" | "merge") => {
     reorgPause.current = useUI.getState().paused;
@@ -405,11 +452,7 @@ export function TrainingApp({
   return (
     <div className="game-shell war-desk">
       <header className="topbar">
-        <button
-          className="brand"
-          aria-label="战场菜单"
-          onClick={() => setModal("menu")}
-        >
+        <button className="brand" aria-label="战场菜单" onClick={openMenu}>
           <span className="brand-seal">
             山<br />河
           </span>
@@ -419,68 +462,100 @@ export function TrainingApp({
           </span>
         </button>
         <div className="campaign-heading">
-          <span className="chapter">{mission ? "演武" : scenario.chapter}</span>
+          <span className="chapter">
+            {session ? "军役" : mission ? "演武" : scenario.chapter}
+          </span>
           <div>
             <h1>
-              {scenario.name} <ChevronDown size={13} />
+              {session?.mission.name ?? scenario.name} <ChevronDown size={13} />
             </h1>
             <span>
-              {historic ? historic.date : "景和三年 · 秋"} · {scenario.region}
+              {session?.date ?? (historic ? historic.date : "景和三年 · 秋")} ·{" "}
+              {scenario.region}
             </span>
           </div>
         </div>
         <div className="top-resources">
-          {field.headline ?? (
+          {session ? (
             <>
               <span>
                 <Wheat size={15} />
-                <b>{(s.resources.food / 10000).toFixed(1)}万</b>
-                <small>粮草</small>
+                <b>{session.food}</b>
+                <small>出征粮</small>
               </span>
-              <span>
-                <Users size={15} />
-                <b>{s.resources.recruits.toLocaleString()}</b>
-                <small>预备兵</small>
+              <span style={{ whiteSpace: "nowrap" }}>
+                {s.tick}/{session.mission.limit}刻
               </span>
             </>
+          ) : (
+            (field.headline ?? (
+              <>
+                <span>
+                  <Wheat size={15} />
+                  <b>{(s.resources.food / 10000).toFixed(1)}万</b>
+                  <small>粮草</small>
+                </span>
+                <span>
+                  <Users size={15} />
+                  <b>{s.resources.recruits.toLocaleString()}</b>
+                  <small>预备兵</small>
+                </span>
+              </>
+            ))
           )}
         </div>
         <div className="top-actions">
-          <button onClick={requestExit}>返回主菜单</button>
-          <button
-            onClick={() => {
-              if (world.longMarch) {
-                setModal("march");
-                return;
-              }
-              if (world.training && world.result) {
-                setModal("report");
-                return;
-              }
-              if (
-                world.tick === 0 ||
-                world.phase === "camp" ||
-                world.phase === "report"
-              ) {
-                world.phase = "camp";
-                ui.setPaused(true);
-                setModal("camp");
-              } else setToast("战役中不能整军，请先完成本战役");
-            }}
-          >
-            <Tent size={17} />
-            {historic
-              ? "作战简报"
-              : world.training && world.result
-                ? "战报"
-                : "军营"}
-          </button>
-          <button title="存档管理" onClick={() => setModal("save")}>
-            <Save size={18} />
-          </button>
-          <button title="设置" onClick={() => setModal("settings")}>
-            <Settings size={18} />
-          </button>
+          {session ? (
+            <>
+              <button onClick={openMenu}>
+                <Tent size={17} />
+                {world.result ? "战报" : "查看军令"}
+              </button>
+              <button onClick={saveSession} title="保存战役断点 (Ctrl+S)">
+                <Save size={18} />
+                存档
+              </button>
+              <button onClick={openManual}>作战手册</button>
+            </>
+          ) : (
+            <>
+              <button onClick={requestExit}>返回主菜单</button>
+              <button
+                onClick={() => {
+                  if (world.longMarch) {
+                    setModal("march");
+                    return;
+                  }
+                  if (world.training && world.result) {
+                    setModal("report");
+                    return;
+                  }
+                  if (
+                    world.tick === 0 ||
+                    world.phase === "camp" ||
+                    world.phase === "report"
+                  ) {
+                    world.phase = "camp";
+                    ui.setPaused(true);
+                    setModal("camp");
+                  } else setToast("战役中不能整军，请先完成本战役");
+                }}
+              >
+                <Tent size={17} />
+                {historic
+                  ? "作战简报"
+                  : world.training && world.result
+                    ? "战报"
+                    : "军营"}
+              </button>
+              <button title="存档管理" onClick={() => setModal("save")}>
+                <Save size={18} />
+              </button>
+              <button title="设置" onClick={() => setModal("settings")}>
+                <Settings size={18} />
+              </button>
+            </>
+          )}
         </div>
       </header>
       <main className="war-room">
@@ -511,29 +586,31 @@ export function TrainingApp({
               全选 <ChevronRight size={12} />
             </button>
           </div>
-          <div className="reorg-actions">
-            <button
-              disabled={
-                world.phase !== "battle" ||
-                !!world.result ||
-                selected.length !== 1 ||
-                !army ||
-                strength(army) < 2 ||
-                army.status === "routed"
-              }
-              title="战中将一支军团分为前后两队；前队保持军令，后队撤退"
-              onClick={() => openReorganization("split")}
-            >
-              分离军团
-            </button>
-            <button
-              disabled={!!mergeReason}
-              title={mergeReason || "同兵种且6格内，暂停并命名合军"}
-              onClick={() => openReorganization("merge")}
-            >
-              合并军团
-            </button>
-          </div>
+          {!session && (
+            <div className="reorg-actions">
+              <button
+                disabled={
+                  world.phase !== "battle" ||
+                  !!world.result ||
+                  selected.length !== 1 ||
+                  !army ||
+                  strength(army) < 2 ||
+                  army.status === "routed"
+                }
+                title="战中将一支军团分为前后两队；前队保持军令，后队撤退"
+                onClick={() => openReorganization("split")}
+              >
+                分离军团
+              </button>
+              <button
+                disabled={!!mergeReason}
+                title={mergeReason || "同兵种且6格内，暂停并命名合军"}
+                onClick={() => openReorganization("merge")}
+              >
+                合并军团
+              </button>
+            </div>
+          )}
           <div className="ambush-actions">
             <button
               aria-label="埋伏"
@@ -654,9 +731,13 @@ export function TrainingApp({
                       : "暂停战役"
                 }
                 className="play-button"
-                disabled={field.editing}
+                disabled={field.editing || !!(session && world.result)}
                 onClick={() => {
-                  if (world.phase === "deployment") {
+                  if (world.phase === "deployment" && session) {
+                    session.begin();
+                    ui.setPaused(false);
+                    setRevision((n) => n + 1);
+                  } else if (world.phase === "deployment") {
                     world.armies.forEach((a) => {
                       a.formationStrength ??= a.initialStrength;
                       delete a.strengthRoutTriggered;
@@ -1026,7 +1107,13 @@ export function TrainingApp({
             ref={dialogRef}
             role="dialog"
             aria-modal="true"
-            aria-label="战场训练营面板"
+            aria-label={
+              session
+                ? world.result
+                  ? "自由战役真实战报"
+                  : "自由战役菜单"
+                : "战场训练营面板"
+            }
             tabIndex={-1}
             className={`modal ${modal === "camp" || modal === "split" || modal === "merge" ? "wide-modal" : ""} ${modal === "menu" ? "menu-modal" : ""} ${modal === "split" || modal === "merge" ? "reorg-modal" : ""} ${modal === "manual" ? "manual-modal" : ""}`}
             onClick={(e) => e.stopPropagation()}
@@ -1044,6 +1131,8 @@ export function TrainingApp({
               <MarchBriefing world={world} onClose={closeModal} />
             ) : modal === "manual" ? (
               <WarManual onClose={closeModal} />
+            ) : session ? (
+              session.report(closeModal, openManual, saveSession)
             ) : modal === "split" || modal === "merge" ? (
               <Reorganization
                 kind={modal}

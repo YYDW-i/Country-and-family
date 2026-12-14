@@ -19,9 +19,9 @@ export function gameFixture(kind: MiniKind): CareerState {
     readFileSync(`.superpowers/free-full/ui/game-${kind}.json`, "utf8"),
   );
 }
-export function battleFixture(): CareerState {
+export function battleFixture(stage = "battle"): CareerState {
   return JSON.parse(
-    readFileSync(".superpowers/free-full/ui/battle.json", "utf8"),
+    readFileSync(`.superpowers/free-full/ui/${stage}.json`, "utf8"),
   );
 }
 export async function loadFull(page: Page, s: CareerState) {
@@ -33,11 +33,9 @@ export async function loadFull(page: Page, s: CareerState) {
     const { serializeCareer } = await import(/* @vite-ignore */ modulePath);
     return serializeCareer(value);
   }, s);
-  await page
-    .getByLabel("导入自由模式存档")
-    .setInputFiles({
-      name: "全生涯测试卷宗.json",
-      mimeType: "application/json",
-      buffer: Buffer.from(serialized),
-    });
+  await page.getByLabel("导入自由模式存档").setInputFiles({
+    name: "全生涯测试卷宗.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(serialized),
+  });
 }

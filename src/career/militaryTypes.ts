@@ -80,6 +80,5 @@ export interface MilitaryWorkbenchProps {
 export interface CareerBattleViewProps {
   state: CareerState;
   update: (fn: (s: CareerState) => CareerState, message: string) => void;
-  onCheckpoint: (s: CareerState) => void;
   onSave: (s: CareerState) => void;
 }

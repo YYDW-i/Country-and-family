@@ -149,8 +149,17 @@ for (const viewport of [
 
 test("自由战役部署和开战断点都可保存，读取不会退回战前", async ({ page }) => {
   await loadFull(page, battleFixture());
-  await expect(page.locator("canvas")).toHaveCount(1);
+  await expect(page.locator(".war-desk .roster")).toBeVisible();
+  await expect(page.locator(".war-desk canvas")).toHaveCount(1);
+  await expect(page.locator(".war-desk .reorg-actions")).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "军营", exact: true }),
+  ).toHaveCount(0);
+  await page.getByRole("button", { name: "查看军令" }).click();
+  await expect(page.getByRole("dialog")).toContainText("苍梧守隘");
+  await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "开始战役", exact: true }).click();
+  await expect(page.locator(".top-resources")).not.toContainText("0/1800刻");
   await page.getByRole("button", { name: "暂停战役", exact: true }).click();
   await page.keyboard.press("Control+s");
   await page
@@ -168,4 +177,12 @@ test("自由战役部署和开战断点都可保存，读取不会退回战前",
     page.getByRole("button", { name: "开始战役", exact: true }),
   ).toHaveCount(0);
   await page.screenshot({ path: "test-results/V2-军役断点.png" });
+});
+test("自由军令从战报断点结算返回军营，不进入训练营", async ({ page }) => {
+  await loadFull(page, battleFixture("report"));
+  await expect(page.getByRole("dialog")).toContainText("守隘");
+  await page.getByRole("button", { name: "结算并返回军营" }).click();
+  await expect(page.locator(".career-game")).toBeVisible();
+  await expect(page.locator(".war-desk")).toHaveCount(0);
+  await expect(page.locator(".career-toast")).toContainText("战后损益");
 });

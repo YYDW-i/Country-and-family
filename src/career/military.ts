@@ -591,10 +591,14 @@ export function startCareerBattle(state: CareerState): CareerState {
   if (p.phase !== "deployment") return state;
   const s = structuredClone(state),
     n = pending(s);
+  beginDeployment(n);
+  return s;
+}
+export function beginDeployment(n: NonNullable<MilitaryState["pending"]>) {
+  if (n.phase !== "deployment") return;
   n.phase = "battle";
   n.world.phase = "battle";
   n.paused = false;
-  return s;
 }
 /** Mutates only battle-local pending in whole fixed simulation steps. */
 export function tickCareerBattle(

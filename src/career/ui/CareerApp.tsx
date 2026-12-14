@@ -62,6 +62,7 @@ export function CareerApp({ onExit }: { onExit: () => void }) {
     [toast, setToast] = useState(""),
     [peopleFilter, setPeopleFilter] = useState("all");
   const stateRef = useRef(state);
+  const battleEpoch = useRef(0);
   stateRef.current = state;
   const savedPanelRef = useRef("");
   const message = useCallback((text: string) => setToast(text), []);
@@ -114,6 +115,7 @@ export function CareerApp({ onExit }: { onExit: () => void }) {
   }, [toast]);
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
+      if (stateRef.current?.expansion?.military.pending) return;
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
         e.preventDefault();
         if (stateRef.current) patchUI({ panel: "save" });
@@ -130,6 +132,7 @@ export function CareerApp({ onExit }: { onExit: () => void }) {
   }, [patchUI]);
   const load = (s: CareerState) => {
     s = upgradeCareer(s);
+    battleEpoch.current++;
     const safe = {
       ...s,
       ui: {
@@ -230,46 +233,47 @@ export function CareerApp({ onExit }: { onExit: () => void }) {
     patchUI({ scene, panel: "" });
   if (s.expansion?.military.pending)
     return (
-      <main className="career career-battle-shell">
-        <CareerBattleView
-          state={s}
-          update={update}
-          onCheckpoint={(next) => {
-            stateRef.current = next;
-            setState(next);
-          }}
-          onSave={(next) => {
-            savedPanelRef.current = "";
-            stateRef.current = next;
-            setState({ ...next, ui: { ...next.ui, panel: "save" } });
-          }}
-        />
-        {s.ui.panel && (
-          <WorkWindow
-            title={s.ui.panel === "save" ? "生涯卷宗" : "战役菜单"}
-            onClose={close}
-            wide
-          >
-            {s.ui.panel === "save" ? (
-              <SavePanel
-                state={{ ...s, ui: { ...s.ui, panel: "" } }}
-                onLoad={load}
-                onMessage={message}
-              />
-            ) : (
-              <div className="career-menu">
-                <button onClick={close}>返回战役</button>
-                <button onClick={() => open("save")}>保存战役断点</button>
-              </div>
-            )}
-          </WorkWindow>
-        )}
-        {toast && (
-          <div className="career-toast" role="status">
-            {toast}
-          </div>
-        )}
-      </main>
+      <div className="career-battle-shell">
+        <div inert={!!s.ui.panel}>
+          <CareerBattleView
+            key={battleEpoch.current}
+            state={s}
+            update={update}
+            onSave={(next) => {
+              savedPanelRef.current = "";
+              stateRef.current = next;
+              setState({ ...next, ui: { ...next.ui, panel: "save" } });
+            }}
+          />
+        </div>
+        <div className="career">
+          {s.ui.panel && (
+            <WorkWindow
+              title={s.ui.panel === "save" ? "生涯卷宗" : "战役菜单"}
+              onClose={close}
+              wide
+            >
+              {s.ui.panel === "save" ? (
+                <SavePanel
+                  state={{ ...s, ui: { ...s.ui, panel: "" } }}
+                  onLoad={load}
+                  onMessage={message}
+                />
+              ) : (
+                <div className="career-menu">
+                  <button onClick={close}>返回战役</button>
+                  <button onClick={() => open("save")}>保存战役断点</button>
+                </div>
+              )}
+            </WorkWindow>
+          )}
+          {toast && (
+            <div className="career-toast" role="status">
+              {toast}
+            </div>
+          )}
+        </div>
+      </div>
     );
   return (
     <main className={`career career-game scene-${s.ui.scene}`}>
