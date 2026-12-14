@@ -1,0 +1,65 @@
+import { expect, test } from "@playwright/test";
+
+for (const viewport of [
+  { width: 1366, height: 768 },
+  { width: 1080, height: 680 },
+]) {
+  test("从上班到听讼、游艺与事件 " + viewport.width, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    const click = (name: string | RegExp) =>
+      page
+        .getByRole("button", { name, exact: typeof name === "string" })
+        .click();
+    const shot = async (name: string) => {
+      await page.locator(".career-toast").waitFor({ state: "hidden" });
+      await page.screenshot({
+        path: "test-results/V24-" + viewport.width + "-" + name + ".png",
+      });
+      const overflow = await page
+        .locator(".career-window-body")
+        .evaluateAll((nodes) =>
+          nodes.some((n) => n.scrollWidth > n.clientWidth + 2),
+        );
+      expect(overflow).toBe(false);
+    };
+    await page.goto("/");
+    await click("自由模式");
+    await page
+      .locator(".career-creation-portrait")
+      .evaluate((img: HTMLImageElement) => img.decode());
+    await shot("创建");
+    await click("入仕大晟");
+    await click("跳过文字");
+    await shot("县署");
+    await click("上班 · 1 点");
+    await expect(page.getByTestId("career-ap")).toContainText("2 / 3");
+    await click("已上班 · 阅卷");
+    await shot("公署");
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: /升堂断案/ })
+      .click();
+    await click(/询问船娘/);
+    await click(/采信 · 船尾竹牌/);
+    await click(/询问栈丁/);
+    await click(/采信 · 留栈簿/);
+    await click(/留栈待修/);
+    await shot("听讼");
+    await click("呈交案卷");
+    await expect(page.getByRole("dialog")).toContainText("据实采纳");
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("career-ap")).toContainText("2 / 3");
+    await click("游艺阁");
+    await click(/九宫点灯/);
+    await page.locator(".festival-board button").first().click();
+    await shot("点灯");
+    await click("返回关联事件");
+    await expect(page.getByRole("dialog")).toContainText("灯棚缺了一角");
+    await shot("见闻");
+    await page.keyboard.press("Escape");
+    await click("游艺阁");
+    await click(/印花寻双/);
+    await page.locator(".festival-board button").nth(1).click();
+    await shot("寻双");
+  });
+}

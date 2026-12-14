@@ -38,7 +38,7 @@ export function CharacterCreation({
           <em>半生山河</em>
         </h1>
         <p>
-          自从九品入仕，在一方水土间
+          从九品入仕，在一方水土间
           <br />
           理案牍、识故人，写下自己的生涯。
         </p>
@@ -123,7 +123,7 @@ export function CharacterCreation({
           <BookOpen size={16} /> 读取生涯卷宗
         </button>
         <small className="career-form-note">
-          每月三次行动 · 主动推进月份 · 随时存档
+          每月三点行动 · 上班一点可办多件公务
         </small>
       </form>
     </main>

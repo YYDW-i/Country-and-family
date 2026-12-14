@@ -121,6 +121,9 @@ export function Dialogue({
     else if (line < lines.length - 1) {
       setLine(line + 1);
       setCount(0);
+    } else {
+      setLine(0);
+      setCount(0);
     }
   };
   return (
@@ -140,7 +143,8 @@ export function Dialogue({
         {actions}
         <button onClick={() => setCount(value.length)}>跳过文字</button>
         <small>
-          {line + 1} / {lines.length} · 点击对话继续
+          {line + 1} / {lines.length} ·{" "}
+          {line + 1 === lines.length ? "点击重读" : "点击对话继续"}
         </small>
       </div>
     </div>

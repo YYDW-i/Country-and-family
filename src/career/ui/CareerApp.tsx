@@ -11,6 +11,16 @@ import {
   CircleHelp,
   ArrowLeft,
   Coins,
+  Scale,
+  Stamp,
+  Scroll,
+  Flag,
+  Dices,
+  Route,
+  Notebook,
+  Landmark,
+  House,
+  CalendarDays,
 } from "lucide-react";
 import type { CareerState } from "../types";
 import { onDuty, startDuty } from "../workday";
@@ -35,7 +45,9 @@ import {
 } from "./Workbench";
 import { SavePanel } from "./SavePanel";
 import { HearingRoom } from "./HearingRoom";
+import { caseFor, hearingFor } from "../hearings";
 import "./career.css";
+import "./court.css";
 
 const panelNames: Record<string, string> = {
   hearing: "听讼堂",
@@ -112,7 +124,7 @@ export function CareerApp({ onExit }: { onExit: () => void }) {
   };
   useEffect(() => {
     if (!toast) return;
-    const t = setTimeout(() => setToast(""), 5000);
+    const t = setTimeout(() => setToast(""), 2800);
     return () => clearTimeout(t);
   }, [toast]);
   useEffect(() => {
@@ -231,6 +243,12 @@ export function CareerApp({ onExit }: { onExit: () => void }) {
     pending.length +
     dockets.filter((d) => ["pending", "overdue"].includes(d.status)).length;
   const props = { state: s, update, patchUI, onMonth: month };
+  const heard = s.expansion && hearingFor(s).filed,
+    currentCase = caseFor(s.month);
+  const games = () =>
+    patchUI({ panel: "minigames", draft: { ...s.ui.draft, taskId: "" } });
+  const visits =
+    s.expansion?.life.events.filter((e) => e.status === "open").length ?? 0;
   const go = (scene: CareerState["ui"]["scene"]) =>
     patchUI({ scene, panel: "" });
   if (s.expansion?.military.pending)
@@ -290,10 +308,11 @@ export function CareerApp({ onExit }: { onExit: () => void }) {
           </span>
           <div>
             <b>山河兵略</b>
-            <small>自由模式 · 生涯第一卷</small>
+            <small>自由模式　·　生涯</small>
           </div>
         </button>
         <div className="career-date" data-testid="career-date">
+          <CalendarDays size={18} />
           {dateLabel(s.month)}
           <small>
             大晟 ·{" "}
@@ -303,11 +322,19 @@ export function CareerApp({ onExit }: { onExit: () => void }) {
         </div>
         <div className="career-top-right">
           <span data-testid="career-ap">
-            <BookOpen size={17} /> 行动 <b>{s.ap} / 3</b>
+            行动{" "}
+            <span className="ap-marks" aria-hidden="true">
+              {[1, 2, 3].map((n) => (
+                <i key={n} className={s.ap >= n ? "full" : ""} />
+              ))}
+            </span>{" "}
+            <b>{s.ap} / 3</b>
           </span>
           {position && !s.expansion?.life.ending && (
             <button
               className="career-duty"
+              data-working={onDuty(s)}
+              title="上班扣 1 点，本月再办公务不耗点"
               disabled={!onDuty(s) && !s.ap}
               onClick={() =>
                 onDuty(s)
@@ -315,6 +342,7 @@ export function CareerApp({ onExit }: { onExit: () => void }) {
                   : update(startDuty, "已到署。本月再办公务不耗行动点。")
               }
             >
+              <Stamp size={17} />
               {onDuty(s) ? "已上班 · 阅卷" : "上班 · 1 点"}
             </button>
           )}
@@ -338,12 +366,14 @@ export function CareerApp({ onExit }: { onExit: () => void }) {
               { id: "office", text: "县署", icon: Building2 },
               { id: "town", text: "县城", icon: Map },
               { id: "people", text: "人物", icon: Users },
-              { id: "home", text: "家庭", icon: ScrollText },
+              { id: "home", text: "家庭", icon: House },
             ] as const
           ).map((item) => (
             <button
               key={item.id}
-              aria-pressed={s.ui.scene === item.id}
+              aria-pressed={
+                s.ui.scene === item.id || (town && item.id === "town")
+              }
               onClick={() => go(item.id)}
             >
               <item.icon size={21} strokeWidth={1.4} />
@@ -351,15 +381,16 @@ export function CareerApp({ onExit }: { onExit: () => void }) {
             </button>
           ))}
           <button onClick={() => open("government")}>
-            <Building2 size={19} />
+            <Landmark size={19} />
             <span>公署</span>
           </button>
           <button onClick={() => open("events")}>
             <BookOpen size={19} />
             <span>事件</span>
+            {visits > 0 && <sup aria-hidden="true">{visits}</sup>}
           </button>
           <button onClick={() => open("military")}>
-            <Users size={19} />
+            <Flag size={19} />
             <span>军务</span>
           </button>
           <button onClick={() => open("ledger")}>
@@ -471,7 +502,18 @@ export function CareerApp({ onExit }: { onExit: () => void }) {
               </>
             )}
             <aside className="career-agenda">
-              <small>{town ? "地方月报" : "案头待办"}</small>
+              <small>
+                <Scroll size={17} />
+                {town ? "地方月报" : "案头待办"}
+                <i />
+                {town
+                  ? "治绩"
+                  : !position
+                    ? "在军"
+                    : onDuty(s)
+                      ? "已上班"
+                      : "未上班"}
+              </small>
               {town ? (
                 <>
                   <h3>临川 · 一县之责</h3>
@@ -502,59 +544,90 @@ export function CareerApp({ onExit }: { onExit: () => void }) {
                       ? `${pendingCount} 件公务待办`
                       : "本月案牍已清"}
                   </h3>
-                  {currentTasks.slice(0, 1).map((t) => (
-                    <button
-                      key={t.id}
-                      onClick={() =>
-                        patchUI({
-                          panel: "tasks",
-                          draft: {
-                            ...s.ui.draft,
-                            taskId: t.id,
-                            answer: t.answer?.toString() ?? "",
-                          },
-                        })
-                      }
-                    >
-                      <span className={t.urgent ? "urgent" : ""}>
-                        {t.urgent ? "急" : "常"}
-                      </span>
-                      <div>
-                        {t.title}
-                        <small>
-                          {["pending", "review", "overdue"].includes(t.status)
-                            ? `截止 ${dateLabel(t.dueMonth)}`
-                            : t.result || "已办理"}
-                        </small>
-                      </div>
-                      <ChevronRight size={13} />
-                    </button>
-                  ))}
-                  {dockets.slice(-2).map((d) => (
-                    <button
-                      key={d.id}
-                      onClick={() =>
-                        patchUI({
-                          panel: "government",
-                          draft: { ...s.ui.draft, taskId: d.id },
-                        })
-                      }
-                    >
-                      <span className={d.urgent ? "urgent" : ""}>
-                        {d.urgent ? "急" : "常"}
-                      </span>
-                      <div>
-                        {d.title}
-                        <small>
+                  {(pending.length ? pending : currentTasks)
+                    .slice(0, 1)
+                    .map((t) => (
+                      <button
+                        key={t.id}
+                        data-done={!pending.includes(t)}
+                        onClick={() =>
+                          patchUI({
+                            panel: "tasks",
+                            draft: {
+                              ...s.ui.draft,
+                              taskId: t.id,
+                              answer: t.answer?.toString() ?? "",
+                            },
+                          })
+                        }
+                      >
+                        <span className={t.urgent ? "urgent" : ""}>
+                          {!pending.includes(t) ? "毕" : t.urgent ? "急" : "常"}
+                        </span>
+                        <div>
+                          {t.title}
+                          <small>
+                            {["pending", "review", "overdue"].includes(t.status)
+                              ? `截止 ${dateLabel(t.dueMonth)}`
+                              : "已办理 · 查看回执"}
+                          </small>
+                        </div>
+                        <ChevronRight size={13} />
+                      </button>
+                    ))}
+                  {[...dockets]
+                    .sort(
+                      (a, b) =>
+                        Number(a.status === "completed") -
+                        Number(b.status === "completed"),
+                    )
+                    .slice(0, 2)
+                    .map((d) => (
+                      <button
+                        key={d.id}
+                        data-done={d.status === "completed"}
+                        onClick={() =>
+                          patchUI({
+                            panel: "government",
+                            draft: { ...s.ui.draft, taskId: d.id },
+                          })
+                        }
+                      >
+                        <span className={d.urgent ? "urgent" : ""}>
                           {d.status === "completed"
-                            ? "已结案"
-                            : "材料、选择与后续复查"}
-                        </small>
-                      </div>
-                      <ChevronRight size={13} />
-                    </button>
-                  ))}
+                            ? "毕"
+                            : d.urgent
+                              ? "急"
+                              : "常"}
+                        </span>
+                        <div>
+                          {d.title}
+                          <small>
+                            {d.status === "completed"
+                              ? "已结案"
+                              : d.status === "overdue"
+                                ? "逾期 · 待复查"
+                                : d.kind === "priority"
+                                  ? "排定先后 · 签批分流"
+                                  : d.kind === "evidence"
+                                    ? "核验证物 · 听取证言"
+                                    : "截止 " + dateLabel(d.dueMonth)}
+                          </small>
+                        </div>
+                        <ChevronRight size={13} />
+                      </button>
+                    ))}
                 </>
+              )}
+              {!town && position && !s.expansion?.life.ending && (
+                <button className="case-link" onClick={() => open("hearing")}>
+                  <Scale size={21} />
+                  <div>
+                    {heard ? "回看案卷" : "升堂断案"}
+                    <small>{currentCase.title}</small>
+                  </div>
+                  <ChevronRight size={16} />
+                </button>
               )}
               <div className="career-agenda-foot">
                 家财 {s.treasury.household} 两
@@ -571,8 +644,18 @@ export function CareerApp({ onExit }: { onExit: () => void }) {
                       "书办不可越权动用县库。待任书授权后，每一笔支出都要留下凭据。",
                     ]
                   : [
-                      "新任书办到了。案上的粮册与仓单尚有出入，请先核对，再将差额如实报来。",
-                      "本月到署一次，案上的公事便可一并办完。留些时间走一趟街市，也好听听百姓的说法。",
+                      !position
+                        ? "军中有军中的规矩。任书、军粮和出征的事，可以一并在军务里查明。"
+                        : onDuty(s)
+                          ? "今日已点过卯。余下的公务只管一并办了，闲时也可走走街巷。"
+                          : s.month > 1
+                            ? "堂前有人递状，案名《" +
+                              currentCase.title +
+                              "》。先听几句口供，再看哪两样证物能对得上。"
+                            : "新任书办到了。案上的粮册与仓单尚有出入，请先核对，再将差额如实报来。",
+                      visits
+                        ? "街上又有新鲜事。去游艺阁坐坐，也许有人正等着你搭把手。"
+                        : "本月到署一次，案上的公事便可一并办完。留些时间走一趟街市，也好听听百姓的说法。",
                     ]
               }
               actions={
@@ -743,9 +826,29 @@ export function CareerApp({ onExit }: { onExit: () => void }) {
       </div>
       <footer className="career-footer" inert={!!s.ui.panel}>
         <span>
-          <i /> 自由生涯 <small>V2.0 · 一代山河</small>
+          <i /> {s.player.name}{" "}
+          <small>
+            {position?.name ?? s.expansion?.military.office?.title ?? "在野"}
+          </small>
         </span>
-        <p>公务与俸禄按月结算，品秩与职务分别记录。</p>
+        <nav aria-label="生涯常用">
+          <button onClick={games}>
+            <Dices />
+            游艺阁
+          </button>
+          <button onClick={() => open("travel")}>
+            <Route />
+            行旅
+          </button>
+          <button onClick={() => open("appointments")}>
+            <Stamp />
+            任用
+          </button>
+          <button onClick={() => open("record")}>
+            <Notebook />
+            履历
+          </button>
+        </nav>
         <button
           onClick={() => open(s.expansion?.life.ending ? "ending" : "month")}
         >
@@ -821,7 +924,7 @@ export function CareerApp({ onExit }: { onExit: () => void }) {
               <button onClick={() => open("help")}>入仕指引</button>
               <button onClick={() => open("record")}>生涯履历</button>
               <button onClick={() => open("travel")}>五地行旅与调任</button>
-              <button onClick={() => open("minigames")}>四类小游戏</button>
+              <button onClick={games}>游艺阁 · 六类小游戏</button>
               <button onClick={() => open("ending")}>王朝局势与生涯终章</button>
               <button
                 onClick={() => {

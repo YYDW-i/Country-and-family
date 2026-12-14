@@ -79,7 +79,7 @@ function OrderedDocuments({
   };
   return (
     <table className="career-table" style={{ width: "100%" }}>
-      <caption>办理顺序 · 按钮支持 Tab 与回车调整</caption>
+      <caption className="doc-caption">办理顺序</caption>
       <thead>
         <tr>
           <th style={line}>顺序</th>
@@ -91,7 +91,14 @@ function OrderedDocuments({
         {current.map((id, index) => (
           <tr key={id}>
             <td style={line}>{index + 1}</td>
-            <td style={line}>{docs.find((m) => m.id === id)?.label}</td>
+            <td style={line}>
+              <b>{docs.find((m) => m.id === id)?.label}</b>
+              {docket.kind === "priority" && (
+                <small className="doc-time">
+                  {docs.find((m) => m.id === id)?.text}
+                </small>
+              )}
+            </td>
             <td style={line}>
               <button
                 type="button"
@@ -179,7 +186,7 @@ function DocketForm({
             onChange={(order) => change({ order })}
           />
           <label style={row}>
-            赈济拨款交给谁{" "}
+            {d.materials.find((m) => m.id === "grant")?.label}交给谁{" "}
             <select
               aria-label="拨款责任分流"
               value={draft.assignments?.grant ?? ""}
@@ -210,7 +217,7 @@ function DocketForm({
                   checked={draft.selected?.includes(m.id) ?? false}
                   onChange={() => choose(m.id)}
                 />
-                {m.label}
+                <b>{m.label}</b> <span>{m.text}</span>
               </label>
             ))}
           </fieldset>
@@ -583,66 +590,77 @@ export function GovernmentWorkbench({
           {GOVERNMENT_LOCATIONS.find((l) => l.id === g.officeLocationId)?.name}
         </p>
       </header>
-      <details>
-        <summary>五地行程与三县实账</summary>
-        <nav aria-label="五地行程" style={row}>
-          {GOVERNMENT_LOCATIONS.map((place) => (
-            <button
-              key={place.id}
-              type="button"
-              disabled={place.id === g.locationId}
-              aria-pressed={place.id === g.locationId}
-              onClick={() =>
-                update(
-                  (w) => travelGovernment(w, place.id),
-                  `已到${place.name}`,
-                )
-              }
-            >
-              {place.name}
-              {place.id === g.locationId
-                ? " · 身在此处"
-                : ` · 1行动/${place.fare}两家财`}
-            </button>
-          ))}
-        </nav>
-        <table className="career-table">
-          <thead>
-            <tr>
-              <th style={line}>地点</th>
-              <th style={line}>粮仓/石</th>
-              <th style={line}>县库/两</th>
-              <th style={line}>民生</th>
-              <th style={line}>治安</th>
-              <th style={line}>河工</th>
-            </tr>
-          </thead>
-          <tbody>
-            {countyIds.map((id) => (
-              <tr key={id}>
-                <th scope="row" style={line}>
-                  {g.counties[id].name}
-                  {id === g.activeCountyId ? " · 当前账本" : ""}
-                </th>
-                <td style={line}>{g.counties[id].grain}</td>
-                <td style={line}>
-                  {id === g.activeCountyId
-                    ? s.treasury.county
-                    : g.counties[id].treasury}
-                </td>
-                <td style={line}>{g.counties[id].indicators.livelihood}</td>
-                <td style={line}>{g.counties[id].indicators.security}</td>
-                <td style={line}>{g.counties[id].indicators.waterworks}</td>
-              </tr>
+      {s.ui.panel !== "travel" && (
+        <button
+          className="route-button"
+          onClick={() => patchUI({ panel: "travel" })}
+        >
+          五地行程与三县实账
+        </button>
+      )}
+      {s.ui.panel === "travel" && (
+        <details open>
+          <summary>五地行程与三县实账</summary>
+          <nav aria-label="五地行程" style={row}>
+            {GOVERNMENT_LOCATIONS.map((place) => (
+              <button
+                key={place.id}
+                type="button"
+                disabled={place.id === g.locationId}
+                aria-pressed={place.id === g.locationId}
+                onClick={() =>
+                  update(
+                    (w) => travelGovernment(w, place.id),
+                    `已到${place.name}`,
+                  )
+                }
+              >
+                {place.name}
+                {place.id === g.locationId
+                  ? " · 身在此处"
+                  : ` · 1行动/${place.fare}两家财`}
+              </button>
             ))}
-          </tbody>
-        </table>
-        <p>
-          国库{s.treasury.national}两 · 家财{s.treasury.household}两 · 军费
-          {s.treasury.military}两；各账分别核算。
-        </p>
-      </details>
+          </nav>
+          <table className="career-table">
+            <thead>
+              <tr>
+                <th style={line}>地点</th>
+                <th style={line}>粮仓/石</th>
+                <th style={line}>县库/两</th>
+                <th style={line}>民生</th>
+                <th style={line}>治安</th>
+                <th style={line}>河工</th>
+              </tr>
+            </thead>
+            <tbody>
+              {countyIds.map((id) => (
+                <tr key={id}>
+                  <th scope="row" style={line}>
+                    {g.counties[id].name}
+                    {id === g.activeCountyId ? " · 当前账本" : ""}
+                  </th>
+                  <td style={line}>{g.counties[id].grain}</td>
+                  <td style={line}>
+                    {id === g.activeCountyId
+                      ? s.treasury.county
+                      : g.counties[id].treasury}
+                  </td>
+                  <td style={line}>{g.counties[id].indicators.livelihood}</td>
+                  <td style={line}>{g.counties[id].indicators.security}</td>
+                  <td style={line}>{g.counties[id].indicators.waterworks}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p>
+            国库{s.treasury.national}两 · 家财{s.treasury.household}两 · 军费
+            {s.treasury.military}两；各账分别核算。
+          </p>
+        </details>
+      )}
       <div
+        className="docket-grid"
         style={{
           display: "grid",
           gridTemplateColumns: "minmax(155px, 24%) minmax(0, 1fr)",
@@ -681,9 +699,6 @@ export function GovernmentWorkbench({
         </nav>
         {d ? (
           <article style={paper} aria-label={d.title}>
-            <small>
-              {GOVERNMENT_GROUPS[d.group]} · {dateLabel(d.month)}来文
-            </small>
             <h3>{d.title}</h3>
             <blockquote
               className="career-meeting-line"
@@ -696,33 +711,35 @@ export function GovernmentWorkbench({
               <b>{d.speaker}：</b>
               {d.dialogue}
             </blockquote>
-            <table
-              className="career-table"
-              style={{ width: "100%", marginBottom: 16 }}
-            >
-              <caption>随卷材料</caption>
-              <thead>
-                <tr>
-                  <th style={line}>文书/证物</th>
-                  <th style={line}>内容与代价</th>
-                </tr>
-              </thead>
-              <tbody>
-                {d.materials.map((m) => (
-                  <tr key={m.id}>
-                    <th scope="row" style={{ ...line, width: "28%" }}>
-                      {m.label}
-                    </th>
-                    <td style={line}>{m.text}</td>
+            {d.kind !== "priority" && d.kind !== "evidence" && (
+              <table
+                className="career-table"
+                style={{ width: "100%", marginBottom: 16 }}
+              >
+                <caption>随卷材料</caption>
+                <thead>
+                  <tr>
+                    <th style={line}>文书/证物</th>
+                    <th style={line}>内容与代价</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {d.materials.map((m) => (
+                    <tr key={m.id}>
+                      <th scope="row" style={{ ...line, width: "28%" }}>
+                        {m.label}
+                      </th>
+                      <td style={line}>{m.text}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
             <fieldset
               disabled={d.status === "completed" || d.status === "handed-over"}
               style={{ border: 0, padding: 0, minWidth: 0 }}
             >
-              <legend>本官处置</legend>
+              {d.kind !== "priority" && <legend>本官处置</legend>}
               <DocketForm docket={d} state={s} change={change} />
               <p className="career-hint">
                 {onDuty(s)

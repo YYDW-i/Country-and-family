@@ -1,0 +1,1142 @@
+/* Free career only. The battle desk keeps its own controls and type scale. */
+.career {
+  --display: "KaiTi", "STKaiti", "SimSun", serif;
+  --gilt: #e6c789;
+  --seal: #9a3f2c;
+  --pine: #183e38;
+  font-family: "Microsoft YaHei UI", "Microsoft YaHei", sans-serif;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+.career h1,
+.career h2,
+.career h3,
+.career h4 {
+  font-family: var(--display);
+  font-weight: 600;
+}
+.career .career-primary {
+  background: linear-gradient(#306459, #1b4940) !important;
+  border: 1px solid #244d43 !important;
+  box-shadow:
+    inset 0 0 0 2px #ffffff13,
+    0 2px 5px #2e3c3020;
+}
+.career .career-primary:hover:not(:disabled) {
+  background: #377360 !important;
+  color: #fff3c6 !important;
+}
+.career-toast {
+  pointer-events: none;
+  top: 12px;
+  bottom: auto;
+  padding: 9px 20px;
+  border-color: #a78955;
+  max-width: 58vw;
+}
+.career-topbar,
+.career-footer {
+  background: linear-gradient(96deg, #112c29, #193d37 45%, #102e2b);
+  border-color: #a28c60;
+  padding-inline: clamp(18px, 2.1vw, 40px);
+}
+.career-topbar {
+  height: clamp(60px, 8vh, 78px);
+}
+.career-brand > span {
+  background: #853929;
+  outline: 1px solid #eac682;
+  outline-offset: -4px;
+  border-color: #a57852;
+  color: #ffe1ab;
+  font: 17px/1.08 var(--display);
+  padding: 5px 7px;
+}
+.career-brand b {
+  font: 600 25px var(--display);
+  color: #f6deaa;
+  letter-spacing: 5px;
+}
+.career-brand small {
+  font-size: 11px;
+  margin-top: 1px;
+  color: #b3c5b9;
+}
+.career-date {
+  font: 600 19px var(--display);
+  gap: 10px;
+  border-left: 1px solid #b8966445;
+  padding-left: 2.3vw;
+  margin-left: 2.3vw;
+}
+.career-date svg,
+.career-top-right svg {
+  color: var(--gilt);
+}
+.career-date small {
+  font-size: 13px;
+  padding-left: 14px;
+  margin-left: 5px;
+  color: #c6d3bd;
+}
+.career-top-right {
+  gap: clamp(15px, 1.6vw, 32px);
+}
+.career-top-right > button,
+.career-top-right > span {
+  font-size: 15px;
+  color: #e9dfbf;
+}
+.career-top-right b {
+  font-size: 17px;
+  font-weight: 600;
+}
+.career kbd {
+  font-size: 11px;
+}
+.ap-marks {
+  display: flex;
+  gap: 6px;
+  margin-inline: 4px;
+}
+.ap-marks i {
+  width: 11px;
+  height: 11px;
+  display: block;
+  transform: rotate(45deg);
+  border: 1px solid #cdb77d70;
+}
+.ap-marks .full {
+  background: #ebcc85;
+  border-color: #ffe5b3;
+  box-shadow:
+    inset 0 0 0 2px #b49359,
+    0 0 8px #ffdf762e;
+}
+.career button.career-duty {
+  background: linear-gradient(#a64e38, #813023);
+  border: 1px solid #c29263;
+  color: #fff0c6;
+  box-shadow: inset 0 0 0 3px #74372b;
+  padding: 9px 16px;
+  font-weight: 600;
+  letter-spacing: 1px;
+}
+.career button.career-duty[data-working="true"] {
+  background: #254c43;
+  border-color: #799487;
+  box-shadow: none;
+}
+.career .career-top-right button:enabled:hover,
+.career .career-footer button:hover {
+  filter: brightness(1.25);
+  color: #ffdfa4;
+}
+.career-stage {
+  --rail: clamp(98px, 8.2vw, 136px);
+  --edge: clamp(18px, 2vw, 40px);
+  --agenda: clamp(250px, 19.7vw, 325px);
+}
+.career-scene-shade {
+  background:
+    linear-gradient(
+      90deg,
+      #122722bd,
+      transparent 36%,
+      transparent 73%,
+      #1d322b44
+    ),
+    linear-gradient(#09241f50, transparent 32%, transparent 60%, #101f1ed9);
+}
+.career-nav {
+  inset: 0 auto 0 0;
+  width: var(--rail);
+  padding: clamp(14px, 3.5vh, 45px) 0;
+  gap: clamp(2px, 1vh, 14px);
+  align-items: stretch;
+  border-right: 1px solid #e8c28250;
+  background: linear-gradient(#14362fee, #102b27eb 80%, #122e29);
+  box-shadow: 4px 0 18px #051d1c38;
+}
+.career-nav button {
+  position: relative;
+  flex: 1;
+  max-height: 68px;
+  min-height: 0;
+  flex-direction: row;
+  gap: 10px;
+  font-size: 16px;
+  font-weight: 500;
+  letter-spacing: 2px;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  background: none;
+  color: #ebdebd;
+}
+.career-nav svg {
+  color: #d3b77e;
+  stroke-width: 1.5;
+}
+.career-nav button:nth-child(4) {
+  margin-bottom: clamp(6px, 2vh, 30px);
+}
+.career-nav button:nth-child(4):after {
+  content: "";
+  position: absolute;
+  bottom: -1.5vh;
+  height: 1px;
+  inset-inline: 14%;
+  background: linear-gradient(90deg, transparent, #d1b87c88, transparent);
+}
+.career-nav button:hover,
+.career-nav button[aria-pressed="true"] {
+  box-shadow:
+    inset 3px 0 #e4c178,
+    inset 0 1px #ebc3894d,
+    inset 0 -1px #ebc3894d;
+  background: linear-gradient(90deg, #8a653d9c, #b0894938);
+  color: #ffe1a7;
+}
+.career-nav sup {
+  position: absolute;
+  top: 4%;
+  right: 8%;
+  font:
+    12px/18px Georgia,
+    serif;
+  background: #973c29;
+  color: #ffe4b5;
+  min-width: 18px;
+  border: 1px solid #c59866;
+  border-radius: 50%;
+}
+.career-location {
+  left: calc(var(--rail) + var(--edge));
+  top: clamp(18px, 3.7vh, 50px);
+  text-shadow:
+    0 2px 6px #071c19,
+    0 1px 14px #071c19;
+}
+.career-location > small {
+  font-size: 12px;
+  letter-spacing: 4px;
+  color: #f2dbad;
+}
+.career-location h1 {
+  font: 600 clamp(32px, 3vw, 53px)/1.1 var(--display);
+  margin: 10px 0 12px;
+}
+.career-location p {
+  font-size: 15px;
+}
+.career-scene-person,
+.scene-town .career-scene-person {
+  left: 12%;
+  height: 87%;
+  bottom: -9%;
+  max-height: 800px;
+}
+.career .career-hotspot {
+  flex-wrap: nowrap;
+  min-width: 0;
+  padding: 9px 15px 9px 12px;
+  gap: 8px;
+  background: linear-gradient(105deg, #132f29ef, #1c4036eb);
+  border: 1px solid #e1bf80ba;
+  box-shadow:
+    inset 0 0 0 3px #13302a99,
+    0 3px 12px #17211ecc;
+  color: #ffedc6;
+  font: 600 18px var(--display);
+  border-radius: 2px;
+  white-space: nowrap;
+}
+.career-hotspot svg {
+  color: #efca83;
+}
+.career-hotspot:before {
+  width: 8px;
+  height: 8px;
+  bottom: -21px;
+  background: #ffdfa0;
+  outline: 1px solid #ecc784;
+  outline-offset: 3px;
+}
+.career-hotspot:after {
+  content: "";
+  position: absolute;
+  left: calc(50% + 3px);
+  height: 12px;
+  top: 100%;
+  border-left: 1px solid #e9c17c;
+}
+.career .career-hotspot small {
+  position: absolute;
+  display: none;
+  top: -35px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #142f2ce8;
+  font: 13px/26px "Microsoft YaHei";
+  width: max-content;
+  padding: 0 10px;
+  letter-spacing: 1px;
+  color: #f4dec0;
+}
+.career .career-hotspot:is(:hover, :focus-visible) small {
+  display: block;
+}
+.career .career-hotspot:is(:hover, :focus-visible) {
+  background: #72522c;
+  color: #fff3ca;
+  border-color: #ffdf9d;
+  transform: translateY(-2px);
+}
+.office-docs,
+.town-office {
+  left: 42%;
+  top: 30%;
+}
+.office-ledger,
+.town-market {
+  left: 44%;
+  top: 57%;
+}
+.office-register,
+.town-river {
+  right: calc(var(--agenda) + var(--edge) + 3.8vw);
+  left: auto;
+  top: 45%;
+}
+.career-agenda {
+  top: var(--edge);
+  right: var(--edge);
+  width: var(--agenda);
+  padding: 18px 20px 16px;
+  background: linear-gradient(117deg, #f8efd9fa, #e7d9bafa);
+  border: 1px solid #cfb682;
+  color: #2c4639;
+  box-shadow:
+    inset 0 0 0 4px #f2e5ca,
+    inset 0 0 0 5px #b29b6f78,
+    0 9px 25px #0d201f52;
+}
+.career-agenda > small {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: #70532f;
+  font-size: 13px;
+  letter-spacing: 2px;
+}
+.career-agenda > small i {
+  height: 1px;
+  background: #a4895859;
+  flex: 1;
+}
+.career-agenda h3 {
+  font: 600 24px var(--display);
+  letter-spacing: 2px;
+  color: #1e4036;
+  margin: 10px 0 12px;
+}
+.career-agenda > button {
+  color: #243d33;
+  padding: clamp(8px, 1.35vh, 16px) 3px;
+  font-size: 15px;
+  font-weight: 600;
+  border-top: 1px solid #a6977259;
+  border-radius: 0;
+}
+.career-agenda > button:hover {
+  background: #b8995730;
+  color: #81331e;
+}
+.career-agenda > button > div {
+  min-width: 0;
+}
+.career-agenda button small {
+  color: #786747;
+  font-size: 12px;
+  margin-top: 4px;
+  max-width: 100%;
+  font-weight: 400;
+}
+.career-agenda button > span,
+.career-agenda button[data-done="true"] > span {
+  font: 600 15px var(--display);
+  color: #416b57;
+  background: none;
+  border-color: #64856c;
+  padding: 3px;
+}
+.career-agenda button > span.urgent {
+  background: #963e2d;
+  color: #fff4d4;
+  border-color: #963e2d;
+}
+.career-agenda button[data-done="true"] div {
+  color: #677662;
+}
+.career-agenda .case-link {
+  background: #9d723d15;
+  color: #873827;
+  padding-inline: 7px;
+}
+.career-agenda .case-link svg {
+  color: #92422c;
+}
+.career-agenda-foot {
+  margin: 0;
+  border-color: #ad956b88;
+  color: #5f583d;
+  font-size: 13px;
+  padding-top: 12px;
+}
+.career .career-county-index,
+.career .career-county-index b {
+  font-size: 14px;
+  color: var(--pine);
+}
+.career-dialogue {
+  left: calc(var(--rail) + var(--edge));
+  right: var(--edge);
+  bottom: clamp(16px, 2.6vh, 45px);
+  min-height: 0;
+  padding: 28px 32px 15px;
+  background: linear-gradient(98deg, #f3e8cded, #f4ebd7f5 42%, #e7dabdef);
+  border-color: #dfbe83;
+  box-shadow: 0 6px 30px #051c1e6e;
+}
+.career-speaker {
+  top: -21px;
+  left: 25px;
+  padding: 8px 20px;
+  background: linear-gradient(95deg, #19362f, #244b3e);
+  box-shadow: inset 0 0 0 3px #fff2c811;
+}
+.career-speaker > span {
+  font: 600 21px var(--display);
+  color: #ffdb95;
+}
+.career-speaker small {
+  font-size: 13px;
+  color: #e0dfc1;
+}
+.career .career-speech {
+  font: 600 clamp(17px, 1.37vw, 22px)/1.65 var(--display) !important;
+  min-height: 45px;
+  padding: 5px 0 10px;
+  color: #2d3b30;
+}
+.career .career-dialogue-actions {
+  border-top: 1px solid #ad9b7550;
+  padding-top: 9px;
+  gap: 18px;
+}
+.career .career-dialogue-actions button {
+  font-size: 14px;
+  color: #475e4e;
+  padding: 4px 8px;
+}
+.career .career-dialogue-actions button:first-child {
+  background: #315447;
+  color: #fcecc6;
+  padding: 6px 16px;
+  letter-spacing: 1px;
+}
+.career-dialogue-actions > small {
+  font-size: 12px;
+  color: #776c51;
+}
+.career-footer {
+  height: clamp(55px, 7.3vh, 74px);
+  gap: 20px;
+}
+.career-footer > span {
+  font-size: 16px;
+  letter-spacing: 1px;
+  color: #f0daac;
+}
+.career-footer small {
+  font-size: 14px;
+  color: #c5ceb3;
+  padding-left: 4px;
+}
+.career-footer nav {
+  margin: auto;
+  display: flex;
+  height: 100%;
+  align-items: center;
+}
+.career-footer nav button {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  justify-content: center;
+  font-size: 15px;
+  letter-spacing: 2px;
+  background: none;
+  color: #e2dbc3;
+  border: 0;
+  border-right: 1px solid #b7a06f50;
+  padding: 3px 2vw;
+}
+.career-footer nav button:last-child {
+  border: 0;
+}
+.career-footer nav button svg {
+  color: #d7bc80;
+  width: 18px;
+  stroke-width: 1.6;
+}
+.career-footer > button {
+  background: linear-gradient(125deg, #f2da9d, #cfaa67);
+  border: 1px solid #eace91;
+  box-shadow: inset 0 0 0 3px #8b642e40;
+  color: #283c31;
+  font: 600 19px var(--display);
+  height: 72%;
+  gap: 20px;
+  letter-spacing: 3px;
+}
+.career .career-footer > button:hover {
+  color: #172f26;
+  filter: brightness(1.08);
+}
+/* The same paper, ink and seal treatment for creation and the work windows. */
+.career-creation .career-create-form {
+  width: clamp(398px, 31vw, 510px);
+  padding: clamp(20px, 3.1vh, 42px) clamp(24px, 2.35vw, 44px);
+  background: linear-gradient(125deg, #f9efd9fa, #e4dac0f7);
+  box-shadow:
+    0 20px 60px #001d1a66,
+    inset 0 0 0 5px #eadfc6,
+    inset 0 0 0 6px #bea57899;
+}
+.career-create-form > h2 {
+  font-family: var(--display);
+  margin: 5px 0 8px;
+}
+.career .career-create-form > p,
+.career .career-create-form > label,
+.career .career-create-form legend {
+  font-size: 14px;
+  color: #435341;
+}
+.career .career-form-note {
+  font-size: 12px !important;
+  color: #615f45;
+}
+.career .career-segment button {
+  min-height: 37px;
+  font-size: 15px;
+}
+.career .career-segment button:hover {
+  color: #263e30;
+  background: #d6c6a2;
+}
+.career .career-segment button[aria-pressed="true"] {
+  color: #ffe9bf;
+  background: #254d41;
+}
+.career .career-create-form > .career-primary {
+  height: 46px;
+  letter-spacing: 4px;
+  font: 600 20px var(--display);
+}
+.career .career-window {
+  background: linear-gradient(115deg, #f8efda, #ede3ce 80%);
+  box-shadow:
+    0 20px 80px #041b1bc7,
+    inset 0 0 0 5px #eadebf,
+    inset 0 0 0 6px #ab976d80;
+  border-color: #c6ac76;
+}
+.career-window.wide {
+  width: min(1140px, 94vw);
+}
+.career-window > header {
+  background: linear-gradient(90deg, #153931, #255348);
+  padding: 16px 28px;
+  border-bottom: 3px double #cdaa6a;
+}
+.career-window > header > div {
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: center;
+  gap: 22px;
+}
+.career-window > header h2 {
+  font-size: 26px;
+  letter-spacing: 4px;
+  margin: 0;
+  color: #fae5b7;
+}
+.career-window > header small {
+  font-size: 13px;
+  padding-left: 22px;
+  border-left: 1px solid #dbc39266;
+  color: #c7d5bf;
+}
+.career-window-body {
+  padding: 23px 28px 26px;
+  color: #2b4137;
+  line-height: 1.6;
+  font-size: 15px;
+}
+.career-window-body h3 {
+  font-size: 23px;
+  letter-spacing: 1px;
+  color: #213f36;
+}
+.career-window-body h4 {
+  font-size: 19px;
+  letter-spacing: 1px;
+}
+.career-window-body
+  :is(
+    small,
+    .career-hint,
+    .career-consequence,
+    .career-page-intro > p,
+    .career-table,
+    .career-task-layout > nav span
+  ) {
+  font-size: 13px;
+  color: #605e49;
+}
+.career-window-body
+  :is(
+    .career-table td,
+    .career-table th,
+    .career-task-layout > nav b,
+    .career-offer p,
+    .career-result
+  ) {
+  font-size: 14px;
+}
+.career-window-body .career-task-layout {
+  grid-template-columns: clamp(210px, 18vw, 260px) minmax(0, 1fr);
+  gap: 22px;
+}
+.career-window-body .career-task-layout > nav,
+.career-window-body nav[aria-label="卷宗目录"] {
+  max-height: 60vh;
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #aaa27b transparent;
+}
+.career-window-body button:not([class]),
+.career-window-body .career-button-row button:not(.career-primary),
+.career-window-body .career-table button {
+  background: #ebe3cd;
+  color: #274f40;
+  border: 1px solid #a09f7c;
+  padding: 7px 14px;
+  font-size: 14px;
+  line-height: 1.45;
+  letter-spacing: 0.5px;
+}
+.career-window-body
+  nav:is([aria-label="卷宗目录"], [aria-label="生涯事件"])
+  button {
+  border: 0;
+  border-bottom: 1px solid #bac0a0;
+  background: transparent;
+  gap: 4px;
+  padding: 11px;
+  letter-spacing: 0;
+}
+.career-window-body
+  nav:is([aria-label="卷宗目录"], [aria-label="生涯事件"])
+  button[aria-pressed="true"] {
+  background: #d6dec7;
+  box-shadow: inset 4px 0 #386151;
+}
+.career-window-body nav button[aria-pressed="true"] b {
+  color: #163f34;
+  font-weight: 600;
+}
+.career .career-window-body button:not(.career-primary):not(:disabled):hover {
+  background: #dfceaa;
+  color: #203d31;
+  border-color: #876644;
+}
+.career-window-body .career-page-intro > p {
+  margin: 4px 0 12px;
+}
+.career-window-body .career-page-intro h3 {
+  margin: 0;
+}
+.career-window-body .career-meeting-line {
+  color: #364e41;
+  font: 600 17px/1.6 var(--display);
+  background: #ded5b962;
+}
+.career-window-body .career-offer {
+  padding: 13px 16px;
+  margin: 12px 0;
+  background: #faf2dd8a;
+  border: 1px solid #bdad865e;
+  border-left: 3px solid #8a9e7c;
+}
+.career-window-body .career-offer h4,
+.career-window-body .career-offer p {
+  margin: 4px 0;
+}
+.career-window-body .career-offer .career-button-row {
+  margin: 6px 0;
+}
+.career-window-body .career-offer button:last-child:not(:disabled) {
+  background: #2b594b;
+  border-color: #295444;
+  color: #f9e6b8;
+}
+.career-window-body section[aria-label="政务工作台"] article h3 {
+  margin: 5px 0;
+}
+.career-window-body section[aria-label="政务工作台"] .career-table button {
+  padding: 4px 10px;
+}
+.career-window-body section[aria-label="政务工作台"] .career-table :is(td, th) {
+  vertical-align: middle !important;
+  padding: 6px !important;
+}
+.career-window-body section[aria-label="政务工作台"] fieldset .career-hint {
+  display: inline-block;
+  margin-right: 12px;
+}
+.career-window-body section[aria-label="政务工作台"] fieldset .career-primary {
+  float: right;
+  padding: 9px 20px;
+}
+.doc-time {
+  display: block;
+}
+.career .hearing-entry {
+  background: #923c2c;
+  border: 1px solid #a86039;
+  color: #ffedcc;
+  float: right;
+  font-size: 15px;
+  padding: 10px 16px;
+  letter-spacing: 1px;
+}
+.career .hearing-entry:hover {
+  filter: brightness(1.1);
+}
+.hearing-room > header,
+.hearing-room > footer,
+.case-ruling {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.hearing-room > header {
+  border-bottom: 1px solid #b9a67b;
+  padding-bottom: 14px;
+}
+.hearing-room > header svg {
+  color: #875235;
+  flex-shrink: 0;
+}
+.hearing-room > header :is(p, h3) {
+  margin: 0 0 4px;
+}
+.hearing-room > header button,
+.hearing-room > footer button {
+  margin-left: auto;
+  white-space: nowrap;
+}
+.hearing-room h4 {
+  margin: 16px 0 9px;
+}
+.hearing-room h4 small {
+  margin-left: 18px;
+  font-family: "Microsoft YaHei", sans-serif;
+  font-weight: 400;
+}
+.witness-row,
+.findings,
+.festival-list {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+.witness-row article {
+  background: #f8f2e2b3;
+  border: 1px solid #bfaf89;
+  padding: 15px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.witness-row article.pinned {
+  background: #e4e9d5;
+  border-color: #59907c;
+  box-shadow: inset 0 3px #306456;
+}
+.witness-row article b {
+  color: #6f3726;
+  font: 600 19px var(--display);
+}
+.witness-row p {
+  margin: 0;
+  flex: 1;
+  line-height: 1.75;
+  min-height: 5.25em;
+}
+.witness-row button {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 7px;
+}
+.career .hearing-room button[aria-pressed="true"] {
+  background: #245246;
+  color: #fff2ce;
+  border-color: #163e35;
+  opacity: 1;
+}
+.career .findings button {
+  min-height: 46px;
+  text-align: left;
+}
+.hearing-room > footer,
+.case-ruling {
+  border-top: 1px solid #a692677a;
+  padding-top: 15px;
+  margin-top: 22px;
+  color: #675231;
+}
+.case-ruling strong {
+  color: #963b29;
+  border: 2px solid;
+  padding: 6px 9px;
+  transform: rotate(-3deg);
+  font: 600 21px var(--display);
+}
+.career .festival-list {
+  margin: 16px 0;
+}
+.career .festival-list button {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 6px;
+  padding: 16px;
+  text-align: left;
+  background: #f5ecd6;
+}
+.festival-list button b {
+  font: 600 22px var(--display);
+}
+.festival-list button small {
+  grid-column: span 2;
+}
+.festival-list button span {
+  color: #913c28;
+}
+.festival {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  gap: 6%;
+  padding: 2vh 5%;
+  background: linear-gradient(100deg, #18352e, #1d453f);
+  color: #f1e6cb;
+  border: 4px double #b99d68;
+}
+.festival > div:last-child {
+  border-left: 1px solid #ead1a647;
+  padding-left: 12%;
+}
+.career .festival h3 {
+  font-size: 28px;
+  color: #ffe7b4;
+}
+.festival strong {
+  color: #e6c380;
+  letter-spacing: 2px;
+}
+.festival-board {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  justify-self: center;
+  gap: 12px;
+}
+.festival-board.pairs {
+  grid-template-columns: repeat(4, 1fr);
+}
+.career .festival-board button {
+  width: clamp(57px, 9vh, 92px);
+  aspect-ratio: 1;
+  color: #ccad6b;
+  padding: 0;
+  border: 3px double #ab905a;
+  background: #254940;
+  font: 600 27px var(--display);
+  box-shadow: 0 3px 8px #112e2b;
+  opacity: 1;
+}
+.career .festival-board button[aria-pressed="true"] {
+  color: #9f331f;
+  background: #f9e7c4;
+  border-color: #d2a963;
+}
+.career .festival-board.lantern button {
+  border-radius: 45%;
+  background: radial-gradient(#4b5444, #1d3b34);
+  border: 1px solid #92845a;
+  position: relative;
+}
+.career .festival-board.lantern button:before,
+.career .festival-board.lantern button:after {
+  content: "";
+  position: absolute;
+  top: -4px;
+  left: 30%;
+  right: 30%;
+  height: 6px;
+  background: #b49861;
+  border-radius: 2px;
+}
+.career .festival-board.lantern button:after {
+  top: auto;
+  bottom: -4px;
+}
+.career .festival-board.lantern button[aria-pressed="true"] {
+  background: radial-gradient(#ffe4a3, #ef8f42 53%, #b03518 82%);
+  box-shadow: 0 0 18px #f5a13b80;
+  border-color: #ffc471;
+  color: #a6341b;
+}
+.career .festival-board button:not(:disabled):hover {
+  outline: 2px solid #ffe3aa;
+  outline-offset: 3px;
+  filter: brightness(1.2);
+}
+@media (max-height: 800px) {
+  .career-stage {
+    --edge: 18px;
+  }
+  .career .career-dialogue {
+    padding: 22px 23px 10px;
+  }
+  .career .career-speech {
+    min-height: 40px;
+    padding-bottom: 4px;
+  }
+  .career .career-dialogue-actions {
+    padding-top: 6px;
+  }
+  .career .career-agenda {
+    padding: 15px 17px;
+  }
+  .career-agenda h3 {
+    margin: 6px 0 8px;
+    font-size: 22px;
+  }
+  .career-agenda > button {
+    padding-block: 7px;
+  }
+  .career-agenda-foot {
+    padding-top: 9px;
+  }
+  .career-window > header {
+    padding: 10px 23px;
+  }
+  .career-window-body {
+    padding: 17px 24px 20px;
+  }
+  .career .career-create-form > label,
+  .career .career-create-form fieldset {
+    margin: 12px 0;
+  }
+  .career .career-create-form > p {
+    margin-bottom: 14px;
+  }
+  .career .career-create-form > .career-form-note {
+    margin-top: 12px;
+  }
+  .career-window-body section[aria-label="政务工作台"] article {
+    padding: 12px 18px !important;
+  }
+  .career-window-body
+    section[aria-label="政务工作台"]
+    .career-table
+    :is(td, th) {
+    padding: 4px 6px !important;
+  }
+  .witness-row article {
+    padding: 12px;
+    gap: 6px;
+  }
+  .hearing-room h4 {
+    margin: 10px 0 6px;
+  }
+}
+@media (max-width: 1280px) {
+  .career-stage {
+    --rail: 96px;
+    --agenda: 245px;
+    --edge: 16px;
+  }
+  .career-nav button {
+    gap: 7px;
+    font-size: 15px;
+  }
+  .career .career-hotspot {
+    font-size: 16px;
+    gap: 5px;
+    padding: 8px 10px;
+  }
+  .office-docs,
+  .town-office {
+    left: 40%;
+    top: 29%;
+  }
+  .office-ledger,
+  .town-market {
+    left: 41%;
+    top: 58%;
+  }
+  .office-register,
+  .town-river {
+    right: calc(var(--agenda) + 3vw);
+    top: 47%;
+  }
+  .career-top-right {
+    gap: 13px;
+  }
+  .career-footer nav button {
+    padding-inline: 1.3vw;
+  }
+}
+@media (max-height: 710px) {
+  .career-agenda button small {
+    margin-top: 1px;
+  }
+  .career-agenda > button {
+    padding-block: 5px;
+  }
+  .career-dialogue {
+    bottom: 11px;
+  }
+  .career .career-create-form > label,
+  .career .career-create-form fieldset {
+    margin: 7px 0;
+  }
+}
+.career-window-body section[aria-label="政务工作台"] {
+  position: relative;
+}
+.career .route-button {
+  position: absolute;
+  right: 255px;
+  top: 3px;
+  background: none;
+  color: #3d6150;
+  padding: 8px 12px;
+  border: 1px solid #afa482;
+  font-size: 14px;
+}
+.career-window-body .docket-grid {
+  margin-top: 9px !important;
+}
+.career-window-body .docket-grid fieldset {
+  margin: 0;
+}
+.career-window-body .docket-grid .career-table {
+  margin: 8px 0;
+}
+.career .docket-grid .doc-caption {
+  height: 0;
+  overflow: hidden;
+  padding: 0;
+}
+.career-window-body .docket-grid article .career-hint {
+  margin: 8px 0;
+}
+.career-window-body .docket-grid article .career-meeting-line {
+  padding-block: 8px !important;
+  margin: 7px 0 !important;
+}
+.career-window-body .docket-grid nav h4 {
+  margin: 5px 0 12px;
+}
+.career-window-body .docket-grid fieldset label span {
+  font-size: 14px;
+}
+@media (max-width: 1150px) {
+  .career .route-button {
+    right: 242px;
+    font-size: 12px;
+    padding: 9px 6px;
+  }
+}
+.career .career-window-body .event-choice {
+  margin-block: 9px;
+  padding: 9px 15px;
+}
+.career .career-window-body .event-choice .career-consequence {
+  padding: 6px 0;
+  margin: 4px 0;
+  line-height: 1.6;
+  color: #6c5033;
+}
+.career .career-window-body .event-choice .career-button-row {
+  margin: 0 0 4px;
+}
+.career .career-window-body .event-choice p {
+  color: #45513f;
+}
+.career .career-window-body .event-choice button:last-child:enabled:hover {
+  background: #397763;
+  color: #fffbdd;
+}
+.career .career-window-body :is(.festival-board, .hearing-room) button {
+  transition: none;
+}
+.career
+  .career-window-body
+  .hearing-room
+  button[aria-pressed="true"]:not(:disabled):hover {
+  background: #316958;
+  color: #fff2ca;
+}
+.career .career-window-body .festival-board button:not(:disabled):hover {
+  color: inherit;
+  background-color: transparent;
+}
+.career
+  .career-window-body
+  .festival-board.lantern
+  button[aria-pressed="true"]:hover {
+  color: #92260b;
+}
+.career
+  .career-window-body
+  .festival-board.pairs
+  button[aria-pressed="true"]:hover {
+  background: #f8e1b4;
+  color: #96270f;
+}
+.career .career-window-body .career-offer .career-button-row {
+  flex-wrap: wrap;
+}
+.career .career-nav sup {
+  right: 4%;
+  top: 2%;
+}
+.career .career-nav button {
+  font-size: clamp(15px, 1.18vw, 19px);
+}
+.career .career-agenda button small,
+.career .career-dialogue-actions small {
+  font-size: 13px;
+}
+.career .career-agenda button small {
+  overflow: hidden;
+}
