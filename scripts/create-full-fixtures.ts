@@ -83,7 +83,14 @@ for (const kind of [
   "council",
 ] as const)
   write(`docket-${kind}`, docketFixture(kind));
-for (const kind of ["ledger", "water", "warehouse", "documents"] as const)
+for (const kind of [
+  "ledger",
+  "water",
+  "warehouse",
+  "documents",
+  "lantern",
+  "pairs",
+] as const)
   write(`game-${kind}`, gameFixture(kind));
 write("battle", battleFixture());
 write(

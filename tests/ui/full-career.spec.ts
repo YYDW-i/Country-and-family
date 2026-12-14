@@ -87,7 +87,14 @@ for (const viewport of [
         ),
       ).toBe(true);
     }
-    for (const kind of ["ledger", "water", "warehouse", "documents"] as const) {
+    for (const kind of [
+      "ledger",
+      "water",
+      "warehouse",
+      "documents",
+      "lantern",
+      "pairs",
+    ] as const) {
       await loadFull(page, gameFixture(kind));
       await expect(page.getByRole("dialog")).toBeVisible();
       if (kind === "water")

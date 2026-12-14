@@ -133,12 +133,12 @@ describe("人物家庭扩展", () => {
     expect(n.people.some((p: any) => p.id === "adult-child-test")).toBe(true);
     expect(a.advanceLifeMonth(n)).toBe(n);
   });
-  it("74模板有实质选择；同实例关闭重开不重抽，结算幂等且后续固定", async () => {
+  it("82模板有实质选择；同实例关闭重开不重抽，结算幂等且后续固定", async () => {
     const a = await api(),
       s = clear(a.initializeLife(start()));
     const path = "../src/career/eventCatalog";
     const { EVENT_TEMPLATES } = await import(/* @vite-ignore */ path);
-    expect(EVENT_TEMPLATES).toHaveLength(74);
+    expect(EVENT_TEMPLATES).toHaveLength(82);
     expect(
       EVENT_TEMPLATES.every(
         (t: any) =>

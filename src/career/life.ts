@@ -2,6 +2,7 @@ import { validateMiniGameSnapshot } from "./minigames";
 import { POSITIONS, RANKS } from "./catalog";
 import {
   EVENT_TEMPLATES,
+  STREET_EVENTS,
   HISTORICAL_PEOPLE,
   eventTemplate,
 } from "./eventCatalog";
@@ -205,6 +206,8 @@ export function initializeLife(state: CareerState): CareerState {
   ];
   createEvent(s, "public-ledger", null);
   createEvent(s, "xiao-he-0", null);
+  createEvent(s, "street-lights", null);
+  createEvent(s, "street-prints", null);
   return s;
 }
 function createEvent(
@@ -1142,11 +1145,21 @@ export function advanceLifeMonth(state: CareerState): CareerState {
   for (const e of l.events) {
     if (e.status === "open" && e.deadline < s.month) {
       e.status = "expired";
+      if (e.templateId.startsWith("street-")) {
+        e.result = "街市散场，下一回再来。";
+        continue;
+      }
       e.result = "超过约定期限，来文转为逾期记录，未结算选项收益。";
       s.player.trust = clamp(s.player.trust - 1);
     }
   }
-  const candidates = eligibleLifeEvents(s);
+  createEvent(s, STREET_EVENTS[s.month % STREET_EVENTS.length].id, null);
+  const candidates = eligibleLifeEvents(s).filter((t) => t.probability > 0);
+  // Give late entries and personal stories a turn at the three monthly slots.
+  for (let k = candidates.length - 1; k > 0; k--) {
+    const i = Math.floor(random(s) * (k + 1));
+    [candidates[k], candidates[i]] = [candidates[i], candidates[k]];
+  }
   let generated = 0;
   for (const t of candidates) {
     if (generated >= 3) break;
@@ -1347,7 +1360,14 @@ export function validateLife(value: unknown, state: CareerState): void {
       !text(g.id, 260) ||
       g.id !== `mini-${g.eventInstanceId}` ||
       !l.events.some((e) => e.id === g.eventInstanceId) ||
-      !["ledger", "water", "warehouse", "documents"].includes(g.kind) ||
+      ![
+        "ledger",
+        "water",
+        "warehouse",
+        "documents",
+        "lantern",
+        "pairs",
+      ].includes(g.kind) ||
       !["playing", "paused", "completed", "delegated"].includes(g.status) ||
       !integer(g.seed, 0, 4294967295) ||
       !integer(g.moves, 0, 100) ||

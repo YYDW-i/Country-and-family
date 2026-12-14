@@ -38,7 +38,8 @@ export interface Relative {
   adultPersonId: string | null;
   companionMonth: number;
 }
-export type MiniKind = "ledger" | "water" | "warehouse" | "documents";
+export type MiniKind =
+  "ledger" | "water" | "warehouse" | "documents" | "lantern" | "pairs";
 export interface LedgerRow {
   id: string;
   label: string;
@@ -65,6 +66,7 @@ export interface MiniDocument {
   authority: number;
 }
 export interface MiniGame {
+  taps?: number[];
   id: string;
   eventInstanceId: string;
   kind: MiniKind;

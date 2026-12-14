@@ -21,6 +21,8 @@ import {
 } from "../life";
 import {
   cargoCells,
+  puzzleBoard,
+  tapPuzzle,
   delegateMiniGame,
   finishMiniGame,
   pauseMiniGame,
@@ -55,6 +57,8 @@ const games = {
   water: "水路拼接",
   warehouse: "仓储整理",
   documents: "文书排序",
+  lantern: "九宫点灯",
+  pairs: "印花寻双",
 };
 const portrait = (p: CareerPerson) =>
   (
@@ -591,18 +595,123 @@ function Events({ state: s, update, patchUI }: LifeUIProps) {
     </div>
   );
 }
+function FestivalPuzzle({
+  g,
+  update,
+}: {
+  g: MiniGame;
+  update: LifeUIProps["update"];
+}) {
+  const { tiles, lights, open, matched, count, total } = puzzleBoard(g),
+    lantern = g.kind === "lantern";
+  return (
+    <section className="festival">
+      <div className={"festival-board " + g.kind}>
+        {Array.from({ length: total }, (_, i) => {
+          const visible = lantern
+            ? lights[i]
+            : open.includes(i) || matched.has(i);
+          const label = lantern
+            ? visible
+              ? "明"
+              : "暗"
+            : visible
+              ? tiles[i]
+              : "封";
+          return (
+            <button
+              key={i}
+              aria-label={
+                i + 1 + "号" + (lantern ? "灯" : "印") + " · " + label
+              }
+              disabled={
+                count === total ||
+                g.moves >= g.maxMoves ||
+                matched.has(i) ||
+                (open.length === 1 && open[0] === i)
+              }
+              aria-pressed={visible}
+              onClick={() => update((w) => tapPuzzle(w, g.id, i), "")}
+            >
+              {lantern ? "福" : visible ? tiles[i] : "◇"}
+            </button>
+          );
+        })}
+      </div>
+      <div>
+        <h3>
+          {count === total
+            ? lantern
+              ? "满堂灯火"
+              : "六印齐全"
+            : lantern
+              ? "点亮九盏花灯"
+              : "找出六对同印"}
+        </h3>
+        <p>
+          {lantern
+            ? "轻点一盏，连同上下左右四邻一起明暗互换。再点同一盏可撤回，无须按顺序。"
+            : "每次翻开两枚。相同的留下，不同的在下一次翻牌时盖回。记住每朵花的位置。"}
+        </p>
+        <strong>
+          {lantern
+            ? "已点亮 " + count + " / 9"
+            : "已配对 " + count / 2 + " / 6"}
+        </strong>
+        <p>
+          {count === total
+            ? "已解开，点击「提交结果」记入事件。"
+            : lantern
+              ? "全亮计满分，未解开不加分。"
+              : "可按已配对的枚数提交。"}
+        </p>
+      </div>
+    </section>
+  );
+}
 function MiniGames(props: LifeUIProps) {
   const { state: s, update, patchUI } = props,
     l = getLife(s),
-    g =
-      l.minigames.find((g) => g.id === s.ui.draft.taskId) ?? l.minigames.at(-1);
+    g = l.minigames.find((g) => g.id === s.ui.draft.taskId);
   if (!g)
     return (
       <div>
-        <h3>四类可选小游戏</h3>
+        <h3>案头游艺</h3>
         <p>
-          在生涯事件的“可选”按钮进入账册配对、水路拼接、仓储整理或文书排序。每个棋盘与事件绑定，收益只结算一次。
+          每桩待议事件有一次游艺机会。中途退出可继续，提交后回到原事件采用方案。
         </p>
+        <div className="festival-list">
+          {l.events
+            .filter((e) => e.status === "open")
+            .map((e) => {
+              const current = l.minigames.find(
+                (v) => v.eventInstanceId === e.id,
+              );
+              const kind =
+                current?.kind ??
+                eventTemplate(e.templateId)?.choices.find((c) => c.game)?.game;
+              if (!kind) return null;
+              return (
+                <button
+                  key={e.id}
+                  onClick={() =>
+                    update((w) => startMiniGame(w, e.id, kind), "")
+                  }
+                >
+                  <small>{eventTemplate(e.templateId)?.title}</small>
+                  <b>{games[kind]}</b>
+                  <span>
+                    {!current
+                      ? "开局"
+                      : current.status === "playing" ||
+                          current.status === "paused"
+                        ? "继续"
+                        : "查看结果"}
+                  </span>
+                </button>
+              );
+            })}
+        </div>
         <button onClick={() => patchUI({ panel: "events" })}>
           前往生涯事件
         </button>
@@ -668,6 +777,9 @@ function MiniGames(props: LifeUIProps) {
         disabled={disabled || !available}
         style={{ border: 0, padding: 0 }}
       >
+        {(g.kind === "pairs" || g.kind === "lantern") && (
+          <FestivalPuzzle g={g} update={update} />
+        )}
         {g.kind === "ledger" && (
           <>
             <p>对照原簿与凭证，标出3至5处差错，再提交。误标会扣准确度。</p>

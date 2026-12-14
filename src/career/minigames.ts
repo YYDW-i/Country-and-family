@@ -135,6 +135,7 @@ function build(
     seed,
     status: "playing",
     moves: 0,
+    ...(kind === "lantern" || kind === "pairs" ? { taps: [] } : {}),
     maxMoves: kind === "water" ? 48 : 100,
     score: 0,
     ledger,
@@ -153,7 +154,11 @@ export function startMiniGame(
   eventInstanceId: string,
   kind: MiniKind,
 ): CareerState {
-  if (!["ledger", "water", "warehouse", "documents"].includes(kind))
+  if (
+    !["ledger", "water", "warehouse", "documents", "lantern", "pairs"].includes(
+      kind,
+    )
+  )
     throw new Error("小游戏类别无效");
   const l = getLife(state),
     e = l.events.find((e) => e.id === eventInstanceId);
@@ -338,6 +343,71 @@ export function resetMiniGame(state: CareerState, id: string) {
   );
   return s;
 }
+// Replay the move log against the event seed, including when loading a save.
+export function puzzleBoard(g: MiniGame) {
+  const random = rng(g.seed),
+    lantern = g.kind === "lantern";
+  const lights = Array<boolean>(9).fill(true),
+    tiles = Array.from("梅兰竹菊松鹤梅兰竹菊松鹤");
+  const matched = new Set<number>();
+  let open: number[] = [];
+  const flip = (index: number) => {
+    for (let i = 0; i < 9; i++)
+      if (
+        Math.abs(Math.floor(i / 3) - Math.floor(index / 3)) +
+          Math.abs((i % 3) - (index % 3)) <=
+        1
+      )
+        lights[i] = !lights[i];
+  };
+  if (lantern) {
+    // Scramble a solved board with four reversible moves.
+    const cells = Array.from({ length: 9 }, (_, i) => i);
+    for (let k = 0; k < 4; k++)
+      flip(cells.splice(Math.floor(random() * cells.length), 1)[0]);
+  } else {
+    for (let k = tiles.length - 1; k > 0; k--) {
+      const i = Math.floor(random() * (k + 1));
+      [tiles[k], tiles[i]] = [tiles[i], tiles[k]];
+    }
+  }
+  for (const i of g.taps ?? []) {
+    if (!Number.isInteger(i) || i < 0 || i >= (lantern ? 9 : 12))
+      throw Error("落子越界");
+    if (lantern) {
+      flip(i);
+      continue;
+    }
+    if (open.length === 2) open = [];
+    if (open.includes(i) || matched.has(i)) throw Error("此印已经翻开");
+    open.push(i);
+    if (open.length === 2 && tiles[open[0]] === tiles[i]) {
+      open.forEach((x) => matched.add(x));
+      open = [];
+    }
+  }
+  const count = lantern ? lights.filter(Boolean).length : matched.size;
+  const total = lantern ? 9 : 12;
+  return {
+    lights,
+    tiles,
+    open,
+    matched,
+    count,
+    total,
+    score:
+      count === total ? 100 : lantern ? 0 : Math.round((count / total) * 100),
+  };
+}
+export function tapPuzzle(state: CareerState, id: string, i: number) {
+  const s = clone(state),
+    g = game(s, id);
+  if (!g.taps) throw Error("此棋盘不能翻动");
+  g.taps.push(i);
+  g.moves++;
+  puzzleBoard(g);
+  return s;
+}
 export function finishMiniGame(state: CareerState, id: string) {
   const old = game(state, id, undefined, false);
   if (["completed", "delegated"].includes(old.status)) return state;
@@ -385,6 +455,7 @@ export function finishMiniGame(state: CareerState, id: string) {
         100,
     );
   }
+  if (g.taps) g.score = puzzleBoard(g).score;
   g.status = "completed";
   return s;
 }
@@ -437,8 +508,12 @@ export function validateMiniGameSnapshot(g: MiniGame, s: CareerState): void {
     )
   )
     return fail();
+  if (initial.taps) {
+    if (!Array.isArray(g.taps) || g.moves !== g.taps.length) return fail();
+    puzzleBoard(g);
+  } else if (g.taps !== undefined) return fail();
   if (g.status === "completed") {
-    let score = 0;
+    let score = g.taps ? puzzleBoard(g).score : 0;
     if (g.kind === "ledger") {
       const errors = g.ledger
         .filter((r) => r.recorded !== r.voucher)
