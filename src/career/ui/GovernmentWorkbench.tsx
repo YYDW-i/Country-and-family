@@ -20,6 +20,7 @@ import type {
 } from "../governmentTypes";
 import { dateLabel } from "./Primitives";
 import { onDuty } from "../workday";
+import { caseFor, hearingFor } from "../hearings";
 
 const paper: CSSProperties = {
   background: "#f2ead7",
@@ -564,6 +565,15 @@ export function GovernmentWorkbench({
   return (
     <section aria-label="政务工作台">
       <header className="career-page-intro">
+        {position && (
+          <button
+            className="hearing-entry"
+            onClick={() => patchUI({ panel: "hearing" })}
+          >
+            {hearingFor(s).filed ? "回看案卷" : "升堂断案"} ·{" "}
+            {caseFor(s.month).title}
+          </button>
+        )}
         <h3>
           {GOVERNMENT_GROUPS[group]} · {position?.name ?? "在野阅卷"}
         </h3>

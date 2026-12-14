@@ -34,9 +34,11 @@ import {
   LedgerWorkbench,
 } from "./Workbench";
 import { SavePanel } from "./SavePanel";
+import { HearingRoom } from "./HearingRoom";
 import "./career.css";
 
 const panelNames: Record<string, string> = {
+  hearing: "听讼堂",
   tasks: "案牍核验",
   budget: "地方治理预算",
   month: "月末结算",
@@ -758,6 +760,7 @@ export function CareerApp({ onExit }: { onExit: () => void }) {
           subtitle={`${dateLabel(s.month)} / ${s.player.name} · ${position?.name ?? "在野"}`}
           onClose={close}
           wide={[
+            "hearing",
             "tasks",
             "save",
             "person",
@@ -771,9 +774,11 @@ export function CareerApp({ onExit }: { onExit: () => void }) {
             "ending",
           ].includes(s.ui.panel)}
         >
-          {["government", "travel", "government-reports"].includes(
-            s.ui.panel,
-          ) ? (
+          {s.ui.panel === "hearing" ? (
+            <HearingRoom {...props} />
+          ) : ["government", "travel", "government-reports"].includes(
+              s.ui.panel,
+            ) ? (
             <GovernmentWorkbench {...props} />
           ) : [
               "family",

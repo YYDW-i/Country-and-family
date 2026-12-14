@@ -72,6 +72,7 @@ export const governmentLevel = (s: CareerState) =>
   RANKS.find((r) => r.id === office(s)?.rankId)?.level ?? -1;
 export const governmentGroup = (s: CareerState) =>
   groups[Math.floor(Math.max(0, governmentLevel(s)) / 3)];
+import { caseFor, ruling, validateHearings } from "./hearings";
 export function governmentState(s: CareerState): GovernmentState {
   const g = (
     s as CareerState & { expansion?: { government?: GovernmentState } }
@@ -480,6 +481,30 @@ export function generateDocket(state: CareerState): CareerState {
   ].slice(0, remaining);
   for (const [index, kind] of selected.entries()) {
     const data = structuredClone(MATERIALS[kind]);
+    if (kind === "priority" && s.month > 1) {
+      const variants = [
+        ["义渡修缮", "船户换籍", "桥头赈米"],
+        ["南渠清淤", "学籍勘误", "学田拨款"],
+        ["义仓漏雨", "商户入册", "修仓请款"],
+        ["驿桥塌陷", "驿户迁入", "车马贴补"],
+      ];
+      const labels = variants[(s.month - 2) % variants.length];
+      const deadlines = [
+        [2, 4, 1],
+        [4, 1, 2],
+        [2, 1, 4],
+        [1, 4, 2],
+        [4, 2, 1],
+      ][(s.month - 2) % 5];
+      data.dialogue =
+        "三封文书同日抵署。请按所剩期限从短到长排列，再查清拨款该由谁签。";
+      data.materials.forEach((m, i) => {
+        m.label = labels[i];
+        m.value = deadlines[i];
+        m.text =
+          "期限" + m.value + "周；" + (i === 2 ? "县令以上签批" : "本署可办");
+      });
+    }
     g.dockets.push({
       ...data,
       id: `docket-${s.seed}-${s.month}-${s.player.positionId}-${g.officeLocationId}-${kind}`,
@@ -693,7 +718,9 @@ export function submitDocket(
         !["flood", "register", "grant"].every((k) => payload.order!.includes(k))
       )
         throw new Error("请把三封来文各排一次");
-      const proper = payload.order.join(",") === "flood,register,grant";
+      const proper = [...d.materials]
+        .sort((a, b) => (a.value ?? Infinity) - (b.value ?? Infinity))
+        .every((m, i) => m.id === payload.order![i]);
       const routed =
         governmentLevel(s) >= 5 || payload.assignments?.grant === "superior";
       score = (proper ? 65 : 25) + (routed ? 30 : 0);
@@ -1125,6 +1152,19 @@ export function settleGovernmentMonth(state: CareerState): CareerState {
   const s = structuredClone(state),
     g = governmentState(s);
   syncCounty(s);
+  const prior = g.hearings?.find((h) => h.month === s.month - 1 && h.filed);
+  if (prior) {
+    const c = caseFor(prior.month);
+    log(
+      s,
+      "听讼回访 · " +
+        c.title +
+        "。" +
+        (ruling(prior) === "退回复审" ? "复审查明，" + c.reason : "") +
+        c.after,
+      "month",
+    );
+  }
   for (const d of g.dockets.filter((d) => pending(d) && d.dueMonth < s.month)) {
     if (d.status === "pending") {
       d.status = "overdue";
@@ -1402,6 +1442,7 @@ export function validateGovernment(value: unknown, state: CareerState): void {
   };
   if (!value || typeof value !== "object") fail();
   const g = value as GovernmentState;
+  validateHearings(g.hearings, state.month);
   if (
     g.version !== 1 ||
     !GOVERNMENT_LOCATIONS.some((l) => l.id === g.locationId) ||
