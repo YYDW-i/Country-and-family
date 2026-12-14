@@ -659,7 +659,11 @@
   color: #163f34;
   font-weight: 600;
 }
-.career .career-window-body button:not(.career-primary):not(:disabled):hover {
+.career
+  .career-window-body
+  button:not(.career-primary, .festival-board button, .hearing-entry):not(
+    :disabled
+  ):hover {
   background: #dfceaa;
   color: #203d31;
   border-color: #876644;
@@ -1106,9 +1110,8 @@
   background: #316958;
   color: #fff2ca;
 }
-.career .career-window-body .festival-board button:not(:disabled):hover {
-  color: inherit;
-  background-color: transparent;
+.career .career-window-body .festival-board button[aria-pressed="false"]:hover {
+  color: #f0ce86;
 }
 .career
   .career-window-body

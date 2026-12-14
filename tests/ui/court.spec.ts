@@ -51,7 +51,14 @@ for (const viewport of [
     await expect(page.getByTestId("career-ap")).toContainText("2 / 3");
     await click("游艺阁");
     await click(/九宫点灯/);
-    await page.locator(".festival-board button").first().click();
+    const lamp = page.locator(".festival-board button").first();
+    const before = await lamp.getAttribute("aria-pressed");
+    await lamp.click();
+    await expect(lamp).toHaveAttribute(
+      "aria-pressed",
+      before === "true" ? "false" : "true",
+    );
+    await expect(lamp).not.toHaveCSS("background-image", "none");
     await shot("点灯");
     await click("返回关联事件");
     await expect(page.getByRole("dialog")).toContainText("灯棚缺了一角");

@@ -89,7 +89,10 @@ const path = require("node:path");
         throw new Error("小游戏棋盘未恢复");
       if (kind === "lantern" || kind === "pairs") {
         await page.locator(".festival-board button").first().waitFor();
-        await page.getByRole("dialog").getByText(/步数 1\/100/).waitFor();
+        await page
+          .getByRole("dialog")
+          .getByText(/步数 1\/100/)
+          .waitFor();
       }
     }
     await load("battle");
@@ -134,7 +137,7 @@ const path = require("node:path");
       JSON.stringify({
         fullCareerDesktop: "PASS",
         dockets: 9,
-        minigames: 4,
+        minigames: 6,
         battleCheckpoint: "PASS",
         offline: "PASS",
         trainingIsolation: "PASS",
