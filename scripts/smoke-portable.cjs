@@ -71,6 +71,15 @@ const fs = require("node:fs");
       ).includes("5,000")
     )
       throw new Error("便携版读档兵员不符");
+    await page.locator(".funds").filter({ hasText: "880 钱" }).waitFor();
+    await page.getByRole("button", { name: "大本营", exact: true }).click();
+    await page.getByLabel("招募兵种").selectOption("lightCavalry");
+    await page.getByRole("button", { name: /招募 500 人/ }).click();
+    await page
+      .locator(".army-card.selected")
+      .filter({ hasText: "轻骑兵" })
+      .waitFor();
+    await page.locator(".funds").filter({ hasText: "730 钱" }).waitFor();
     await page.screenshot({
       path: path.join(root, "test-results/V2.1-单文件便携版.png"),
     });
@@ -82,6 +91,7 @@ const fs = require("node:fs");
       .locator('input[type="file"]')
       .setInputFiles(path.join(root, "test-results/V2.1-桌面长征存档.json"));
     await page.locator(".mini-map").filter({ hasText: "384 × 384" }).waitFor();
+    await page.locator(".funds").filter({ hasText: "950 钱" }).waitFor();
     await page.getByRole("button", { name: "存档管理", exact: true }).click();
     await page
       .locator(".save-slots>div")
@@ -104,6 +114,7 @@ const fs = require("node:fs");
         url: page.url(),
         saveLoad: "PASS",
         longMarch: "PASS",
+        recruitment: "PASS",
         errors,
       }),
     );

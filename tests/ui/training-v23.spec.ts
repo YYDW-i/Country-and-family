@@ -115,13 +115,11 @@ test("双边配置、粮道、筑垒、招募和战局读回", async ({ page }) 
   expect(enemy.cohorts[0].troopType).toBe("archers");
   expect(enemy.cohorts[0].training).toBe(82);
   expect(enemy.initialStrength).toBe(7300);
-  await page
-    .locator("input[type=file]")
-    .setInputFiles({
-      name: "新训练.json",
-      mimeType: "application/json",
-      buffer: data,
-    });
+  await page.locator("input[type=file]").setInputFiles({
+    name: "新训练.json",
+    mimeType: "application/json",
+    buffer: data,
+  });
   await expect(page.locator(".supply-dock")).toContainText("在途");
   await expect(page.locator(".army-card")).toHaveCount(7);
   expect(errors).toEqual([]);
@@ -161,17 +159,63 @@ test("交战敌军在右栏标明溃散，侧击加成出现在地图左上", as
   await page.goto("/");
   await button(page, "战场训练营").click();
   await button(page, "读取存档").click();
-  await page
-    .locator("input[type=file]")
-    .setInputFiles({
-      name: "敌情.json",
-      mimeType: "application/json",
-      buffer: Buffer.from(JSON.stringify(w)),
-    });
+  await page.locator("input[type=file]").setInputFiles({
+    name: "敌情.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify(w)),
+  });
   await expect(page.locator(".enemy-state")).toContainText("溃散");
   await expect(page.locator(".battle-feed")).toContainText("+12%");
   await expect(page.locator(".battle-feed")).toContainText(own.name);
   await expect(page.locator(".battle-feed")).toContainText(enemy.name);
   await checkLayout(page);
   await page.screenshot({ path: "test-results/V2.3-交战情报.png" });
+});
+
+test("断粮不可用军费直接重整，友军送粮后可重整且不能透支", async ({ page }) => {
+  const w = createFixture() as unknown as World;
+  const own = w.armies[0],
+    donor = structuredClone(own);
+  donor.id = "s1";
+  donor.cohorts[0].id = "s1-v";
+  donor.name = "援军营";
+  donor.position = { x: 36, y: 60 };
+  w.armies.push(donor);
+  own.status = "routed";
+  own.food = own.morale = own.organization = 0;
+  own.supplied = false;
+  w.training = { victory: "capture", target: "city", limit: 20160 };
+  w.economy = {
+    accounts: {
+      sheng: { money: 60, income: 0 },
+      shuo: { money: 0, income: 0 },
+    },
+    routes: {},
+    convoys: [],
+    forts: [],
+  };
+  await page.goto("/");
+  await button(page, "战场训练营").click();
+  await button(page, "读取存档").click();
+  await page.locator("input[type=file]").setInputFiles({
+    name: "调粮演练.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify(w)),
+  });
+  await expect(page.locator(".army-order-readout")).toContainText("断粮溃散");
+  await button(page, "大本营").click();
+  await button(page, "军团重整 · 60 钱").click();
+  await expect(page.getByRole("status")).toContainText("断粮须先");
+  await expect(page.locator(".funds")).toContainText("60 钱");
+  await button(page, "援军营 送粮 → 玄甲军").click();
+  await expect(page.locator(".army-card.selected")).toContainText("待命");
+  await expect(page.locator(".supply-dock")).toContainText("30%");
+  await button(page, "大本营").click();
+  await button(page, "军团重整 · 60 钱").click();
+  await expect(page.locator(".funds b")).toHaveText("0 钱");
+  await expect(page.locator(".metric").first()).toContainText("100");
+  await button(page, "大本营").click();
+  await page.getByRole("button", { name: /招募 500 人/ }).click();
+  await expect(page.getByRole("status")).toContainText("军费不足");
+  await expect(page.locator(".army-card")).toHaveCount(2);
 });

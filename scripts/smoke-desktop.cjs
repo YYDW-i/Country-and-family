@@ -28,6 +28,11 @@ const fs = require("node:fs");
     await page.getByRole("button", { name: "临川会战", exact: true }).click();
     await page.getByLabel("玄甲军人数", { exact: true }).fill("5000");
     await page.getByLabel("玄甲军训练度", { exact: true }).fill("85");
+    await page.getByLabel("我方初始金钱", { exact: true }).fill("880");
+    await page.getByLabel("我方收入", { exact: true }).fill("0");
+    await page.getByLabel("敌方收入", { exact: true }).fill("48");
+    await page.getByRole("button", { name: "敌方军团", exact: true }).click();
+    await page.getByLabel("铁浮屠人数", { exact: true }).fill("3800");
     await page
       .getByRole("button", { name: "完成配置，进入部署", exact: true })
       .click();
@@ -105,6 +110,14 @@ const fs = require("node:fs");
     const envelope = JSON.parse(fs.readFileSync(exportPath, "utf8"));
     if (JSON.parse(envelope.payload).mode !== "training")
       throw new Error("桌面导出缺少训练营模式");
+    const training = JSON.parse(envelope.payload);
+    if (
+      training.training?.victory !== "capture" ||
+      training.economy?.accounts.sheng.money !== 880 ||
+      training.economy?.accounts.shuo.income !== 48 ||
+      training.armies.find((a) => a.name === "铁浮屠")?.initialStrength !== 3800
+    )
+      throw new Error("桌面存档未保留胜利方式、军费或敌军配置");
     if (
       JSON.parse(envelope.payload).armies.find((a) => a.name === "桌面演武合军")
         .formationStrength !== 5000
@@ -232,6 +245,7 @@ const fs = require("node:fs");
     await page.screenshot({
       path: path.join(root, "test-results/V2.1-桌面长征路线.png"),
     });
+    await page.getByLabel("我方初始金钱", { exact: true }).fill("950");
     await page.getByRole("button", { name: "从瑞金启程", exact: true }).click();
     await page.locator(".mini-map").filter({ hasText: "384 × 384" }).waitFor();
     await page
@@ -264,6 +278,7 @@ const fs = require("node:fs");
     );
     if (
       marchData.map.size !== 384 ||
+      marchData.economy?.accounts.sheng.money !== 950 ||
       marchData.longMarch.stage !== 0 ||
       !marchData.map.cellRuns.length
     )
