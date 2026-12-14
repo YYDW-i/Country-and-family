@@ -27,15 +27,13 @@ const path = require("node:path");
       await page
         .getByRole("button", { name: "读取生涯卷宗", exact: true })
         .click();
-      await page
-        .getByLabel("导入自由模式存档")
-        .setInputFiles({
-          name: `${name}.json`,
-          mimeType: "application/json",
-          buffer: fs.readFileSync(
-            path.join(root, `.superpowers/free-full/ui/${name}.save.json`),
-          ),
-        });
+      await page.getByLabel("导入自由模式存档").setInputFiles({
+        name: `${name}.json`,
+        mimeType: "application/json",
+        buffer: fs.readFileSync(
+          path.join(root, `.superpowers/free-full/ui/${name}.save.json`),
+        ),
+      });
     }
     for (const kind of [
       "priority",
@@ -54,10 +52,19 @@ const path = require("node:path");
         .getByRole("button", { name: "关闭工作窗", exact: true })
         .click();
     }
-    for (const kind of ["ledger", "water", "warehouse", "documents"]) {
+    for (const kind of [
+      "ledger",
+      "water",
+      "warehouse",
+      "documents",
+      "lantern",
+      "pairs",
+    ]) {
       await load(`game-${kind}`);
       await page.getByRole("dialog").waitFor();
       if (kind === "ledger") await page.getByRole("checkbox").first().check();
+      if (kind === "lantern" || kind === "pairs")
+        await page.locator(".festival-board button").first().click();
       await page.keyboard.press("Control+s");
       await page
         .getByRole("button", { name: "保存到手动槽1", exact: true })
@@ -80,6 +87,10 @@ const path = require("node:path");
         !(await page.getByRole("checkbox").first().isChecked())
       )
         throw new Error("小游戏棋盘未恢复");
+      if (kind === "lantern" || kind === "pairs") {
+        await page.locator(".festival-board button").first().waitFor();
+        await page.getByRole("dialog").getByText(/步数 1\/100/).waitFor();
+      }
     }
     await load("battle");
     await page.locator("canvas").waitFor();

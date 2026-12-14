@@ -468,7 +468,10 @@ export function resolveLifeEvent(
     gov.counties[gov.activeCountyId].indicators = { ...s.county };
   e.status = "resolved";
   e.choiceId = choiceId;
-  e.result = `${c.outcome}${g ? ` 小游戏完成度${g.score}%，本次基础收益附加${Math.round(bonus * 100)}%。` : " 未参加小游戏不影响基础处置。"}`;
+  const extra =
+    Math.floor((effect.merit ?? 0) * (1 + bonus)) - (effect.merit ?? 0);
+  e.result =
+    c.outcome + (g && extra > 0 ? " 游艺另获 " + extra + " 点功绩。" : "");
   l.settledEventIds.push(e.id);
   if (c.followup && !createEvent(s, c.followup, e.id))
     e.result +=

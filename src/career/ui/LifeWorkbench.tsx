@@ -487,8 +487,14 @@ function People({ state: s, update }: LifeUIProps) {
 function Events({ state: s, update, patchUI }: LifeUIProps) {
   const l = getLife(s),
     [archive, setArchive] = useState(false),
-    shown = l.events.filter((e) => archive || e.status === "open"),
-    selected = shown.find((e) => e.id === s.ui.draft.taskId) ?? shown[0],
+    [last, setLast] = useState(""),
+    shown = l.events.filter(
+      (e) => archive || e.status === "open" || e.id === last,
+    ),
+    selected =
+      shown.find((e) => e.id === s.ui.draft.taskId) ??
+      shown.find((e) => e.id === last) ??
+      shown[0],
     t = selected && eventTemplate(selected.templateId);
   return (
     <div className="career-task-layout">
@@ -536,7 +542,7 @@ function Events({ state: s, update, patchUI }: LifeUIProps) {
                     (g) => g.eventInstanceId === selected.id,
                   );
                 return (
-                  <section className="career-offer" key={c.id}>
+                  <section className="career-offer event-choice" key={c.id}>
                     <h4>{c.label}</h4>
                     <p>{c.description}</p>
                     <p className="career-consequence">
@@ -545,9 +551,10 @@ function Events({ state: s, update, patchUI }: LifeUIProps) {
                           ? "本月已上班 · 不耗点"
                           : "上班 · 1 点"
                         : c.ap + " 点行动"}{" "}
-                      · 家财{c.household}两 · 公款{c.publicCost}两
+                      {c.household > 0 && " · 家财 " + c.household + " 两"}
+                      {c.publicCost > 0 && " · 公款 " + c.publicCost + " 两"}
                       {c.minRank ? ` · 至少${c.minRank + 1}级实权` : ""}
-                      <br />
+                      {"　"}
                       {p.reason || p.risk}
                     </p>
                     <div className="career-button-row">
@@ -568,12 +575,14 @@ function Events({ state: s, update, patchUI }: LifeUIProps) {
                       )}
                       <button
                         disabled={!p.canAfford}
-                        onClick={() =>
-                          update(
-                            (w) => resolveLifeEvent(w, selected.id, c.id),
-                            "事件选择已结算，后续留在卷中",
-                          )
-                        }
+                        onClick={() => {
+                          setLast(selected.id);
+                          update((w) => {
+                            const next = resolveLifeEvent(w, selected.id, c.id);
+                            next.ui.draft.taskId = selected.id;
+                            return next;
+                          }, "");
+                        }}
                       >
                         采用此案
                       </button>

@@ -974,6 +974,59 @@ const streetStories: [
     "自备纸笔，写下老人一直舍不得说的那句话。",
   ],
 ];
+const streetResults: Record<
+  string,
+  [string, string, EventChoice["effect"], number]
+> = {
+  lights: [
+    "灯棚下忽然齐声喊起了你的名字。那盏歪歪扭扭的兔子灯，竟是灯匠女儿亲手扎的。",
+    "九条小巷都亮了起来。归家最晚的卖饼人说，今晚走夜路也不怕绊脚了。",
+    { county: { security: 2 }, trust: 1 },
+    5,
+  ],
+  prints: [
+    "师傅揭开第一张花纸，梅枝一丝也没错。小徒弟攥着工钱，追来把第一张印样送给了你。",
+    "拓本摊在窗下晾干，第二天铺里便多了一堂免费的识花课。",
+    { county: { education: 2 }, trust: 1 },
+    3,
+  ],
+  opera: [
+    "台上刚唱完送别，台下的戏服也送到了。两村的孩子索性挤在一起看了个通宵。",
+    "老艺人将两村争戏的事编成新段子。戏还没开场，两位村长已笑着坐到了一桌。",
+    { county: { livelihood: 1 }, trust: 2 },
+    6,
+  ],
+  kite: [
+    "孩子们认领了各自的燕子，却把最后一架送给了看门的老伯。原来他从没放过纸鸢。",
+    "大纸鸢飞上去时，连先生也跑下了台阶。诗的末句是全班一起喊出来的。",
+    { county: { education: 2 }, stress: -3 },
+    4,
+  ],
+  tea: [
+    "第一碗泉水落进陶缸，茶婆舀了一瓢递过来。山路尽头又冒起了炊烟。",
+    "罐子上添了一行小字『先饮后添』。路过的脚夫自发把水罐灌得满满当当。",
+    { county: { livelihood: 2 }, health: 1 },
+    5,
+  ],
+  rain: [
+    "书贩从架上抽出一页泛黄的散稿。原来那是父亲教他认的第一首诗。",
+    "蒙馆送来了二十七种续句。书贩捧着读到天黑，挑不出最喜欢的那一句。",
+    { county: { education: 3 } },
+    8,
+  ],
+  shadow: [
+    "鲤鱼跃过龙门，小姑娘从幕布后探出头来。她祖父向你悄悄竖起了大拇指。",
+    "前排的孩子齐声学起鱼跃的水响。老艺人摊开包袱，又取出了一出新戏。",
+    { trust: 2, stress: -4 },
+    7,
+  ],
+  scent: [
+    "驿卒临行时，从封口捡出一根红丝。那是绣娘悄悄给远方亲人的平安结。",
+    "阿婆把回信读了三遍，只肯多添五个字——『饭要趁热吃』。",
+    { trust: 2, county: { education: 1 } },
+    2,
+  ],
+};
 export const STREET_EVENTS: EventTemplate[] = streetStories.map(
   ([id, title, description, dialogue, game, work, how, gift, help]) => ({
     id: "street-" + id,
@@ -1002,7 +1055,7 @@ export const STREET_EVENTS: EventTemplate[] = streetStories.map(
         0,
         { merit: 5, stress: -3, trust: 1 },
         "需留出一点闲暇。",
-        how + "街坊知道了你的名字，见面也肯多聊两句。",
+        streetResults[id][0],
         null,
         game,
       ),
@@ -1011,12 +1064,12 @@ export const STREET_EVENTS: EventTemplate[] = streetStories.map(
         gift,
         help,
         0,
-        8,
+        streetResults[id][3],
         0,
         0,
-        { trust: 2, county: { education: 1 } },
-        "由家中支付八两。",
-        help + "这桩小事传到了学堂，先生把它写进了今日的课文。",
+        streetResults[id][2],
+        "从家财中支出，不动公库。",
+        streetResults[id][1],
       ),
     ],
   }),
