@@ -10,6 +10,8 @@ import {
 import { settleFriendlyPositions } from "../systems/spacing";
 import { ambushTerrain } from "../systems/ambush";
 import { validateHistoricalMap } from "./historicalMap";
+import { validateEconomy } from "../systems/economy";
+import { trainingRules } from "../systems/training";
 const hash = (s: string) => {
   let h = 2166136261;
   for (let i = 0; i < s.length; i++)
@@ -344,6 +346,24 @@ function validate(w: World) {
       "军团档案损坏",
     );
   }
+  if (w.training !== undefined) {
+    ensure(
+      !w.longMarch &&
+        w.economy &&
+        w.training &&
+        ["capture", "defend", "annihilate"].includes(w.training.victory),
+      "训练剧本无效",
+    );
+    const rules = trainingRules(w.scenarioId, w.training.victory);
+    ensure(
+      w.training.limit === rules.limit && w.training.target === rules.target,
+      "训练目标或时限无效",
+    );
+  }
+  if (w.economy !== undefined) {
+    ensure(w.economy, "军费无效");
+    validateEconomy(w);
+  }
   for (const faction of ["sheng", "shuo"] as const) {
     const r = w.resources[faction];
     ensure(r && num(r.food) && int(r.equipment) && int(r.recruits), "资源无效");
@@ -359,6 +379,26 @@ function validate(w: World) {
           c.seenAt <= w.tick &&
           typeof c.current === "boolean" &&
           ["vague", "basic", "detailed"].includes(c.level) &&
+          (c.status === undefined ||
+            [
+              "idle",
+              "marching",
+              "defending",
+              "resting",
+              "fighting",
+              "retreating",
+              "routed",
+            ].includes(c.status)) &&
+          (c.morale === undefined || num(c.morale, 0, 100)) &&
+          (c.organization === undefined || num(c.organization, 0, 100)) &&
+          (c.combat === undefined ||
+            (c.combat &&
+              str(c.combat.targetName) &&
+              str(c.combat.targetArmyId) &&
+              int(c.combat.tick, 0, w.tick) &&
+              num(c.combat.directionMultiplier) &&
+              num(c.combat.defenseMultiplier) &&
+              num(c.combat.chargeMultiplier))) &&
           (c.count === null || int(c.count)) &&
           (c.type === null || Object.hasOwn(units, c.type)),
         "情报数据无效",

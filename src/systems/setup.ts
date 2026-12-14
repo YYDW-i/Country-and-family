@@ -3,6 +3,14 @@ import { average, strength } from "../core/world";
 import { armyInitialStrength } from "./rally";
 import units from "../../data/units.json";
 import { settleFriendlyPositions } from "./spacing";
+export const trainingTroopTypes: readonly TroopType[] = [
+  "lightInfantry",
+  "heavyInfantry",
+  "spearmen",
+  "archers",
+  "lightCavalry",
+  "heavyCavalry",
+];
 export interface ArmySetup {
   armyId: string;
   troopType: TroopType;
@@ -19,14 +27,19 @@ export function applyArmySetup(
       ok: false,
       message: "长征使用史实建制与连续兵员，不开放免费军营配置",
     };
+  if (w.training && (w.result || w.phase !== "camp" || w.tick !== 0))
+    return { ok: false, message: "仅可在训练开始前配置双方军团" };
   if (!["camp", "report"].includes(w.phase))
     return { ok: false, message: "战役中不能修改军营配置" };
   const ids = new Set<string>();
   for (const c of configs) {
     if (
-      !w.armies.some((a) => a.id === c.armyId && a.factionId === "sheng") ||
+      !w.armies.some(
+        (a) => a.id === c.armyId && (w.training || a.factionId === "sheng"),
+      ) ||
       ids.has(c.armyId) ||
       !Object.hasOwn(units, c.troopType) ||
+      (w.training && !trainingTroopTypes.includes(c.troopType)) ||
       !Number.isInteger(c.count) ||
       c.count < 1 ||
       c.count > 100000 ||

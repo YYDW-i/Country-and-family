@@ -7,6 +7,7 @@ import { directionalModifier, terrainDefense } from "./territory";
 import { defenseFormation, activateImpact, chargeMultiplier } from "./tactics";
 import { routStrengthLine } from "./rally";
 import { isConcealed, ambushBonus, cancelAmbush } from "./ambush";
+import { fortDefense } from "./economy";
 export function inflictLosses(a: Army, amount: number) {
   const n = strength(a),
     loss = Math.min(n, Math.max(0, Math.floor(amount)));
@@ -48,6 +49,7 @@ export function canStrike(w: World, a: Army, b: Army) {
   const range = units[a.cohorts[0].troopType].range;
   return (
     !isConcealed(a) &&
+    (!w.economy || (a.food > 0 && a.status !== "routed")) &&
     !isConcealed(b) &&
     a.orders[0]?.kind !== "ambush" &&
     strength(a) > 0 &&
@@ -88,7 +90,8 @@ export function resolveCombat(w: World) {
         directionalModifier(a, b),
         surprise > 1 ? balance.combat.flankBonus : 1,
       ),
-      defenseMultiplier = defenseFormation(b) * terrainDefense(w, b),
+      defenseMultiplier =
+        defenseFormation(b) * terrainDefense(w, b) * fortDefense(w, b),
       charge = chargeMultiplier(w, a);
     const loss =
       ((battlePower(a) * balance.combat.casualtyRate) / defenseMultiplier) *

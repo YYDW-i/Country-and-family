@@ -18,6 +18,7 @@ import {
   recordDecision,
   selectVisibleTarget,
   stateFor,
+  trainingObjective,
 } from "./aiTactics";
 
 export function random(w: World) {
@@ -62,6 +63,7 @@ export function updateAI(w: World, faction: Faction = "shuo") {
     const a = w.armies.find((b) => b.id === ownIds[i])!;
     if (!strength(a) || a.status === "routed") continue;
     const state = stateFor(a, i),
+      training = w.training && trainingObjective(w.training, view, a, i),
       historical = Boolean(w.longMarch && faction === "shuo"),
       historicalObjective = historical
         ? marchEnemyObjective(view, a, state)
@@ -89,6 +91,7 @@ export function updateAI(w: World, faction: Faction = "shuo") {
           : scenario?.target,
       objective =
         historicalObjective?.position ??
+        training?.position ??
         view.map.facilities.find((f) => f.id === objectiveId)?.position ??
         view.map.facilities.find((f) => f.owner !== faction)?.position ??
         a.position;
@@ -148,7 +151,7 @@ export function updateAI(w: World, faction: Faction = "shuo") {
     if (w.tick < state.decisionAt && a.orders.length) continue;
     // Do not split away the force already holding a historical choke point.
     const child =
-      historical &&
+      (historical || training?.defending) &&
       state.role !== "flank" &&
       distance(a.position, objective) <= 14
         ? null
@@ -167,6 +170,8 @@ export function updateAI(w: World, faction: Faction = "shuo") {
     }
     if (
       state.role === "guard" &&
+      (!training ||
+        (training.defending && distance(a.position, objective) <= 8)) &&
       (!historical || distance(a.position, objective) <= 12) &&
       nearest > 8 &&
       a.status !== "fighting" &&
@@ -240,6 +245,21 @@ export function updateAI(w: World, faction: Faction = "shuo") {
         }
       }
       order(w, a, "attack", target.position, "集火拦截可见敌军", target.id);
+    } else if (training) {
+      if (training.defending && distance(a.position, objective) <= 4.5)
+        order(w, a, "defend", a.position, "守备目标，等待接敌");
+      else
+        order(
+          w,
+          a,
+          "attack",
+          objective,
+          training.defending
+            ? "回防据点与渡口"
+            : w.training?.victory === "annihilate"
+              ? "沿据点搜索敌军"
+              : "推进至守备目标",
+        );
     } else if (historical && historicalObjective) {
       if (state.role !== "flank" && distance(a.position, objective) <= 12) {
         order(w, a, "defend", a.position, "守备任务通路，等待接敌");

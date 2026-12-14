@@ -1,4 +1,11 @@
-import type { Army, Faction, IntelContact, Point, World } from "../core/types";
+import type {
+  Army,
+  Faction,
+  IntelContact,
+  Observation,
+  Point,
+  World,
+} from "../core/types";
 import { strength } from "../core/world";
 import { distance, findPath } from "./map";
 import { canStand, FRIENDLY_SEPARATION } from "./spacing";
@@ -24,6 +31,52 @@ export const stateFor = (a: Army, index = 0): TacticalState =>
 export function recordDecision(w: World, a: Army, task: string) {
   w.aiLog.push({ tick: w.tick, armyId: a.id, task });
   w.aiLog = w.aiLog.slice(-200);
+}
+
+// Only public locations and previously observed contacts guide the search.
+export function trainingObjective(
+  rules: NonNullable<World["training"]>,
+  view: Observation,
+  army: Army,
+  index: number,
+) {
+  const state = stateFor(army, index);
+  const location = (id: string) =>
+    view.map.facilities.find((f) => f.id === id)!.position;
+  if (rules.victory !== "annihilate") {
+    const defending =
+      (rules.victory === "capture") === (army.factionId === "shuo");
+    // Screen both crossings while the main force protects the actual objective.
+    const id =
+      defending && state.role === "flank"
+        ? index % 2
+          ? "north"
+          : "south"
+        : rules.target;
+    return { position: location(id), defending };
+  }
+  const lastSeen = view.contacts
+    .filter(
+      (c) =>
+        !c.current &&
+        !c.destroyed &&
+        view.tick - c.seenAt <= 600 &&
+        distance(army.position, c.position) > 8,
+    )
+    .sort((a, b) => b.seenAt - a.seenAt)[0];
+  if (lastSeen) return { position: lastSeen.position, defending: false };
+  const route = [
+    army.factionId === "shuo" ? "west" : "city",
+    "pass",
+    "north",
+    "south",
+  ];
+  let slot = state.objectiveId ? route.indexOf(state.objectiveId) : -1;
+  if (slot < 0) slot = index % route.length;
+  if (distance(army.position, location(route[slot])) <= 10)
+    slot = (slot + 1) % route.length;
+  state.objectiveId = route[slot];
+  return { position: location(state.objectiveId), defending: false };
 }
 
 function shortPath(w: World, from: Point, to: Point, maximum: number) {

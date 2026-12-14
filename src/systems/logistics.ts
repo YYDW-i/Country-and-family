@@ -5,8 +5,9 @@ import { distance } from "./map";
 import { inflictLosses } from "./combat";
 import balance from "../../data/balance.json";
 import { updateRally } from "./rally";
+import { updateEconomy, updateFoodStatus } from "./economy";
 export function updateLogistics(w: World) {
-  if (w.tick % 60 === 0) {
+  if (!w.economy && w.tick % 60 === 0) {
     const grid = controlGrid(w);
     for (const faction of ["sheng", "shuo"] as const) {
       const sources = w.map.facilities.filter(
@@ -30,7 +31,10 @@ export function updateLogistics(w: World) {
         ((balance.logistics.foodPerMinute * n) / 4200) *
           (a.status === "marching" ? 1.2 : 1),
     );
-    if (a.supplied) {
+    if (w.economy) {
+      updateFoodStatus(w, a);
+      if (a.food === 0) continue;
+    } else if (a.supplied) {
       const source = w.map.facilities
         .filter((f) => f.owner === a.factionId && f.food > 0)
         .sort(
@@ -68,4 +72,5 @@ export function updateLogistics(w: World) {
     }
   }
   updateRally(w);
+  if (w.economy) updateEconomy(w);
 }

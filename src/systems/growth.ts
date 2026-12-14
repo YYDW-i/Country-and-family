@@ -212,6 +212,7 @@ export function settleBattle(w: World) {
   w.settled = true;
 }
 export function nextCampaign(w: World): World {
+  if (w.training) throw new Error("本次训练为独立对局，请重新选择剧本");
   if (!w.result || w.result.winner !== "sheng")
     throw new Error("战役胜利后方可进入下一战");
   if (w.longMarch) {

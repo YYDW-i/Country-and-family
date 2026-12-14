@@ -6,6 +6,7 @@ import { updateHistoricalObjectives } from "../history/cartography";
 import { marchOutcome } from "../history/campaign";
 import balance from "../../data/balance.json";
 import { isConcealed } from "./ambush";
+import { canAwaitFood } from "./economy";
 export function finishBattle(w: World, winner: Faction, reason: string) {
   if (w.result) return;
   w.result = { winner, reason, tick: w.tick };
@@ -14,8 +15,6 @@ export function finishBattle(w: World, winner: Faction, reason: string) {
 }
 export function checkVictory(w: World) {
   if (w.result) return;
-  const scenario = scenarios.find((s) => s.id === w.scenarioId)!,
-    target = w.map.facilities.find((f) => f.id === scenario.target)!;
   for (const f of w.map.facilities) {
     const nearby = w.armies.filter(
         (a) =>
@@ -60,23 +59,36 @@ export function checkVictory(w: World) {
     if (result) finishBattle(w, result.winner, result.reason);
     return;
   }
-  if (scenario.kind === "capture" && target.owner === "sheng")
+  const scenario = scenarios.find((s) => s.id === w.scenarioId)!;
+  const kind = w.training?.victory ?? scenario.kind;
+  const target = w.map.facilities.find(
+    (f) => f.id === (w.training?.target ?? scenario.target),
+  );
+  if (kind === "capture" && target?.owner === "sheng")
     finishBattle(w, "sheng", `已攻克${target.name}，诸军告捷！`);
-  else if (scenario.kind === "defend" && target.owner === "shuo")
+  else if (kind === "defend" && target?.owner === "shuo")
     finishBattle(w, "shuo", `${target.name}失守，防线崩溃。`);
   else if (
     !w.armies.some(
       (a) =>
         a.factionId === "sheng" && strength(a) > 0 && a.status !== "routed",
-    )
+    ) &&
+    !canAwaitFood(w, "sheng")
   )
     finishBattle(w, "shuo", "主力军团失去战斗能力。");
-  else if (w.tick >= scenario.limit)
+  else if (
+    kind === "annihilate" &&
+    !w.armies.some((a) => a.factionId === "shuo" && strength(a) > 0)
+  )
+    finishBattle(w, "sheng", "敌军已被全歼，诸军告捷！");
+  else if (w.tick >= (w.training?.limit ?? scenario.limit))
     finishBattle(
       w,
-      scenario.kind === "defend" ? "sheng" : "shuo",
-      scenario.kind === "defend"
-        ? "援军已至，守关任务完成。"
+      kind === "defend" ? "sheng" : "shuo",
+      kind === "defend"
+        ? w.training
+          ? `${target!.name}仍在我军手中，死守成功！`
+          : "援军已至，守关任务完成。"
         : "未能于时限内达成战役目标。",
     );
 }

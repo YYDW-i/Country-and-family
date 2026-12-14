@@ -1,0 +1,67 @@
+import type { World } from "../core/types";
+import { createWorld } from "../core/world";
+import { initEconomy } from "./economy";
+import { allScenarios } from "../history/catalog";
+import scenarios from "../../data/scenarios.json";
+
+type Rules = NonNullable<World["training"]>;
+export type Victory = Rules["victory"];
+
+export function trainingRules(scenarioId: string, victory: Victory): Rules {
+  if (!scenarios.some((s) => s.id === scenarioId))
+    throw new Error("仅普通地图可自定胜利方式");
+  switch (victory) {
+    case "capture":
+      return { victory, target: "city", limit: 14 * 1440 };
+    case "defend":
+      return {
+        victory,
+        target: scenarioId === "cangling" ? "pass" : "west",
+        limit: 10 * 1440,
+      };
+    case "annihilate":
+      return { victory, target: "", limit: 30 * 1440 };
+    default:
+      throw new Error("未知胜利方式");
+  }
+}
+
+export function createTraining(
+  scenarioId: string,
+  victory: Victory,
+  mapSize = 256,
+  difficulty: World["difficulty"] = "normal",
+) {
+  const rules = trainingRules(scenarioId, victory);
+  const w = createWorld(scenarioId, 1948, mapSize);
+  w.training = rules;
+  w.phase = "camp";
+  w.difficulty = difficulty;
+  initEconomy(w, {
+    sheng: { money: 1000, income: 60 },
+    shuo: { money: 1000, income: 60 },
+  });
+  return w;
+}
+
+export function trainingMission(w: World) {
+  if (!w.training) {
+    const scenario = allScenarios.find((s) => s.id === w.scenarioId)!;
+    return {
+      name: scenario.name,
+      description: scenario.objective,
+      target: scenario.target,
+      limit: scenario.limit,
+    };
+  }
+  const { victory, target, limit } = w.training;
+  const place = w.map.facilities.find((f) => f.id === target)?.name;
+  const days = limit / 1440;
+  const [name, description] =
+    victory === "capture"
+      ? ["攻占", `${days}日内攻占${place}，独占据点周围5格内满3小时。`]
+      : victory === "defend"
+        ? ["死守", `死守${place}${days}日。若据点失守，立即战败。`]
+        : ["全歼", `${days}日内全歼敌军。溃军仍算兵力，占城不计胜。`];
+  return { name, description, target, limit };
+}

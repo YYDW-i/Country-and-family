@@ -43,10 +43,14 @@ export function updateRally(w: World) {
   if (w.phase !== "battle" || w.result) return;
   // Snapshot excludes initially routed armies; a newly restored army cannot chain-rally this tick.
   const available = w.armies.filter(
-    (a) => strength(a) > 0 && a.status !== "routed" && !isConcealed(a),
+    (a) =>
+      strength(a) > 0 &&
+      a.status !== "routed" &&
+      !isConcealed(a) &&
+      (!w.economy || a.food > 0),
   );
   for (const a of [...w.armies].sort((a, b) => a.id.localeCompare(b.id))) {
-    if (!strength(a)) continue;
+    if (!strength(a) || (w.economy && a.food === 0)) continue;
     if (strength(a) >= routStrengthLine(a)) a.strengthRoutTriggered = false;
     if (a.status !== "routed" && !a.rallyBlockedSupportIds?.length) continue;
     const near = available.filter(

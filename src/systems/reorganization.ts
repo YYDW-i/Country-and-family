@@ -12,6 +12,7 @@ import { updateIntelligence } from "./intelligence";
 import balance from "../../data/balance.json";
 import { MAX_PLAYER_ARMIES } from "./deployment";
 import { armyInitialStrength, routStrengthLine } from "./rally";
+import { mergeSupply, splitSupply } from "./economy";
 export const attributeKeys = [
   "morale",
   "organization",
@@ -275,6 +276,7 @@ export function splitBattleArmy(
   if (!retreat.ok) throw new Error(`后队撤退路线无法建立：${retreat.message}`);
   w.armies = draft.armies;
   w.nextOrder = draft.nextOrder;
+  splitSupply(w, front, rear);
   for (const army of w.armies) {
     if (army.rallyBlockedSupportIds?.includes(id))
       army.rallyBlockedSupportIds = [
@@ -502,6 +504,7 @@ export function mergeBattleArmies(
   w.armies = w.armies
     .filter((x) => x.id !== b.id)
     .map((x) => (x.id === a.id ? merged : x));
+  mergeSupply(w, merged, b.id);
   for (const army of w.armies) {
     if (army.rallyBlockedSupportIds)
       army.rallyBlockedSupportIds = [

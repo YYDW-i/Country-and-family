@@ -192,6 +192,10 @@ export interface HistoricalMap {
   checkpoints: MapZone[];
 }
 export interface IntelContact {
+  status?: ArmyStatus;
+  morale?: number;
+  organization?: number;
+  combat?: Army["combat"];
   maxCount?: number;
   destroyed?: boolean;
   intent?: OrderKind;
@@ -216,6 +220,12 @@ export interface Resources {
   recruits: number;
 }
 export interface World {
+  training?: {
+    victory: "capture" | "defend" | "annihilate";
+    target: string;
+    limit: number;
+  };
+  economy?: import("../systems/economy").WarEconomy;
   longMarch?: {
     stage: number;
     completed: string[];

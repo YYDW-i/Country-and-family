@@ -6,6 +6,7 @@ import {
 import { historicalBattlefields } from "./battlefields";
 import { deployMarchEnemies } from "./enemyDeployment";
 import { updateIntelligence } from "../systems/intelligence";
+import { canAwaitFood, initEconomy } from "../systems/economy";
 import { compactHistoricalGroups } from "./reorganization";
 import type { Army, GameMap, World, Terrain } from "../core/types";
 import { createWorld, strength } from "../core/world";
@@ -204,18 +205,15 @@ export function marchOutcome(
   const s = marchStage(w.scenarioId)!;
   const p = marchProgress(w);
   const own = w.armies.filter((a) => a.factionId === "sheng");
-  if (
-    s.id === "snow" &&
-    !own.some(
-      (a) =>
-        a.status !== "routed" &&
-        a.cohorts.some(
-          (c) =>
-            c.count > 0 &&
-            ["red1", "red3", "column1", "column2"].includes(c.origin ?? ""),
-        ),
-    )
-  )
+  const northbound = (a: Army) =>
+    a.cohorts.some(
+      (c) =>
+        c.count > 0 &&
+        ["red1", "red3", "column1", "column2"].includes(c.origin ?? ""),
+    );
+  const noCore =
+    s.id === "snow" && !own.some((a) => a.status !== "routed" && northbound(a));
+  if (noCore && !own.some((a) => northbound(a) && canAwaitFood(w, "sheng", a)))
     return {
       winner: "shuo",
       reason:
@@ -232,7 +230,13 @@ export function marchOutcome(
           a.cohorts.some((c) => c.origin === origin && c.count > 0),
         ),
     );
-  if (lostColumn || remaining < p.baseline * 0.4)
+  const belowMinimum = remaining < p.baseline * 0.4;
+  const recoverable = belowMinimum
+    ? own
+        .filter((a) => canAwaitFood(w, "sheng", a))
+        .reduce((n, a) => n + strength(a), 0)
+    : 0;
+  if (lostColumn || remaining + recoverable < p.baseline * 0.4)
     return {
       winner: "shuo",
       reason: lostColumn
@@ -245,6 +249,8 @@ export function marchOutcome(
       w.longMarch?.reachedObjectives?.includes(z.id),
     );
   const success =
+    !noCore &&
+    !belowMinimum &&
     checkpointsDone &&
     (s.goal === "defend" && w.map.battlefield
       ? (w.longMarch?.holdTicks ?? 0) >= 600
@@ -493,6 +499,7 @@ export function nextLongMarch(w: World): World {
     deployMarchEnemies(next, historicalBattlefields[nextStage.id].enemySites);
     updateIntelligence(next);
   }
+  if (w.economy) initEconomy(next, w.economy.accounts);
   next.events.push({
     tick: 0,
     text: `连续行军：保存实际伤亡/经验；转场携粮-8、体力-6。转入其他路线的存活兵员累计${detached}，不计战亡。`,
