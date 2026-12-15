@@ -163,7 +163,7 @@ export function BattleDesk({
       )
         active.advance(dt, state.speed);
       last = now;
-      setRevision((n) => n + 1);
+      if (!state.paused) setRevision((n) => n + 1);
     }, 100);
     return () => clearInterval(timer);
   }, []);
@@ -738,6 +738,7 @@ export function BattleDesk({
                     ui.setPaused(false);
                     setRevision((n) => n + 1);
                   } else if (world.phase === "deployment") {
+                    setToast("");
                     world.armies.forEach((a) => {
                       a.formationStrength ??= a.initialStrength;
                       delete a.strengthRoutTriggered;
@@ -1047,7 +1048,11 @@ export function BattleDesk({
               <div className="metric" key={label}>
                 <span>
                   {label}
-                  <b>{Math.round(Number(value))}</b>
+                  <b>
+                    {label === "补给"
+                      ? Math.ceil(Number(value))
+                      : Math.round(Number(value))}
+                  </b>
                 </span>
                 <div className="meter">
                   <i style={{ width: `${value}%` }} />

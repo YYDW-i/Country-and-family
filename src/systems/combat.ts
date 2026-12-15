@@ -48,13 +48,15 @@ export function battlePower(a: Army) {
 export function canStrike(w: World, a: Army, b: Army) {
   const range = units[a.cohorts[0].troopType].range;
   return (
+    a.factionId !== b.factionId &&
+    Math.abs(a.position.x - b.position.x) <= range &&
+    Math.abs(a.position.y - b.position.y) <= range &&
     !isConcealed(a) &&
     (!w.economy || (a.food > 0 && a.status !== "routed")) &&
     !isConcealed(b) &&
     a.orders[0]?.kind !== "ambush" &&
     strength(a) > 0 &&
     strength(b) > 0 &&
-    a.factionId !== b.factionId &&
     distance(a.position, b.position) <= range &&
     (range > 3 ||
       terrainAt(w.map, {
@@ -72,16 +74,21 @@ export function resolveCombat(w: World) {
     feedback = new Map<string, NonNullable<Army["combat"]>>();
   for (const a of live) {
     if (a.status === "routed") continue;
-    const candidates = live
-      .filter((b) => canStrike(w, a, b))
-      .sort(
-        (x, y) =>
-          distance(a.position, x.position) - distance(a.position, y.position) ||
-          x.id.localeCompare(y.id),
-      );
-    const b =
-      candidates.find((b) => b.id === a.orders[0]?.targetArmyId) ??
-      candidates[0];
+    // live is already in ID order, so equal distances keep the same tie break.
+    let b: Army | undefined,
+      nearest = Infinity;
+    for (const other of live) {
+      if (!canStrike(w, a, other)) continue;
+      if (other.id === a.orders[0]?.targetArmyId) {
+        b = other;
+        break;
+      }
+      const d = distance(a.position, other.position);
+      if (d < nearest) {
+        b = other;
+        nearest = d;
+      }
+    }
     if (!b) continue;
     attackers.add(a.id);
     activateImpact(w, a);

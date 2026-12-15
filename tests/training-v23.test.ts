@@ -157,7 +157,13 @@ it("长征不开放军营，转场仅继承余额与收入，旧档不自动启�
     sheng: { money: 320, income: 54 },
     shuo: { money: 928, income: 0 },
   });
-  w.economy!.forts.push({ factionId: "sheng", position: { x: 32, y: 70 } });
+  w.economy!.forts.push({
+    factionId: "sheng",
+    position: { x: 32, y: 70 },
+    angle: 0,
+    progress: 0,
+    hp: 360,
+  });
   expect(applyArmySetup(w, []).ok).toBe(false);
   const next = nextLongMarch(w);
   expect(next.economy?.accounts).toEqual(w.economy?.accounts);

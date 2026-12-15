@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import type { Observation } from "../core/types";
+import { FORT_HALF_LENGTH } from "../systems/structures";
 import { strength } from "../core/world";
 import type { SupplyView } from "../rendering/supplyArt";
 export function MiniMap({
@@ -100,6 +101,22 @@ export function MiniMap({
               stroke="#183c35"
             />
           ))}
+        {supply?.forts.map((f, i) => {
+          const dx = FORT_HALF_LENGTH * Math.cos(f.angle),
+            dy = FORT_HALF_LENGTH * Math.sin(f.angle);
+          return (
+            <line
+              key={i}
+              x1={f.position.x - dx}
+              y1={f.position.y - dy}
+              x2={f.position.x + dx}
+              y2={f.position.y + dy}
+              stroke={f.factionId === "sheng" ? "#143b33" : "#982713"}
+              strokeWidth="2"
+              vectorEffect="non-scaling-stroke"
+            />
+          );
+        })}
         {supply?.convoys.map((c) => (
           <circle
             key={c.id}

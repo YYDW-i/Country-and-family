@@ -19,6 +19,12 @@ export function autoEngage(w: World) {
     // A move is an instruction to reach a position, not permission to chase.
     // Missing source in older saves is also a player's explicit command.
     if (order && order.kind !== "attack") continue;
+    if (
+      order?.targetArmyId &&
+      (order.source !== "auto" ||
+        w.intelligence[a.factionId][order.targetArmyId]?.current)
+    )
+      continue;
     const candidates = Object.values(w.intelligence[a.factionId])
       .filter(
         (c) =>
@@ -34,13 +40,7 @@ export function autoEngage(w: World) {
           x.id.localeCompare(y.id),
       );
     if (order?.targetArmyId) {
-      const contact = w.intelligence[a.factionId][order.targetArmyId];
-      if (
-        order.source !== "auto" ||
-        contact?.current ||
-        (!candidates.length && a.orders.length === 1)
-      )
-        continue;
+      if (!candidates.length && a.orders.length === 1) continue;
       a.orders.shift();
       a.status = "idle";
       order = a.orders[0];

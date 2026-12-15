@@ -714,3 +714,43 @@
     margin-bottom: 3px;
   }
 }
+
+.fort-editor div,
+.hq-condition,
+.levy-form,
+.levy-form label {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.fort-editor div {
+  justify-content: space-between;
+}
+.hq-condition {
+  color: var(--gold);
+}
+.hq-condition meter {
+  width: 155px;
+  height: 14px;
+}
+.levy-form :is(select, input) {
+  color: #faebc3;
+  background: #112a26;
+  padding: 7px 10px;
+  border: 1px solid #c6ad6977;
+  border-radius: 3px;
+  font-size: 16px;
+}
+.levy-form input {
+  width: 110px;
+}
+.hq-panel .levy-confirm {
+  background: #8b6534;
+  font-weight: 600;
+  color: #fff4cf;
+  padding-inline: 22px;
+}
+.hq-panel button:disabled {
+  opacity: 0.55;
+}

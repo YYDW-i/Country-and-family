@@ -192,6 +192,7 @@ export interface HistoricalMap {
   checkpoints: MapZone[];
 }
 export interface IntelContact {
+  food?: number;
   status?: ArmyStatus;
   morale?: number;
   organization?: number;
