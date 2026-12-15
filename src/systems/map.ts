@@ -34,6 +34,17 @@ export function passable(map: GameMap, p: Point) {
     terrainSpeed[terrainAt(map, p)] > 0
   );
 }
+// Reuse A* scratch buffers. A signed search stamp distinguishes open/closed
+// cells without clearing the entire map for each short path.
+function buffers(size: number) {
+  return {
+    costs: new Float64Array(size),
+    parent: new Int32Array(size),
+    seen: new Int32Array(size),
+    stamp: 0,
+  };
+}
+const searches = new WeakMap<GameMap, ReturnType<typeof buffers>>();
 export function findPath(
   map: GameMap,
   from: Point,
@@ -45,9 +56,14 @@ export function findPath(
     s = Math.floor(from.y) * n + Math.floor(from.x),
     goal = Math.floor(to.y) * n + Math.floor(to.x);
   if (s === goal) return [{ ...to }];
-  const costs = new Float64Array(n * n).fill(Infinity),
-    parent = new Int32Array(n * n).fill(-1),
-    closed = new Uint8Array(n * n);
+  let scratch = searches.get(map);
+  if (!scratch || scratch.stamp >= 0x7fffffff) {
+    scratch = buffers(n * n);
+    searches.set(map, scratch);
+  }
+  const { costs, parent, seen } = scratch,
+    stamp = ++scratch.stamp;
+  seen[s] = stamp;
   const heap: { id: number; score: number }[] = [];
   const push = (id: number, score: number) => {
     let i = heap.length;
@@ -80,7 +96,7 @@ export function findPath(
   push(s, 0);
   while (heap.length) {
     const id = pop();
-    if (closed[id]) continue;
+    if (seen[id] === -stamp) continue;
     if (id === goal) {
       const path: Point[] = [{ ...to }];
       let p = parent[id];
@@ -90,7 +106,7 @@ export function findPath(
       }
       return path.reverse();
     }
-    closed[id] = 1;
+    seen[id] = -stamp;
     const x = id % n,
       y = Math.floor(id / n);
     for (const [dx, dy] of [
@@ -106,12 +122,13 @@ export function findPath(
         sp = terrainSpeed[map.cells[next]];
       if (
         !sp ||
-        closed[next] ||
+        seen[next] === -stamp ||
         (blocked && next !== goal && blocked({ x: nx + 0.5, y: ny + 0.5 }))
       )
         continue;
       const g = costs[id] + 1 / sp;
-      if (g < costs[next]) {
+      if (seen[next] !== stamp || g < costs[next]) {
+        seen[next] = stamp;
         parent[next] = id;
         costs[next] = g;
         push(

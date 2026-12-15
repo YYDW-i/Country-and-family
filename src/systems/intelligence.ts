@@ -61,6 +61,7 @@ export function updateIntelligence(w: World) {
       const combat = level === "detailed" && recentCombat(enemy.combat, w.tick);
       contacts[enemy.id] = {
         status: level === "detailed" ? enemy.status : undefined,
+        food: w.economy && level === "detailed" ? enemy.food : undefined,
         morale: level === "detailed" ? enemy.morale : undefined,
         organization: level === "detailed" ? enemy.organization : undefined,
         combat: combat ? { ...combat } : undefined,
@@ -114,11 +115,14 @@ export function updateIntelligence(w: World) {
   }
 }
 export function observe(w: World, faction: Faction): Observation {
-  return structuredClone({
+  // Terrain consists solely of strings. Copy its flat array separately from
+  // the mutable orders, contacts and facility data.
+  const snapshot: Observation = structuredClone({
     tick: w.tick,
     scenarioId: w.scenarioId,
     map: {
       ...w.map,
+      cells: [],
       facilities: w.map.facilities.map((f) => ({
         ...f,
         owner:
@@ -148,4 +152,6 @@ export function observe(w: World, faction: Faction): Observation {
     result: w.result,
     difficulty: w.difficulty,
   });
+  snapshot.map.cells = w.map.cells.slice();
+  return snapshot;
 }

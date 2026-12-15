@@ -75,6 +75,11 @@ export function EnemyIntel({
                 {c.count == null
                   ? "兵力不明"
                   : ` ${detail ? "" : "约"}${c.count.toLocaleString("zh-CN")}人`}
+                {detail &&
+                  c.food != null &&
+                  (c.food === 0
+                    ? " · 断粮"
+                    : " · 粮 " + Math.ceil(c.food) + "%")}
               </span>
               {detail && c.morale != null && c.organization != null && (
                 <span className="enemy-vitals">

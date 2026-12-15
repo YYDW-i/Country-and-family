@@ -33,7 +33,24 @@ export function updateLogistics(w: World) {
     );
     if (w.economy) {
       updateFoodStatus(w, a);
-      if (a.food === 0) continue;
+      if (a.food === 0) {
+        a.morale = clamp(a.morale - 0.16);
+        a.organization = clamp(a.organization - 0.2);
+        if (w.tick % 60 === 0) {
+          const loss =
+            !a.morale && !a.organization
+              ? Math.ceil((a.formationStrength ?? a.initialStrength) * 0.1)
+              : Math.ceil(n * 0.01);
+          inflictLosses(a, Math.max(1, loss));
+          if (!strength(a))
+            w.events.push({
+              tick: w.tick,
+              factionId: a.factionId,
+              text: a.name + "长期断粮，余部离散。",
+            });
+        }
+        continue;
+      }
     } else if (a.supplied) {
       const source = w.map.facilities
         .filter((f) => f.owner === a.factionId && f.food > 0)

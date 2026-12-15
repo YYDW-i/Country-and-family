@@ -1,3 +1,21 @@
+import {
+  baseSite,
+  newBases,
+  validCenter,
+  updateForts,
+  FORT_BUILD_TICKS,
+  FORT_HP,
+  HQ_HP,
+  type Fort,
+} from "./structures";
+export {
+  FORT_BUILD_TICKS,
+  FORT_HP,
+  FORT_DEFENSE,
+  HQ_HP,
+  fortDefense,
+  type Fort,
+} from "./structures";
 import type { Army, Faction, Point, TroopType, World } from "../core/types";
 import { clamp, strength } from "../core/world";
 import balance from "../../data/balance.json";
@@ -24,11 +42,19 @@ export const COST = {
 export const INCOME_INTERVAL = 60;
 export const CONVOY_INTERVAL = 300;
 export const CONVOY_SPEED = 0.3;
-export const FORT_RADIUS = 4;
-export const FORT_DEFENSE = 1.3;
+// One cart carries 30,000 person-points. Small detachments can unload at most 60 points.
+export const convoyGain = (count: number) => Math.min(60, 30000 / count);
 export const RECRUIT_COUNT = 500;
 export const RECRUIT_RADIUS = 8;
-export const BUILD_RADIUS = 6;
+export const recruitCost = (count: number) =>
+  Math.ceil((count * COST.recruit) / RECRUIT_COUNT);
+export const maxRecruitCount = (money: number, capacity = 100000) =>
+  Math.max(
+    0,
+    Math.min(capacity, Math.floor((money * RECRUIT_COUNT) / COST.recruit)),
+  );
+const validCount = (count: number) =>
+  Number.isInteger(count) && count >= 1 && count <= 100000;
 export const INTERCEPT_RADIUS = 2;
 const MAX_FORTS = 64;
 const factions = ["sheng", "shuo"] as const;
@@ -39,11 +65,8 @@ export interface Convoy {
   position: Point;
   path: Point[];
 }
-export interface Fort {
-  factionId: Faction;
-  position: Point;
-}
 export interface WarEconomy {
+  bases: ReturnType<typeof newBases>;
   accounts: Record<Faction, { money: number; income: number }>;
   routes: Record<string, Point[]>;
   convoys: Convoy[];
@@ -59,7 +82,9 @@ function validateAccounts(accounts: WarEconomy["accounts"]) {
       a.money < 0 ||
       !Number.isInteger(a.income) ||
       a.income < 0 ||
-      a.income > 999999
+      a.income > 1999998 ||
+      (a.income > 999999 &&
+        accounts[faction === "sheng" ? "shuo" : "sheng"]?.income !== 0)
     )
       throw new Error("军费或收入无效");
   }
@@ -73,6 +98,7 @@ export function initEconomy(
 ) {
   validateAccounts(accounts);
   w.economy = {
+    bases: newBases(),
     accounts: { sheng: { ...accounts.sheng }, shuo: { ...accounts.shuo } },
     routes: {},
     convoys: [],
@@ -96,6 +122,31 @@ export function validateEconomy(w: World) {
   )
     throw new Error("战场经济数据无效");
   validateAccounts(e.accounts);
+  // Economy saves through 2.4 had instant circular forts and no base health.
+  if (e.bases === undefined) {
+    e.bases = newBases();
+    for (const f of e.forts)
+      if (
+        f &&
+        f.angle === undefined &&
+        f.progress === undefined &&
+        f.hp === undefined
+      )
+        Object.assign(f, { angle: 0, progress: FORT_BUILD_TICKS, hp: FORT_HP });
+  }
+  for (const faction of factions) {
+    const b = e.bases?.[faction];
+    if (
+      !b ||
+      !Number.isInteger(b.hp) ||
+      b.hp <= 0 ||
+      b.hp > HQ_HP ||
+      !Number.isInteger(b.capturedIncome) ||
+      b.capturedIncome < 0 ||
+      b.capturedIncome > 1999998
+    )
+      throw new Error("大本营数据无效");
+  }
   const armies = new Map(w.armies.map((a) => [a.id, a]));
   const ids = new Set<string>(),
     destinations = new Set<string>();
@@ -144,7 +195,15 @@ export function validateEconomy(w: World) {
       !f ||
       !factions.includes(f.factionId) ||
       ++counts[f.factionId] > MAX_FORTS ||
-      !validPoint(w.map, f.position)
+      !validCenter(w, f.position) ||
+      !Number.isFinite(f.angle) ||
+      Math.abs(f.angle) > Math.PI ||
+      !Number.isInteger(f.hp) ||
+      f.hp <= 0 ||
+      f.hp > FORT_HP ||
+      !Number.isInteger(f.progress) ||
+      f.progress < 0 ||
+      f.progress > FORT_BUILD_TICKS
     )
       throw new Error("工事无效");
   }
@@ -155,9 +214,8 @@ export function validateEconomy(w: World) {
 }
 
 export function headquarters(w: World, faction: Faction) {
-  const id =
-    faction === "sheng" ? "west" : w.scenarioId === "lm-wuqi" ? "pass" : "city";
-  return w.map.facilities.find((f) => f.id === id && f.owner === faction);
+  const site = baseSite(w, faction);
+  return site?.owner === faction ? site : undefined;
 }
 
 export function canAwaitFood(w: World, faction: Faction, army?: Army) {
@@ -323,8 +381,8 @@ export function updateFoodStatus(w: World, a: Army) {
 function feed(a: Army, quantity: number) {
   if (a.food === 0 && a.status === "routed") {
     a.status = "idle";
-    a.morale = Math.max(a.morale, 50);
-    a.organization = Math.max(a.organization, 50);
+    a.morale = Math.max(a.morale, 15);
+    a.organization = Math.max(a.organization, 15);
     if (strength(a) < routStrengthLine(a)) a.strengthRoutTriggered = true;
   }
   a.food = clamp(a.food + quantity);
@@ -361,40 +419,32 @@ export function shareFood(
   );
 }
 
-export function buildFort(
-  w: World,
-  faction: Faction,
-  armyId: string,
-  point?: Point,
-) {
-  const a = activeArmy(w, faction, armyId),
-    e = w.economy;
-  if (!a || !e) return noArmy();
-  if (a.status === "routed" || !a.food || isConcealed(a))
-    return fail("溃散、断粮或隐蔽部队不能施工");
-  const p = point ?? a.position;
-  if (!validPoint(w.map, p) || !withinReach(w.map, a.position, p, BUILD_RADIUS))
-    return fail("请在军团6格内可达空地修筑工事");
+export function buildFort(w: World, faction: Faction, p: Point, angle = 0) {
+  const e = w.economy;
+  if (!e || w.result || w.phase !== "battle") return fail("仅战斗中可以筑垒");
+  if (
+    !validCenter(w, p) ||
+    !Number.isFinite(angle) ||
+    Math.abs(angle) > Math.PI
+  )
+    return fail("请在地图范围内选择工事中心和方向");
   const own = e.forts.filter((f) => f.factionId === faction);
   if (own.length >= MAX_FORTS) return fail("本方工事已达上限");
-  if (own.some((f) => distance(f.position, p) < 2 * FORT_RADIUS))
-    return fail("我方工事之间须相隔至少8格");
+  if (own.some((f) => distance(f.position, p) < 1))
+    return fail("该处已有我方工事");
   if (!pay(w, faction, COST.fort)) return noFunds(COST.fort);
-  e.forts.push({ factionId: faction, position: { x: p.x, y: p.y } });
+  e.forts.push({
+    factionId: faction,
+    position: { x: p.x, y: p.y },
+    angle,
+    hp: FORT_HP,
+    progress: 0,
+  });
   return report(
     w,
     faction,
-    `${a.name}修筑工事，支出${COST.fort}钱，周围${FORT_RADIUS}格友军防御提高30%。`,
+    `工事开工，支出${COST.fort}钱，预计${FORT_BUILD_TICKS}游戏分钟完工。`,
   );
-}
-export function fortDefense(w: World, a: Army) {
-  return w.economy?.forts.some(
-    (f) =>
-      f.factionId === a.factionId &&
-      distance(f.position, a.position) <= FORT_RADIUS,
-  )
-    ? FORT_DEFENSE
-    : 1;
 }
 
 export function reorganize(w: World, faction: Faction, armyId: string) {
@@ -431,25 +481,37 @@ export const RECRUIT_TYPES: TroopType[] = [
   "lightCavalry",
   "heavyCavalry",
 ];
-function newGroup(id: string, troopType: TroopType, origin?: string) {
+function newGroup(
+  id: string,
+  troopType: TroopType,
+  count: number,
+  origin?: string,
+) {
   return {
     id,
     troopType,
     ...(origin ? { origin } : {}),
-    count: RECRUIT_COUNT,
+    count,
     training: 30,
     experience: 0,
     equipment: 65,
     engagement: 0,
-    battleStartCount: RECRUIT_COUNT,
+    battleStartCount: count,
     battleStartExperience: 0,
   };
 }
 
 // Historical campaigns keep their original formation names and cohort origins.
-export function recruit(w: World, faction: Faction, armyId: string) {
+export function recruit(
+  w: World,
+  faction: Faction,
+  armyId: string,
+  count = RECRUIT_COUNT,
+) {
   const a = activeArmy(w, faction, armyId);
   if (!a) return noArmy();
+  if (!validCount(count)) return fail("人数须为1至100000之间的整数");
+  const cost = recruitCost(count);
   const base = headquarters(w, faction);
   if (!base) return noBase();
   if (!w.longMarch) return fail("请在大本营选择兵种新募军团");
@@ -457,13 +519,14 @@ export function recruit(w: World, faction: Faction, armyId: string) {
     return fail("须先解除溃散、交战或隐蔽");
   if (!withinReach(w.map, a.position, base.position, RECRUIT_RADIUS))
     return fail("请回到大本营8格内补员");
-  if (a.cohorts.length >= 255 || strength(a) + RECRUIT_COUNT > 100000)
+  if (a.cohorts.length >= 255 || strength(a) + count > 100000)
     return fail("本军团已无足够兵员容量");
   const original = a.cohorts.find((c) => c.count > 0)!;
-  if (!pay(w, faction, COST.recruit)) return noFunds(COST.recruit);
+  if (!pay(w, faction, cost)) return noFunds(cost);
   const group = newGroup(
     `levy-${++w.nextOrder}`,
     original.troopType,
+    count,
     original.origin,
   );
   a.cohorts.push(group);
@@ -474,7 +537,7 @@ export function recruit(w: World, faction: Faction, armyId: string) {
   return report(
     w,
     faction,
-    `大本营为${a.name}招募${group.count}人，支出${COST.recruit}钱。`,
+    `大本营为${a.name}招募${group.count}人，支出${cost}钱。`,
   );
 }
 
@@ -482,11 +545,14 @@ export function raiseArmy(
   w: World,
   faction: Faction,
   type: TroopType,
+  count = RECRUIT_COUNT,
 ): { ok: boolean; message: string; id?: string } {
   if (!w.economy || w.result || w.phase !== "battle")
     return fail("仅战斗中可在大本营招兵");
   if (w.longMarch || !RECRUIT_TYPES.includes(type))
     return fail("本战局不开放该兵种新编");
+  if (!validCount(count)) return fail("人数须为1至100000之间的整数");
+  const cost = recruitCost(count);
   const base = headquarters(w, faction);
   if (!base) return noBase();
   if (
@@ -495,8 +561,7 @@ export function raiseArmy(
       MAX_PLAYER_ARMIES
   )
     return fail("军团数量已达上限");
-  if (w.economy.accounts[faction].money < COST.recruit)
-    return noFunds(COST.recruit);
+  if (w.economy.accounts[faction].money < cost) return noFunds(cost);
   let serial = w.nextOrder,
     id: string;
   do {
@@ -512,10 +577,10 @@ export function raiseArmy(
     factionId: faction,
     position: { ...base.position },
     facing: faction === "sheng" ? 0 : Math.PI,
-    cohorts: [newGroup(id + "-0", type)],
-    recruitsTotal: RECRUIT_COUNT,
-    initialStrength: RECRUIT_COUNT,
-    formationStrength: RECRUIT_COUNT,
+    cohorts: [newGroup(id + "-0", type, count)],
+    recruitsTotal: count,
+    initialStrength: count,
+    formationStrength: count,
     morale: 75,
     organization: 75,
     stamina: 100,
@@ -535,14 +600,14 @@ export function raiseArmy(
   if (!position || !withinReach(w.map, base.position, position, RECRUIT_RADIUS))
     return fail("大本营附近没有展开空间，请移开驻军");
   a.position = position;
-  pay(w, faction, COST.recruit);
+  pay(w, faction, cost);
   w.nextOrder = serial;
   w.armies.push(a);
   return {
     ...report(
       w,
       faction,
-      `大本营新编${a.name}，招募${RECRUIT_COUNT}人，支出${COST.recruit}钱。`,
+      `大本营新编${a.name}，招募${count}人，支出${cost}钱。`,
     ),
     id,
   };
@@ -577,8 +642,12 @@ function advanceCart(w: World, c: Convoy, target: Army) {
       withinReach(w.map, a.position, c.position, INTERCEPT_RADIUS),
   );
   if (raider) {
-    feed(raider, 100);
-    report(w, raider.factionId, `${raider.name}截获敌方押粮车，携粮补满。`);
+    feed(raider, convoyGain(strength(raider)));
+    report(
+      w,
+      raider.factionId,
+      `${raider.name}截获敌方押粮车，现有携粮${raider.food.toFixed(1)}。`,
+    );
     report(
       w,
       c.factionId,
@@ -598,8 +667,12 @@ function advanceCart(w: World, c: Convoy, target: Army) {
     report(w, c.factionId, `${target.name}移动后粮道中断，押粮车未能送达。`);
     return false;
   }
-  feed(target, 100);
-  report(w, c.factionId, `押粮车抵达${target.name}，携粮补满。`);
+  feed(target, convoyGain(strength(target)));
+  report(
+    w,
+    c.factionId,
+    `押粮车抵达${target.name}，现有携粮${target.food.toFixed(1)}。`,
+  );
   return false;
 }
 
@@ -641,7 +714,18 @@ function spendForAI(w: World) {
         a.status === "fighting" ||
         a.ai?.role === "guard",
     );
-    guards.some((a) => buildFort(w, faction, a.id).ok);
+    guards.some(
+      (a) =>
+        a.food > 0 &&
+        a.status !== "routed" &&
+        !isConcealed(a) &&
+        buildFort(
+          w,
+          faction,
+          a.position,
+          Math.atan2(Math.cos(a.facing), -Math.sin(a.facing)),
+        ).ok,
+    );
   }
   if (
     w.tick % (CONVOY_INTERVAL * 2) === 0 &&
@@ -656,6 +740,7 @@ function spendForAI(w: World) {
 export function updateEconomy(w: World) {
   const e = w.economy;
   if (!e || w.phase !== "battle" || w.result || !w.tick) return;
+  updateForts(w);
   if (e.convoys.length) {
     const byId = new Map(w.armies.map((a) => [a.id, a]));
     e.convoys = e.convoys.filter((c) => {

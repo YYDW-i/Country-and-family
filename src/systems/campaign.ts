@@ -6,6 +6,7 @@ import { updateHistoricalObjectives } from "../history/cartography";
 import { marchOutcome } from "../history/campaign";
 import balance from "../../data/balance.json";
 import { isConcealed } from "./ambush";
+import { baseSite, breachBase } from "./structures";
 import { canAwaitFood } from "./economy";
 export function finishBattle(w: World, winner: Faction, reason: string) {
   if (w.result) return;
@@ -13,7 +14,9 @@ export function finishBattle(w: World, winner: Faction, reason: string) {
   w.phase = "report";
   w.events.push({ tick: w.tick, text: reason });
 }
-export function checkVictory(w: World) {
+// Capture precedes the economic tick so a breached base cannot dispatch
+// a final automatic convoy or spend the balance being transferred.
+export function updateControl(w: World) {
   if (w.result) return;
   for (const f of w.map.facilities) {
     const nearby = w.armies.filter(
@@ -33,8 +36,20 @@ export function checkVictory(w: World) {
           (captor === "shuo" && f.capture > 0)
         )
           f.capture = 0;
-        f.capture += captor === "sheng" ? 1 : -1;
-        if (Math.abs(f.capture) >= balance.campaign.captureMinutes) {
+        const home =
+          w.economy &&
+          (f === baseSite(w, "sheng")
+            ? "sheng"
+            : f === baseSite(w, "shuo")
+              ? "shuo"
+              : undefined);
+        if (home) f.capture = 0;
+        else f.capture += captor === "sheng" ? 1 : -1;
+        if (
+          home
+            ? breachBase(w, f, home, captor, nearby)
+            : Math.abs(f.capture) >= balance.campaign.captureMinutes
+        ) {
           const former = f.owner;
           f.owner = captor;
           f.capture = 0;
@@ -53,6 +68,14 @@ export function checkVictory(w: World) {
       } else f.capture = 0;
     } else f.capture = 0;
   }
+}
+
+export function checkVictory(w: World) {
+  updateControl(w);
+  checkOutcome(w);
+}
+export function checkOutcome(w: World) {
+  if (w.result) return;
   if (w.longMarch) {
     updateHistoricalObjectives(w);
     const result = marchOutcome(w);

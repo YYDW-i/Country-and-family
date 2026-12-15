@@ -70,7 +70,29 @@ export function findFreePosition(
   return null;
 }
 export function pathForArmy(w: World, a: Army, from: Point, to: Point) {
-  const path = findPath(w.map, from, to, (p) => !canStand(w, a, p));
+  // Rasterize friendly exclusion zones once per search instead of checking
+  // every army at each A* edge. Pathfinding visits cell centers only.
+  const n = w.map.size,
+    blocked = new Uint8Array(n * n);
+  const r = FRIENDLY_SEPARATION - 1e-7;
+  for (const b of w.armies) {
+    if (a.id === b.id || b.factionId !== a.factionId || !strength(b)) continue;
+    const { x, y } = b.position;
+    for (let j = Math.max(0, Math.floor(y - r)); j < n && j + 0.5 < y + r; j++)
+      for (
+        let i = Math.max(0, Math.floor(x - r));
+        i < n && i + 0.5 < x + r;
+        i++
+      )
+        if ((i + 0.5 - x) ** 2 + (j + 0.5 - y) ** 2 < r * r)
+          blocked[j * n + i] = 1;
+  }
+  const path = findPath(
+    w.map,
+    from,
+    to,
+    (p) => !!blocked[Math.floor(p.y) * n + Math.floor(p.x)],
+  );
   return path.length ? path : findPath(w.map, from, to);
 }
 export function engagementPath(
@@ -79,8 +101,6 @@ export function engagementPath(
   target: Point,
   range: number,
 ): { destination: Point; path: Point[] } | null {
-  const reserved = destinationReservations(w, a),
-    candidates: Point[] = [];
   if (
     distance(a.position, target) <= range &&
     canStand(w, a, a.position) &&
@@ -91,6 +111,8 @@ export function engagementPath(
       }) !== "river")
   )
     return { destination: { ...a.position }, path: [] };
+  const reserved = destinationReservations(w, a),
+    candidates: Point[] = [];
   const facing = Math.atan2(a.position.y - target.y, a.position.x - target.x);
   for (const radius of [
     range * 0.94,

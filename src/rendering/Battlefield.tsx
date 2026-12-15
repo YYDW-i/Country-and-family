@@ -1,3 +1,4 @@
+import { HQ_HP } from "../systems/structures";
 import { useEffect, useRef } from "react";
 import "pixi.js/unsafe-eval";
 import {
@@ -16,7 +17,7 @@ import { armyInitialStrength } from "../systems/rally";
 import { isConcealed } from "../systems/ambush";
 import { layoutArmyHeaders } from "./labels";
 import { mapArtwork, soldierArtwork } from "./art";
-import { drawSupply, type SupplyView } from "./supplyArt";
+import { drawFort, drawSupply, type SupplyView } from "./supplyArt";
 interface Props {
   supply?: SupplyView;
   onContext?: (target: Point, screen: Point) => void;
@@ -35,6 +36,8 @@ export function Battlefield(props: Props) {
     const app = new Application(),
       root = new Container(),
       unitLayer = new Container(),
+      preview = new Graphics(),
+      terrainLayer = new Graphics(),
       lines = new Graphics(),
       overlays = new Graphics(),
       selection = new Graphics();
@@ -56,6 +59,7 @@ export function Battlefield(props: Props) {
       cx: number;
       cy: number;
       pan: boolean;
+      placing: boolean;
     } | null = null;
     const init = async () => {
       await app.init({
@@ -83,10 +87,19 @@ export function Battlefield(props: Props) {
         Texture.from(mapArtwork(latest.current.snapshot.map)),
       );
       terrain.width = terrain.height = latest.current.snapshot.map.size;
-      root.addChild(terrain, fog, overlays, lines, unitLayer);
+      root.addChild(
+        terrain,
+        fog,
+        terrainLayer,
+        overlays,
+        lines,
+        unitLayer,
+        preview,
+      );
       app.stage.addChild(selection);
       for (const f of latest.current.snapshot.map.facilities) {
         const name = new Text({
+          resolution: 2,
           text: f.name,
           style: { fontFamily: "KaiTi,serif", fontSize: 13, fill: "#465844" },
         });
@@ -95,6 +108,23 @@ export function Battlefield(props: Props) {
         name.position.set(f.position.x, f.position.y + 4);
         root.addChild(name);
       }
+      // Keep the numerical siege readout at screen size, above the camp.
+      const baseLabels = [0, 1].map(() => {
+        const label = new Text({
+          text: "",
+          resolution: 2,
+          style: {
+            fontFamily: "Microsoft YaHei, sans-serif",
+            fontSize: 13,
+            fontWeight: "600",
+            fill: "#fff1c7",
+            stroke: { color: "#30271c", width: 3 },
+          },
+        });
+        label.anchor.set(0.5, 1);
+        root.addChild(label);
+        return label;
+      });
       const reset = () => {
         const size = latest.current.snapshot.map.size;
         camera.zoom = Math.min(
@@ -166,6 +196,7 @@ export function Battlefield(props: Props) {
           .stroke({ color: "#c6af75", width: 0.08 });
         node.addChild(flag);
         const flagText = new Text({
+          resolution: 2,
           text: latest.current.snapshot.scenarioId.startsWith("lm-")
             ? a.factionId === "sheng"
               ? "红"
@@ -179,6 +210,7 @@ export function Battlefield(props: Props) {
         flagText.position.set(0.3, -4.55);
         node.addChild(flagText);
         const label = new Text({
+          resolution: 2,
           text: a.name,
           style: {
             fontFamily: "Microsoft YaHei, sans-serif",
@@ -197,6 +229,7 @@ export function Battlefield(props: Props) {
         plaque.label = "unit-plaque";
         node.addChild(plaque, label);
         const count = new Text({
+          resolution: 2,
           text: "",
           style: {
             fontFamily: "Segoe UI, Microsoft YaHei, sans-serif",
@@ -248,6 +281,16 @@ export function Battlefield(props: Props) {
           .filter((a) => a.score < 3.8)
           .sort((a, b) => a.score - b.score)[0];
       };
+      let previewAngle = 0;
+      const aim = (p: Point) => {
+        const placement = latest.current.supply?.placement;
+        if (!placement) return;
+        const pos = screenToWorld(p, camera),
+          center = placement.center;
+        if (distance(pos, center) > 0.1)
+          previewAngle = Math.atan2(pos.y - center.y, pos.x - center.x);
+        drawFort(preview.clear(), center, previewAngle, camera.zoom);
+      };
       const pointerDown = (e: PointerEvent) => {
         e.preventDefault();
         const p = local(e),
@@ -255,6 +298,7 @@ export function Battlefield(props: Props) {
         down = {
           ...p,
           button: e.button,
+          placing: !!latest.current.supply?.placement && e.button !== 1,
           cx: camera.x,
           cy: camera.y,
           pan: e.button !== 0 || (!e.shiftKey && (!hit || hit.enemy)),
@@ -263,6 +307,11 @@ export function Battlefield(props: Props) {
       };
       const pointerMove = (e: PointerEvent) => {
         const p = local(e);
+        if (latest.current.supply?.placement && (!down || down.placing)) {
+          app.canvas.style.cursor = "crosshair";
+          aim(p);
+          return;
+        }
         if (!down) {
           app.canvas.style.cursor = hitAt(screenToWorld(p, camera))?.enemy
             ? "crosshair"
@@ -290,6 +339,15 @@ export function Battlefield(props: Props) {
         app.canvas.style.cursor = "grab";
         const world = screenToWorld(p, camera),
           drag = Math.hypot(p.x - start.x, p.y - start.y) > 6;
+        if (start.placing) {
+          const placement = latest.current.supply?.placement;
+          if (start.button === 2) placement?.cancel();
+          else if (start.button === 0 && placement) {
+            aim(p);
+            placement.confirm(previewAngle);
+          }
+          return;
+        }
         if (start.pan && drag) return;
         if (!drag && latest.current.onPoint && [0, 2].includes(start.button)) {
           latest.current.onPoint(world);
@@ -344,6 +402,10 @@ export function Battlefield(props: Props) {
       app.canvas.addEventListener("pointerdown", pointerDown);
       app.canvas.addEventListener("pointermove", pointerMove);
       app.canvas.addEventListener("pointerup", pointerUp);
+      app.canvas.addEventListener("pointercancel", () => {
+        down = null;
+        selection.clear();
+      });
       app.canvas.addEventListener("wheel", wheel, { passive: false });
       const viewEvent = (e: Event) => {
         const detail = (e as CustomEvent).detail;
@@ -361,26 +423,46 @@ export function Battlefield(props: Props) {
           camera.zoom = Math.min(22, Math.max(0.6, camera.zoom * detail));
       };
       window.addEventListener("battle-camera", viewEvent);
+      let previous: Props | undefined,
+        previousZoom = 0;
+      let terrainReady = false;
       app.ticker.add(() => {
         frame++;
         root.position.set(camera.x, camera.y);
         root.scale.set(camera.zoom);
         const s = latest.current.snapshot,
           selected = useUI.getState().selected;
-        labelOffsets = layoutArmyHeaders(
-          [
-            ...s.armies
-              .filter((a) => strength(a) > 0)
-              .map((a) => ({ id: a.id, position: a.position, enemy: false })),
-            ...s.contacts.map((c) => ({
-              id: c.id,
-              position: c.position,
-              enemy: true,
-            })),
-          ],
-          selected,
-          labelScale(),
-        );
+        const state = useUI.getState();
+        const changed =
+          previous !== latest.current || previousZoom !== camera.zoom;
+        if (
+          !changed &&
+          (state.paused ||
+            (s.armies.length + s.contacts.length > 40 && frame % 2 === 0))
+        )
+          return;
+        if (changed) {
+          previous = latest.current;
+          previousZoom = camera.zoom;
+          preview.clear();
+          const placement = latest.current.supply?.placement;
+          if (placement)
+            drawFort(preview, placement.center, previewAngle, camera.zoom);
+          labelOffsets = layoutArmyHeaders(
+            [
+              ...s.armies
+                .filter((a) => strength(a) > 0)
+                .map((a) => ({ id: a.id, position: a.position, enemy: false })),
+              ...s.contacts.map((c) => ({
+                id: c.id,
+                position: c.position,
+                enemy: true,
+              })),
+            ],
+            selected,
+            labelScale(),
+          );
+        }
         const placeHeader = (node: Container, id: string, enemy: boolean) => {
           const k = labelScale(),
             base = enemy ? -3 : 0,
@@ -422,7 +504,7 @@ export function Battlefield(props: Props) {
           }
         }
         const layer = useUI.getState().layer;
-        if (frame % 10 === 1) {
+        if (changed) {
           fogContext.globalCompositeOperation = "source-over";
           fogContext.clearRect(0, 0, 512, 512);
           fogContext.fillStyle = "#233e354d";
@@ -477,7 +559,9 @@ export function Battlefield(props: Props) {
               .circle(c.position.x, c.position.y, 8)
               .fill({ color: "#aa5f4a", alpha: 0.15 });
         }
-        if (layer === "terrain") {
+        terrainLayer.visible = layer === "terrain";
+        if (terrainLayer.visible && !terrainReady) {
+          terrainReady = true;
           const colors: Record<string, string> = {
             forest: "#477754",
             hill: "#a99a56",
@@ -488,8 +572,23 @@ export function Battlefield(props: Props) {
           for (let y = 0; y < s.map.size; y += 2)
             for (let x = 0; x < s.map.size; x += 2) {
               const color = colors[s.map.cells[y * s.map.size + x]];
-              if (color) overlays.rect(x, y, 2, 2).fill({ color, alpha: 0.2 });
+              if (color)
+                terrainLayer.rect(x, y, 2, 2).fill({ color, alpha: 0.2 });
             }
+        }
+        for (const [i, label] of baseLabels.entries()) {
+          const base = latest.current.supply?.bases[i];
+          label.visible = !!base && base.hp < HQ_HP;
+          if (base && label.visible) {
+            label.text =
+              (base.friendly ? "我营" : "敌营") +
+              " · " +
+              base.hp +
+              " / " +
+              HQ_HP;
+            label.scale.set(1 / camera.zoom);
+            label.position.set(base.position.x, base.position.y - 2);
+          }
         }
         if (latest.current.supply) {
           drawSupply(
@@ -679,6 +778,7 @@ export function Battlefield(props: Props) {
                 .stroke({ color: "#f8e1a3", width: 0.2 });
           }
         }
+        for (const contact of s.contacts) active.add(contact.id);
         for (const [id, node] of units)
           if (!active.has(id)) node.visible = false;
         for (const contact of s.contacts) {

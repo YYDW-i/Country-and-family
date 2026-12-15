@@ -76,6 +76,14 @@ test("双边配置、粮道、筑垒、招募和战局读回", async ({ page }) 
   const position = { x: box.width / 2 + 2, y: box.height / 2 + 2 };
   await canvas.click({ button: "right", position });
   await page.getByRole("button", { name: /修筑工事/ }).click();
+  await expect(page.locator(".fort-editor")).toBeVisible();
+  await expect(page.locator(".funds")).toContainText("777");
+  await page.mouse.move(box.x + position.x, box.y + position.y);
+  await page.mouse.down();
+  await page.mouse.move(box.x + position.x + 83, box.y + position.y - 54, {
+    steps: 6,
+  });
+  await page.mouse.up();
   await expect(page.locator(".funds")).toContainText("657");
   await button(page, "规划粮道").click();
   await canvas.click({ position });
@@ -109,6 +117,7 @@ test("双边配置、粮道、筑垒、招募和战局读回", async ({ page }) 
   expect(w.economy?.accounts.sheng).toEqual({ money: 487, income: 0 });
   expect(w.economy?.accounts.shuo.income).toBe(19);
   expect(w.economy?.forts).toHaveLength(1);
+  expect(w.economy?.forts[0].angle).toBeCloseTo(Math.atan2(-54, 83), 1);
   expect(w.economy?.convoys).toHaveLength(1);
   expect(w.economy?.routes.s0).toHaveLength(1);
   const enemy = w.armies.find((a) => a.id === "n0")!;
@@ -186,6 +195,10 @@ test("断粮不可用军费直接重整，友军送粮后可重整且不能透�
   own.supplied = false;
   w.training = { victory: "capture", target: "city", limit: 20160 };
   w.economy = {
+    bases: {
+      sheng: { hp: 1200, capturedIncome: 0 },
+      shuo: { hp: 1200, capturedIncome: 0 },
+    },
     accounts: {
       sheng: { money: 60, income: 0 },
       shuo: { money: 0, income: 0 },
@@ -215,7 +228,7 @@ test("断粮不可用军费直接重整，友军送粮后可重整且不能透�
   await expect(page.locator(".funds b")).toHaveText("0 钱");
   await expect(page.locator(".metric").first()).toContainText("100");
   await button(page, "大本营").click();
-  await page.getByRole("button", { name: /招募 500 人/ }).click();
-  await expect(page.getByRole("status")).toContainText("军费不足");
+  await expect(page.locator(".levy-confirm")).toBeDisabled();
+  await expect(page.locator(".hq-panel")).toContainText("军费不足");
   await expect(page.locator(".army-card")).toHaveCount(2);
 });

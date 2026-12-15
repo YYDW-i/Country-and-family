@@ -29,6 +29,9 @@ import {
   headquarters,
   COST,
   FORT_DEFENSE,
+  FORT_BUILD_TICKS,
+  FORT_HP,
+  convoyGain,
   CONVOY_SPEED,
   RECRUIT_COUNT,
 } from "../src/systems/economy";
@@ -136,7 +139,7 @@ it("零军费不会透支，断粮能等待在途粮车或后续收入，基地�
   expect(canAwaitFood(w, "sheng")).toBe(false);
   expect(dispatchConvoy(w, "sheng", a.id).ok).toBe(false);
   expect(raiseArmy(w, "sheng", "archers").ok).toBe(false);
-  expect(buildFort(w, "sheng", b.id).ok).toBe(false);
+  expect(buildFort(w, "sheng", b.position).ok).toBe(false);
   expect(reorganize(w, "sheng", b.id).ok).toBe(false);
   e.accounts.sheng.income = 1;
   expect(canAwaitFood(w, "sheng", a)).toBe(true);
@@ -150,7 +153,7 @@ it("零军费不会透支，断粮能等待在途粮车或后续收入，基地�
   run(39);
   expect(a.food).toBe(0);
   run(1);
-  expect(a.food).toBe(100);
+  expect(a.food).toBeCloseTo(convoyGain(strength(a)));
   expect(a.status).toBe("idle");
   expect(e.convoys).toHaveLength(0);
 });
@@ -175,7 +178,7 @@ it("粮道经指定渡口，送达时间按实际路径计算，改线不会瞬�
   run(Math.ceil(length / CONVOY_SPEED) - 1);
   expect(a.food).toBeLessThan(50);
   run(1);
-  expect(a.food).toBe(100);
+  expect(a.food).toBeCloseTo(50 - 0.018 * w.tick + convoyGain(strength(a)));
 });
 
 it("粮车可以追上持续行军的部队，抵达之前不补粮", () => {
@@ -187,11 +190,11 @@ it("粮车可以追上持续行军的部队，抵达之前不补粮", () => {
     if (e.convoys.length) expect(a.food).toBeLessThan(50);
   }
   expect(w.tick).toBeGreaterThan(40);
-  expect(a.food).toBe(100);
+  expect(a.food).toBeCloseTo(50 - 0.018 * w.tick + convoyGain(strength(a)));
   expect(e.convoys).toHaveLength(0);
 });
 
-it("可见车不泄露目标或路线；截车者补满，失车一方继续断粮", () => {
+it("可见车不泄露目标或路线；截车者获得有限粮食，失车一方继续断粮", () => {
   const { w, a, enemy, e, run } = field();
   a.food = 0;
   enemy.food = 18;
@@ -207,7 +210,9 @@ it("可见车不泄露目标或路线；截车者补满，失车一方继续断�
   expect(e.convoys.length).toBe(1);
   run(1);
   expect(e.convoys).toHaveLength(0);
-  expect(enemy.food).toBe(100);
+  expect(enemy.food).toBeCloseTo(
+    18 - 0.018 * w.tick + convoyGain(strength(enemy)),
+  );
   expect(a).toMatchObject({ food: 0, status: "routed" });
   expect(e.accounts.sheng.money).toBe(1000 - COST.convoy);
   expect(
@@ -230,27 +235,29 @@ it("隐蔽军团不会暴露目的地或自动截车", () => {
   dispatchConvoy(w, "sheng", a.id);
   expect(visibleEconomy(w, "shuo").convoys).toHaveLength(0);
   run(40);
-  expect(a.food).toBe(100);
+  expect(a.food).toBeCloseTo(50 - 0.018 * w.tick + convoyGain(strength(a)));
 });
 
-it("隔河不能借粮、修筑工事、发车，失败不扣军费", () => {
+it("隔河不能借粮或发车，工事可远程建在对岸", () => {
   const { w, a, b, e } = field();
   a.position = { x: 32.5, y: 20.5 };
   b.position = { x: 36.5, y: 20.5 };
   for (let y = 0; y < w.map.size; y++)
     w.map.cells[34 + y * w.map.size] = "river";
   expect(shareFood(w, "sheng", a.id, b.id).ok).toBe(false);
-  expect(buildFort(w, "sheng", a.id, b.position).ok).toBe(false);
+
   expect(dispatchConvoy(w, "sheng", b.id).ok).toBe(false);
   expect(e.accounts.sheng.money).toBe(1000);
+  expect(buildFort(w, "sheng", b.position).ok).toBe(true);
 });
 
 it("工事只保护周围友军，实际战损与加成吻合，重整不补粮", () => {
   const { w, a, enemy, e } = field();
   enemy.position = { x: 33.5, y: 20.5 };
   const copy = structuredClone(w);
-  expect(buildFort(w, "sheng", a.id).ok).toBe(true);
-  expect(buildFort(w, "sheng", a.id).ok).toBe(false);
+  expect(buildFort(w, "sheng", a.position).ok).toBe(true);
+  expect(buildFort(w, "sheng", a.position).ok).toBe(false);
+  e.forts[0].progress = FORT_BUILD_TICKS;
   expect(fortDefense(w, enemy)).toBe(1);
   expect(reorganize(w, "sheng", a.id).ok).toBe(true);
   expect(a).toMatchObject({
@@ -339,15 +346,23 @@ it("存档能续运并拒绝错方车、越界军费、非法工事及跳跃路�
     restored.tick++;
     updateLogistics(restored);
   }
-  expect(restored.armies[0].food).toBe(100);
+  expect(restored.armies[0].food).toBeCloseTo(
+    50 - 40 * 0.018 + convoyGain(strength(a)),
+  );
   const saved = structuredClone(e);
   for (const change of [
-    () => (w.economy!.accounts.shuo.income = 1000000),
+    () => (w.economy!.accounts.shuo.income = 1999999),
     () => (w.economy!.accounts.sheng.money = -1),
     () => (w.economy!.convoys[0].factionId = "shuo"),
     () => (w.economy!.convoys[0].path = [a.position]),
     () =>
-      w.economy!.forts.push({ factionId: "sheng", position: { x: -1, y: 20 } }),
+      w.economy!.forts.push({
+        factionId: "sheng",
+        position: { x: -1, y: 20 },
+        angle: 0,
+        progress: 0,
+        hp: FORT_HP,
+      }),
     () => (w.economy!.routes.bad = [a.position]),
   ]) {
     w.economy = structuredClone(saved);

@@ -389,6 +389,7 @@ function validate(w: World) {
               "retreating",
               "routed",
             ].includes(c.status)) &&
+          (c.food === undefined || num(c.food, 0, 100)) &&
           (c.morale === undefined || num(c.morale, 0, 100)) &&
           (c.organization === undefined || num(c.organization, 0, 100)) &&
           (c.combat === undefined ||

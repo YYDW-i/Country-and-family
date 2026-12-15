@@ -74,12 +74,17 @@ const fs = require("node:fs");
     await page.locator(".funds").filter({ hasText: "880 钱" }).waitFor();
     await page.getByRole("button", { name: "大本营", exact: true }).click();
     await page.getByLabel("招募兵种").selectOption("lightCavalry");
-    await page.getByRole("button", { name: /招募 500 人/ }).click();
+    await page.getByLabel("招募人数").fill("1250");
+    await page.getByRole("button", { name: /招募 1250 人 · 375 钱/ }).click();
     await page
       .locator(".army-card.selected")
       .filter({ hasText: "轻骑兵" })
       .waitFor();
-    await page.locator(".funds").filter({ hasText: "730 钱" }).waitFor();
+    await page
+      .locator(".army-card.selected")
+      .filter({ hasText: "1,250" })
+      .waitFor();
+    await page.locator(".funds").filter({ hasText: "505 钱" }).waitFor();
     await page.screenshot({
       path: path.join(root, "test-results/V2.1-单文件便携版.png"),
     });

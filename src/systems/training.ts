@@ -59,7 +59,7 @@ export function trainingMission(w: World) {
   const days = limit / 1440;
   const [name, description] =
     victory === "capture"
-      ? ["攻占", `${days}日内攻占${place}，独占据点周围5格内满3小时。`]
+      ? ["攻占", `${days}日内攻占${place}，独占敌营周围5格并耗尽耐久。`]
       : victory === "defend"
         ? ["死守", `死守${place}${days}日。若据点失守，立即战败。`]
         : ["全歼", `${days}日内全歼敌军。溃军仍算兵力，占城不计胜。`];

@@ -6,7 +6,7 @@ import { resolveCombat, canStrike } from "../systems/combat";
 import { updateLogistics } from "../systems/logistics";
 import { updateIntelligence } from "../systems/intelligence";
 import { updateAI } from "../systems/ai";
-import { checkVictory } from "../systems/campaign";
+import { checkOutcome, updateControl } from "../systems/campaign";
 import { prepareCharge } from "../systems/tactics";
 import { autoEngage } from "../systems/engagement";
 import { attemptStep, engagementPath, pathForArmy } from "../systems/spacing";
@@ -25,6 +25,7 @@ export function step(w: World) {
     visibilityChanged = updateAmbush(w, a) || visibilityChanged;
   if (visibilityChanged) updateIntelligence(w);
   autoEngage(w);
+  const armiesById = new Map(w.armies.map((a) => [a.id, a]));
   for (const a of [...w.armies].sort((a, b) => a.id.localeCompare(b.id))) {
     if (!strength(a)) continue;
     const order = a.orders[0];
@@ -47,6 +48,8 @@ export function step(w: World) {
         order.destination ?? order.target,
       );
     order.state = "active";
+    const targetArmy = order.targetArmyId && armiesById.get(order.targetArmyId);
+    const preferred = targetArmy && canStrike(w, a, targetArmy);
     if (order.targetArmyId) {
       const contact = w.intelligence[a.factionId][order.targetArmyId];
       if (contact?.destroyed) {
@@ -57,7 +60,10 @@ export function step(w: World) {
       if (
         contact?.current &&
         (distance(contact.position, order.target) > 0.5 ||
-          (!order.path.length && a.ambush?.phase !== "attacking"))
+          (!preferred &&
+            !order.path.length &&
+            a.ambush?.phase !== "attacking" &&
+            w.tick % 10 === 0))
       ) {
         order.target = { ...contact.position };
         const approach =
@@ -75,14 +81,12 @@ export function step(w: World) {
         }
       }
     }
-    const preferred = w.armies.find(
-      (b) => b.id === order.targetArmyId && canStrike(w, a, b),
-    );
     const canFight =
-      preferred ??
-      w.armies.find(
-        (b) => canStrike(w, a, b) && distance(a.position, b.position) <= 2.3,
-      );
+      preferred ||
+      (a.status === "fighting" &&
+        w.armies.some(
+          (b) => canStrike(w, a, b) && distance(a.position, b.position) <= 2.3,
+        ));
     if (
       order.targetArmyId &&
       preferred &&
@@ -193,6 +197,7 @@ export function step(w: World) {
     }
   }
   resolveCombat(w);
+  updateControl(w);
   updateLogistics(w);
   if (w.tick % 10 === 0) updateIntelligence(w);
   if (
@@ -201,7 +206,7 @@ export function step(w: World) {
     0
   )
     updateAI(w);
-  checkVictory(w);
+  checkOutcome(w);
   w.events = w.events.slice(-100);
 }
 export function advance(
