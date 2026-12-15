@@ -43,6 +43,10 @@ const fs = require("node:fs");
     await page
       .getByRole("heading", { name: "山河兵略", exact: true })
       .waitFor();
+    await page
+      .locator(".frame-footer")
+      .filter({ hasText: "V" + version })
+      .waitFor();
     if (await page.locator("canvas").count())
       throw new Error("便携版主菜单残留画布");
     await page.getByRole("button", { name: "战场训练营", exact: true }).click();
@@ -76,7 +80,13 @@ const fs = require("node:fs");
     )
       throw new Error("便携版读档兵员不符");
     await page.locator(".funds").filter({ hasText: "880 钱" }).waitFor();
+    await page.locator(".supply-dock").filter({ hasText: "天" }).waitFor();
     await page.getByRole("button", { name: "大本营", exact: true }).click();
+    await page.locator(".hq-panel").filter({ hasText: "每 8 小时" }).waitFor();
+    await page
+      .locator(".hq-panel")
+      .filter({ hasText: "每千人每天 10 钱" })
+      .waitFor();
     await page.getByLabel("招募兵种").selectOption("lightCavalry");
     await page.getByLabel("招募人数").fill("1250");
     await page.getByRole("button", { name: /招募 1250 人 · 375 钱/ }).click();
@@ -120,6 +130,8 @@ const fs = require("node:fs");
     console.log(
       JSON.stringify({
         portable: "PASS",
+        version,
+        rations: "PASS",
         url: page.url(),
         saveLoad: "PASS",
         longMarch: "PASS",

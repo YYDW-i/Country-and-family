@@ -96,7 +96,7 @@ export function applyArmySetup(
     a.morale = 86;
     a.organization = 92;
     a.stamina = 100;
-    a.food = 100;
+    a.food = w.economy?.rations.capacity ?? 100;
     delete a.charge;
     delete a.ambush;
     delete a.combat;

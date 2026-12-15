@@ -1,3 +1,4 @@
+import { days } from "../systems/rations";
 import { useEffect, useRef, useState } from "react";
 import {
   Swords,
@@ -685,7 +686,11 @@ export function BattleDesk({
                             ? "潜伏"
                             : a.ambush?.phase === "preparing"
                               ? "设伏"
-                              : statusNames[a.status]}
+                              : a.autoResting &&
+                                  (a.status === "idle" ||
+                                    a.status === "marching")
+                                ? "休整"
+                                : statusNames[a.status]}
                     </small>
                   </span>
                   <span className="army-subtitle">
@@ -966,6 +971,9 @@ export function BattleDesk({
           </small>
         )}
         <span>
+          {army?.autoResting &&
+            world.phase === "battle" &&
+            strength(army) > 0 && <b className="formation-badge">自动休整</b>}
           {army && inFormation(army) && (
             <b className="formation-badge">步兵防御方阵 · 防御×1.50</b>
           )}
@@ -1050,12 +1058,20 @@ export function BattleDesk({
                   {label}
                   <b>
                     {label === "补给"
-                      ? Math.ceil(Number(value))
-                      : Math.round(Number(value))}
+                      ? world.economy
+                        ? days(Number(value))
+                        : Math.ceil(Number(value))
+                      : label === "体力"
+                        ? Math.ceil(Number(value))
+                        : Math.round(Number(value))}
                   </b>
                 </span>
                 <div className="meter">
-                  <i style={{ width: `${value}%` }} />
+                  <i
+                    style={{
+                      width: `${Math.min(100, (Number(value) * 100) / (label === "补给" && world.economy ? world.economy.rations.capacity : 100))}%`,
+                    }}
+                  />
                 </div>
               </div>
             ))}

@@ -543,17 +543,18 @@ export function Battlefield(props: Props) {
             .stroke({ color: "#f4e7b4", width: 0.15 });
         if (layer === "territory" || layer === "supply" || layer === "intel") {
           for (const a of s.armies)
-            overlays
-              .circle(a.position.x, a.position.y, layer === "intel" ? 24 : 8)
-              .fill({
-                color:
-                  layer === "supply"
-                    ? a.supplied
-                      ? "#539a7d"
-                      : "#c77951"
-                    : "#467983",
-                alpha: 0.2,
-              });
+            if (strength(a))
+              overlays
+                .circle(a.position.x, a.position.y, layer === "intel" ? 24 : 8)
+                .fill({
+                  color:
+                    layer === "supply"
+                      ? a.supplied
+                        ? "#539a7d"
+                        : "#c77951"
+                      : "#467983",
+                  alpha: 0.2,
+                });
           for (const c of s.contacts.filter((c) => c.current))
             overlays
               .circle(c.position.x, c.position.y, 8)
@@ -622,10 +623,16 @@ export function Battlefield(props: Props) {
               .rect(
                 a.position.x - 2.7,
                 a.position.y + 4.4,
-                (5.4 * a.morale) / 100,
+                (5.4 * Math.min(100, a.morale)) / 100,
                 0.45,
               )
-              .fill(a.morale < 30 ? "#ae6248" : "#e1ce88");
+              .fill(
+                a.morale < 30
+                  ? "#ae6248"
+                  : a.morale > 100
+                    ? "#ffb744"
+                    : "#e1ce88",
+              );
           }
         const active = new Set<string>();
         for (const a of s.armies) {
@@ -755,7 +762,8 @@ export function Battlefield(props: Props) {
             for (const order of a.orders)
               for (const p of order.path) lines.lineTo(p.x, p.y);
             lines.stroke({ color: "#315b5c", width: 0.18, alpha: 0.8 });
-            for (const order of a.orders) {
+            if (a.orders[0]?.targetArmyId) {
+              const order = a.orders[0];
               const contact = s.contacts.find(
                 (c) => c.id === order.targetArmyId && c.current,
               );
@@ -773,9 +781,10 @@ export function Battlefield(props: Props) {
               }
             }
             for (const order of a.orders)
-              lines
-                .circle(order.target.x, order.target.y, 0.65)
-                .stroke({ color: "#f8e1a3", width: 0.2 });
+              if (!order.targetArmyId)
+                lines
+                  .circle(order.target.x, order.target.y, 0.65)
+                  .stroke({ color: "#f8e1a3", width: 0.2 });
           }
         }
         for (const contact of s.contacts) active.add(contact.id);
@@ -880,6 +889,7 @@ export function Battlefield(props: Props) {
             unknown.position.set(p.x, p.y);
             unknown.alpha = contact.current ? 1 : 0.42;
             unknown.children[0].y = -10.2 + (labelOffsets.get(contact.id) ?? 0);
+            if (!contact.current) continue;
             overlays
               .roundRect(
                 p.x - 3.6,
@@ -893,7 +903,7 @@ export function Battlefield(props: Props) {
             overlays
               .circle(p.x, p.y, 3)
               .fill({
-                color: contact.current ? "#9b4d40" : "#83725c",
+                color: "#9b4d40",
                 alpha: 0.18,
               })
               .stroke({ color: "#8e4d3f", width: 0.12 });
@@ -906,7 +916,16 @@ export function Battlefield(props: Props) {
               .fill("#934c3d");
           }
         }
-        for (const a of s.armies.filter((a) => a.status === "fighting")) {
+        for (const a of s.armies.filter(
+          (a) =>
+            strength(a) > 0 &&
+            a.status === "fighting" &&
+            a.combat?.tick === s.tick &&
+            s.contacts.some(
+              (c) =>
+                c.current && !c.destroyed && c.id === a.combat?.targetArmyId,
+            ),
+        )) {
           overlays
             .circle(
               a.position.x,

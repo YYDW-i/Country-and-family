@@ -173,7 +173,7 @@ export function drawSupply(
   for (const f of s.forts) drawFort(g, f.position, f.angle, zoom, f);
   for (const c of s.convoys) {
     const { x, y } = c.position;
-    const k = Math.max(0.11, u),
+    const k = Math.max(0.11, u) * 0.7,
       flag = c.factionId === "sheng" ? "#174a40" : "#942e21";
     g.ellipse(x, y + 6 * k, 13 * k, 4 * k).fill({
       color: "#231e16",

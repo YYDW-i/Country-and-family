@@ -1,3 +1,4 @@
+import { convoyQuote, days } from "../systems/rations";
 import { useEffect, useMemo, useState } from "react";
 import {
   Coins,
@@ -24,7 +25,7 @@ import {
   HQ_HP,
   maxRecruitCount,
   recruitCost,
-  convoyGain,
+  CONVOY_INTERVAL,
   buildFort,
   dispatchConvoy,
   headquarters,
@@ -160,6 +161,9 @@ export function useFieldOrders({
   const wagon = visible.convoys.find(
     (c) => c.armyId === one?.id && c.factionId === "sheng",
   );
+  const quote = one && convoyQuote(strength(one), e.rations);
+  const personDays = wagon?.cargo ?? quote?.cargo ?? 0;
+  const delivery = one ? days(personDays / strength(one)) : "";
   function apply(result: Result) {
     notify(result.message);
     if (result.ok) {
@@ -248,14 +252,14 @@ export function useFieldOrders({
           strength(a) > 0 &&
           a.status !== "routed" &&
           distance(a.position, one.position) <= 6 &&
-          a.food > 10,
+          a.food > e.rations.capacity * 0.1,
       )
     : [];
   const sidebar = inBattle && (
     <section className="supply-dock">
       <div>
         <Wheat size={16} />
-        <b>{one ? "随军粮 " + Math.ceil(one.food) + "%" : "后勤调度"}</b>
+        <b>{one ? "随军粮 " + days(one.food) : "后勤调度"}</b>
         <span>
           {!one
             ? "单选军团"
@@ -277,15 +281,16 @@ export function useFieldOrders({
           disabled={!one || !!wagon || !base}
           title={
             one
-              ? "一车预计补充 " +
-                Math.min(100 - one.food, convoyGain(strength(one))).toFixed(1) +
-                " 点携粮"
+              ? "按现员一车可供 " +
+                delivery +
+                "，携粮上限 " +
+                days(e.rations.capacity)
               : undefined
           }
           onClick={() => one && apply(dispatchConvoy(w, "sheng", one.id))}
         >
           <Truck size={16} />
-          发车 {COST.convoy}
+          发车 {quote?.cost}
         </button>
       </div>
       <button onClick={openHQ}>招募 · 重整 · 友军送粮</button>
@@ -420,7 +425,11 @@ export function useFieldOrders({
       <p>
         每游戏小时收入 {account.income} 钱。
         {base?.owner === "sheng"
-          ? "粮车每 5 小时按需发车。"
+          ? "粮车每 " +
+            CONVOY_INTERVAL / 60 +
+            " 小时按需发车，每千人每天 " +
+            e.rations.price +
+            " 钱。"
           : "大本营失守，暂停招募与发车。"}
       </p>
       {home && (
@@ -499,8 +508,9 @@ export function useFieldOrders({
       {one && (
         <>
           <p>
-            携粮 {Math.ceil(one.food)}% · 组织 {Math.floor(one.organization)} ·
-            士气 {Math.floor(one.morale)} · 体力 {Math.floor(one.stamina)}
+            携粮 {days(one.food)} / {days(e.rations.capacity)} · 组织{" "}
+            {Math.floor(one.organization)} · 士气 {Math.floor(one.morale)} ·
+            体力 {Math.ceil(one.stamina)}
           </p>
           <button onClick={() => apply(reorganize(w, "sheng", one.id))}>
             军团重整 · {COST.reorganize} 钱
@@ -514,9 +524,10 @@ export function useFieldOrders({
             定位军团
           </button>
           <p>
-            一车最多补充 {convoyGain(strength(one)).toFixed(1)}{" "}
-            点。重整需有粮且脱战，友军送粮须在 6 格内可达。
+            {wagon ? "在途" : "每车"} {personDays} 人日，可供现员 {delivery}
+            ，超出上限的粮食无法携带。
           </p>
+          <p>重整需有粮且脱战，友军送粮须在 6 格内可达。</p>
           {donors.length ? (
             donors.map((a) => (
               <button

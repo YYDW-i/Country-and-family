@@ -1,4 +1,6 @@
-import type { World } from "../core/types";
+import { isConcealed } from "./ambush";
+import { MAX_MORALE, MINUTES_PER_DAY } from "./rations";
+import type { World, Army } from "../core/types";
 import { clamp, strength } from "../core/world";
 import { controlGrid, reachable } from "./territory";
 import { distance } from "./map";
@@ -6,7 +8,39 @@ import { inflictLosses } from "./combat";
 import balance from "../../data/balance.json";
 import { updateRally } from "./rally";
 import { updateEconomy, updateFoodStatus } from "./economy";
-export function updateLogistics(w: World) {
+// A line of opponents all on one side is not an encirclement.
+export function surrounded(w: World, a: Army) {
+  if (isConcealed(a)) return false;
+  const angles: number[] = [];
+  for (const other of w.armies) {
+    if (
+      other.factionId === a.factionId ||
+      other.status === "routed" ||
+      isConcealed(other) ||
+      distance(a.position, other.position) > 6 ||
+      !strength(other)
+    )
+      continue;
+    angles.push(
+      Math.atan2(
+        other.position.y - a.position.y,
+        other.position.x - a.position.x,
+      ),
+    );
+  }
+  if (angles.length < 2) return false;
+  angles.sort((x, y) => x - y);
+  return angles.every(
+    (angle, i) =>
+      (angles[i + 1] ?? angles[0] + Math.PI * 2) - angle <= Math.PI + 1e-8,
+  );
+}
+export function updateLogistics(
+  w: World,
+  moved = new Set<string>(),
+  engaged = new Set<string>(),
+) {
+  const capacity = w.economy?.rations.capacity ?? 100;
   if (!w.economy && w.tick % 60 === 0) {
     const grid = controlGrid(w);
     for (const faction of ["sheng", "shuo"] as const) {
@@ -26,15 +60,20 @@ export function updateLogistics(w: World) {
   for (const a of w.armies) {
     const n = strength(a);
     if (!n) continue;
-    a.food = clamp(
-      a.food -
-        ((balance.logistics.foodPerMinute * n) / 4200) *
-          (a.status === "marching" ? 1.2 : 1),
-    );
+    a.autoResting = false;
+    a.food = w.economy
+      ? a.food <= 1 / MINUTES_PER_DAY + 1e-9
+        ? 0
+        : a.food - 1 / MINUTES_PER_DAY
+      : clamp(
+          a.food -
+            ((balance.logistics.foodPerMinute * n) / 4200) *
+              (a.status === "marching" ? 1.2 : 1),
+        );
     if (w.economy) {
       updateFoodStatus(w, a);
       if (a.food === 0) {
-        a.morale = clamp(a.morale - 0.16);
+        a.morale = clamp(a.morale - 0.16, 0, MAX_MORALE);
         a.organization = clamp(a.organization - 0.2);
         if (w.tick % 60 === 0) {
           const loss =
@@ -68,21 +107,20 @@ export function updateLogistics(w: World) {
         a.food += amount;
       }
     }
-    if (
-      a.status === "resting" ||
-      a.status === "idle" ||
-      a.status === "defending" ||
-      a.status === "routed"
-    ) {
-      const rate =
-        a.status === "resting" ? balance.logistics.restPerMinute : 0.012;
-      const supply = a.food >= 60 ? 1 : 0.35;
+    const stationary =
+      !moved.has(a.id) && !engaged.has(a.id) && a.status !== "fighting";
+    if (stationary) {
+      a.autoResting = a.status !== "routed";
+      const rate = a.autoResting ? balance.logistics.restPerMinute : 0.012;
+      const supply = a.food >= capacity * 0.6 ? 1 : 0.35;
       a.stamina = clamp(a.stamina + rate * supply);
       a.organization = clamp(a.organization + rate * 0.65 * supply);
-      a.morale = clamp(a.morale + rate * 0.3 * supply);
+      if (a.morale < 100) a.morale = clamp(a.morale + rate * 0.3 * supply);
     }
-    if (a.food < 20) {
-      a.morale = clamp(a.morale - 0.008);
+    if (w.tick % 10 === 0 && surrounded(w, a))
+      a.morale = Math.max(0, a.morale - 0.4);
+    if (a.food < capacity * 0.2) {
+      a.morale = Math.max(0, a.morale - 0.008);
       a.organization = clamp(a.organization - 0.004);
       if (a.food === 0 && w.tick % 60 === 0)
         inflictLosses(a, Math.max(1, Math.floor(n * 0.001)));

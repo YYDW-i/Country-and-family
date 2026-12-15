@@ -1,3 +1,4 @@
+import { version } from "../../package.json";
 import { useState } from "react";
 import {
   ChevronRight,
@@ -273,7 +274,7 @@ export function App() {
       )}
       <footer className="frame-footer">
         <span>
-          V2.5.0 <i /> 一代山河，出将入相
+          V{version} <i /> 一代山河，出将入相
         </span>
         <button onClick={() => setScreen("settings")}>
           <Settings size={15} />

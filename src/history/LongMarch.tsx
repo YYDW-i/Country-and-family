@@ -10,6 +10,7 @@ import {
   fundsDraft,
   fundsError,
   readFunds,
+  readRations,
   TrainingFunds,
 } from "../ui/TrainingFunds";
 export function LongMarchLobby({
@@ -133,7 +134,7 @@ export function LongMarchLobby({
             if (!accounts) return;
             const w = createWorld(marchScenarioId(s));
             w.difficulty = difficulty;
-            initEconomy(w, accounts);
+            initEconomy(w, accounts, readRations(funds)!);
             onEnter(w);
           }}
         >
@@ -217,7 +218,7 @@ export function MarchBriefing({
             : "保存至少40%仍可作战兵力；渡河/险境章节需70%兵力进入指定接应区，夺路章节须控制目标；全军失能或超时失败。"}
       </p>
       <p>
-        携粮、疲劳、骨干和战损跨章继承；每次转场携粮-8、体力-6，不自动补员。历史日期表示史实阶段，战场时钟是该阶段的战术推演。
+        携粮、疲劳、骨干和战损跨章继承；每次转场扣除携粮上限的8%、体力-6，不自动补员。历史日期表示史实阶段，战场时钟是该阶段的战术推演。
       </p>
       <h3>参战建制与史料</h3>
       <p>{s.units}</p>

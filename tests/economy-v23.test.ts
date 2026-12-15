@@ -31,7 +31,7 @@ import {
   FORT_DEFENSE,
   FORT_BUILD_TICKS,
   FORT_HP,
-  convoyGain,
+  CONVOY_INTERVAL,
   CONVOY_SPEED,
   RECRUIT_COUNT,
 } from "../src/systems/economy";
@@ -65,7 +65,7 @@ it("普通及长征的双方大本营能向同一片可通行地形内的初始�
     const w = createWorld(scenario.id, 1948, 384);
     initEconomy(w);
     for (const a of w.armies) {
-      a.food = 50;
+      a.food = 2;
       const result = dispatchConvoy(w, a.factionId, a.id);
       // Isolated pursuit forces (e.g. Xiangjiang) cannot receive supplies
       // through mountains or rivers that the main army itself cannot cross.
@@ -89,23 +89,23 @@ it("普通及长征的双方大本营能向同一片可通行地形内的初始�
 it("按时独立入账；按携粮优先发车，每军限一辆，驻守大营也无免费粮", () => {
   const { w, a, b, base, e, run } = field(0, 4);
   const stock = base.food;
-  b.food = 10;
+  b.food = 1;
   run(59);
   expect(e.accounts.sheng.money).toBe(0);
   run(1);
   expect(e.accounts.sheng.money).toBe(4);
-  run(240);
-  expect(e.accounts.sheng.money).toBe(0);
+  run(CONVOY_INTERVAL - 60);
+  expect(e.accounts.sheng.money).toBe(14);
   expect(
     e.convoys.filter((c) => c.factionId === "sheng").map((c) => c.armyId),
   ).toEqual([b.id]);
   expect(base.food).toBe(stock);
-  expect(a.food).toBeLessThan(50);
-  expect(b.food).toBeLessThan(10);
+  expect(a.food).toBeLessThan(2);
+  expect(b.food).toBeLessThan(1);
   e.accounts.sheng.money = 100;
   expect(dispatchConvoy(w, "sheng", b.id).ok).toBe(false);
   expect(e.accounts.sheng.money).toBe(100);
-  expect(e.accounts.shuo.money).toBe(0);
+  expect(e.accounts.shuo.money).toBe(32);
 });
 
 it("断粮清除行动，贴身友军和自然集结均无法免费恢复；送粮按人数守恒", () => {
@@ -144,7 +144,7 @@ it("零军费不会透支，断粮能等待在途粮车或后续收入，基地�
   e.accounts.sheng.income = 1;
   expect(canAwaitFood(w, "sheng", a)).toBe(true);
   expect(canAwaitFood(w, "sheng", b)).toBe(false);
-  e.accounts.sheng.money = COST.convoy;
+  e.accounts.sheng.money = 21;
   expect(dispatchConvoy(w, "sheng", a.id).ok).toBe(true);
   base.owner = "shuo";
   expect(canAwaitFood(w, "sheng")).toBe(true);
@@ -153,7 +153,7 @@ it("零军费不会透支，断粮能等待在途粮车或后续收入，基地�
   run(39);
   expect(a.food).toBe(0);
   run(1);
-  expect(a.food).toBeCloseTo(convoyGain(strength(a)));
+  expect(a.food).toBeCloseTo(0.5);
   expect(a.status).toBe("idle");
   expect(e.convoys).toHaveLength(0);
 });
@@ -176,9 +176,9 @@ it("粮道经指定渡口，送达时间按实际路径计算，改线不会瞬�
   expect(setSupplyRoute(w, "sheng", a.id, []).ok).toBe(true);
   expect(e.convoys[0].path).toEqual(path.slice(1));
   run(Math.ceil(length / CONVOY_SPEED) - 1);
-  expect(a.food).toBeLessThan(50);
+  expect(a.food).toBeLessThan(2);
   run(1);
-  expect(a.food).toBeCloseTo(50 - 0.018 * w.tick + convoyGain(strength(a)));
+  expect(a.food).toBeCloseTo(2 - w.tick / 1440 + 0.5);
 });
 
 it("粮车可以追上持续行军的部队，抵达之前不补粮", () => {
@@ -187,17 +187,17 @@ it("粮车可以追上持续行军的部队，抵达之前不补粮", () => {
   while (w.tick < 120 && e.convoys.length) {
     a.position.x += 0.1;
     run(1);
-    if (e.convoys.length) expect(a.food).toBeLessThan(50);
+    if (e.convoys.length) expect(a.food).toBeLessThan(2);
   }
   expect(w.tick).toBeGreaterThan(40);
-  expect(a.food).toBeCloseTo(50 - 0.018 * w.tick + convoyGain(strength(a)));
+  expect(a.food).toBeCloseTo(2 - w.tick / 1440 + 0.5);
   expect(e.convoys).toHaveLength(0);
 });
 
 it("可见车不泄露目标或路线；截车者获得有限粮食，失车一方继续断粮", () => {
   const { w, a, enemy, e, run } = field();
   a.food = 0;
-  enemy.food = 18;
+  enemy.food = 1;
   run(1);
   dispatchConvoy(w, "sheng", a.id);
   expect(visibleEconomy(w, "shuo").convoys).toHaveLength(0);
@@ -206,15 +206,13 @@ it("可见车不泄露目标或路线；截车者获得有限粮食，失车一�
     armyId: "",
     path: [],
   });
-  run(13);
+  run(15);
   expect(e.convoys.length).toBe(1);
   run(1);
   expect(e.convoys).toHaveLength(0);
-  expect(enemy.food).toBeCloseTo(
-    18 - 0.018 * w.tick + convoyGain(strength(enemy)),
-  );
+  expect(enemy.food).toBeCloseTo(1 - w.tick / 1440 + 0.5);
   expect(a).toMatchObject({ food: 0, status: "routed" });
-  expect(e.accounts.sheng.money).toBe(1000 - COST.convoy);
+  expect(e.accounts.sheng.money).toBe(1000 - 21);
   expect(
     w.events
       .filter((ev) => ev.factionId === "sheng")
@@ -235,7 +233,7 @@ it("隐蔽军团不会暴露目的地或自动截车", () => {
   dispatchConvoy(w, "sheng", a.id);
   expect(visibleEconomy(w, "shuo").convoys).toHaveLength(0);
   run(40);
-  expect(a.food).toBeCloseTo(50 - 0.018 * w.tick + convoyGain(strength(a)));
+  expect(a.food).toBeCloseTo(2 - w.tick / 1440 + 0.5);
 });
 
 it("隔河不能借粮或发车，工事可远程建在对岸", () => {
@@ -264,7 +262,7 @@ it("工事只保护周围友军，实际战损与加成吻合，重整不补粮"
     organization: 100,
     stamina: 100,
     morale: 100,
-    food: 50,
+    food: 2,
   });
   expect(e.accounts.sheng.money).toBe(1000 - COST.fort - COST.reorganize);
   resolveCombat(copy);
@@ -298,17 +296,17 @@ it("AI与玩家共用派车、工事、招兵和重整的价格，禁止透支",
   const { w, enemy, e } = field();
   enemy.morale = 10;
   enemy.status = "defending";
-  enemy.food = 10;
-  w.tick = 600;
+  enemy.food = 1;
+  w.tick = CONVOY_INTERVAL * 2;
   updateEconomy(w);
   expect(enemy.morale).toBe(100);
   expect(e.accounts.shuo.money).toBe(
-    1000 - COST.fort - COST.convoy - COST.recruit - COST.reorganize,
+    1000 - COST.fort - 21 - COST.recruit - COST.reorganize,
   );
   expect(w.armies.filter((a) => a.factionId === "shuo")).toHaveLength(2);
   expect(e.forts).toHaveLength(1);
   const poor = field(0);
-  poor.w.tick = 600;
+  poor.w.tick = CONVOY_INTERVAL * 2;
   poor.enemy.status = "defending";
   poor.enemy.morale = 10;
   updateEconomy(poor.w);
@@ -346,9 +344,7 @@ it("存档能续运并拒绝错方车、越界军费、非法工事及跳跃路�
     restored.tick++;
     updateLogistics(restored);
   }
-  expect(restored.armies[0].food).toBeCloseTo(
-    50 - 40 * 0.018 + convoyGain(strength(a)),
-  );
+  expect(restored.armies[0].food).toBeCloseTo(2 - 40 / 1440 + 0.5);
   const saved = structuredClone(e);
   for (const change of [
     () => (w.economy!.accounts.shuo.income = 1999999),

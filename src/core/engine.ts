@@ -1,3 +1,4 @@
+import { MAX_MORALE } from "../systems/rations";
 import type { World } from "./types";
 import { clamp, strength } from "./world";
 import units from "../../data/units.json";
@@ -25,6 +26,7 @@ export function step(w: World) {
     visibilityChanged = updateAmbush(w, a) || visibilityChanged;
   if (visibilityChanged) updateIntelligence(w);
   autoEngage(w);
+  const moved = new Set<string>();
   const armiesById = new Map(w.armies.map((a) => [a.id, a]));
   for (const a of [...w.armies].sort((a, b) => a.id.localeCompare(b.id))) {
     if (!strength(a)) continue;
@@ -118,6 +120,7 @@ export function step(w: World) {
               ? "retreating"
               : "marching";
     if (
+      a.stamina > 0 &&
       order.path.length &&
       (a.status !== "fighting" || movingOnCommand) &&
       !preferred &&
@@ -171,7 +174,28 @@ export function step(w: World) {
           remaining = 0;
         }
       }
-      a.stamina = clamp(a.stamina - 0.002);
+      const traveled = distance(before, a.position);
+      if (traveled > 1e-8) {
+        moved.add(a.id);
+        a.stamina = clamp(a.stamina - 0.002);
+        if (order.kind === "retreat")
+          a.morale = Math.max(0, a.morale - traveled * 0.4);
+        else if (
+          targetArmy &&
+          (order.kind === "attack" || order.kind === "charge") &&
+          w.intelligence[a.factionId][targetArmy.id]?.current &&
+          (targetArmy.status === "retreating" ||
+            targetArmy.status === "routed" ||
+            targetArmy.orders[0]?.kind === "retreat") &&
+          !isConcealed(targetArmy) &&
+          strength(targetArmy)
+        ) {
+          const gain =
+            distance(before, targetArmy.position) -
+            distance(a.position, targetArmy.position);
+          if (gain > 0) a.morale = Math.min(MAX_MORALE, a.morale + gain * 0.8);
+        }
+      }
       if (a.charge?.phase === "charging") {
         if (Math.cos(a.facing - previousFacing) < 0.5) a.charge.runup = 0;
         a.charge.runup += distance(before, a.position);
@@ -196,9 +220,9 @@ export function step(w: World) {
       if (next) next.state = "active";
     }
   }
-  resolveCombat(w);
+  const engaged = resolveCombat(w);
   updateControl(w);
-  updateLogistics(w);
+  updateLogistics(w, moved, engaged);
   if (w.tick % 10 === 0) updateIntelligence(w);
   if (
     w.tick %
@@ -206,6 +230,7 @@ export function step(w: World) {
     0
   )
     updateAI(w);
+  else if (w.economy && w.tick % 30 === 0) updateAI(w, "shuo", true);
   checkOutcome(w);
   w.events = w.events.slice(-100);
 }

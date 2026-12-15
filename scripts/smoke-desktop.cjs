@@ -175,11 +175,30 @@ const fs = require("node:fs");
     scout.status = "idle";
     delete scout.ambush;
     scout.position = { x: 32, y: 60 };
-    enemy.orders = [];
-    enemy.status = "idle";
+    // An explicit westbound patrol makes this an ambush test independent of
+    // which objective the AI would otherwise choose for its only unit.
+    const target = { x: 26, y: 60 };
+    enemy.orders = [
+      {
+        id: "patrol",
+        kind: "move",
+        target,
+        destination: target,
+        issuedAt: ambushWorld.tick,
+        state: "active",
+        path: Array.from({ length: 16 }, (_, i) => ({ x: 41 - i, y: 60 })),
+      },
+    ];
+    enemy.ai = {
+      role: "main",
+      decisionAt: ambushWorld.tick + 600,
+      splitUsed: false,
+      recovering: false,
+      ambushUntil: 0,
+    };
+    enemy.status = "marching";
     enemy.position = { x: 42, y: 60 };
-    // Keep the native exercise identical to the browser fixture: a forest
-    // pocket with a clear passing route, rather than AI detouring around it.
+    // Place a forest pocket on the route.
     ambushWorld.map.cells.fill("plain");
     for (let y = 57; y <= 63; y++)
       for (let x = 29; x <= 34; x++)

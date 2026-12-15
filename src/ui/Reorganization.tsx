@@ -1,3 +1,4 @@
+import { attributeLimit } from "../systems/rations";
 import { useMemo, useState } from "react";
 import { GitFork, Merge, Shield, ArrowDownRight } from "lucide-react";
 import type { Army, World } from "../core/types";
@@ -186,17 +187,22 @@ function SplitPanel({ world, ids, onCancel, onComplete }: Props) {
         ))}
       </div>
       <h3 className="reorg-section-title">
-        状态分配 <small>调整前队，后队自动按人数守恒计算；两队均为0～100</small>
+        状态分配{" "}
+        <small>
+          调整前队，后队自动按人数守恒计算；士气上限130，粮食按各队人数折算
+        </small>
       </h3>
       <div className="attribute-allocation">
         {attributeKeys.map((k) => {
-          const range = attributeRange(a[k], total, front),
+          const limit = attributeLimit(k, world.economy?.rations),
+            range = attributeRange(a[k], total, front, limit),
             back =
               rear > 0 ? (a[k] * total - Number(attrs[k]) * front) / rear : NaN;
           return (
             <label key={k}>
               <span>
                 {attributeNames[k]}
+                {world.economy && k === "food" ? "（天）" : ""}
                 <small>原 {a[k].toFixed(1)}</small>
               </span>
               <span>
@@ -215,7 +221,9 @@ function SplitPanel({ world, ids, onCancel, onComplete }: Props) {
                 后队
                 <output
                   className={
-                    back < -0.00001 || back > 100.00001 ? "invalid-value" : ""
+                    back < -0.00001 || back > limit + 0.00001
+                      ? "invalid-value"
+                      : ""
                   }
                 >
                   {validCounts && Number.isFinite(back) ? back.toFixed(1) : "—"}
@@ -404,7 +412,10 @@ function MergeDetails({
       <div className="merge-attributes">
         {attributeKeys.map((k) => (
           <div key={k}>
-            <span>{attributeNames[k]}</span>
+            <span>
+              {attributeNames[k]}
+              {world.economy && k === "food" ? "（天）" : ""}
+            </span>
             <small>
               {a[k].toFixed(1)} + {b[k].toFixed(1)}
             </small>

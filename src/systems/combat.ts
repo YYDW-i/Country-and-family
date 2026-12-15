@@ -1,3 +1,5 @@
+import { updateIntelligence } from "./intelligence";
+import { MAX_MORALE } from "./rations";
 import type { Army, World } from "../core/types";
 import { strength, average, clamp } from "../core/world";
 import { distance, terrainAt } from "./map";
@@ -27,9 +29,16 @@ export function inflictLosses(a: Army, amount: number) {
     }
   }
   for (const c of shares) a.cohorts[c.i].count -= c.loss;
-  if (!strength(a)) cancelAmbush(a);
+  if (!strength(a)) {
+    cancelAmbush(a);
+    a.status = "idle";
+    a.autoResting = false;
+    a.orders = [];
+    delete a.charge;
+    delete a.combat;
+  }
 }
-export function battlePower(a: Army) {
+export function battlePower(a: Army, capacity = 100) {
   const n = strength(a);
   if (!n) return 0;
   const ability =
@@ -38,10 +47,10 @@ export function battlePower(a: Army) {
     ((Math.min(n, balance.combat.capacity) * ability) / 100) *
     (0.55 + average(a, "training") * 0.006) *
     (0.75 + average(a, "experience") * 0.005) *
-    (0.3 + a.morale * 0.007) *
+    (1 + (a.morale - 100) * 0.0085) *
     (0.3 + a.organization * 0.007) *
     (0.5 + a.stamina * 0.005) *
-    (0.5 + a.food * 0.005) *
+    (0.5 + (a.food / capacity) * 0.5) *
     (0.7 + average(a, "equipment") * 0.003)
   );
 }
@@ -101,7 +110,9 @@ export function resolveCombat(w: World) {
         defenseFormation(b) * terrainDefense(w, b) * fortDefense(w, b),
       charge = chargeMultiplier(w, a);
     const loss =
-      ((battlePower(a) * balance.combat.casualtyRate) / defenseMultiplier) *
+      ((battlePower(a, w.economy?.rations.capacity) *
+        balance.combat.casualtyRate) /
+        defenseMultiplier) *
       (100 / (50 + units[b.cohorts[0].troopType].defense)) *
       directionMultiplier *
       charge *
@@ -125,6 +136,8 @@ export function resolveCombat(w: World) {
       defenseMultiplier,
     });
   }
+  const engaged = new Set(attackers);
+  const defeated = new Set<string>();
   for (const a of live) {
     const hits = damage.get(a.id) ?? 0;
     if (attackers.has(a.id) || hits > 0) {
@@ -142,7 +155,16 @@ export function resolveCombat(w: World) {
       const loss = Math.floor(a.lossCarry);
       a.lossCarry -= loss;
       inflictLosses(a, loss);
-      a.morale = clamp(a.morale - hits * balance.combat.moraleLoss);
+      engaged.add(a.id);
+      if (!strength(a)) {
+        defeated.add(a.id);
+        continue;
+      }
+      a.morale = clamp(
+        a.morale - hits * balance.combat.moraleLoss,
+        0,
+        MAX_MORALE,
+      );
       a.organization = clamp(
         a.organization - hits * balance.combat.organizationLoss,
       );
@@ -171,4 +193,24 @@ export function resolveCombat(w: World) {
     } else if (a.status === "fighting")
       a.status = a.orders.length ? "marching" : "idle";
   }
+  // Resolve all hits first, so simultaneous losses are independent of ID order.
+  if (defeated.size)
+    for (const a of live) {
+      const hit = feedback.get(a.id);
+      if (
+        hit &&
+        defeated.has(hit.targetArmyId) &&
+        strength(a) &&
+        a.status !== "routed"
+      ) {
+        a.morale = Math.min(MAX_MORALE, a.morale + 12);
+        w.events.push({
+          tick: w.tick,
+          factionId: a.factionId,
+          text: a.name + "歼灭" + hit.targetName + "，士气振奋。",
+        });
+      }
+    }
+  if (defeated.size) updateIntelligence(w);
+  return engaged;
 }

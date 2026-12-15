@@ -6,7 +6,11 @@ import {
 import { historicalBattlefields } from "./battlefields";
 import { deployMarchEnemies } from "./enemyDeployment";
 import { updateIntelligence } from "../systems/intelligence";
-import { canAwaitFood, initEconomy } from "../systems/economy";
+import {
+  canAwaitFood,
+  initEconomy,
+  updateFoodStatus,
+} from "../systems/economy";
 import { compactHistoricalGroups } from "./reorganization";
 import type { Army, GameMap, World, Terrain } from "../core/types";
 import { createWorld, strength } from "../core/world";
@@ -462,7 +466,7 @@ export function nextLongMarch(w: World): World {
     delete a.ambush;
     delete a.combat;
     delete a.ai;
-    a.food = Math.max(0, a.food - 8);
+    a.food = Math.max(0, a.food - (w.economy?.rations.capacity ?? 100) * 0.08);
     a.stamina = Math.max(0, a.stamina - 6);
     a.initialStrength = strength(a);
     a.formationStrength ??= a.initialStrength;
@@ -484,6 +488,10 @@ export function nextLongMarch(w: World): World {
       n++;
     }
   }
+  if (w.economy) {
+    initEconomy(next, w.economy.accounts, w.economy.rations);
+    for (const a of own) updateFoodStatus(next, a);
+  }
   next.armies = [...own, ...next.armies.filter((a) => a.factionId === "shuo")];
   next.longMarch = {
     stage: stage + 1,
@@ -499,10 +507,10 @@ export function nextLongMarch(w: World): World {
     deployMarchEnemies(next, historicalBattlefields[nextStage.id].enemySites);
     updateIntelligence(next);
   }
-  if (w.economy) initEconomy(next, w.economy.accounts);
+
   next.events.push({
     tick: 0,
-    text: `连续行军：保存实际伤亡/经验；转场携粮-8、体力-6。转入其他路线的存活兵员累计${detached}，不计战亡。`,
+    text: `连续行军：保存实际伤亡/经验；转场扣除携粮上限的8%、体力-6。转入其他路线的存活兵员累计${detached}，不计战亡。`,
   });
   return next;
 }

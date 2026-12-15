@@ -122,7 +122,7 @@ export function MiniMap({
             key={c.id}
             cx={c.position.x}
             cy={c.position.y}
-            r={s.map.size / 55}
+            r={s.map.size / 78}
             stroke="#482f1a"
             strokeWidth="1.5"
             fill={c.factionId === "sheng" ? "#ffe182" : "#ff9870"}

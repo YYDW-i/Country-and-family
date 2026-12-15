@@ -124,6 +124,7 @@ export interface Army {
   cohorts: SoldierCohort[];
   position: Point;
   facing: number;
+  autoResting?: boolean;
   morale: number;
   organization: number;
   stamina: number;
