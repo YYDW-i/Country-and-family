@@ -206,6 +206,7 @@ export function issueOrder(
       army.orders.push({ ...order, state: queued ? "queued" : "active" });
     else army.orders = [order];
     if (queued) continue;
+    army.autoResting = false;
     visibilityChanged = isConcealed(army) || visibilityChanged;
     cancelAmbush(army);
     if (kind === "ambush") {

@@ -72,7 +72,9 @@ test("战场可见断粮溃散、营防损耗和工事耐久", async ({ page }) 
   test.setTimeout(45000);
   const w = createFixture() as unknown as World;
   w.training = { victory: "annihilate", limit: 43200, target: "" };
+  for (const a of w.armies) a.food = (a.food * 4) / 100;
   w.economy = {
+    rations: { capacity: 4, load: 0.5, price: 10 },
     accounts: {
       sheng: { money: 1000, income: 60 },
       shuo: { money: 0, income: 0 },
@@ -101,13 +103,11 @@ test("战场可见断粮溃散、营防损耗和工事耐久", async ({ page }) 
     page.getByRole("button", { name, exact: true });
   await button("战场训练营").click();
   await button("读取存档").click();
-  await page
-    .locator("input[type=file]")
-    .setInputFiles({
-      name: "攻营演练.json",
-      mimeType: "application/json",
-      buffer: Buffer.from(JSON.stringify(w)),
-    });
+  await page.locator("input[type=file]").setInputFiles({
+    name: "攻营演练.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify(w)),
+  });
   await page.locator(".mini-map button").click();
   await button("防御").click();
   await button("4×").click();

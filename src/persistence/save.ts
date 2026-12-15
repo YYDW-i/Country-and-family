@@ -1,3 +1,4 @@
+import { attributeLimit, MAX_MORALE } from "../systems/rations";
 import type { World } from "../core/types";
 import { packMap, unpackMap } from "./mapCodec";
 import { passable } from "../systems/map";
@@ -264,6 +265,10 @@ function validate(w: World) {
       ].includes(a.status),
       "军团状态无效",
     );
+    ensure(
+      a.autoResting === undefined || typeof a.autoResting === "boolean",
+      "休整标记无效",
+    );
     for (const key of [
       "morale",
       "organization",
@@ -271,7 +276,10 @@ function validate(w: World) {
       "food",
       "equipmentReserve",
     ] as const)
-      ensure(num(a[key], 0, 100), "军团属性超出范围");
+      ensure(
+        num(a[key], 0, attributeLimit(key, w.economy?.rations)),
+        "军团属性超出范围",
+      );
     ensure(
       Array.isArray(a.cohorts) &&
         a.cohorts.length > 0 &&
@@ -389,8 +397,9 @@ function validate(w: World) {
               "retreating",
               "routed",
             ].includes(c.status)) &&
-          (c.food === undefined || num(c.food, 0, 100)) &&
-          (c.morale === undefined || num(c.morale, 0, 100)) &&
+          (c.food === undefined ||
+            num(c.food, 0, w.economy?.rations.capacity ?? 100)) &&
+          (c.morale === undefined || num(c.morale, 0, MAX_MORALE)) &&
           (c.organization === undefined || num(c.organization, 0, 100)) &&
           (c.combat === undefined ||
             (c.combat &&

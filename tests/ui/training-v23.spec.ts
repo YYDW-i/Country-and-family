@@ -194,7 +194,9 @@ test("断粮不可用军费直接重整，友军送粮后可重整且不能透�
   own.food = own.morale = own.organization = 0;
   own.supplied = false;
   w.training = { victory: "capture", target: "city", limit: 20160 };
+  for (const a of w.armies) a.food = (a.food * 4) / 100;
   w.economy = {
+    rations: { capacity: 4, load: 0.5, price: 10 },
     bases: {
       sheng: { hp: 1200, capturedIncome: 0 },
       shuo: { hp: 1200, capturedIncome: 0 },
@@ -222,7 +224,7 @@ test("断粮不可用军费直接重整，友军送粮后可重整且不能透�
   await expect(page.locator(".funds")).toContainText("60 钱");
   await button(page, "援军营 送粮 → 玄甲军").click();
   await expect(page.locator(".army-card.selected")).toContainText("待命");
-  await expect(page.locator(".supply-dock")).toContainText("30%");
+  await expect(page.locator(".supply-dock")).toContainText("1.2 天");
   await button(page, "大本营").click();
   await button(page, "军团重整 · 60 钱").click();
   await expect(page.locator(".funds b")).toHaveText("0 钱");

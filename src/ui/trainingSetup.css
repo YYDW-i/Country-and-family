@@ -322,3 +322,28 @@
     min-width: 660px;
   }
 }
+
+.training-funds > .rations-config {
+  grid-column: 1/-1;
+  grid-template-columns: auto 1fr 1fr 1.45fr;
+  color: #e7c78a;
+  row-gap: 6px;
+}
+.rations-config small {
+  grid-column: 2/-1;
+  color: #bacbbc;
+  font-size: 14px;
+}
+.training-funds .rations-config input {
+  flex: 1 1 48px;
+  min-width: 50px;
+  width: 70px;
+}
+@media (max-width: 800px) {
+  .training-funds > .rations-config {
+    grid-template-columns: 1fr;
+  }
+  .rations-config small {
+    grid-column: 1;
+  }
+}

@@ -1,3 +1,4 @@
+import { baseSite, HQ_HP } from "./structures";
 import type { Army, Faction, OrderKind, Point, World } from "../core/types";
 import { strength } from "../core/world";
 import { issueOrder, issueAttack, issueAmbushAttack } from "../core/commands";
@@ -46,8 +47,28 @@ function order(
   if (result.ok) recordDecision(w, a, task);
   return result.ok;
 }
-export function updateAI(w: World, faction: Faction = "shuo") {
+export function updateAI(
+  w: World,
+  faction: Faction = "shuo",
+  emergencyOnly = false,
+) {
   if (w.phase !== "battle" || w.result) return;
+  const home = w.economy && baseSite(w, faction);
+  const lost = home && home.owner !== faction;
+  if (
+    emergencyOnly &&
+    (!home ||
+      (!lost &&
+        w.economy!.bases[faction].hp === HQ_HP &&
+        !Object.values(w.intelligence[faction]).some(
+          (c) =>
+            c.current &&
+            !c.destroyed &&
+            c.kind !== "facility" &&
+            distance(c.position, home.position) < 14,
+        )))
+  )
+    return;
   const view = observe(w, faction),
     scenario = scenarios.find((s) => s.id === w.scenarioId),
     visible = view.contacts.filter(
@@ -58,10 +79,69 @@ export function updateAI(w: World, faction: Faction = "shuo") {
         c.factionId !== faction,
     ),
     ownIds = view.armies.map((a) => a.id);
+  const raiders = home
+    ? visible.filter((c) => distance(c.position, home.position) < 14)
+    : [];
+  const defenders = new Set<string>();
+  if (home) {
+    const ready = view.armies.filter(
+      (a) => strength(a) && a.status !== "routed" && a.food > 0,
+    );
+    const score = (a: Army) =>
+      distance(a.position, home.position) +
+      (a.stamina < 10 ? 18 : 0) +
+      (strength(a) < 300 ? 12 : 0);
+    ready.sort((a, b) => score(a) - score(b) || strength(b) - strength(a));
+    const attacked =
+      w.economy!.bases[faction].hp < HQ_HP &&
+      !ready.some((a) => distance(a.position, home.position) < 5);
+    if (!lost && !attacked && !raiders.length) {
+      // Keep a reserve without taking the first search column off its objective.
+      const guardIds = new Set(
+        view.armies
+          .filter((a, i) => (a.ai ? a.ai.role === "guard" : i % 3 === 1))
+          .map((a) => a.id),
+      );
+      ready.sort(
+        (a, b) => Number(guardIds.has(b.id)) - Number(guardIds.has(a.id)),
+      );
+    }
+    const count = lost
+      ? Math.max(2, Math.ceil(ready.length * 0.6), raiders.length + 1)
+      : attacked || raiders.length
+        ? Math.max(2, raiders.length + 1)
+        : !emergencyOnly &&
+            w.training?.victory === "annihilate" &&
+            ready.length >= 4
+          ? 1
+          : 0;
+    for (const a of ready.slice(0, count)) defenders.add(a.id);
+  }
+  const capacity = w.economy?.rations.capacity ?? 100;
   // Planning uses this observation; actual friendly entities are resolved by own ID only.
   for (let i = 0; i < ownIds.length; i++) {
     const a = w.armies.find((b) => b.id === ownIds[i])!;
     if (!strength(a) || a.status === "routed") continue;
+    if (home && defenders.has(a.id)) {
+      const state = stateFor(a, i);
+      const nearby = distance(a.position, home.position) < 4.8;
+      const raider = selectVisibleTarget(
+        a,
+        raiders.filter((c) => distance(c.position, home.position) < 6),
+      );
+      const task = lost ? "收复大本营，恢复收入和粮道" : "回防大本营，保护粮道";
+      const acted =
+        distance(a.position, home.position) < 14 && raider
+          ? order(w, a, "attack", raider.position, task, raider.id)
+          : nearby
+            ? order(w, a, "defend", a.position, task)
+            : order(w, a, "move", home.position, task);
+      if (acted) {
+        state.decisionAt = w.tick + 30;
+        continue;
+      }
+    }
+    if (emergencyOnly) continue;
     const state = stateFor(a, i),
       training = w.training && trainingObjective(w.training, view, a, i),
       historical = Boolean(w.longMarch && faction === "shuo"),
@@ -96,13 +176,16 @@ export function updateAI(w: World, faction: Faction = "shuo") {
         view.map.facilities.find((f) => f.owner !== faction)?.position ??
         a.position;
     const weak =
-      a.organization < 35 || a.morale < 30 || a.food < 20 || a.stamina < 35;
+      a.organization < 35 ||
+      a.morale < 30 ||
+      a.food < capacity * 0.2 ||
+      a.stamina < 35;
     if (weak) state.recovering = true;
     if (state.recovering) {
       if (
         a.organization >= 65 &&
         a.morale >= 55 &&
-        a.food >= 45 &&
+        a.food >= capacity * 0.45 &&
         a.stamina >= 70
       ) {
         state.recovering = false;

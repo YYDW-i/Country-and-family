@@ -1,3 +1,4 @@
+import { attributeLimit } from "./rations";
 import type { Army, Point, World } from "../core/types";
 import { strength } from "../core/world";
 import { issueOrder } from "../core/commands";
@@ -54,11 +55,16 @@ export function mergeCommandSource(a: Army, b: Army) {
           ? b
           : a;
 }
-export function attributeRange(value: number, total: number, front: number) {
+export function attributeRange(
+  value: number,
+  total: number,
+  front: number,
+  limit = 100,
+) {
   if (front <= 0 || front >= total) return { min: value, max: value };
   return {
-    min: Math.max(0, (value * total - 100 * (total - front)) / front),
-    max: Math.min(100, (value * total) / front),
+    min: Math.max(0, (value * total - limit * (total - front)) / front),
+    max: Math.min(limit, (value * total) / front),
   };
 }
 function controllable(w: World, id: string) {
@@ -172,18 +178,19 @@ export function splitBattleArmy(
   if (!frontCount || !rearCount) throw new Error("前后两队都至少保留1人");
   const rearAttributes = {} as Record<AttributeKey, number>;
   for (const key of attributeKeys) {
+    const limit = attributeLimit(key, w.economy?.rations);
     const f = options.frontAttributes[key],
       r = (a[key] * total - f * frontCount) / rearCount;
     if (
       !Number.isFinite(f) ||
       !Number.isFinite(r) ||
       f < 0 ||
-      f > 100 ||
+      f > limit ||
       r < -1e-7 ||
-      r > 100 + 1e-7
+      r > limit + 1e-7
     )
-      throw new Error("属性分配必须守恒，前后队数值均须在0～100之间");
-    rearAttributes[key] = Math.max(0, Math.min(100, r));
+      throw new Error("属性分配必须守恒，前后队数值均须在允许范围内");
+    rearAttributes[key] = Math.max(0, Math.min(limit, r));
   }
   const position = rearPosition(w, a),
     fraction = frontCount / total;
@@ -457,7 +464,10 @@ export function mergeBattleArmies(
   merged.cohorts = structuredClone([...a.cohorts, ...b.cohorts]);
   merged.cohorts.sort((a, b) => Number(b.count > 0) - Number(a.count > 0));
   for (const key of attributeKeys)
-    merged[key] = (a[key] * n + b[key] * m) / (n + m);
+    merged[key] = Math.min(
+      attributeLimit(key, w.economy?.rations),
+      (a[key] * n + b[key] * m) / (n + m),
+    );
   merged.initialStrength = a.initialStrength + b.initialStrength;
   merged.formationStrength = armyInitialStrength(a) + armyInitialStrength(b);
   merged.strengthRoutTriggered =

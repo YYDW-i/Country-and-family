@@ -44,7 +44,7 @@ test("单选即可选择合并对象，远距有会合入口，到位后可命�
   await page.getByRole("button", { name: "继续战役", exact: true }).click();
   await expect(
     page.locator(".army-card").filter({ hasText: "友军第二团" }),
-  ).toContainText("待命", { timeout: 15000 });
+  ).toContainText("休整", { timeout: 15000 });
   await page.getByRole("button", { name: "合并军团", exact: true }).click();
   await page.getByLabel("合并后番号", { exact: true }).fill("会合完成合军");
   await expect(

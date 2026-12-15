@@ -20,6 +20,7 @@ import {
   fundsDraft,
   fundsError,
   readFunds,
+  readRations,
   sides,
   TrainingFunds,
 } from "./TrainingFunds";
@@ -121,7 +122,8 @@ export function Camp({
       onMessage(result.message);
       return false;
     }
-    if (world.training && accounts) initEconomy(world, accounts);
+    if (world.training && accounts)
+      initEconomy(world, accounts, readRations(funds)!);
     onMessage(world.training ? "双方军团与军费配置已应用" : result.message);
     onUpdate();
     setDrafts(initial());

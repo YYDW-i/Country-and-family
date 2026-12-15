@@ -1,3 +1,4 @@
+import { version } from "../../package.json";
 import { useState } from "react";
 import { BookOpen, ChevronRight, Flag, Save, Swords } from "lucide-react";
 import type { World } from "../core/types";
@@ -254,7 +255,9 @@ export function Dialogs({
             战争手册
           </button>
         </div>
-        <small className="menu-version">V2.3.0 · 战场训练营 · 军团战争</small>
+        <small className="menu-version">
+          V{version} · 战场训练营 · 军团战争
+        </small>
       </div>
     );
   return (

@@ -19,7 +19,7 @@ import {
   dispatchConvoy,
   HQ_HP,
   updateEconomy,
-  convoyGain,
+  CONVOY_INTERVAL,
 } from "../src/systems/economy";
 
 function battle() {
@@ -86,15 +86,16 @@ it("同车粮按抵达时兵力折算，小军也无法从断粮一车补满", (
   a.position = { ...headquarters(w, "sheng")!.position };
   for (const n of [500, 2000, 6000]) {
     a.food = 0;
+    a.cohorts[0].count = 2000;
+    a.cohorts[1].count = 0;
     expect(dispatchConvoy(w, "sheng", a.id).ok).toBe(true);
     a.cohorts[0].count = n;
     a.cohorts[1].count = 0;
     w.tick++;
     updateLogistics(w);
-    expect(a.food).toBeCloseTo(convoyGain(n));
-    expect(a.food).toBeLessThan(100);
+    expect(a.food).toBeCloseTo(1000 / n);
+    expect(a.food).toBeLessThan(4);
   }
-  expect(convoyGain(2000)).toBeCloseTo(3 * convoyGain(6000));
 });
 it("远程筑垒有工期，保护沿线，存档续建，受击可毁", () => {
   const { w, a, b, e } = battle();
@@ -153,7 +154,7 @@ it.each(["sheng", "shuo"] as const)(
     expect(e.accounts[loser]).toEqual({ money: 0, income: 0 });
     defender.food = 1;
     expect(dispatchConvoy(w, loser, defender.id).ok).toBe(false);
-    w.tick = 299;
+    w.tick = CONVOY_INTERVAL - 1;
     step(w);
     expect(e.convoys.some((c) => c.factionId === loser)).toBe(false);
     expect(deserialize(serialize(w)).economy).toEqual(e);
@@ -223,8 +224,8 @@ it("攻破恰逢发车时刻，失守方不能再发新车", () => {
   e.bases.shuo.hp = 1;
   a.position = { ...headquarters(w, "shuo")!.position };
   b.position = { x: 56, y: 24 };
-  b.food = 30;
-  w.tick = 299;
+  b.food = 1.2;
+  w.tick = CONVOY_INTERVAL - 1;
   step(w);
   expect(headquarters(w, "shuo")).toBeUndefined();
   expect(e.convoys.some((c) => c.factionId === "shuo")).toBe(false);
