@@ -21,7 +21,11 @@ const fs = require("node:fs");
   );
   let browser;
   try {
-    for (let i = 0; i < 50; i++) {
+    // The portable launcher first unpacks Electron and the offline artwork.
+    const deadline = Date.now() + 120000;
+    while (Date.now() < deadline) {
+      if (child.exitCode !== null)
+        throw new Error("便携版启动前已退出，退出码 " + child.exitCode);
       try {
         browser = await chromium.connectOverCDP(`http://127.0.0.1:${port}`, {
           timeout: 1000,
