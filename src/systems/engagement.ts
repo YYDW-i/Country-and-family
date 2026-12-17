@@ -57,6 +57,7 @@ export function autoEngage(w: World) {
       target.position,
       false,
       target.id,
+      false,
     );
     if (result.ok) {
       a.orders[0].source = "auto";

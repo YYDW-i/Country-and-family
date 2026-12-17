@@ -74,7 +74,7 @@ it("多军团可排队通过桥渡，不会挤在桥上或原地死锁", () => {
     JSON.stringify(w.armies.map((a) => ({ id: a.id, p: a.position }))),
   ).toBe(true);
 }, 20000);
-it("旧存档式重叠分散到可通行位置，敌我之间允许接战", () => {
+it("旧存档式重叠分散到可通行位置，敌我之间接战也保持间距", () => {
   const w = createWorld();
   w.armies[1].position = { ...w.armies[0].position };
   w.armies[6].position = { ...w.armies[0].position };
@@ -83,5 +83,7 @@ it("旧存档式重叠分散到可通行位置，敌我之间允许接战", () =
     distance(w.armies[0].position, w.armies[1].position),
   ).toBeGreaterThanOrEqual(3.59);
   expect(w.armies.every((a) => passable(w.map, a.position))).toBe(true);
-  expect(w.armies[6].position).toEqual(w.armies[0].position);
+  expect(
+    distance(w.armies[6].position, w.armies[0].position),
+  ).toBeGreaterThanOrEqual(2);
 });

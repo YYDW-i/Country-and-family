@@ -1,3 +1,4 @@
+import { recordReview } from "../systems/review";
 import { MAX_MORALE } from "../systems/rations";
 import type { World } from "./types";
 import { clamp, strength } from "./world";
@@ -8,13 +9,14 @@ import { updateLogistics } from "../systems/logistics";
 import { updateIntelligence } from "../systems/intelligence";
 import { updateAI } from "../systems/ai";
 import { checkOutcome, updateControl } from "../systems/campaign";
-import { prepareCharge } from "../systems/tactics";
+import { activeSkill, attackRange, prepareCharge } from "../systems/tactics";
 import { autoEngage } from "../systems/engagement";
 import { attemptStep, engagementPath, pathForArmy } from "../systems/spacing";
 import balance from "../../data/balance.json";
 import { updateAmbush, isConcealed, flankApproach } from "../systems/ambush";
 export function step(w: World) {
   if (w.phase !== "battle" || w.result) return;
+  if (!w.review?.length) recordReview(w, "开战部署", "sample");
   w.tick++;
   if (
     w.tick % 10 === 1 ||
@@ -26,6 +28,7 @@ export function step(w: World) {
     visibilityChanged = updateAmbush(w, a) || visibilityChanged;
   if (visibilityChanged) updateIntelligence(w);
   autoEngage(w);
+  const forced = new Set<string>();
   const moved = new Set<string>();
   const armiesById = new Map(w.armies.map((a) => [a.id, a]));
   for (const a of [...w.armies].sort((a, b) => a.id.localeCompare(b.id))) {
@@ -41,7 +44,7 @@ export function step(w: World) {
     if (
       order.state === "queued" &&
       !order.targetArmyId &&
-      ["move", "attack", "retreat"].includes(order.kind)
+      ["move", "forcedMarch", "attack", "retreat"].includes(order.kind)
     )
       order.path = pathForArmy(
         w,
@@ -71,12 +74,7 @@ export function step(w: World) {
         const approach =
           a.ambush?.phase === "attacking"
             ? flankApproach(w, a, contact)
-            : engagementPath(
-                w,
-                a,
-                order.target,
-                units[a.cohorts[0].troopType].range,
-              );
+            : engagementPath(w, a, order.target, attackRange(w, a));
         if (approach) {
           order.destination = approach.destination;
           order.path = approach.path;
@@ -103,6 +101,7 @@ export function step(w: World) {
     }
     const movingOnCommand =
       order.kind === "move" ||
+      order.kind === "forcedMarch" ||
       order.kind === "retreat" ||
       (order.kind === "attack" &&
         order.source !== "auto" &&
@@ -131,6 +130,8 @@ export function step(w: World) {
       let remaining =
         (units[a.cohorts[0].troopType].mobility / 900) *
         terrainSpeed[terrainAt(w.map, a.position)] *
+        (activeSkill(w, a)?.speed ?? 1) *
+        (order.kind === "forcedMarch" ? 1.6 : 1) *
         (0.5 + a.stamina * 0.005) *
         (a.status === "retreating" ? 0.7 : 1);
       if (a.charge?.phase === "charging")
@@ -177,7 +178,11 @@ export function step(w: World) {
       const traveled = distance(before, a.position);
       if (traveled > 1e-8) {
         moved.add(a.id);
-        a.stamina = clamp(a.stamina - 0.002);
+        if (order.kind === "forcedMarch") {
+          forced.add(a.id);
+          a.stamina = clamp(a.stamina - 0.06);
+          a.organization = clamp(a.organization - 0.025);
+        } else a.stamina = clamp(a.stamina - 0.002);
         if (order.kind === "retreat")
           a.morale = Math.max(0, a.morale - traveled * 0.4);
         else if (
@@ -204,7 +209,7 @@ export function step(w: World) {
     if (
       !order.path.length &&
       !order.targetArmyId &&
-      ["move", "attack", "retreat"].includes(order.kind)
+      ["move", "forcedMarch", "attack", "retreat"].includes(order.kind)
     ) {
       a.orders.shift();
       const next = a.orders[0];
@@ -222,7 +227,7 @@ export function step(w: World) {
   }
   const engaged = resolveCombat(w);
   updateControl(w);
-  updateLogistics(w, moved, engaged);
+  updateLogistics(w, moved, engaged, forced);
   if (w.tick % 10 === 0) updateIntelligence(w);
   if (
     w.tick %
@@ -231,6 +236,7 @@ export function step(w: World) {
   )
     updateAI(w);
   else if (w.economy && w.tick % 30 === 0) updateAI(w, "shuo", true);
+  if (w.tick % 60 === 0) recordReview(w, "整点战况", "sample");
   checkOutcome(w);
   w.events = w.events.slice(-100);
 }

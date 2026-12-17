@@ -1,3 +1,4 @@
+import { recordReview } from "./review";
 import type { Faction, World } from "../core/types";
 import { strength } from "../core/world";
 import { distance } from "./map";
@@ -10,6 +11,7 @@ import { baseSite, breachBase } from "./structures";
 import { canAwaitFood } from "./economy";
 export function finishBattle(w: World, winner: Faction, reason: string) {
   if (w.result) return;
+  recordReview(w, reason, "end");
   w.result = { winner, reason, tick: w.tick };
   w.phase = "report";
   w.events.push({ tick: w.tick, text: reason });
@@ -53,6 +55,11 @@ export function updateControl(w: World) {
           const former = f.owner;
           f.owner = captor;
           f.capture = 0;
+          recordReview(
+            w,
+            (captor === "sheng" ? "我军占领" : "敌军占领") + f.name,
+            "event",
+          );
           w.events.push({
             tick: w.tick,
             text: `${f.name}已由${captor === "sheng" ? "大晟" : "北朔"}控制。`,

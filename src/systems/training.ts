@@ -1,4 +1,6 @@
-import type { World } from "../core/types";
+import { scaleMap } from "./map";
+import { startingPositions } from "./customMaps";
+import type { GameMap, World } from "../core/types";
 import { createWorld } from "../core/world";
 import { initEconomy } from "./economy";
 import { allScenarios } from "../history/catalog";
@@ -31,9 +33,22 @@ export function createTraining(
   victory: Victory,
   mapSize = 256,
   difficulty: World["difficulty"] = "normal",
+  custom?: GameMap,
 ) {
   const rules = trainingRules(scenarioId, victory);
   const w = createWorld(scenarioId, 1948, mapSize);
+  if (custom) {
+    const map = scaleMap(structuredClone(custom), mapSize);
+    for (const f of map.facilities) {
+      const base = w.map.facilities.find((b) => b.id === f.id)!;
+      f.owner = base.owner;
+      f.food = base.food;
+      f.capture = 0;
+    }
+    const slots = startingPositions(map);
+    w.map = map;
+    for (const a of w.armies) a.position = slots[a.factionId].shift()!;
+  }
   w.training = rules;
   w.phase = "camp";
   w.difficulty = difficulty;

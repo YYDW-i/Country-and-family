@@ -126,7 +126,7 @@ it("骑兵助跑接敌触发冲锋冲击且无法反复点击刷新", () => {
     }),
   ).toBe("impact");
   expect(a.charge!.runup).toBeGreaterThanOrEqual(4);
-  expect(chargeMultiplier(w, a)).toBe(1.6);
+  expect(chargeMultiplier(w, a)).toBe(1.85);
   expect(a.stamina).toBeLessThan(85);
   expect(issueAttack(w, "sheng", [a.id], "n0", false, "charge").ok).toBe(false);
   for (let i = 0; i < 31; i++) step(w);

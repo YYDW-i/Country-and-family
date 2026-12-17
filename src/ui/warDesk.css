@@ -754,3 +754,23 @@
 .hq-panel button:disabled {
   opacity: 0.55;
 }
+
+.war-desk .command-actions > div {
+  gap: 4px;
+}
+.war-desk .command-actions button {
+  width: clamp(38px, 3.45vw, 64px);
+  white-space: nowrap;
+  font-size: clamp(13px, 1.08vw, 16px);
+}
+.war-desk .command-actions button:nth-child(2) {
+  width: clamp(48px, 4.2vw, 74px);
+}
+.war-desk .command-actions button:nth-child(4) {
+  width: clamp(62px, 5.6vw, 90px);
+}
+.war-desk .command-actions .active:disabled {
+  color: #ffe298;
+  opacity: 1;
+  border-color: #deb563;
+}

@@ -28,7 +28,14 @@ export type ArmyStatus =
   | "retreating"
   | "routed";
 export type OrderKind =
-  "move" | "attack" | "charge" | "defend" | "rest" | "retreat" | "ambush";
+  | "forcedMarch"
+  | "move"
+  | "attack"
+  | "charge"
+  | "defend"
+  | "rest"
+  | "retreat"
+  | "ambush";
 export interface Point {
   x: number;
   y: number;
@@ -78,6 +85,7 @@ export interface ArmyHistory {
   training: number;
 }
 export interface Army {
+  skill?: { until: number; readyAt: number };
   ai?: {
     objectiveId?: string;
     role: "main" | "flank" | "guard";
@@ -106,6 +114,8 @@ export interface Army {
     readyAt: number;
   };
   combat?: {
+    skillName?: string;
+    skillMultiplier?: number;
     ambushMultiplier?: number;
     tick: number;
     targetArmyId: string;
@@ -151,6 +161,7 @@ export interface Facility {
   capture: number;
 }
 export interface GameMap {
+  customName?: string;
   battlefield?: HistoricalMap;
   id: string;
   size: number;
@@ -222,6 +233,7 @@ export interface Resources {
   recruits: number;
 }
 export interface World {
+  review?: import("../systems/review").ReviewPoint[];
   training?: {
     victory: "capture" | "defend" | "annihilate";
     target: string;

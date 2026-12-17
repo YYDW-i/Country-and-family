@@ -85,17 +85,17 @@ describe("战术AI", () => {
     expect(a.orders[0].id).toBe(id);
   });
 
-  it("潜伏队仅在可见敌进入6格时主动侧翼伏击", () => {
+  it("潜伏队仅在可见敌进入10格时主动侧翼伏击", () => {
     const w = fixture(),
       a = ai(w.armies[1], "guard");
     w.map.cells.fill("forest");
     refresh(w);
     for (let i = 0; i < 20; i++) updateAmbush(w, a);
     expect(a.ambush?.phase).toBe("hidden");
-    w.armies[0].position = { x: 76.1, y: 60 };
+    w.armies[0].position = { x: 80.1, y: 60 };
     refresh(w, 120);
     expect(a.ambush?.phase).toBe("hidden");
-    w.armies[0].position = { x: 75, y: 60 };
+    w.armies[0].position = { x: 80, y: 60 };
     refresh(w, 180);
     expect(a.ambush?.phase).toBe("attacking");
     expect(a.orders[0].targetArmyId).toBe(w.armies[0].id);

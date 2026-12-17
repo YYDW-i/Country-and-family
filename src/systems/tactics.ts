@@ -1,3 +1,7 @@
+import { recordReview } from "./review";
+import units from "../../data/units.json";
+import { strength } from "../core/world";
+import type { Faction } from "../core/types";
 import type { Army, World } from "../core/types";
 import balance from "../../data/balance.json";
 export const isCavalry = (a: Army) =>
@@ -90,4 +94,122 @@ export function activateImpact(w: World, a: Army) {
     c.impactUntil = w.tick + balance.charge.impactTicks;
     c.readyAt = w.tick + balance.charge.cooldownTicks;
   }
+}
+
+// 行动以固定模拟步为单位，持续时间和冷却均从按下军令时计算。
+const phalanx = {
+  name: "方阵推进",
+  attack: 1.3,
+  defense: 1.4,
+  speed: 0.75,
+  range: 0,
+  duration: 120,
+  cooldown: 450,
+  extra: 0,
+};
+const volley = {
+  name: "万箭齐发",
+  attack: 1.8,
+  defense: 1,
+  speed: 1,
+  range: 16,
+  duration: 40,
+  cooldown: 360,
+  extra: 2,
+};
+const rifle = {
+  name: "交替掩护",
+  attack: 1.25,
+  defense: 1.25,
+  speed: 1,
+  range: 9,
+  duration: 100,
+  cooldown: 400,
+  extra: 0,
+};
+const machine = {
+  name: "火力压制",
+  attack: 1.55,
+  defense: 1,
+  speed: 0.55,
+  range: 14,
+  duration: 60,
+  cooldown: 420,
+  extra: 1,
+};
+const engineer = {
+  name: "破障突击",
+  attack: 1.35,
+  defense: 1.35,
+  speed: 1.15,
+  range: 0,
+  duration: 80,
+  cooldown: 420,
+  extra: 0,
+};
+export function specialty(a: Army) {
+  switch (a.cohorts[0].troopType) {
+    case "archers":
+      return volley;
+    case "rifleInfantry":
+      return rifle;
+    case "machineGunners":
+      return machine;
+    case "engineers":
+      return engineer;
+    case "mountedRifles":
+    case "lightCavalry":
+    case "heavyCavalry":
+      return null;
+    default:
+      return phalanx;
+  }
+}
+export function activeSkill(w: Pick<World, "tick">, a: Army) {
+  return a.skill && w.tick < a.skill.until && a.status !== "routed"
+    ? specialty(a)
+    : null;
+}
+export function attackRange(w: World, a: Army) {
+  return activeSkill(w, a)?.range || units[a.cohorts[0].troopType].range;
+}
+export function activateSkill(w: World, faction: Faction, ids: string[]) {
+  const group = w.armies.filter(
+    (a) => a.factionId === faction && ids.includes(a.id),
+  );
+  const skill = group.length && specialty(group[0]);
+  if (
+    w.phase !== "battle" ||
+    w.result ||
+    !skill ||
+    group.length !== ids.length ||
+    group.some((a) => !strength(a) || specialty(a) !== skill)
+  )
+    return { ok: false, message: "请在战斗中选择技能相同的军团" };
+  if (
+    group.some(
+      (a) =>
+        a.status === "routed" ||
+        a.ambush ||
+        !a.food ||
+        !a.stamina ||
+        (a.skill?.readyAt ?? 0) > w.tick,
+    )
+  )
+    return { ok: false, message: "军团溃散、设伏、断粮、体力耗尽或技能冷却中" };
+  for (const a of group)
+    a.skill = {
+      until: w.tick + skill.duration,
+      readyAt: w.tick + skill.cooldown,
+    };
+  const message =
+    group.map((a) => a.name).join("、") +
+    "发动" +
+    skill.name +
+    "，持续" +
+    skill.duration / 10 +
+    "秒";
+  if (faction === "sheng") recordReview(w, message);
+  w.events.push({ tick: w.tick, text: message, factionId: faction });
+  return { ok: true, message };
 }

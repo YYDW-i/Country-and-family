@@ -50,6 +50,7 @@ export function Battlefield(props: Props) {
       units = new Map<string, Container>(),
       textures = new Map<string, Texture>();
     let frame = 0;
+    const formationScale = new Map<string, number>();
     let labelOffsets = new Map<string, number>();
     const labelScale = () => Math.max(1, Math.min(1.85, 11 / camera.zoom));
     let down: {
@@ -169,6 +170,9 @@ export function Battlefield(props: Props) {
         node.label = a.cohorts[0].troopType;
         const headerOffset = a.factionId === "sheng" ? 0 : -3;
         node.addChild(ring);
+        const formation = new Container();
+        formation.label = "soldiers";
+        node.addChild(formation);
         const n = 20,
           cavalry =
             a.cohorts[0].troopType.includes("Cavalry") ||
@@ -181,8 +185,8 @@ export function Battlefield(props: Props) {
           soldier.width = cavalry ? 0.98 : 0.86;
           soldier.height = cavalry ? 1.4 : 1.25;
           soldier.x = ((i % 5) - 2) * 0.76;
-          soldier.y = Math.floor(i / 5) * 0.68 - 1;
-          node.addChild(soldier);
+          soldier.y = Math.floor(i / 5) * 0.68 - 0.34;
+          formation.addChild(soldier);
         }
         const flag = new Graphics();
         flag.rect(-0.1, -4.8, 0.14, 3.6).fill("#493d2a");
@@ -448,6 +452,24 @@ export function Battlefield(props: Props) {
           const placement = latest.current.supply?.placement;
           if (placement)
             drawFort(preview, placement.center, previewAngle, camera.zoom);
+          const visible = [
+            ...s.armies.filter((a) => strength(a)),
+            ...s.contacts.filter((c) => c.current),
+          ];
+          formationScale.clear();
+          for (const a of visible) {
+            let closest = 5.8;
+            for (const other of visible)
+              if (
+                other.id !== a.id &&
+                Math.abs(a.position.x - other.position.x) < closest
+              )
+                closest = Math.min(
+                  closest,
+                  distance(a.position, other.position),
+                );
+            formationScale.set(a.id, closest / 5.8);
+          }
           labelOffsets = layoutArmyHeaders(
             [
               ...s.armies
@@ -463,7 +485,12 @@ export function Battlefield(props: Props) {
             labelScale(),
           );
         }
+
         const placeHeader = (node: Container, id: string, enemy: boolean) => {
+          // 紧密接敌时按最近间距收拢兵模，番号仍使用独立的避让布局。
+          node
+            .getChildByLabel("soldiers")
+            ?.scale.set(formationScale.get(id) ?? 1);
           const k = labelScale(),
             base = enemy ? -3 : 0,
             offset = (labelOffsets.get(id) ?? 0) + (base - 5.55) * (1 - k);
@@ -722,40 +749,28 @@ export function Battlefield(props: Props) {
                 )
                 .fill("#e6b669");
           }
-          node.children.forEach((child, i) => {
-            if (i > 0 && i <= 20) {
-              const formation =
-                  a.orders[0]?.kind === "defend" &&
-                  ["lightInfantry", "heavyInfantry", "spearmen"].includes(
-                    a.cohorts[0].troopType,
-                  ),
-                k = i - 1,
-                side = Math.floor(k / 5),
-                v = (k % 5) - 2;
-              child.x = formation
-                ? side === 0
-                  ? v
-                  : side === 1
-                    ? 2
-                    : side === 2
-                      ? -v
-                      : -2
-                : (((i - 1) % 5) - 2) * 0.76;
-              child.y = formation
-                ? side === 0
-                  ? -2
-                  : side === 1
-                    ? v
-                    : side === 2
-                      ? 2
-                      : -v
-                : Math.floor((i - 1) / 5) * 0.65 -
-                  1 +
-                  (!useUI.getState().paused &&
-                  (a.status === "marching" || a.status === "retreating")
-                    ? Math.sin(frame * 0.08 + i) * 0.08
-                    : 0);
-            }
+          const square =
+            (a.orders[0]?.kind === "defend" ||
+              (a.skill?.until ?? 0) > s.tick) &&
+            ["lightInfantry", "heavyInfantry", "spearmen"].includes(
+              a.cohorts[0].troopType,
+            );
+          node.getChildByLabel("soldiers")!.children.forEach((child, i) => {
+            const row = Math.floor(i / 5),
+              v = (i % 5) - 2;
+            const stride =
+              !useUI.getState().paused &&
+              (a.status === "marching" || a.status === "retreating")
+                ? Math.sin(frame * 0.08 + i) * 0.08
+                : 0;
+            child.x = square
+              ? (row === 0 ? v : row === 1 ? 2 : row === 2 ? -v : -2) * 0.82
+              : v * 0.76;
+            child.y =
+              (square
+                ? (row === 0 ? -2 : row === 1 ? v : row === 2 ? 2 : -v) * 0.82 +
+                  0.65
+                : row * 0.68 - 0.34) + stride;
           });
           if (selected.includes(a.id)) {
             lines.moveTo(a.position.x, a.position.y);

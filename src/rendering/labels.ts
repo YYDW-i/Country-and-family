@@ -15,8 +15,15 @@ export function layoutArmyHeaders(
     let extra = 0;
     const x = p.position.x,
       base = p.position.y + (p.enemy ? -8.55 : -5.55) - 3.5 * scale;
-    for (let i = 0; i <= points.length * 2; i++) {
+    for (let i = 0; i <= points.length * 4; i++) {
       if (
+        points.every(
+          (other) =>
+            other.id === p.id ||
+            Math.abs(x - other.position.x) > 3.9 * scale + 2.5 ||
+            base + extra + 3.5 * scale < other.position.y - 2.5 ||
+            base + extra > other.position.y + 2.5,
+        ) &&
         boxes.every(
           (b) =>
             Math.abs(x - b.x) >= 7.8 * scale ||

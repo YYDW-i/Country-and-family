@@ -1,19 +1,27 @@
 import { useState } from "react";
 import {
   ArrowLeft,
-  Castle,
+  Pencil,
+  Trash2,
+  MapPinned,
   ChevronRight,
   Flag,
-  Mountain,
-  Waves,
 } from "lucide-react";
-import type { World } from "../core/types";
+import type { GameMap, World } from "../core/types";
 import { LongMarchLobby } from "../history/LongMarch";
 import { createTraining, type Victory } from "../systems/training";
 import scenarios from "../../data/scenarios.json";
 import "./trainingSetup.css";
 
-const symbols = [Waves, Mountain, Castle];
+import { MapPreview, MapStudio } from "./MapStudio";
+import { makeMap } from "../systems/map";
+import { loadMaps, storeMaps } from "../systems/customMaps";
+const boards = scenarios.map((s) => makeMap(s.id));
+const features = [
+  "临水双渡 · 河谷争桥",
+  "苍梧双隘 · 林间守关",
+  "十字驿道 · 高地迂回",
+];
 
 export function TrainingLobby({
   onEnter,
@@ -26,6 +34,31 @@ export function TrainingLobby({
   const [difficulty, setDifficulty] = useState<World["difficulty"]>("normal");
   const [mapSize, setMapSize] = useState(256);
   const [victory, setVictory] = useState<Victory>("capture");
+  const [maps, setMaps] = useState(loadMaps),
+    [editing, setEditing] = useState<number | null>(null);
+  if (editing !== null)
+    return (
+      <div className="training-lobby">
+        <MapStudio
+          initial={maps[editing]}
+          onExit={() => setEditing(null)}
+          onSave={(m) => {
+            if (
+              maps.some(
+                (old, i) => i !== editing && old.customName === m.customName,
+              ) ||
+              scenarios.some((s) => s.name === m.customName)
+            )
+              throw Error("地图名称重复，请换一个名字");
+            const next = [...maps];
+            next[editing] = m;
+            storeMaps(next);
+            setMaps(next);
+            setEditing(null);
+          }}
+        />
+      </div>
+    );
   return (
     <div className="training-lobby">
       {(march || onBack) && (
@@ -86,7 +119,6 @@ export function TrainingLobby({
           </div>
           <div className="training-maps">
             {scenarios.map((s, i) => {
-              const Icon = symbols[i];
               return (
                 <button
                   key={s.id}
@@ -95,10 +127,12 @@ export function TrainingLobby({
                     onEnter(createTraining(s.id, victory, mapSize, difficulty))
                   }
                 >
-                  <Icon size={46} strokeWidth={1.25} />
+                  <MapPreview map={boards[i]} />
                   <h3>{s.name}</h3>
                   <span>
-                    {s.region} · 双方各 {s.armyCount} 支军团
+                    {features[i]}
+                    <br />
+                    双方各 {s.armyCount} 支军团
                   </span>
                   <b>
                     进入军营 <ChevronRight size={18} />
@@ -106,7 +140,60 @@ export function TrainingLobby({
                 </button>
               );
             })}
+            {maps.map((map, i) => (
+              <div className="user-board" key={map.customName}>
+                <button
+                  aria-label={map.customName}
+                  onClick={() =>
+                    onEnter(
+                      createTraining(
+                        "linchuan",
+                        victory,
+                        mapSize,
+                        difficulty,
+                        map,
+                      ),
+                    )
+                  }
+                >
+                  <MapPreview map={map} />
+                  <h3>{map.customName}</h3>
+                  <span>自绘战场 · 双方各 6 支军团</span>
+                  <b>
+                    进入军营 <ChevronRight size={18} />
+                  </b>
+                </button>
+                <footer>
+                  <button onClick={() => setEditing(i)}>
+                    <Pencil size={15} />
+                    编辑
+                  </button>
+                  <button
+                    onClick={() => {
+                      if (
+                        window.confirm(
+                          "删除自绘地图「" +
+                            map.customName +
+                            "」？已有战役存档仍会保留。",
+                        )
+                      ) {
+                        const next = maps.filter((_, j) => i !== j);
+                        storeMaps(next);
+                        setMaps(next);
+                      }
+                    }}
+                  >
+                    <Trash2 size={15} />
+                    删除
+                  </button>
+                </footer>
+              </div>
+            ))}
           </div>
+          <button className="new-board" onClick={() => setEditing(maps.length)}>
+            <MapPinned size={22} />
+            自定义地图 <span>绘制新战场 · 保存在此设备</span>
+          </button>
           <button
             className="training-story"
             aria-label="红军长征 · 大地图历史战役"

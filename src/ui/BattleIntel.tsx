@@ -123,11 +123,13 @@ function strike(
     directionMultiplier: angle = 1,
     chargeMultiplier: charge = 1,
     ambushMultiplier: ambush = 1,
+    skillMultiplier: skill = 1,
   } = combat;
   const modifiers = [
     { name: directions[combat.direction], value: angle },
     { name: "冲锋", value: charge },
     { name: "伏击", value: ambush },
+    { name: combat.skillName ?? "战技", value: skill },
   ].filter((m) => m.value > 1);
   return {
     id: attacker.id,
@@ -135,7 +137,7 @@ function strike(
     defender: defender.name,
     enemy,
     tick: combat.tick,
-    factor: angle * charge * ambush,
+    factor: angle * charge * ambush * skill,
     defense: combat.defenseMultiplier,
     label:
       modifiers.length > 1

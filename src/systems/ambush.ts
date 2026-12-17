@@ -119,7 +119,7 @@ export function flankApproach(
     )
       continue;
     if (
-      !canStand(w, a, p) ||
+      !canStand(w, a, p, new Set(), [], true) ||
       [...reserved, ...destinationReservations(w, a)].some(
         (q) => distance(p, q) < balance.movement.friendlySeparation,
       )

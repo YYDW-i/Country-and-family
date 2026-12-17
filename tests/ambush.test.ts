@@ -145,7 +145,7 @@ it("隐蔽部队不提供控制、占领或支援集结，仍消耗粮食", () =
   expect(c.status).toBe("routed");
   expect(a.food).toBeLessThan(food);
 });
-it("主动伏击指定6格敌军，立即现身并规划侧翼路线，不瞬移", () => {
+it("主动伏击指定近处敌军，立即现身并规划侧翼路线，不瞬移", () => {
   const { w, a, b } = field();
   conceal(w, a.id);
   b.position = { x: 35.8, y: 60 };
@@ -201,7 +201,7 @@ it("伏击条件不合格不会暴露：过远、旧报、混入未隐蔽部队�
     const { w, a, b } = field();
     conceal(w, a.id);
     b.position = { x: 35.8, y: 60 };
-    if (kind === "far") b.position.x = 39;
+    if (kind === "far") b.position.x = 43;
     if (kind === "old") b.position.x = 100;
     if (kind === "path")
       for (let y = 0; y < 128; y++) w.map.cells[y * 128 + 34] = "river";

@@ -3,12 +3,14 @@ import { strength } from "../core/world";
 import { distance, findPath, passable, terrainAt } from "./map";
 import balance from "../../data/balance.json";
 export const FRIENDLY_SEPARATION = balance.movement.friendlySeparation;
+export const OPPOSING_SEPARATION = 2;
 export function canStand(
   w: World,
   a: Army,
   p: Point,
   ignore: ReadonlySet<string> = new Set(),
   reserved: Point[] = [],
+  planning = false,
 ) {
   return (
     passable(w.map, p) &&
@@ -17,9 +19,15 @@ export function canStand(
       (b) =>
         b.id === a.id ||
         ignore.has(b.id) ||
-        b.factionId !== a.factionId ||
         !strength(b) ||
-        distance(p, b.position) >= FRIENDLY_SEPARATION - 1e-7,
+        (planning &&
+          b.factionId !== a.factionId &&
+          !w.intelligence[a.factionId][b.id]?.current) ||
+        distance(p, b.position) >=
+          (b.factionId === a.factionId
+            ? FRIENDLY_SEPARATION
+            : OPPOSING_SEPARATION) -
+            1e-7,
     )
   );
 }
@@ -46,9 +54,10 @@ export function findFreePosition(
   reserved: Point[] = [],
   ignore: ReadonlySet<string> = new Set(),
   slotSpacing = FRIENDLY_SEPARATION,
+  planning = false,
 ): Point | null {
   const available = (p: Point) =>
-    canStand(w, a, p, ignore, reserved) &&
+    canStand(w, a, p, ignore, reserved, planning) &&
     reserved.every((q) => distance(p, q) >= slotSpacing - 1e-7);
   if (available(target)) return { ...target };
   for (let ring = 1; ring <= 32; ring++) {
@@ -70,13 +79,15 @@ export function findFreePosition(
   return null;
 }
 export function pathForArmy(w: World, a: Army, from: Point, to: Point) {
-  // Rasterize friendly exclusion zones once per search instead of checking
+  // Rasterize known exclusion zones once per search instead of checking
   // every army at each A* edge. Pathfinding visits cell centers only.
   const n = w.map.size,
     blocked = new Uint8Array(n * n);
-  const r = FRIENDLY_SEPARATION - 1e-7;
   for (const b of w.armies) {
-    if (a.id === b.id || b.factionId !== a.factionId || !strength(b)) continue;
+    if (a.id === b.id || !strength(b)) continue;
+    const friendly = b.factionId === a.factionId;
+    if (!friendly && !w.intelligence[a.factionId][b.id]?.current) continue;
+    const r = (friendly ? FRIENDLY_SEPARATION : OPPOSING_SEPARATION) - 1e-7;
     const { x, y } = b.position;
     for (let j = Math.max(0, Math.floor(y - r)); j < n && j + 0.5 < y + r; j++)
       for (
@@ -103,7 +114,7 @@ export function engagementPath(
 ): { destination: Point; path: Point[] } | null {
   if (
     distance(a.position, target) <= range &&
-    canStand(w, a, a.position) &&
+    canStand(w, a, a.position, new Set(), [], true) &&
     (range > 3 ||
       terrainAt(w.map, {
         x: (a.position.x + target.x) / 2,
@@ -127,7 +138,7 @@ export function engagementPath(
         y: target.y + Math.sin(angle) * radius,
       };
       if (
-        canStand(w, a, p, new Set(), reserved) &&
+        canStand(w, a, p, new Set(), reserved, true) &&
         (range > 3 ||
           radius > range ||
           terrainAt(w.map, {
@@ -165,7 +176,6 @@ export function attemptStep(
       .filter(
         (b) =>
           b.id !== a.id &&
-          b.factionId === a.factionId &&
           strength(b) > 0 &&
           distance(b.position, a.position) < FRIENDLY_SEPARATION + 0.5,
       )
@@ -207,7 +217,10 @@ export function settleFriendlyPositions(w: World) {
   }
   for (const a of moved) {
     const o = a.orders[0];
-    if (o && ["move", "attack", "charge", "retreat"].includes(o.kind))
+    if (
+      o &&
+      ["move", "forcedMarch", "attack", "charge", "retreat"].includes(o.kind)
+    )
       o.path = pathForArmy(w, a, a.position, o.destination ?? o.target);
   }
   return changed;

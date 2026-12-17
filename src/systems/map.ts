@@ -153,6 +153,9 @@ export function makeMap(id = "linchuan", size = 128): GameMap {
   };
   if (!maps[id]) throw new Error("地图ID无效");
   const original = structuredClone(maps[id]);
+  return scaleMap(original, size);
+}
+export function scaleMap(original: GameMap, size: number): GameMap {
   if (size === original.size) return original;
   const ratio = size / original.size;
   return {

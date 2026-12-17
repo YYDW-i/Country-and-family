@@ -1,10 +1,11 @@
+import { orderLabels, recordReview } from "../systems/review";
 import type { Faction, OrderKind, Point, World } from "./types";
 import { passable } from "../systems/map";
 import { strength } from "./world";
 import { updateIntelligence } from "../systems/intelligence";
-import { isCavalry } from "../systems/tactics";
+import { attackRange, isCavalry } from "../systems/tactics";
 import balance from "../../data/balance.json";
-import units from "../../data/units.json";
+
 import {
   ambushTerrain,
   nearbyKnownEnemy,
@@ -27,6 +28,7 @@ export function issueOrder(
   target?: Point,
   append = false,
   targetArmyId?: string,
+  record = true,
 ): { ok: boolean; message: string } {
   if (w.result) return { ok: false, message: "战役已经结束" };
   if (targetArmyId) {
@@ -62,9 +64,15 @@ export function issueOrder(
       if (
         target &&
         Math.hypot(target.x - a!.position.x, target.y - a!.position.y) <
-          balance.charge.runupDistance + 3
+          balance.charge.runupDistance + Math.max(3, attackRange(w, a!))
       )
-        return { ok: false, message: "助跑距离不足，请与敌军拉开至少7格" };
+        return {
+          ok: false,
+          message:
+            a!.cohorts[0].troopType === "mountedRifles"
+              ? "骑射突击需至少11格距离"
+              : "助跑距离不足，请与敌军拉开至少7格",
+        };
     }
   }
   if (w.phase === "deployment") {
@@ -77,7 +85,7 @@ export function issueOrder(
       target.y > 116 * scale ||
       !passable(w.map, target)
     )
-      return { ok: false, message: "仅可部署于西岸划定区域的可通行地形" };
+      return { ok: false, message: "仅可部署于西侧划定区域的可通行地形" };
     const deploying = new Set(ids),
       occupied: Point[] = [];
     for (let i = 0; i < armies.length; i++) {
@@ -141,19 +149,14 @@ export function issueOrder(
     let destination = { ...pos },
       path: Point[] = [];
     if (targetArmyId) {
-      const approach = engagementPath(
-        w,
-        army,
-        pos,
-        units[army.cohorts[0].troopType].range,
-      );
+      const approach = engagementPath(w, army, pos, attackRange(w, army));
       if (!approach)
         return { ok: false, message: "敌军附近无可通行的接敌位置" };
       destination = approach.destination;
       path = approach.path;
     } else if (kind === "ambush") {
       if (
-        !canStand(w, army, pos) ||
+        !canStand(w, army, pos, new Set(), [], true) ||
         reserved.some(
           (p) =>
             Math.hypot(p.x - pos.x, p.y - pos.y) <
@@ -165,7 +168,9 @@ export function issueOrder(
       reserved.push(pos);
       if (!path.length) return { ok: false, message: "设伏地点不可达" };
       if (Math.hypot(from.x - pos.x, from.y - pos.y) < 1e-7) path = [];
-    } else if (["move", "attack", "charge", "retreat"].includes(kind)) {
+    } else if (
+      ["move", "forcedMarch", "attack", "charge", "retreat"].includes(kind)
+    ) {
       const free = findFreePosition(
         w,
         army,
@@ -173,6 +178,7 @@ export function issueOrder(
         [...reserved, ...destinationReservations(w, army, new Set(ids))],
         new Set(),
         balance.movement.destinationSpacing,
+        true,
       );
       if (!free) return { ok: false, message: "附近没有足够的军团站位空间" };
       destination = free;
@@ -181,7 +187,7 @@ export function issueOrder(
     }
     if (
       !targetArmyId &&
-      ["move", "attack", "charge", "retreat"].includes(kind) &&
+      ["move", "forcedMarch", "attack", "charge", "retreat"].includes(kind) &&
       !path.length
     )
       return { ok: false, message: "目标不可达：河流须经桥渡，山峰无法通行" };
@@ -227,7 +233,7 @@ export function issueOrder(
         ? "resting"
         : kind === "retreat"
           ? "retreating"
-          : kind === "move"
+          : kind === "move" || kind === "forcedMarch"
             ? "marching"
             : previous === "fighting"
               ? "fighting"
@@ -236,6 +242,21 @@ export function issueOrder(
                 : "marching";
   }
   if (visibilityChanged) updateIntelligence(w);
+  if (record && faction === "sheng") {
+    const who =
+      armies.length > 2
+        ? armies[0]!.name + "等" + armies.length + "军"
+        : armies.map((a) => a!.name).join("、");
+    const where = targetArmyId
+      ? w.intelligence[faction][targetArmyId].name
+      : target
+        ? "（" + Math.floor(target.x) + "，" + Math.floor(target.y) + "）"
+        : "";
+    recordReview(
+      w,
+      who + (append ? "追加" : " · ") + orderLabels[kind] + where,
+    );
+  }
   return { ok: true, message: `${armies.length}支军团已接令` };
 }
 export function issueAmbushAttack(
@@ -274,7 +295,7 @@ export function issueAmbushAttack(
         balance.ambush.triggerDistance,
     )
   )
-    return { ok: false, message: "伏击须指定6格内当前可见敌军" };
+    return { ok: false, message: "伏击须指定10格内当前可见敌军" };
   const reserved: Point[] = [],
     plans: NonNullable<ReturnType<typeof flankApproach>>[] = [];
   for (const a of armies) {
@@ -295,6 +316,7 @@ export function issueAmbushAttack(
     c.position,
     false,
     targetId,
+    false,
   );
   if (!result.ok) return result;
   armies.forEach((a, i) => {
@@ -316,6 +338,8 @@ export function issueAmbushAttack(
       a,
     );
   w.nextOrder = draft.nextOrder;
+  if (faction === "sheng")
+    recordReview(w, armies.map((a) => a!.name).join("、") + "伏击" + c.name);
   updateIntelligence(w);
   w.events.push({
     tick: w.tick,

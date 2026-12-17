@@ -1,13 +1,11 @@
 import type { GameMap, TroopType } from "../core/types";
-import { riverX } from "../systems/map";
 import { historicalArtwork } from "./historicalArt";
 export function mapArtwork(map: GameMap): HTMLCanvasElement {
   if (map.battlefield) return historicalArtwork(map);
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 2560;
   const c = canvas.getContext("2d")!;
-  const s = 2560 / map.size,
-    scale = map.size / 128;
+  const s = 2560 / map.size;
   c.fillStyle = "#d6d3ad";
   c.fillRect(0, 0, 2560, 2560);
   const colors = {
@@ -16,8 +14,8 @@ export function mapArtwork(map: GameMap): HTMLCanvasElement {
     forest: "#a9b78c",
     mountain: "#a0ad94",
     marsh: "#a9bdac",
-    river: "#8eafb0",
-    road: "#d6d3ad",
+    river: "#74a3ad",
+    road: "#c4a571",
     bridge: "#8eafb0",
   };
   for (let y = 0; y < map.size; y++)
@@ -96,55 +94,49 @@ export function mapArtwork(map: GameMap): HTMLCanvasElement {
         c.globalAlpha = 1;
       }
     }
+  // 纸纹之上按通行格描出岸线、驿道和桥板，编辑地图也沿用同一底图。
   if (!map.id.startsWith("lm-")) {
-    for (let k = 0; k < 3; k++) {
-      c.strokeStyle = ["#789d9f", "#b6cccc", "#6e959a"][k];
-      c.lineWidth = k === 0 ? 3 : 1;
-      c.beginPath();
-      for (let y = 0; y < map.size; y += 0.25) {
-        const x = (riverX(y / scale) + (k - 1) * 2.5) * scale * s;
-        if (!y) c.moveTo(x, y * s);
-        else c.lineTo(x, y * s);
-      }
-      c.stroke();
-    }
-    for (const y of [41 * scale, 83 * scale]) {
-      c.setLineDash([5, 6]);
-      c.strokeStyle = "#a2936c";
-      c.lineWidth = 5;
-      c.beginPath();
-      c.moveTo(13 * s, y * s);
-      c.bezierCurveTo(40 * s, (y - 1) * s, 95 * s, (y + 1) * s, 115 * s, y * s);
-      c.stroke();
-      c.setLineDash([]);
-      const x = riverX(y / scale) * scale * s;
-      c.fillStyle = "#847353";
-      c.fillRect(x - 65, y * s - 12, 130, 24);
-      c.strokeStyle = "#bfa87a";
-      c.lineWidth = 2;
-      for (let i = -60; i < 66; i += 9) {
+    const n = map.size;
+    map.cells.forEach((t, i) => {
+      const x = (i % n) * s,
+        y = Math.floor(i / n) * s;
+      if (t === "marsh" && rand() < 0.32) {
+        c.strokeStyle = "#719b8e";
+        c.lineWidth = 1.5;
         c.beginPath();
-        c.moveTo(x + i, y * s - 12);
-        c.lineTo(x + i, y * s + 12);
+        c.moveTo(x, y);
+        c.lineTo(x + s * 0.67, y);
         c.stroke();
       }
-      c.strokeStyle = "#665e47";
-      c.strokeRect(x - 65, y * s - 14, 130, 28);
-    }
-    c.font = '32px "KaiTi", "STKaiti", serif';
-    c.fillStyle = "#687962";
-    c.globalAlpha = 0.7;
-    c.fillText("苍 梧 山", 250, 480);
-    c.fillText("青 岚 林", 480, 1660);
-    c.fillText("落 雁 泽", 1610, 2300);
-    c.save();
-    c.translate(1380, 1050);
-    c.rotate(Math.PI / 2);
-    c.fillStyle = "#51787a";
-    c.font = "38px serif";
-    c.fillText("临    水", 0, 0);
-    c.restore();
-    c.globalAlpha = 1;
+      if (t === "river" || t === "road" || t === "bridge") {
+        c.fillStyle =
+          t === "river"
+            ? "#78a8b2b0"
+            : t === "bridge"
+              ? "#8b6a44"
+              : "#dabc86d9";
+        c.fillRect(x, y, s, s);
+        if (t === "bridge") {
+          c.fillStyle = "#dcbe88";
+          c.fillRect(x + 1, y + 1, s - 2, s - 2);
+        } else {
+          c.strokeStyle = t === "river" ? "#427886" : "#ae8856";
+          c.lineWidth = 1.7;
+          for (const [j, dx, dy, u, v] of [
+            [i - 1, 0, 0, 0, 1],
+            [i + 1, 1, 0, 1, 1],
+            [i - n, 0, 0, 1, 0],
+            [i + n, 0, 1, 1, 1],
+          ]) {
+            if (map.cells[j] === t || map.cells[j] === "bridge") continue;
+            c.beginPath();
+            c.moveTo(x + dx * s, y + dy * s);
+            c.lineTo(x + u * s, y + v * s);
+            c.stroke();
+          }
+        }
+      }
+    });
   }
   if (map.id.startsWith("lm-")) {
     for (const f of map.facilities.filter((f) => f.type === "bridge")) {

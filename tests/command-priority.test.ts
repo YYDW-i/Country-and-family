@@ -13,7 +13,7 @@ function battlefield() {
   w.difficulty = "easy";
   const [a, b] = w.armies;
   a.position = { x: 30, y: 60 };
-  b.position = { x: 31, y: 60 };
+  b.position = { x: 32, y: 60 };
   issueOrder(w, "shuo", [b.id], "defend");
   updateIntelligence(w);
   return { w, a, b };
@@ -22,6 +22,8 @@ function battlefield() {
 describe("玩家军令优先", () => {
   it("行军遭遇可见敌军不改为自动追击，沿原目的地推进并还击", () => {
     const { w, a, b } = battlefield();
+    w.armies[1].position = { x: 31.5, y: 61.5 };
+    updateIntelligence(w);
     expect(issueOrder(w, "sheng", [a.id], "move", { x: 30, y: 44 }).ok).toBe(
       true,
     );
@@ -54,6 +56,8 @@ describe("玩家军令优先", () => {
 
   it("旧档缺source的行军令也保留优先级", () => {
     const { w, a } = battlefield();
+    w.armies[1].position = { x: 31.5, y: 61.5 };
+    updateIntelligence(w);
     issueOrder(w, "sheng", [a.id], "move", { x: 30, y: 45 });
     delete a.orders[0].source;
     const orderId = a.orders[0].id;
@@ -123,6 +127,7 @@ describe("玩家军令优先", () => {
 
   it("手动指定远处敌军时，路旁敌军的自动还击不阻止接近指定目标", () => {
     const { w, a, b } = battlefield();
+    b.position = { x: 30, y: 62 };
     const target = structuredClone(b);
     target.id = "n-target";
     target.cohorts.forEach((c) => (c.id += "-target"));

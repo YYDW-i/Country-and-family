@@ -1,3 +1,4 @@
+import { validateReview } from "../systems/review";
 import { attributeLimit, MAX_MORALE } from "../systems/rations";
 import type { World } from "../core/types";
 import { packMap, unpackMap } from "./mapCodec";
@@ -11,6 +12,7 @@ import {
 import { settleFriendlyPositions } from "../systems/spacing";
 import { ambushTerrain } from "../systems/ambush";
 import { validateHistoricalMap } from "./historicalMap";
+import { startingPositions } from "../systems/customMaps";
 import { validateEconomy } from "../systems/economy";
 import { trainingRules } from "../systems/training";
 const hash = (s: string) => {
@@ -53,6 +55,7 @@ export function deserialize(text: string): World {
     }
     w.map = unpackMap(w.map);
     validate(w);
+    validateReview(w);
     w.mode = "training";
     for (const a of w.armies) a.formationStrength ??= a.initialStrength;
     settleFriendlyPositions(w);
@@ -143,6 +146,14 @@ function validate(w: World) {
       ),
     "地图损坏",
   );
+  if (w.map.customName !== undefined)
+    ensure(
+      w.training &&
+        w.scenarioId === "linchuan" &&
+        str(w.map.customName) &&
+        w.map.customName.length <= 16,
+      "自绘战场无效",
+    );
   validateHistoricalMap(w.map.battlefield, w.map.size);
   ensure(
     !w.map.battlefield || !!marchStage(w.scenarioId),
@@ -169,6 +180,15 @@ function validate(w: World) {
         ["city", "camp", "pass", "bridge"].includes(f.type),
       "设施无效",
     );
+  if (w.map.customName) {
+    ensure(
+      w.map.facilities.every(
+        (f) => Number.isInteger(f.position.x) && Number.isInteger(f.position.y),
+      ),
+      "自绘据点无效",
+    );
+    startingPositions(w.map);
+  }
   ensure(
     Array.isArray(w.armies) && w.armies.length > 0 && w.armies.length <= 128,
     "军团数据损坏",
@@ -230,6 +250,20 @@ function validate(w: World) {
               a.rallyBlockedSupportIds.length)),
       "军团初始人数或集结记录无效",
     );
+    if (a.combat)
+      ensure(
+        (a.combat.skillName === undefined || str(a.combat.skillName)) &&
+          (a.combat.skillMultiplier === undefined ||
+            num(a.combat.skillMultiplier, 1, 2)),
+        "战技记录无效",
+      );
+    if (a.skill !== undefined)
+      ensure(
+        a.skill &&
+          int(a.skill.until) &&
+          int(a.skill.readyAt, a.skill.until, w.tick + 450),
+        "军团技能状态无效",
+      );
     if (a.charge) {
       const c = a.charge;
       ensure(
@@ -322,6 +356,7 @@ function validate(w: World) {
             (point(o.destination) && passable(w.map, o.destination))) &&
           [
             "move",
+            "forcedMarch",
             "attack",
             "charge",
             "defend",
@@ -403,6 +438,9 @@ function validate(w: World) {
           (c.organization === undefined || num(c.organization, 0, 100)) &&
           (c.combat === undefined ||
             (c.combat &&
+              (c.combat.skillName === undefined || str(c.combat.skillName)) &&
+              (c.combat.skillMultiplier === undefined ||
+                num(c.combat.skillMultiplier, 1, 2)) &&
               str(c.combat.targetName) &&
               str(c.combat.targetArmyId) &&
               int(c.combat.tick, 0, w.tick) &&
