@@ -1,0 +1,144 @@
+.training-maps .map-mini {
+  width: 100%;
+  height: 126px;
+  object-fit: contain;
+  background: repeating-linear-gradient(
+    45deg,
+    #10291e50 0 1px,
+    transparent 1px 7px
+  );
+  border: 1px solid #e4d3a348;
+}
+.training-maps .user-board {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.user-board > button {
+  width: 100%;
+  flex: 1;
+}
+.user-board h3 {
+  overflow-wrap: anywhere;
+}
+.user-board footer,
+.map-tools {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.training-maps .user-board footer button,
+.map-tools button,
+.new-board,
+.map-studio .primary-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px;
+  flex-direction: row;
+  border: 1px solid #92ae9666;
+  background: #34544569;
+  font-size: 16px;
+  color: #f6eaca;
+}
+.training-lobby .new-board {
+  width: 100%;
+  margin: 0 0 14px;
+  padding: 14px;
+  border-style: dashed;
+  color: #f8d593;
+  font-size: 19px;
+}
+.new-board span,
+.map-studio small,
+.map-studio p {
+  font-size: 15px;
+  color: #bed1bd;
+  font-weight: 400;
+  line-height: 1.5;
+}
+.map-studio .primary-button,
+.map-tools button[aria-pressed="true"] {
+  background: #ebcc8f;
+  color: #172e28;
+}
+.map-tools button:not(:disabled):hover,
+.new-board:hover {
+  border-color: #f6df9d;
+}
+.map-studio input:not([type="range"]),
+.map-studio select {
+  font: inherit;
+  color: #ffeec7;
+  background: #122e29;
+  padding: 8px 10px;
+  border: 1px solid #829b87;
+  min-width: 0;
+}
+.map-studio header input {
+  flex: 1;
+}
+.map-studio header .frame-back {
+  margin: 0;
+}
+.map-desk {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(272px, 32%);
+  gap: 20px;
+  align-items: center;
+  margin-top: 18px;
+}
+.cartography {
+  position: relative;
+  justify-self: center;
+  outline: 2px solid #a69868;
+  width: min(100%, max(480px, 70vh));
+  cursor: crosshair;
+}
+.cartography canvas {
+  width: 100%;
+  display: block;
+  touch-action: none;
+}
+.cartography i {
+  position: absolute;
+  pointer-events: none;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  outline: 1px solid #fff;
+  box-shadow: 0 0 0 2px #342e1a;
+  transform: translate(-50%, -50%);
+}
+.map-desk aside {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.map-tools i {
+  width: 15px;
+  height: 15px;
+  border: 1px solid #e9d9c6a6;
+}
+.map-tools.sites {
+  grid-template-columns: repeat(3, 1fr);
+}
+.map-desk label,
+.map-desk h4 {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  color: #f7d59c;
+  margin: 0;
+}
+.map-desk strong {
+  color: #ffad8f;
+}
+@media (max-width: 740px) {
+  .map-desk {
+    grid-template-columns: 1fr;
+  }
+  .training-lobby .new-board {
+    flex-wrap: wrap;
+  }
+}

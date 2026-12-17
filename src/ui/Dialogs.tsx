@@ -2,15 +2,15 @@ import { version } from "../../package.json";
 import { useState } from "react";
 import { BookOpen, ChevronRight, Flag, Save, Swords } from "lucide-react";
 import type { World } from "../core/types";
-import { createWorld, strength, veterans } from "../core/world";
+import { createWorld } from "../core/world";
 import { nextCampaign, settleBattle } from "../systems/growth";
 import { Camp } from "./Camp";
 import { SaveManager } from "./SaveManager";
 import { useUI } from "../store/ui";
 import { TrainingLobby } from "./TrainingLobby";
-import { createTraining, trainingMission } from "../systems/training";
+import { createTraining } from "../systems/training";
 import { LongMarchLobby } from "../history/LongMarch";
-import units from "../../data/units.json";
+import { BattleReport } from "./BattleReport";
 import { setSoundEnabled, soundEnabled } from "./audio";
 interface Props {
   modal: string;
@@ -42,6 +42,7 @@ export function Dialogs({
           w.training.victory,
           w.map.size,
           w.difficulty,
+          w.map.customName ? w.map : undefined,
         ),
       );
     } else if (w.longMarch && w.economy) {
@@ -70,7 +71,7 @@ export function Dialogs({
           ui.setPaused(true);
           onModal("");
           onUpdate();
-          onMessage("部署阶段：在西岸右键安排军团，点击开始战役出征");
+          onMessage("部署阶段：在西侧右键安排军团，点击开始战役出征");
         }}
       />
     );
@@ -100,116 +101,38 @@ export function Dialogs({
   if (modal === "report") {
     settleBattle(w);
     return (
-      <>
-        <span className="eyebrow">AFTER ACTION REPORT</span>
-        <h2>{w.result?.winner === "sheng" ? "山河告捷" : "整军再战"}</h2>
-        <p>
-          {w.training && `${trainingMission(w).name} · `}
-          {w.result?.reason}
-        </p>
-        <div className="report-summary">
-          <span>
-            鏖战 <b>{(w.tick / 1440).toFixed(1)} 日</b>
-          </span>
-          <span>
-            幸存兵员{" "}
-            <b>
-              {w.armies
-                .filter((a) => a.factionId === "sheng")
-                .reduce((n, a) => n + strength(a), 0)
-                .toLocaleString()}
-            </b>
-          </span>
-          <span>
-            军团保存{" "}
-            <b>
-              {
-                w.armies.filter(
-                  (a) => a.factionId === "sheng" && strength(a) > 0,
-                ).length
-              }
-            </b>
-          </span>
-        </div>
-        <div className="report-table">
-          <div>
-            <b>军团</b>
-            <b>幸存 / 战损</b>
-            <b>老兵</b>
-            <b>实战记录</b>
-          </div>
-          {w.armies
-            .filter((a) => a.factionId === "sheng")
-            .map((a) => (
-              <div key={a.id}>
-                <span>{a.name}</span>
-                <span>
-                  {strength(a)} / {Math.max(0, a.initialStrength - strength(a))}
-                </span>
-                <span>
-                  {Math.round((veterans(a) / Math.max(1, strength(a))) * 100)}%
-                </span>
-                <span>
-                  {a.cohorts.some((c) => c.engagement > 0)
-                    ? "经验已结算"
-                    : "未参战"}
-                </span>
-              </div>
-            ))}
-        </div>
-        <details className="archives">
-          <summary>分组战损与经验明细</summary>
-          {w.armies
-            .filter((a) => a.factionId === "sheng")
-            .map((a) => (
-              <div key={a.id}>
-                <b>{a.name}</b>
-                {a.history.at(-1)?.groups?.map((c) => (
-                  <p key={c.id}>
-                    {units[c.troopType].name} · 幸存{c.survivors} · 战损
-                    {c.losses} · 经验{c.experienceBefore.toFixed(1)} →{" "}
-                    {c.experienceAfter.toFixed(1)} · 训练{c.training.toFixed(1)}
-                  </p>
-                ))}
-              </div>
-            ))}
-        </details>
-        <p className="report-note">
-          存活参战兵员获得经验；分组战损与成长已写入军团档案。此战结算只会执行一次。
-        </p>
-        <div className="inline-actions">
-          {!w.training &&
-          w.result?.winner === "sheng" &&
-          w.scenarioId !== "dongan" &&
-          w.scenarioId !== "lm-wuqi" ? (
-            <button
-              className="primary-button"
-              onClick={() => {
-                const next = nextCampaign(w);
-                onReplace(next);
-                onModal(next.longMarch ? "" : "camp");
-              }}
-            >
-              继承军团，下一战 <ChevronRight size={16} />
-            </button>
-          ) : (
-            <button
-              className="primary-button"
-              onClick={() => onModal("scenarios")}
-            >
-              {!w.training &&
-              w.scenarioId === "dongan" &&
-              w.result?.winner === "sheng"
-                ? "三战功成，再启山河"
-                : "重新选择剧本"}
-            </button>
-          )}
-          <button onClick={restart}>
-            {w.training ? "同图重新配置" : "重开本战役"}
+      <BattleReport w={w}>
+        {!w.training &&
+        w.result?.winner === "sheng" &&
+        w.scenarioId !== "dongan" &&
+        w.scenarioId !== "lm-wuqi" ? (
+          <button
+            className="primary-button"
+            onClick={() => {
+              const next = nextCampaign(w);
+              onReplace(next);
+              onModal(next.longMarch ? "" : "camp");
+            }}
+          >
+            继承军团，下一战 <ChevronRight size={16} />
           </button>
-          <button onClick={() => onModal("save")}>保存战果</button>
-        </div>
-      </>
+        ) : (
+          <button
+            className="primary-button"
+            onClick={() => onModal("scenarios")}
+          >
+            {!w.training &&
+            w.scenarioId === "dongan" &&
+            w.result?.winner === "sheng"
+              ? "三战功成，再启山河"
+              : "重新选择剧本"}
+          </button>
+        )}
+        <button onClick={restart}>
+          {w.training ? "同图重新配置" : "重开本战役"}
+        </button>
+        <button onClick={() => onModal("save")}>保存战果</button>
+      </BattleReport>
     );
   }
   if (modal === "menu")

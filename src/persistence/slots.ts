@@ -35,7 +35,7 @@ export function saveSlot(id: number, w: World) {
   const slots = listSlots().filter((s) => s.id !== id);
   slots.push({
     id,
-    name: w.scenarioId,
+    name: w.map.customName ?? w.scenarioId,
     date: new Date().toLocaleString("zh-CN"),
     data: serialize(w),
   });

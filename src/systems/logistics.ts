@@ -39,6 +39,7 @@ export function updateLogistics(
   w: World,
   moved = new Set<string>(),
   engaged = new Set<string>(),
+  forced = new Set<string>(),
 ) {
   const capacity = w.economy?.rations.capacity ?? 100;
   if (!w.economy && w.tick % 60 === 0) {
@@ -61,13 +62,14 @@ export function updateLogistics(
     const n = strength(a);
     if (!n) continue;
     a.autoResting = false;
+    const consumption = forced.has(a.id) ? 2.5 : 1;
     a.food = w.economy
-      ? a.food <= 1 / MINUTES_PER_DAY + 1e-9
+      ? a.food <= consumption / MINUTES_PER_DAY + 1e-9
         ? 0
-        : a.food - 1 / MINUTES_PER_DAY
+        : a.food - consumption / MINUTES_PER_DAY
       : clamp(
           a.food -
-            ((balance.logistics.foodPerMinute * n) / 4200) *
+            ((consumption * balance.logistics.foodPerMinute * n) / 4200) *
               (a.status === "marching" ? 1.2 : 1),
         );
     if (w.economy) {

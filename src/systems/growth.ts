@@ -1,3 +1,4 @@
+import { findFreePosition } from "./spacing";
 import type { Army, World, TroopType } from "../core/types";
 import units from "../../data/units.json";
 import { average, clamp, createWorld, strength, veterans } from "../core/world";
@@ -96,6 +97,9 @@ export function splitArmy(w: World, id: string) {
   )
     return fail("军团至少1000人，且最多16支军团");
   const b: Army = structuredClone(a);
+  const free = findFreePosition(w, { ...b, id: "" }, a.position);
+  if (!free) return fail("附近没有足够的分兵空间");
+  b.position = free;
   b.id = `split-${++w.nextOrder}`;
   b.name = a.name + "别部";
   b.orders = [];
@@ -235,6 +239,7 @@ export function nextCampaign(w: World): World {
     const a = inherited[i];
     a.position = { x: 30 + (i % 3) * 7, y: 54 + Math.floor(i / 3) * 13 };
     a.status = "idle";
+    delete a.skill;
     delete a.charge;
     delete a.ambush;
     delete a.combat;

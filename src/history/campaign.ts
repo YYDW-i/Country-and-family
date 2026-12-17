@@ -92,6 +92,7 @@ export function configureLongMarch(w: World, s: MarchStage): World {
       supplied: false,
       founded: "1934年 · 战术代表",
     };
+    delete a.skill;
     delete a.charge;
     delete a.ambush;
     delete a.combat;
@@ -462,6 +463,7 @@ export function nextLongMarch(w: World): World {
     a.position.x += (nextStage.westward ? -1 : 1) * Math.floor(i / 24) * 5;
     a.orders = [];
     a.status = "idle";
+    delete a.skill;
     delete a.charge;
     delete a.ambush;
     delete a.combat;

@@ -1,3 +1,4 @@
+import { orderLabels } from "../systems/review";
 import { days } from "../systems/rations";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -27,6 +28,7 @@ import {
   Heart,
   ScrollText,
   Zap,
+  ChevronsRight,
 } from "lucide-react";
 import { average, strength, veterans } from "../core/world";
 import { advance } from "../core/engine";
@@ -39,7 +41,12 @@ import { observe } from "../systems/intelligence";
 import { Dialogs } from "./Dialogs";
 import { playDrum } from "./audio";
 import { settleBattle } from "../systems/growth";
-import { inFormation, isCavalry } from "../systems/tactics";
+import {
+  activateSkill,
+  specialty,
+  inFormation,
+  isCavalry,
+} from "../systems/tactics";
 import { allScenarios as scenarios } from "../history/catalog";
 import { SaveManager } from "./SaveManager";
 import { Reorganization } from "./Reorganization";
@@ -64,8 +71,8 @@ const statusNames = {
   retreating: "撤退",
   routed: "溃散",
 };
-export const timeLabel = (tick: number) =>
-  `第 ${Math.floor((tick + 360) / 1440) + 1} 日 · ${String(Math.floor(((tick + 360) % 1440) / 60)).padStart(2, "0")}:${String(tick % 60).padStart(2, "0")}`;
+import { timeLabel } from "./timeLabel";
+export { timeLabel };
 const layers: { id: Layer; label: string; icon: typeof Layers }[] = [
   { id: "standard", label: "舆图", icon: Layers },
   { id: "territory", label: "控制", icon: Flag },
@@ -127,6 +134,12 @@ export function BattleDesk({
     scenario = scenarios.find((c) => c.id === world.scenarioId)!,
     selected = s.armies.filter((a) => ui.selected.includes(a.id)),
     army = selected[0];
+  const skill = army ? specialty(army) : null;
+  const cooling = Math.max(
+    0,
+    ...selected.map((a) => (a.skill?.readyAt ?? 0) - s.tick),
+  );
+  const [board, setBoard] = useState(0);
   const mission =
     session?.mission ?? (world.training && trainingMission(world));
   const historic = marchStage(world.scenarioId);
@@ -138,15 +151,7 @@ export function BattleDesk({
     window.addEventListener("march-briefing", fn);
     return () => window.removeEventListener("march-briefing", fn);
   }, []);
-  const orderNames: Record<OrderKind, string> = {
-    ambush: "埋伏",
-    move: "行军",
-    attack: "进攻",
-    charge: "冲锋",
-    defend: "防御",
-    rest: "休整",
-    retreat: "撤退",
-  };
+  const orderNames = orderLabels;
   const activeOrder = army?.orders[0],
     activeTarget = s.contacts.find((c) => c.id === activeOrder?.targetArmyId);
   useEffect(() => {
@@ -268,7 +273,7 @@ export function BattleDesk({
         return;
       }
       ui.setOrderMode(ui.selected, kind);
-      setToast("伏击：点击6格内具体敌军，现身绕侧接敌，突袭×1.30");
+      setToast("伏击：点击10格内具体敌军，现身绕侧接敌，突袭×1.30");
       return;
     }
     if (kind === "ambush") {
@@ -302,10 +307,14 @@ export function BattleDesk({
       ui.setOrderMode(ui.selected, kind);
       setToast(
         kind === "charge"
-          ? "冲锋：点击具体敌军，需7格距离；蓄势3秒、助跑4格后冲击×1.60"
+          ? army?.cohorts[0].troopType === "mountedRifles"
+            ? "骑射突击 · 点击至少11格外的敌军，助跑4格后齐射×1.85"
+            : "冲锋：点击具体敌军，需7格距离；蓄势3秒、助跑4格后冲击×1.85"
           : kind === "attack"
             ? "进攻：左键或右键点击具体敌军，也可点击右侧敌军列表"
-            : "行军：右键地图指定目的地",
+            : kind === "forcedMarch"
+              ? "急行军 · 右键选择目的地，速度 ×1.6，消耗更多体力、组织和粮食"
+              : "行军：右键地图指定目的地",
       );
     }
     setRevision((n) => n + 1);
@@ -440,7 +449,7 @@ export function BattleDesk({
     modal,
     setModal,
     order: (p) => {
-      if (mode === "ambush") return order(p, false);
+      if (mode === "ambush" || mode === "forcedMarch") return order(p, false);
       const result = issueOrder(world, "sheng", ui.selected, "move", p);
       if (result.ok) ui.setOrderMode(ui.selected, "move");
       setToast(result.message);
@@ -468,11 +477,12 @@ export function BattleDesk({
           </span>
           <div>
             <h1>
-              {session?.mission.name ?? scenario.name} <ChevronDown size={13} />
+              {session?.mission.name ?? world.map.customName ?? scenario.name}{" "}
+              <ChevronDown size={13} />
             </h1>
             <span>
               {session?.date ?? (historic ? historic.date : "景和三年 · 秋")} ·{" "}
-              {scenario.region}
+              {world.map.customName ? "自绘战场" : scenario.region}
             </span>
           </div>
         </div>
@@ -645,7 +655,7 @@ export function BattleDesk({
                     ),
                 )
               }
-              title="敌军进入6格内后，点击伏击，再点地图敌军或右侧目标；接敌后突袭×1.30"
+              title="敌军进入10格内后，点击伏击，再点地图敌军或右侧目标；接敌后突袭×1.30"
               onClick={() => command("ambushAttack")}
             >
               伏击
@@ -776,6 +786,7 @@ export function BattleDesk({
           </div>
           <div className="map-viewport">
             <Battlefield
+              key={board}
               snapshot={s}
               supply={field.supply}
               onContext={field.onContext}
@@ -788,7 +799,7 @@ export function BattleDesk({
             <BattleFeed s={s} />
             {s.phase === "deployment" && (
               <div className="deployment-note">
-                右键部署于西岸 · 完成后点击上方开始战役
+                右键部署于西侧 · 完成后点击上方开始战役
               </div>
             )}
 
@@ -818,7 +829,7 @@ export function BattleDesk({
                 战略要地
               </span>
             </div>
-            <MiniMap snapshot={s} supply={field.supply} />
+            <MiniMap key={"mini-" + board} snapshot={s} supply={field.supply} />
             <div className="zoom-controls">
               <button title="放大地图" onClick={() => camera(1.2)}>
                 <Plus size={16} />
@@ -928,7 +939,7 @@ export function BattleDesk({
             {army.ambush.phase === "preparing"
               ? `设伏准备 ${army.ambush.progress.toFixed(0)}% · 到位后2秒`
               : army.ambush.phase === "hidden"
-                ? "潜伏中 · 敌军看不到 · 等待6格内目标后主动伏击"
+                ? "潜伏中 · 敌军看不到 · 等待10格内目标后主动伏击"
                 : army.ambush.phase === "attacking"
                   ? "伏击现身 · 侧翼接敌 · 首次接触触发突袭"
                   : `伏击突袭×1.30 · 侧击至少×1.12 · 剩余${Math.max(0, (army.ambush.impactUntil - s.tick) / 10).toFixed(1)}秒（1×）`}
@@ -977,6 +988,15 @@ export function BattleDesk({
           {army && inFormation(army) && (
             <b className="formation-badge">步兵防御方阵 · 防御×1.50</b>
           )}
+          {army?.skill && skill && cooling > 0 && (
+            <b className="charge-badge">
+              {skill.name}{" "}
+              {army.skill.until > s.tick
+                ? "生效 " + Math.ceil((army.skill.until - s.tick) / 10)
+                : "冷却 " + Math.ceil(cooling / 10)}{" "}
+              秒
+            </b>
+          )}
           {army?.charge?.phase === "preparing" && (
             <b className="charge-badge">
               冲锋蓄势 {army.charge.progress.toFixed(0)}%
@@ -989,7 +1009,7 @@ export function BattleDesk({
           )}
           {army?.charge?.phase === "impact" &&
             s.tick < army.charge.impactUntil && (
-              <b className="charge-badge">冲锋冲击 ×1.60</b>
+              <b className="charge-badge">冲锋冲击 ×1.85</b>
             )}
           {army?.charge &&
             s.tick < army.charge.readyAt &&
@@ -1083,27 +1103,69 @@ export function BattleDesk({
           <div>
             {[
               { id: "move", name: "行军", icon: Route },
+              { id: "forcedMarch", name: "急行军", icon: ChevronsRight },
               { id: "attack", name: "进攻", icon: Swords },
-              { id: "charge", name: "冲锋", icon: Zap },
+              {
+                id: "charge",
+                name:
+                  skill?.name ??
+                  (army?.cohorts[0].troopType === "mountedRifles"
+                    ? "骑射突击"
+                    : "冲锋"),
+                icon: Zap,
+              },
               { id: "defend", name: "防御", icon: Shield },
               { id: "retreat", name: "撤退", icon: ArrowUpRight },
               { id: "rest", name: "休整", icon: Tent },
             ].map((c) => (
               <button
                 key={c.id}
-                className={mode === c.id ? "active" : ""}
+                className={
+                  mode === c.id ||
+                  (c.id === "charge" && (army?.skill?.until ?? 0) > s.tick)
+                    ? "active"
+                    : ""
+                }
                 title={
-                  c.id === "defend"
-                    ? "步兵结防御方阵：防御×1.50，只还击不追击"
-                    : c.id === "charge"
-                      ? "骑兵专用：蓄势3秒、助跑4格、冲击×1.60，体力-15，冷却60秒（均1×）"
-                      : c.name
+                  c.id === "forcedMarch"
+                    ? "急行军 · 速度×1.6，每分钟体力−0.06、组织−0.025、耗粮×2.5"
+                    : c.id === "charge" && skill
+                      ? skill.name +
+                        " · 攻击×" +
+                        skill.attack +
+                        " 防御×" +
+                        skill.defense +
+                        " 速度×" +
+                        skill.speed +
+                        (skill.range ? " 射程" + skill.range + "格" : "") +
+                        " · 持续" +
+                        skill.duration / 10 +
+                        "秒，冷却" +
+                        skill.cooldown / 10 +
+                        "秒"
+                      : c.id === "defend"
+                        ? "步兵结防御方阵：防御×1.50，只还击不追击"
+                        : c.id === "charge"
+                          ? "骑兵专用：蓄势3秒、助跑4格、冲击×1.85，体力-15，冷却60秒（均1×）"
+                          : c.name
                 }
                 disabled={
                   !selected.length ||
-                  (c.id === "charge" && selected.some((a) => !isCavalry(a)))
+                  (c.id === "charge" &&
+                    (world.phase !== "battle" ||
+                      (skill
+                        ? cooling > 0 ||
+                          selected.some((a) => specialty(a) !== skill)
+                        : selected.some((a) => !isCavalry(a)))))
                 }
-                onClick={() => command(c.id as OrderKind)}
+                onClick={() => {
+                  if (c.id !== "charge" || !skill)
+                    return command(c.id as OrderKind);
+                  const result = activateSkill(world, "sheng", ui.selected);
+                  if (result.ok) playDrum();
+                  setToast(result.message);
+                  setRevision((n) => n + 1);
+                }}
               >
                 <c.icon size={21} />
                 <span>{c.name}</span>
@@ -1197,6 +1259,7 @@ export function BattleDesk({
                   onMessage={setToast}
                   onLoad={(n) => {
                     worldRef.current = n;
+                    setBoard((i) => i + 1);
                     setModal(
                       n.phase === "camp"
                         ? "camp"
@@ -1230,6 +1293,7 @@ export function BattleDesk({
                   onMessage={setToast}
                   onReplace={(n) => {
                     worldRef.current = n;
+                    setBoard((i) => i + 1);
                     ui.resetOrders();
                     ui.setPaused(true);
                     ui.select(

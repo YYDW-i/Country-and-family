@@ -92,7 +92,7 @@ function shortPath(w: World, from: Point, to: Point, maximum: number) {
 }
 
 // A tactical detachment is created beside its parent, never at its destination.
-// Plans use observed enemies only; canStand checks friendly spacing and terrain.
+// Plans use observed enemies. Actual formation placement checks both armies.
 export function detachForManeuver(
   w: World,
   a: Army,
@@ -156,6 +156,7 @@ export function detachForManeuver(
   rear.orders = [];
   rear.status = "idle";
   delete rear.combat;
+  if (rear.skill) rear.skill.until = 0;
   delete rear.charge;
   delete rear.ambush;
   (rear as TacticalArmy).ai = {

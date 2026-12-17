@@ -74,7 +74,7 @@ export function SaveManager({
                 <b>卷宗 {String(id).padStart(2, "0")}</b>
                 <small>
                   {s
-                    ? `${scenarios.find((c) => c.id === s.name)?.name} · ${s.date}`
+                    ? `${scenarios.find((c) => c.id === s.name)?.name ?? s.name} · ${s.date}`
                     : "空白卷宗"}
                 </small>
               </span>

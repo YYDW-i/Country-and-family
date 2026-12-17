@@ -42,7 +42,7 @@ it("敌军实际执行撤退时，防御军团只在射程内还击而不追出�
   const w = duel(),
     a = w.armies[0],
     b = w.armies[1];
-  b.position = { x: 31, y: 60 };
+  b.position = { x: 32, y: 60 };
   issueOrder(w, "sheng", [a.id], "defend");
   issueOrder(w, "shuo", [b.id], "retreat", { x: 45, y: 60 });
   for (let i = 0; i < 200; i++) step(w);

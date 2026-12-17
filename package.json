@@ -1,7 +1,7 @@
 {
   "name": "shanhe-binglue",
   "private": true,
-  "version": "2.6.0",
+  "version": "2.7.0",
   "description": "山河兵略：离线军团战争、长征战役与历史生涯",
   "author": "Country-and-family",
   "type": "module",
@@ -11,7 +11,7 @@
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:ui": "vite-node scripts/create-full-fixtures.ts && vite-node scripts/create-v21-fixtures.ts && vite-node scripts/create-v22-fixtures.ts && playwright test",
+    "test:ui": "vite-node scripts/create-full-fixtures.ts && vite-node scripts/create-v21-fixtures.ts && vite-node scripts/create-v22-fixtures.ts && vite-node scripts/create-v27-fixture.ts && playwright test",
     "preview": "vite preview --host 127.0.0.1",
     "desktop": "electron .",
     "test:desktop": "node scripts/smoke-desktop.cjs",

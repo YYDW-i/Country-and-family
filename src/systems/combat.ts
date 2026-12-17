@@ -6,7 +6,13 @@ import { distance, terrainAt } from "./map";
 import units from "../../data/units.json";
 import balance from "../../data/balance.json";
 import { directionalModifier, terrainDefense } from "./territory";
-import { defenseFormation, activateImpact, chargeMultiplier } from "./tactics";
+import {
+  attackRange,
+  activeSkill,
+  defenseFormation,
+  activateImpact,
+  chargeMultiplier,
+} from "./tactics";
 import { routStrengthLine } from "./rally";
 import { isConcealed, ambushBonus, cancelAmbush } from "./ambush";
 import { fortDefense } from "./economy";
@@ -55,7 +61,7 @@ export function battlePower(a: Army, capacity = 100) {
   );
 }
 export function canStrike(w: World, a: Army, b: Army) {
-  const range = units[a.cohorts[0].troopType].range;
+  const range = attackRange(w, a);
   return (
     a.factionId !== b.factionId &&
     Math.abs(a.position.x - b.position.x) <= range &&
@@ -106,18 +112,49 @@ export function resolveCombat(w: World) {
         directionalModifier(a, b),
         surprise > 1 ? balance.combat.flankBonus : 1,
       ),
-      defenseMultiplier =
-        defenseFormation(b) * terrainDefense(w, b) * fortDefense(w, b),
+      special = activeSkill(w, a),
+      defense = (target: Army) =>
+        Math.max(
+          defenseFormation(target),
+          activeSkill(w, target)?.defense ?? 1,
+        ) *
+        terrainDefense(w, target) *
+        fortDefense(w, target),
+      defenseMultiplier = defense(b),
       charge = chargeMultiplier(w, a);
-    const loss =
-      ((battlePower(a, w.economy?.rations.capacity) *
-        balance.combat.casualtyRate) /
-        defenseMultiplier) *
-      (100 / (50 + units[b.cohorts[0].troopType].defense)) *
+    const power =
+      battlePower(a, w.economy?.rations.capacity) *
+      balance.combat.casualtyRate *
+      (special?.attack ?? 1);
+    const armor = (target: Army) =>
+      100 / (50 + units[target.cohorts[0].troopType].defense);
+    let loss =
+      (power / defenseMultiplier) *
+      armor(b) *
       directionMultiplier *
       charge *
       surprise;
     damage.set(b.id, (damage.get(b.id) ?? 0) + loss);
+    if (special?.extra) {
+      const targets = live
+        .filter(
+          (t) =>
+            t !== b &&
+            canStrike(w, a, t) &&
+            distance(t.position, b!.position) <= 5,
+        )
+        .sort(
+          (x, y) =>
+            distance(x.position, b!.position) -
+            distance(y.position, b!.position),
+        )
+        .slice(0, special.extra);
+      for (const t of targets) {
+        const splash = (power * 0.45 * armor(t)) / defense(t);
+        damage.set(t.id, (damage.get(t.id) ?? 0) + splash);
+        loss += splash;
+      }
+    }
     feedback.set(a.id, {
       tick: w.tick,
       targetArmyId: b.id,
@@ -133,6 +170,9 @@ export function resolveCombat(w: World) {
       directionMultiplier,
       chargeMultiplier: charge,
       ambushMultiplier: surprise,
+      ...(special
+        ? { skillName: special.name, skillMultiplier: special.attack }
+        : {}),
       defenseMultiplier,
     });
   }

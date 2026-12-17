@@ -654,6 +654,7 @@ export function issueCareerBattleOrder(
   if (
     ![
       "move",
+      "forcedMarch",
       "attack",
       "charge",
       "defend",

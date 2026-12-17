@@ -1,3 +1,4 @@
+import { orderLabels as orderNames, recordReview } from "./review";
 import { attributeLimit } from "./rations";
 import type { Army, Point, World } from "../core/types";
 import { strength } from "../core/world";
@@ -29,15 +30,7 @@ export interface SplitOptions {
   frontAttributes: Record<string, number>;
 }
 export const MERGE_DISTANCE = 6;
-const orderNames = {
-  ambush: "埋伏",
-  move: "行军",
-  attack: "进攻",
-  charge: "冲锋",
-  defend: "防御",
-  rest: "休整",
-  retreat: "撤退",
-};
+
 export const currentCommand = (a: Army) =>
   a.orders[0]
     ? orderNames[a.orders[0].kind]
@@ -140,6 +133,7 @@ function cooldown(w: World, a: Army) {
   a.charge.impactUntil = 0;
 }
 function log(w: World, text: string) {
+  recordReview(w, text);
   w.events.push({ tick: w.tick, text, factionId: "sheng" });
   w.events = w.events.slice(-100);
 }
@@ -261,12 +255,14 @@ export function splitBattleArmy(
     rear[key] = rearAttributes[key];
   }
   // Rear guard cannot carry the front's active impact; the front keeps its exact order/tactical state.
+  if (rear.skill) rear.skill.until = 0;
   if (rear.charge) {
     rear.charge.phase = "cooldown";
     rear.charge.impactUntil = 0;
   }
   const draft: World = {
     ...w,
+    review: [],
     armies: w.armies.map((x) => (x.id === id ? front : x)).concat(rear),
     nextOrder: serial,
   };
@@ -369,7 +365,7 @@ export function planMergeRendezvous(
           y: anchor.position.y + Math.sin(angle) * radius,
         };
         if (
-          canStand(w, moving, p, new Set(), reserved) &&
+          canStand(w, moving, p, new Set(), reserved, true) &&
           reserved.every(
             (q) => distance(p, q) >= balance.movement.destinationSpacing,
           )
@@ -412,6 +408,7 @@ export function issueMergeRendezvous(
   const selected = new Set(ids);
   const draft: World = {
     ...w,
+    review: [],
     armies: w.armies.map((a) => (selected.has(a.id) ? structuredClone(a) : a)),
     intelligence: structuredClone(w.intelligence),
     events: [...w.events],
@@ -501,6 +498,8 @@ export function mergeBattleArmies(
       ? "fighting"
       : donor.status;
   // Combining a fresh army into a charge must not give that army a free impact or reset cooldown.
+  const readyAt = Math.max(a.skill?.readyAt ?? 0, b.skill?.readyAt ?? 0);
+  if (readyAt) merged.skill = { until: 0, readyAt };
   const charge = [a.charge, b.charge]
     .filter((c): c is NonNullable<Army["charge"]> => !!c)
     .sort((x, y) => y.readyAt - x.readyAt)[0];

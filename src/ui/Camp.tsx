@@ -133,6 +133,7 @@ export function Camp({
     <section className="training-camp">
       <header>
         <h2>战前军营</h2>
+        {world.map.customName && <strong>{world.map.customName}</strong>}
         {onChoose && (
           <button onClick={onChoose}>
             <ArrowLeft size={16} />

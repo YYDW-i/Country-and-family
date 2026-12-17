@@ -6,7 +6,8 @@ import { distance } from "./map";
 import { observe } from "./intelligence";
 import { ambushTerrain, isConcealed } from "./ambush";
 import { canStand, pathForArmy } from "./spacing";
-import units from "../../data/units.json";
+import balance from "../../data/balance.json";
+import { specialty, activateSkill, attackRange } from "./tactics";
 import { allScenarios as scenarios } from "../history/catalog";
 import {
   marchEnemyObjective,
@@ -35,6 +36,15 @@ function order(
   targetId?: string,
 ) {
   const current = a.orders[0];
+  if (targetId && kind === "attack") {
+    const skill = specialty(a);
+    if (
+      skill &&
+      distance(a.position, target) <= (skill.range || attackRange(w, a) + 1) &&
+      (a.skill?.readyAt ?? 0) <= w.tick
+    )
+      activateSkill(w, a.factionId, [a.id]);
+  }
   if (
     current?.kind === kind &&
     current.targetArmyId === targetId &&
@@ -209,7 +219,10 @@ export function updateAI(
     }
     if (isConcealed(a)) {
       const close = visible
-        .filter((c) => distance(a.position, c.position) <= 6)
+        .filter(
+          (c) =>
+            distance(a.position, c.position) <= balance.ambush.triggerDistance,
+        )
         .sort(
           (x, y) =>
             distance(a.position, x.position) - distance(a.position, y.position),
@@ -307,7 +320,7 @@ export function updateAI(
       }
     }
     if (target) {
-      const range = units[a.cohorts[0].troopType].range;
+      const range = attackRange(w, a);
       if (
         state.role === "flank" &&
         nearest > range + 6 &&

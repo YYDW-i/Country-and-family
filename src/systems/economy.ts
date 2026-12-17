@@ -1,3 +1,4 @@
+import { recordReview } from "./review";
 import {
   convoyQuote,
   DEFAULT_RATIONS,
@@ -301,7 +302,8 @@ export function visibleEconomy(w: World, faction: Faction) {
 }
 
 const fail = (message: string) => ({ ok: false, message });
-function report(w: World, factionId: Faction, text: string) {
+function report(w: World, factionId: Faction, text: string, manual = false) {
+  if (factionId === "sheng" && manual) recordReview(w, text);
   w.events.push({ tick: w.tick, factionId, text });
   if (w.events.length > 100) w.events = w.events.slice(-100);
   return { ok: true, message: text };
@@ -364,10 +366,16 @@ export function setSupplyRoute(
     w,
     faction,
     `${a.name}下次发车将${points.length ? "经过指定粮道" : "自动寻路"}。`,
+    true,
   );
 }
 
-export function dispatchConvoy(w: World, faction: Faction, armyId: string) {
+export function dispatchConvoy(
+  w: World,
+  faction: Faction,
+  armyId: string,
+  automatic = false,
+) {
   const a = activeArmy(w, faction, armyId),
     e = w.economy;
   if (!a || !e) return noArmy();
@@ -392,16 +400,18 @@ export function dispatchConvoy(w: World, faction: Faction, armyId: string) {
     w,
     faction,
     `大本营向${a.name}派发押粮车，装载${cargo}人日，支出${cost}钱。`,
+    !automatic,
   );
 }
 
 export function updateFoodStatus(w: World, a: Army) {
   a.supplied = a.food > 0;
   if (a.supplied) return;
-  if (a.status !== "routed")
-    report(w, a.factionId, `${a.name}断粮溃散，需押粮车或友军送粮。`);
+  const broken = a.status !== "routed";
+  if (broken) report(w, a.factionId, `${a.name}断粮溃散，需押粮车或友军送粮。`);
   a.autoResting = false;
   a.status = "routed";
+  if (broken) recordReview(w, a.name + "断粮溃散", "event");
   a.orders = [];
   delete a.ambush;
   delete a.combat;
@@ -451,6 +461,7 @@ export function shareFood(
     w,
     faction,
     `${from.name}向${to.name}送粮，后者现有携粮${days(to.food)}。`,
+    true,
   );
 }
 
@@ -479,6 +490,7 @@ export function buildFort(w: World, faction: Faction, p: Point, angle = 0) {
     w,
     faction,
     `工事开工，支出${COST.fort}钱，预计${FORT_BUILD_TICKS}游戏分钟完工。`,
+    true,
   );
 }
 
@@ -506,6 +518,7 @@ export function reorganize(w: World, faction: Faction, armyId: string) {
     w,
     faction,
     `${a.name}重整完毕，支出${COST.reorganize}钱，士气、体力与组织已恢复。`,
+    true,
   );
 }
 
@@ -575,6 +588,7 @@ export function recruit(
     w,
     faction,
     `大本营为${a.name}招募${group.count}人，支出${cost}钱。`,
+    true,
   );
 }
 
@@ -645,6 +659,7 @@ export function raiseArmy(
       w,
       faction,
       `大本营新编${a.name}，招募${count}人，支出${cost}钱。`,
+      true,
     ),
     id,
   };
@@ -683,6 +698,11 @@ function advanceCart(w: World, c: Convoy, target: Army) {
       raider,
       c.cargo / strength(raider),
       w.economy!.rations.capacity,
+    );
+    recordReview(
+      w,
+      raider.name + "截获运往" + target.name + "的押粮车",
+      "event",
     );
     report(
       w,
@@ -823,7 +843,7 @@ export function updateEconomy(w: World) {
           e.accounts[faction].money < convoyQuote(strength(a), e.rations).cost
         )
           continue;
-        dispatchConvoy(w, faction, a.id);
+        dispatchConvoy(w, faction, a.id, true);
       }
     }
   }

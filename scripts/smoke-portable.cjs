@@ -49,6 +49,39 @@ const fs = require("node:fs");
       .waitFor();
     if (await page.locator("canvas").count())
       throw new Error("便携版主菜单残留画布");
+    const verifyBattlefields = process.argv.includes("--battlefields");
+    if (verifyBattlefields) {
+      const button = (name) => page.getByRole("button", { name, exact: true });
+      await button("战场训练营").click();
+      await button("开始新训练").click();
+      await page.locator(".new-board").click();
+      await page.getByLabel("地图名称").fill("便携演武图");
+      await page.getByLabel("选用底图").selectOption("dongan");
+      await button("保存地图").click();
+      await button("便携演武图").waitFor();
+      await page.reload();
+      await button("战场训练营").click();
+      await button("开始新训练").click();
+      await button("便携演武图").click();
+      await page
+        .locator(".training-camp")
+        .filter({ hasText: "便携演武图" })
+        .waitFor();
+      await page.reload();
+      await button("战场训练营").click();
+      await button("读取存档").click();
+      await page
+        .locator('input[type="file"]')
+        .setInputFiles(path.join(root, ".superpowers/v27-ui/siege.json"));
+      await button("4×").click();
+      await button("继续战役").click();
+      await button("战役报告").click();
+      await page.locator(".replay").filter({ hasText: "万箭齐发" }).waitFor();
+      await page.screenshot({
+        path: path.join(root, "test-results/V2.7-单文件复盘.png"),
+      });
+      await page.reload();
+    }
     await page.getByRole("button", { name: "战场训练营", exact: true }).click();
     await page.getByRole("button", { name: "读取存档", exact: true }).click();
     const file = path.join(root, "test-results/V2.1-桌面导出存档.json");
@@ -131,6 +164,9 @@ const fs = require("node:fs");
       JSON.stringify({
         portable: "PASS",
         version,
+        ...(verifyBattlefields
+          ? { mapEditor: "PASS", battleReview: "PASS" }
+          : {}),
         rations: "PASS",
         url: page.url(),
         saveLoad: "PASS",

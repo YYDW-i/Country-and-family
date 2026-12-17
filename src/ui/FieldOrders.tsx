@@ -361,7 +361,11 @@ export function useFieldOrders({
             }}
           >
             <Flag size={16} />
-            {mode === "ambush" ? "前往埋伏" : "行军至此"}
+            {mode === "ambush"
+              ? "前往埋伏"
+              : mode === "forcedMarch"
+                ? "急行军至此"
+                : "行军至此"}
           </button>
           <button
             disabled={!validCenter(w, menu.target)}

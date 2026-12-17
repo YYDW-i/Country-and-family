@@ -2,9 +2,9 @@
   "ambush": {
     "preparationTicks": 20,
     "safeDistance": 8,
-    "triggerDistance": 6,
-    "maxApproach": 18,
-    "approachTicks": 300,
+    "triggerDistance": 10,
+    "maxApproach": 24,
+    "approachTicks": 480,
     "impactTicks": 30,
     "impactMultiplier": 1.3
   },
@@ -26,7 +26,7 @@
     "preparationTicks": 30,
     "runupDistance": 4,
     "impactTicks": 30,
-    "impactMultiplier": 1.6,
+    "impactMultiplier": 1.85,
     "cooldownTicks": 600,
     "staminaCost": 15,
     "speedMultiplier": 1.5

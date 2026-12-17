@@ -25,7 +25,7 @@
     "attack": 75,
     "defense": 30,
     "mobility": 55,
-    "range": 9
+    "range": 12
   },
   "lightCavalry": {
     "name": "轻骑兵",
