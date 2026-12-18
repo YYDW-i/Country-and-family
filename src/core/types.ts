@@ -58,6 +58,7 @@ export interface SoldierCohort {
   engagement: number;
 }
 export interface ArmyOrder {
+  targetSiteId?: string;
   source?: "manual" | "auto";
   destination?: Point;
   targetArmyId?: string;
@@ -85,6 +86,8 @@ export interface ArmyHistory {
   training: number;
 }
 export interface Army {
+  marchUntil?: number;
+  supplyPaused?: boolean;
   skill?: { until: number; readyAt: number };
   ai?: {
     objectiveId?: string;
@@ -152,6 +155,10 @@ export interface Army {
   founded: string;
 }
 export interface Facility {
+  besieged?: boolean;
+  origin?: Faction | null;
+  hp?: number;
+  incomeShare?: number;
   id: string;
   name: string;
   type: "city" | "camp" | "pass" | "bridge";

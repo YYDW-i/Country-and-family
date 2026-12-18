@@ -1,3 +1,4 @@
+import { occupies } from "../systems/structures";
 import { recordReview } from "../systems/review";
 import { MAX_MORALE } from "../systems/rations";
 import type { World } from "./types";
@@ -11,7 +12,14 @@ import { updateAI } from "../systems/ai";
 import { checkOutcome, updateControl } from "../systems/campaign";
 import { activeSkill, attackRange, prepareCharge } from "../systems/tactics";
 import { autoEngage } from "../systems/engagement";
-import { attemptStep, engagementPath, pathForArmy } from "../systems/spacing";
+import {
+  canStand,
+  siegePosition,
+  findFreePosition,
+  attemptStep,
+  engagementPath,
+  pathForArmy,
+} from "../systems/spacing";
 import balance from "../../data/balance.json";
 import { updateAmbush, isConcealed, flankApproach } from "../systems/ambush";
 export function step(w: World) {
@@ -41,18 +49,69 @@ export function step(w: World) {
       continue;
     const chargingUp = prepareCharge(w, a);
     if (!order) continue;
+    const march = order.kind === "move" || order.kind === "forcedMarch";
+    const site = order.targetSiteId
+      ? w.map.facilities.find((f) => f.id === order.targetSiteId)
+      : undefined;
+    if (site?.owner === a.factionId) {
+      a.orders.shift();
+      a.status = "idle";
+      continue;
+    }
+    if (order.state === "queued") {
+      if (march) a.marchUntil = w.tick + 99;
+      else delete a.marchUntil;
+      if (
+        !order.targetArmyId &&
+        (march || ["attack", "retreat"].includes(order.kind))
+      )
+        order.path = pathForArmy(
+          w,
+          a,
+          a.position,
+          order.destination ?? order.target,
+          march || !!site,
+        );
+    }
+    order.state = "active";
+    if (site && !occupies(a, site) && w.tick % 15 === 0) {
+      const goal = order.destination ?? site.position;
+      const open = canStand(w, a, site.position, new Set(), [], true);
+      const occupied = !canStand(w, a, goal, new Set(), [], true);
+      if (
+        (open && distance(goal, site.position) > 0.01) ||
+        occupied ||
+        (!order.path.length && !w.armies.some((b) => canStrike(w, a, b)))
+      ) {
+        const free = siegePosition(w, a, site.position);
+        if (free && distance(free, a.position) > 0.01) {
+          order.destination = { ...free };
+          order.path = pathForArmy(w, a, a.position, free, true);
+        }
+      }
+    }
     if (
-      order.state === "queued" &&
-      !order.targetArmyId &&
-      ["move", "forcedMarch", "attack", "retreat"].includes(order.kind)
-    )
-      order.path = pathForArmy(
+      march &&
+      order.destination &&
+      distance(order.target, order.destination) <= 4 &&
+      distance(a.position, order.destination) < 4 &&
+      w.tick % 10 === 0 &&
+      !canStand(w, a, order.destination, new Set(), [], true)
+    ) {
+      const free = findFreePosition(
         w,
         a,
-        a.position,
-        order.destination ?? order.target,
+        order.target,
+        [],
+        new Set(),
+        undefined,
+        true,
       );
-    order.state = "active";
+      if (free && distance(free, order.target) <= 4) {
+        order.destination = free;
+        order.path = pathForArmy(w, a, a.position, free, true);
+      }
+    }
     const targetArmy = order.targetArmyId && armiesById.get(order.targetArmyId);
     const preferred = targetArmy && canStrike(w, a, targetArmy);
     if (order.targetArmyId) {
@@ -100,6 +159,7 @@ export function step(w: World) {
         );
     }
     const movingOnCommand =
+      !!site ||
       order.kind === "move" ||
       order.kind === "forcedMarch" ||
       order.kind === "retreat" ||
@@ -156,6 +216,7 @@ export function step(w: World) {
               a,
               a.position,
               order.destination ?? order.target,
+              march || !!site,
             );
           break;
         }
@@ -171,6 +232,7 @@ export function step(w: World) {
               a,
               a.position,
               order.destination ?? order.target,
+              march || !!site,
             );
           remaining = 0;
         }
@@ -209,6 +271,7 @@ export function step(w: World) {
     if (
       !order.path.length &&
       !order.targetArmyId &&
+      !site &&
       ["move", "forcedMarch", "attack", "retreat"].includes(order.kind)
     ) {
       a.orders.shift();
@@ -222,7 +285,8 @@ export function step(w: World) {
               ? "retreating"
               : "marching"
         : "idle";
-      if (next) next.state = "active";
+      if (next && !["move", "forcedMarch"].includes(next.kind))
+        delete a.marchUntil;
     }
   }
   const engaged = resolveCombat(w);

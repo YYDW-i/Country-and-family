@@ -4,6 +4,7 @@ import type { GameMap, Terrain, Point } from "../core/types";
 import {
   template,
   sites,
+  placeSite,
   terrainNames,
   startingPositions,
 } from "../systems/customMaps";
@@ -47,7 +48,11 @@ function paint(c: HTMLCanvasElement, map: GameMap, editor = false) {
     const x = (f.position.x + 0.5) * s,
       y = (f.position.y + 0.5) * s;
     ctx.fillStyle =
-      f.id === "west" ? "#124b46" : f.id === "city" ? "#972f28" : "#4c3c26";
+      f.owner === "sheng"
+        ? "#124b46"
+        : f.owner === "shuo"
+          ? "#972f28"
+          : "#4c3c26";
     ctx.strokeStyle = "#fff6cc";
     ctx.lineWidth = s * 0.6;
     ctx.beginPath();
@@ -122,9 +127,14 @@ export function MapStudio({
       last.current = p;
     }
     if (!last.current || !c.hasPointerCapture(e.pointerId)) return;
-    const site = map.facilities.find((f) => f.id === tool);
-    if (site) site.position = p;
-    else {
+    if (tool in sites) {
+      if (start || tool === "west" || tool === "city")
+        try {
+          placeSite(map, tool, p);
+        } catch (err) {
+          setError((err as Error).message);
+        }
+    } else {
       const prev = last.current,
         dx = p.x - prev.x,
         dy = p.y - prev.y,
@@ -283,7 +293,7 @@ export function MapStudio({
             />
           </label>
           <h4>
-            移动据点 <small>选中后点击落位</small>
+            布设据点 <small>点击添加或移动主营</small>
           </h4>
           <div className="map-tools sites">
             {Object.entries(sites).map(([k, v]) => (
@@ -300,7 +310,7 @@ export function MapStudio({
             <strong role="alert">{error}</strong>
           ) : (
             <p>
-              绿区设我营，红区设敌城。河流和山峰不可通行，桥梁需贯穿两岸。每个网格宽
+              绿区设我营，红区设敌城。分营与关隘可重复放置。桥梁需贯穿两岸，据点相距至少
               8 格。
             </p>
           )}

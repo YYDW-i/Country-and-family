@@ -458,6 +458,7 @@ export function mergeBattleArmies(
   merged.id = a.id;
   merged.name = mergedName;
   merged.orders = structuredClone(donor.orders);
+  merged.marchUntil = donor.marchUntil;
   merged.cohorts = structuredClone([...a.cohorts, ...b.cohorts]);
   merged.cohorts.sort((a, b) => Number(b.count > 0) - Number(a.count > 0));
   for (const key of attributeKeys)
@@ -498,6 +499,7 @@ export function mergeBattleArmies(
       ? "fighting"
       : donor.status;
   // Combining a fresh army into a charge must not give that army a free impact or reset cooldown.
+  if (a.supplyPaused || b.supplyPaused) merged.supplyPaused = true;
   const readyAt = Math.max(a.skill?.readyAt ?? 0, b.skill?.readyAt ?? 0);
   if (readyAt) merged.skill = { until: 0, readyAt };
   const charge = [a.charge, b.charge]

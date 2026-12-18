@@ -1,7 +1,12 @@
 import { baseSite, HQ_HP } from "./structures";
 import type { Army, Faction, OrderKind, Point, World } from "../core/types";
 import { strength } from "../core/world";
-import { issueOrder, issueAttack, issueAmbushAttack } from "../core/commands";
+import {
+  issueOrder,
+  issueSiteAttack,
+  issueAttack,
+  issueAmbushAttack,
+} from "../core/commands";
 import { distance } from "./map";
 import { observe } from "./intelligence";
 import { ambushTerrain, isConcealed } from "./ambush";
@@ -140,8 +145,10 @@ export function updateAI(
         raiders.filter((c) => distance(c.position, home.position) < 6),
       );
       const task = lost ? "收复大本营，恢复收入和粮道" : "回防大本营，保护粮道";
-      const acted =
-        distance(a.position, home.position) < 14 && raider
+      const acted = lost
+        ? a.orders[0]?.targetSiteId === home.id ||
+          issueSiteAttack(w, faction, [a.id], home.id).ok
+        : distance(a.position, home.position) < 14 && raider
           ? order(w, a, "attack", raider.position, task, raider.id)
           : nearby
             ? order(w, a, "defend", a.position, task)
@@ -342,7 +349,18 @@ export function updateAI(
       }
       order(w, a, "attack", target.position, "集火拦截可见敌军", target.id);
     } else if (training) {
-      if (training.defending && distance(a.position, objective) <= 4.5)
+      const site = w.map.facilities.find(
+        (f) => f.position.x === objective.x && f.position.y === objective.y,
+      );
+      if (
+        site &&
+        w.economy &&
+        site.owner !== faction &&
+        site.type !== "bridge"
+      ) {
+        if (a.orders[0]?.targetSiteId !== site.id)
+          issueSiteAttack(w, faction, [a.id], site.id);
+      } else if (training.defending && distance(a.position, objective) <= 4.5)
         order(w, a, "defend", a.position, "守备目标，等待接敌");
       else
         order(

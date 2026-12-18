@@ -1,4 +1,4 @@
-import { HQ_HP } from "../systems/structures";
+import { siteArtwork } from "./sites";
 import { useEffect, useRef } from "react";
 import "pixi.js/unsafe-eval";
 import {
@@ -25,6 +25,7 @@ interface Props {
   snapshot: Observation;
   onOrder: (target: Point, append: boolean) => void;
   onSelect: (ids: string[]) => void;
+  onSiteTarget?: (id: string, append: boolean) => void;
   onEnemyTarget: (id: string, append: boolean) => void;
 }
 export function Battlefield(props: Props) {
@@ -99,6 +100,14 @@ export function Battlefield(props: Props) {
       );
       app.stage.addChild(selection);
       for (const f of latest.current.snapshot.map.facilities) {
+        if (f.type !== "bridge") {
+          const building = new Sprite(Texture.from(siteArtwork(f.type)));
+          building.anchor.set(0.5, 0.6);
+          building.width = 7;
+          building.height = 5.25;
+          building.position.set(f.position.x, f.position.y);
+          root.addChildAt(building, 2);
+        }
         const name = new Text({
           resolution: 2,
           text: f.name,
@@ -110,7 +119,7 @@ export function Battlefield(props: Props) {
         root.addChild(name);
       }
       // Keep the numerical siege readout at screen size, above the camp.
-      const baseLabels = [0, 1].map(() => {
+      const baseLabels = latest.current.snapshot.map.facilities.map(() => {
         const label = new Text({
           text: "",
           resolution: 2,
@@ -358,8 +367,16 @@ export function Battlefield(props: Props) {
           return;
         }
         const hit = hitAt(world);
+        const site = latest.current.snapshot.map.facilities.find(
+          (f) =>
+            f.type !== "bridge" &&
+            f.owner !== "sheng" &&
+            distance(f.position, world) < 3.6,
+        );
         if (start.button === 2) {
-          if (hit?.enemy) latest.current.onEnemyTarget(hit.id, e.shiftKey);
+          if (site && latest.current.onContext && !e.shiftKey)
+            latest.current.onContext(world, p);
+          else if (hit?.enemy) latest.current.onEnemyTarget(hit.id, e.shiftKey);
           else if (latest.current.onContext && !e.shiftKey)
             latest.current.onContext(world, p);
           else latest.current.onOrder(world, e.shiftKey);
@@ -379,6 +396,8 @@ export function Battlefield(props: Props) {
               )
               .map((a) => a.id),
           );
+        } else if (site && latest.current.onSiteTarget) {
+          latest.current.onSiteTarget(site.id, e.shiftKey);
         } else if (hit?.enemy) {
           latest.current.onEnemyTarget(hit.id, e.shiftKey);
         } else if (hit) {
@@ -520,14 +539,45 @@ export function Battlefield(props: Props) {
             alpha: 0.16,
           });
           if (f.type !== "bridge") {
+            const { x, y } = f.position;
+            const color =
+              f.owner === "sheng"
+                ? "#008779"
+                : f.owner === "shuo"
+                  ? "#c33a23"
+                  : "#957438";
             overlays
-              .roundRect(f.position.x - 1.8, f.position.y - 1.1, 3.6, 2.4, 0.15)
-              .fill("#c6b58a")
-              .stroke({ color: "#6b6b51", width: 0.16 });
-            for (let i = 0; i < 4; i++)
+              .moveTo(x - 1.65, y - 1.25)
+              .lineTo(x - 1.65, y - 3.55)
+              .stroke({ color: "#4f3420", width: 0.14 })
+              .poly([
+                x - 1.65,
+                y - 3.55,
+                x + 0.05,
+                y - 3.25,
+                x - 0.44,
+                y - 2.86,
+                x + 0.05,
+                y - 2.48,
+                x - 1.65,
+                y - 2.58,
+              ])
+              .fill(color)
+              .stroke({ color: "#ffe3a0", width: 0.09 });
+            if (
+              s.armies.some(
+                (a) =>
+                  a.orders[0]?.targetSiteId === f.id &&
+                  useUI.getState().selected.includes(a.id),
+              )
+            ) {
               overlays
-                .rect(f.position.x - 2 + i * 1.1, f.position.y - 1.5, 0.6, 0.6)
-                .fill("#706b51");
+                .circle(x, y, 3.8)
+                .stroke({ color: "#a42718", width: 0.24 });
+              overlays
+                .circle(x, y, 3.58)
+                .stroke({ color: "#ffe498", width: 0.12 });
+            }
           }
         }
         const layer = useUI.getState().layer;
@@ -606,16 +656,11 @@ export function Battlefield(props: Props) {
         }
         for (const [i, label] of baseLabels.entries()) {
           const base = latest.current.supply?.bases[i];
-          label.visible = !!base && base.hp < HQ_HP;
+          label.visible = !!base && base.hp < base.cap;
           if (base && label.visible) {
-            label.text =
-              (base.friendly ? "我营" : "敌营") +
-              " · " +
-              base.hp +
-              " / " +
-              HQ_HP;
+            label.text = base.name + " · " + base.hp + " / " + base.cap;
             label.scale.set(1 / camera.zoom);
-            label.position.set(base.position.x, base.position.y - 2);
+            label.position.set(base.position.x, base.position.y - 3.7);
           }
         }
         if (latest.current.supply) {

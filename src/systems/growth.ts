@@ -239,6 +239,8 @@ export function nextCampaign(w: World): World {
     const a = inherited[i];
     a.position = { x: 30 + (i % 3) * 7, y: 54 + Math.floor(i / 3) * 13 };
     a.status = "idle";
+    delete a.supplyPaused;
+    delete a.marchUntil;
     delete a.skill;
     delete a.charge;
     delete a.ambush;

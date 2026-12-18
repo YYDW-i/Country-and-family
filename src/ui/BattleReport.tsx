@@ -51,10 +51,11 @@ function analysis(w: World, last: ReviewPoint) {
     );
   if (w.economy && (!a.hq || !b.hq))
     notes.push(
-      (!a.hq ? "我" : "敌") + "方大本营失守，原有收入和发车能力随之丧失。",
+      (!a.hq ? "我" : "敌") +
+        "方主营失守，该营停止向原主提供收入、兵员和粮车。",
     );
   if (w.training?.victory === "capture" && b.hq > 0)
-    notes.push("敌城尚余 " + b.hq + " 耐久，攻城需要独占城周 5 格。");
+    notes.push("敌城尚余 " + b.hq + " 耐久，锁定攻城，破防后进驻城格。");
   if (w.training?.victory === "annihilate" && b.men > 0)
     notes.push("敌军仍有 " + num(b.men) + " 人，溃兵也计入全歼目标。");
   if (w.training?.victory === "defend")
@@ -233,7 +234,9 @@ function Review({ w, last }: { w: World; last: ReviewPoint }) {
                 {next.tick > p.tick && (
                   <p>
                     {next.tick - p.tick} 分钟后估算为 {next.chance}%（
-                    {delta(next.chance - p.chance)} 个百分点），我军新增战损{" "}
+                    {delta(
+                      next.chance - p.chance,
+                    )} 个百分点），我军新增战损{" "}
                     {num(next.own.losses - p.own.losses)} 人，敌军{" "}
                     {num(next.enemy.losses - p.enemy.losses)} 人。
                   </p>

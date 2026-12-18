@@ -42,7 +42,10 @@ export function trainingObjective(
 ) {
   const state = stateFor(army, index);
   const location = (id: string) =>
-    view.map.facilities.find((f) => f.id === id)!.position;
+    (
+      view.map.facilities.find((f) => f.id === id) ??
+      view.map.facilities.find((f) => f.id === rules.target)!
+    ).position;
   if (rules.victory !== "annihilate") {
     const defending =
       (rules.victory === "capture") === (army.factionId === "shuo");
@@ -65,12 +68,15 @@ export function trainingObjective(
     )
     .sort((a, b) => b.seenAt - a.seenAt)[0];
   if (lastSeen) return { position: lastSeen.position, defending: false };
-  const route = [
-    army.factionId === "shuo" ? "west" : "city",
-    "pass",
-    "north",
-    "south",
-  ];
+  const route = view.map.customName
+    ? view.map.facilities
+        .filter(
+          (f) =>
+            f.owner !== army.factionId ||
+            f.id === (army.factionId === "shuo" ? "west" : "city"),
+        )
+        .map((f) => f.id)
+    : [army.factionId === "shuo" ? "west" : "city", "pass", "north", "south"];
   let slot = state.objectiveId ? route.indexOf(state.objectiveId) : -1;
   if (slot < 0) slot = index % route.length;
   if (distance(army.position, location(route[slot])) <= 10)

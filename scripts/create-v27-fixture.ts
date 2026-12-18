@@ -2,7 +2,7 @@ import fs from "node:fs";
 import { createTraining } from "../src/systems/training";
 import { serialize, deserialize } from "../src/persistence/save";
 import { step } from "../src/core/engine";
-import { issueOrder, issueAttack } from "../src/core/commands";
+import { issueOrder, issueAttack, issueSiteAttack } from "../src/core/commands";
 import { activateSkill } from "../src/systems/tactics";
 import { updateIntelligence } from "../src/systems/intelligence";
 // Real siege with a delayed relief column. Save before the final capture so the UI finishes the battle.
@@ -26,6 +26,7 @@ w.armies.forEach((a, i) => {
   issueOrder(w, a.factionId, [a.id], "defend");
 });
 updateIntelligence(w);
+issueSiteAttack(w, "sheng", ["s0"], "city");
 issueAttack(w, "sheng", ["s2"], "n0");
 for (let t = 0; t < 140; t++) {
   if (t === 40) activateSkill(w, "sheng", ["s2"]);

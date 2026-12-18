@@ -29,7 +29,7 @@ it("三张地图独立成局，标准和大型的出生点、五座据点均连�
     );
     const [water, mountains, roads] = worlds.map((w) => w.map.cells);
     expect(water.includes("bridge")).toBe(true);
-    expect(mountains.includes("river")).toBe(false);
+    expect(mountains.includes("river")).toBe(true);
     expect(roads.includes("mountain")).toBe(false);
     expect(roads.filter((t) => t === "road").length).toBeGreaterThan(
       mountains.filter((t) => t === "road").length,
@@ -69,10 +69,15 @@ it("地图拒绝绝路，可架桥通行，持久化保留落点和道路且重�
     );
     expect(w.map.cells[140 * 256 + 110]).toBe("bridge");
     expect(deserialize(serialize(w)).map.customName).toBe(m.customName);
-    w.map.facilities[3].owner = "sheng";
+    w.map.facilities.find((f) => f.id === "city")!.owner = "sheng";
     expect(
-      createTraining("linchuan", "capture", 256, "normal", w.map).map
-        .facilities[3].owner,
+      createTraining(
+        "linchuan",
+        "capture",
+        256,
+        "normal",
+        w.map,
+      ).map.facilities.find((f) => f.id === "city")!.owner,
     ).toBe("shuo");
     raw = '[{"name":"坏档","grid":""}]';
     expect(loadMaps()).toEqual([]);

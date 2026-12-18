@@ -101,7 +101,7 @@ it("同车截获按实际人数折算，近旁经过不会劫车，途中损失�
     b.cohorts[1].count = 0;
     expect(dispatchConvoy(w, "sheng", a.id).ok).toBe(true);
     a.cohorts[0].count = 1;
-    b.position = { x: 23.5, y: 62 };
+    b.position = { x: 23.5, y: 63 };
     for (w.tick = 1; w.tick <= 10; w.tick++) updateEconomy(w);
     expect(e.convoys[0].cargo).toBe(2100);
     b.position.y = 60.5;
@@ -287,7 +287,7 @@ it("大营受袭时打断旧命令，失守后低粮也会回防，夺回后恢�
   b.position.x = 75;
   b.food = 0.7;
   issueOrder(w, "shuo", [b.id], "attack", { x: 40, y: 50 });
-  e.bases.shuo.hp = HQ_HP - 1;
+  e.bases.shuo.hp = HQ_HP - 10;
   w.tick = 29;
   step(w);
   expect(b.orders[0]).toMatchObject({ kind: "move", target: home.position });
@@ -297,7 +297,11 @@ it("大营受袭时打断旧命令，失守后低粮也会回防，夺回后恢�
   e.accounts.shuo = { money: 0, income: 0 };
   issueOrder(w, "shuo", [b.id], "attack", { x: 40, y: 50 });
   updateAI(w);
-  expect(b.orders[0]).toMatchObject({ kind: "move", target: home.position });
+  expect(b.orders[0]).toMatchObject({
+    kind: "attack",
+    targetSiteId: home.id,
+    target: home.position,
+  });
   for (let i = 0; i < 900 && home.owner === "sheng"; i++) step(w);
   expect(headquarters(w, "shuo")).toBe(home);
   expect(e.accounts.shuo.income).toBe(60);

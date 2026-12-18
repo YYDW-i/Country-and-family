@@ -311,7 +311,9 @@ export function BattleDesk({
             ? "骑射突击 · 点击至少11格外的敌军，助跑4格后齐射×1.85"
             : "冲锋：点击具体敌军，需7格距离；蓄势3秒、助跑4格后冲击×1.85"
           : kind === "attack"
-            ? "进攻：左键或右键点击具体敌军，也可点击右侧敌军列表"
+            ? world.economy
+              ? "进攻 · 点击敌军、营寨或关隘锁定，也可从右栏选择敌军"
+              : "进攻 · 点击敌军或从右栏选择目标"
             : kind === "forcedMarch"
               ? "急行军 · 右键选择目的地，速度 ×1.6，消耗更多体力、组织和粮食"
               : "行军：右键地图指定目的地",
@@ -792,6 +794,11 @@ export function BattleDesk({
               onContext={field.onContext}
               onPoint={field.onPoint}
               onEnemyTarget={targetEnemy}
+              onSiteTarget={
+                world.economy && mode === "attack"
+                  ? field.attackSite
+                  : undefined
+              }
               onOrder={order}
               onSelect={ui.select}
             />
@@ -880,6 +887,18 @@ export function BattleDesk({
             ) : (
               <div className="mission-title">
                 <p>{mission?.description ?? scenario.objective}</p>
+                {world.economy &&
+                  world.phase === "battle" &&
+                  s.map.facilities.some(
+                    (f) => f.id === "city" && f.owner !== "sheng",
+                  ) && (
+                    <button
+                      disabled={!selected.length}
+                      onClick={() => field.attackSite?.("city")}
+                    >
+                      攻打敌营
+                    </button>
+                  )}
                 {(mission?.target ?? scenario.target) &&
                   world.training?.victory !== "annihilate" && (
                     <button
@@ -952,6 +971,14 @@ export function BattleDesk({
             {activeOrder
               ? `${activeOrder.source === "auto" ? "自动" : ""}${orderNames[activeOrder.kind]}`
               : "待命"}
+            {activeOrder?.targetSiteId &&
+              " → " +
+                s.map.facilities.find((f) => f.id === activeOrder.targetSiteId)
+                  ?.name}
+            {army?.supplyPaused && " · 已断粮停运"}
+            {army?.marchUntil && army.marchUntil > s.tick
+              ? " · 停火 " + Math.ceil((army.marchUntil - s.tick) / 10) + "秒"
+              : ""}
             {activeOrder?.targetArmyId
               ? ` → ${activeTarget?.name ?? "最后已知敌军"}`
               : ""}

@@ -1,3 +1,4 @@
+import { fortified } from "../systems/structures";
 import { orderLabels, recordReview } from "../systems/review";
 import type { Faction, OrderKind, Point, World } from "./types";
 import { passable } from "../systems/map";
@@ -15,6 +16,7 @@ import {
 } from "../systems/ambush";
 import {
   findFreePosition,
+  siegePosition,
   destinationReservations,
   pathForArmy,
   engagementPath,
@@ -29,7 +31,23 @@ export function issueOrder(
   append = false,
   targetArmyId?: string,
   record = true,
+  targetSiteId?: string,
 ): { ok: boolean; message: string } {
+  const site = targetSiteId
+    ? w.map.facilities.find((f) => f.id === targetSiteId)
+    : undefined;
+  if (targetSiteId) {
+    if (
+      !site ||
+      !fortified(w, site) ||
+      kind !== "attack" ||
+      targetArmyId ||
+      site.owner === faction ||
+      w.phase !== "battle"
+    )
+      return { ok: false, message: "请选择敌方营寨、城池或待攻关隘" };
+    target = site.position;
+  }
   if (w.result) return { ok: false, message: "战役已经结束" };
   if (targetArmyId) {
     const c = w.intelligence[faction][targetArmyId];
@@ -143,7 +161,9 @@ export function issueOrder(
     const army = a!,
       pos = target ?? army.position;
     const from =
-      append && army.orders.length ? army.orders.at(-1)!.target : army.position;
+      append && army.orders.length
+        ? (army.orders.at(-1)!.destination ?? army.orders.at(-1)!.target)
+        : army.position;
     if (!passable(w.map, pos))
       return { ok: false, message: "目标不可达：河流须经桥渡，山峰无法通行" };
     let destination = { ...pos },
@@ -171,18 +191,31 @@ export function issueOrder(
     } else if (
       ["move", "forcedMarch", "attack", "charge", "retreat"].includes(kind)
     ) {
-      const free = findFreePosition(
-        w,
-        army,
-        pos,
-        [...reserved, ...destinationReservations(w, army, new Set(ids))],
-        new Set(),
-        balance.movement.destinationSpacing,
-        true,
-      );
+      const pending = destinationReservations(w, army, new Set(ids));
+      const moving = kind === "move" || kind === "forcedMarch";
+      const slots = site ? reserved : [...reserved, ...pending];
+      // Keep the formation spacing for a shared destination. A lone army
+      // looking for a nearby alternative should not jump a full formation.
+      const spread =
+        !site &&
+        (reserved.length > 0 ||
+          pending.some((p) => Math.hypot(p.x - pos.x, p.y - pos.y) < 1));
+      const free = site
+        ? siegePosition(w, army, pos, reserved)
+        : findFreePosition(
+            w,
+            army,
+            pos,
+            slots,
+            new Set(),
+            spread
+              ? balance.movement.destinationSpacing
+              : balance.movement.friendlySeparation,
+            true,
+          );
       if (!free) return { ok: false, message: "附近没有足够的军团站位空间" };
       destination = free;
-      path = pathForArmy(w, army, from, free);
+      path = pathForArmy(w, army, from, free, moving || !!site);
       reserved.push(free);
     }
     if (
@@ -203,6 +236,7 @@ export function issueOrder(
       destination,
       source: "manual" as const,
       ...(targetArmyId ? { targetArmyId } : {}),
+      ...(site ? { targetSiteId: site.id } : {}),
       target: { ...pos },
       issuedAt: w.tick,
       path,
@@ -212,6 +246,9 @@ export function issueOrder(
       army.orders.push({ ...order, state: queued ? "queued" : "active" });
     else army.orders = [order];
     if (queued) continue;
+    if (kind === "move" || kind === "forcedMarch")
+      army.marchUntil = w.tick + 100;
+    else delete army.marchUntil;
     army.autoResting = false;
     visibilityChanged = isConcealed(army) || visibilityChanged;
     cancelAmbush(army);
@@ -247,17 +284,46 @@ export function issueOrder(
       armies.length > 2
         ? armies[0]!.name + "等" + armies.length + "军"
         : armies.map((a) => a!.name).join("、");
-    const where = targetArmyId
-      ? w.intelligence[faction][targetArmyId].name
-      : target
-        ? "（" + Math.floor(target.x) + "，" + Math.floor(target.y) + "）"
-        : "";
+    const where = site
+      ? site.name
+      : targetArmyId
+        ? w.intelligence[faction][targetArmyId].name
+        : target
+          ? "（" + Math.floor(target.x) + "，" + Math.floor(target.y) + "）"
+          : "";
     recordReview(
       w,
       who + (append ? "追加" : " · ") + orderLabels[kind] + where,
     );
   }
   return { ok: true, message: `${armies.length}支军团已接令` };
+}
+export function issueSiteAttack(
+  w: World,
+  faction: Faction,
+  ids: string[],
+  id: string,
+  append = false,
+) {
+  const result = issueOrder(
+    w,
+    faction,
+    ids,
+    "attack",
+    undefined,
+    append,
+    undefined,
+    true,
+    id,
+  );
+  if (!result.ok) return result;
+  return {
+    ok: true,
+    message:
+      "已锁定攻打 · " +
+      w.map.facilities.find((f) => f.id === id)!.name +
+      "，击破后进驻据点格",
+  };
 }
 export function issueAmbushAttack(
   w: World,

@@ -126,7 +126,16 @@ test("战场可见断粮溃散、营防损耗和工事耐久", async ({ page }) 
   await expect(page.getByRole("status")).toHaveCount(0);
   await page.screenshot({ path: "test-results/v25-siege.png" });
   await button("继续战役").click();
-  await expect(page.locator(".event-list")).toContainText("原守方停止发车", {
-    timeout: 22000,
-  });
+  await expect(page.locator(".event-list")).toContainText(
+    "须进驻据点所在格才能占领",
+    {
+      timeout: 22000,
+    },
+  );
+  await button("攻打敌营").click();
+  await expect(page.locator(".event-list")).toContainText(
+    "临川城已由大晟控制",
+    { timeout: 10000 },
+  );
+  await expect(button("攻打敌营")).toHaveCount(0);
 });

@@ -194,6 +194,8 @@ it("合并回到12%线上会重新启用人数判定，下一次受损跌破会�
 });
 it("隔河未参与支援的友军不消耗资格，随后取得短通路可正常支援", () => {
   const { w, a, support } = field();
+  w.map.cells.fill("plain");
+  for (let y = 0; y < 85; y++) w.map.cells[y * 128 + 61] = "river";
   a.position = { x: 63.5, y: 77.5 };
   support.position = { x: 67.5, y: 77.5 };
   const other = structuredClone(support);
@@ -209,15 +211,9 @@ it("隔河未参与支援的友军不消耗资格，随后取得短通路可正�
   a.morale = 0;
   a.organization = 0;
   support.position = { x: 90, y: 90 };
-  for (const position of [
-    { x: 60.5, y: 81.5 },
-    { x: 60.5, y: 82.5 },
-    { x: 61.5, y: 82.5 },
-    { x: 62.5, y: 82.5 },
-  ]) {
-    other.position = position;
-    updateLogistics(w);
-  }
+  w.map.cells[82 * 128 + 61] = "bridge";
+  other.position = { x: 60.5, y: 81.5 };
+  updateLogistics(w);
   expect(a.status).toBe("idle");
   expect(a.morale).toBe(100);
   expect(a.organization).toBe(50);

@@ -5,13 +5,18 @@ import {
   FORT_HALF_LENGTH,
   FORT_HP,
   FORT_BUILD_TICKS,
-  HQ_HP,
   type Fort,
 } from "../systems/structures";
 export interface SupplyView {
   convoys: Convoy[];
   forts: Fort[];
-  bases: { position: Point; hp: number; friendly: boolean }[];
+  bases: {
+    position: Point;
+    hp: number;
+    cap: number;
+    name: string;
+    friendly: boolean;
+  }[];
   placement?: {
     center: Point;
     confirm: (angle: number) => void;
@@ -166,7 +171,7 @@ export function drawSupply(
       b.position.x,
       b.position.y + 2.2,
       Math.max(6, 48 * u),
-      b.hp / HQ_HP,
+      b.hp / b.cap,
       b.friendly ? "#61e2bd" : "#ff7852",
       u,
     );

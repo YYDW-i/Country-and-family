@@ -1,3 +1,4 @@
+import { issueSiteAttack } from "../core/commands";
 import { convoyQuote, days } from "../systems/rations";
 import { useEffect, useMemo, useState } from "react";
 import {
@@ -28,6 +29,7 @@ import {
   CONVOY_INTERVAL,
   buildFort,
   dispatchConvoy,
+  toggleSupply,
   headquarters,
   raiseArmy,
   recruit,
@@ -37,7 +39,15 @@ import {
   shareFood,
   visibleEconomy,
 } from "../systems/economy";
-import { baseSite, validCenter, distanceToFort } from "../systems/structures";
+import {
+  ownedBases,
+  fortified,
+  siteState,
+  siteLimit,
+  baseSite,
+  validCenter,
+  distanceToFort,
+} from "../systems/structures";
 import { MAX_WAYPOINTS } from "../systems/supplyRoutes";
 import { distance, passable } from "../systems/map";
 import units from "../../data/units.json";
@@ -84,7 +94,11 @@ export function useFieldOrders({
   const e = w.economy;
   const one =
     selected.length === 1 && army && strength(army) > 0 ? army : undefined;
-  const base = e && headquarters(w, "sheng");
+  const [chosen, choose] = useState("");
+  const camps = e ? ownedBases(w, "sheng") : [];
+  const base =
+    camps.find((f) => f.id === chosen) ?? (e && headquarters(w, "sheng"));
+  const hp = base ? siteState(w, base).hp : 0;
   const home = baseSite(w, "sheng");
   const inBattle = !!e && w.phase === "battle" && !w.result;
   const editing = !!(inBattle && one && draft?.id === one.id && !modal);
@@ -103,7 +117,7 @@ export function useFieldOrders({
       via,
       ui.layer,
       editing,
-      base?.owner,
+      camps.map((f) => f.id).join(","),
     ],
   );
   useEffect(() => {
@@ -140,10 +154,14 @@ export function useFieldOrders({
   const visible = visibleEconomy(w, "sheng");
   const nearbyFort =
     menu && visible.forts.find((f) => distanceToFort(f, menu.target) <= 2);
-  const bases = (["sheng", "shuo"] as const).flatMap((home) => {
-    const site = baseSite(w, home);
+  const nearSite =
+    menu &&
+    w.map.facilities.find(
+      (f) => fortified(w, f) && distance(f.position, menu.target) < 3.6,
+    );
+  const bases = w.map.facilities.flatMap((site) => {
     if (
-      !site ||
+      !fortified(w, site) ||
       (site.owner !== "sheng" &&
         !w.intelligence.sheng["facility-" + site.id]?.current)
     )
@@ -151,11 +169,27 @@ export function useFieldOrders({
     return [
       {
         position: site.position,
-        hp: e.bases[home].hp,
+        hp: siteState(w, site).hp,
+        cap: siteLimit(w, site),
+        name: site.name,
         friendly: site.owner === "sheng",
       },
     ];
   });
+  function attackSite(id: string, append = false) {
+    const result = issueSiteAttack(w, "sheng", ui.selected, id, append);
+    if (result.ok) ui.setOrderMode(ui.selected, "attack");
+    apply(result);
+  }
+  const pauseSupply = one && (
+    <button
+      title="仅停发本军后续粮车，已发车辆继续前行"
+      onClick={() => apply(toggleSupply(w, "sheng", one.id))}
+    >
+      <Wheat size={15} />
+      {one.supplyPaused ? "恢复供粮" : "断粮"}
+    </button>
+  );
   const nearbyBase =
     menu && bases.find((b) => distance(b.position, menu.target) < 5);
   const wagon = visible.convoys.find(
@@ -226,7 +260,7 @@ export function useFieldOrders({
               apply(buildFort(w, "sheng", center, angle)),
           }
         : undefined,
-    base: base?.position,
+    base: path[0] ?? base?.position,
     route: path,
     via: via ?? [],
     editing,
@@ -265,11 +299,13 @@ export function useFieldOrders({
             ? "单选军团"
             : wagon
               ? "在途约 " + eta([wagon.position, ...wagon.path]) + " 秒"
-              : !one.food
-                ? "断粮溃散"
-                : via?.length
-                  ? via.length + " 个途经点"
-                  : "自动粮道"}
+              : one.supplyPaused
+                ? "暂停发车"
+                : !one.food
+                  ? "断粮溃散"
+                  : via?.length
+                    ? via.length + " 个途经点"
+                    : "自动粮道"}
         </span>
       </div>
       <div>
@@ -278,7 +314,7 @@ export function useFieldOrders({
           规划粮道
         </button>
         <button
-          disabled={!one || !!wagon || !base}
+          disabled={!one || !!wagon || !base || one.supplyPaused}
           title={
             one
               ? "按现员一车可供 " +
@@ -290,7 +326,7 @@ export function useFieldOrders({
           onClick={() => one && apply(dispatchConvoy(w, "sheng", one.id))}
         >
           <Truck size={16} />
-          发车 {quote?.cost}
+          {one?.supplyPaused ? "停运中" : "发车 " + (quote?.cost ?? "")}
         </button>
       </div>
       <button onClick={openHQ}>招募 · 重整 · 友军送粮</button>
@@ -332,6 +368,7 @@ export function useFieldOrders({
           >
             保存粮道
           </button>
+          {pauseSupply}
           <button onClick={cancel}>取消</button>
         </div>
       </div>
@@ -344,7 +381,7 @@ export function useFieldOrders({
           aria-label="地图指令"
           style={{
             left: "clamp(5px," + menu.screen.x + "px,100% - 218px)",
-            top: "clamp(5px," + menu.screen.y + "px,100% - 230px)",
+            top: "clamp(5px," + menu.screen.y + "px,100% - 318px)",
           }}
         >
           <header>
@@ -353,6 +390,16 @@ export function useFieldOrders({
               <X size={16} />
             </button>
           </header>
+          {nearSite && nearSite.owner !== "sheng" && (
+            <button
+              className="site-attack"
+              disabled={!selected.length}
+              onClick={() => attackSite(nearSite.id)}
+            >
+              <Castle size={16} />
+              攻打{nearSite.name}
+            </button>
+          )}
           <button
             disabled={!selected.length}
             onClick={() => {
@@ -392,13 +439,18 @@ export function useFieldOrders({
             <Waypoints size={16} />
             粮道经此
           </button>
+          {pauseSupply}
           <button onClick={openHQ}>
             <Tent size={16} />
             大本营招募
           </button>
           <small>
             {nearbyBase
-              ? "营防耐久 " + nearbyBase.hp + "/" + HQ_HP
+              ? nearbyBase.name +
+                " 耐久 " +
+                nearbyBase.hp +
+                "/" +
+                nearbyBase.cap
               : nearbyFort
                 ? (nearbyFort.progress < FORT_BUILD_TICKS
                     ? "施工 " +
@@ -420,11 +472,25 @@ export function useFieldOrders({
     <section className="hq-panel">
       <span className="eyebrow">军需与兵员</span>
       <h2>大本营 · {account.money.toLocaleString()} 钱</h2>
+      {camps.length > 1 && !w.longMarch && (
+        <label>
+          招募营寨{" "}
+          <select
+            aria-label="招募营寨"
+            value={base?.id}
+            onChange={(ev) => choose(ev.target.value)}
+          >
+            {camps.map((f) => (
+              <option key={f.id} value={f.id}>
+                {f.name} 〔{position(f.position)}〕
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       <div className="hq-condition">
-        <b>
-          {base ? "营防耐久 " + e.bases.sheng.hp + " / " + HQ_HP : "大本营失守"}
-        </b>
-        <meter min="0" max={HQ_HP} value={base ? e.bases.sheng.hp : 0} />
+        <b>{base ? "营防耐久 " + hp + " / " + HQ_HP : "大本营失守"}</b>
+        <meter min="0" max={HQ_HP} value={base ? hp : 0} />
       </div>
       <p>
         每游戏小时收入 {account.income} 钱。
@@ -439,11 +505,11 @@ export function useFieldOrders({
       {home && (
         <button
           onClick={() => {
-            focusMap(home.position);
+            focusMap((base ?? home).position);
             setModal("");
           }}
         >
-          定位大本营 〔{position(home.position)}〕
+          定位大本营 〔{position((base ?? home).position)}〕
         </button>
       )}
       <h3>{w.longMarch ? "原建制补员" : "大本营募兵"}</h3>
@@ -501,7 +567,7 @@ export function useFieldOrders({
           apply(
             w.longMarch
               ? recruit(w, "sheng", one!.id, count)
-              : raiseArmy(w, "sheng", type, count),
+              : raiseArmy(w, "sheng", type, count, base?.id),
           )
         }
       >
@@ -557,6 +623,7 @@ export function useFieldOrders({
     onPoint,
     onContext,
     supply,
+    attackSite,
     headline,
     sidebar,
     mapTools,

@@ -1,3 +1,4 @@
+import { siteDefense } from "./structures";
 import { updateIntelligence } from "./intelligence";
 import { MAX_MORALE } from "./rations";
 import type { Army, World } from "../core/types";
@@ -63,6 +64,7 @@ export function battlePower(a: Army, capacity = 100) {
 export function canStrike(w: World, a: Army, b: Army) {
   const range = attackRange(w, a);
   return (
+    (a.marchUntil ?? -1) < w.tick &&
     a.factionId !== b.factionId &&
     Math.abs(a.position.x - b.position.x) <= range &&
     Math.abs(a.position.y - b.position.y) <= range &&
@@ -119,7 +121,8 @@ export function resolveCombat(w: World) {
           activeSkill(w, target)?.defense ?? 1,
         ) *
         terrainDefense(w, target) *
-        fortDefense(w, target),
+        fortDefense(w, target) *
+        siteDefense(w, target),
       defenseMultiplier = defense(b),
       charge = chargeMultiplier(w, a);
     const power =

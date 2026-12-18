@@ -774,3 +774,18 @@
   opacity: 1;
   border-color: #deb563;
 }
+
+.war-desk .mission-title button + button {
+  margin-left: 14px;
+}
+.war-desk .field-menu .site-attack {
+  background: #893929;
+  color: #fff4ce;
+  border-color: #d8a65a;
+}
+.hq-panel select {
+  color: #ffe4a2;
+  background: #183a32;
+  padding: 5px 8px;
+  border: 1px solid #a8854f;
+}
