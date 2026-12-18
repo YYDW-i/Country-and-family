@@ -26,6 +26,10 @@ const fs = require("node:fs");
     await page.getByRole("button", { name: "开始新训练", exact: true }).click();
     await page.getByLabel("战场规模", { exact: true }).selectOption("128");
     await page.getByRole("button", { name: "临川会战", exact: true }).click();
+    if ((await page.title()) !== "山河兵略")
+      throw new Error("窗口标题残留战役名");
+    await page.getByLabel("我方国号", { exact: true }).fill("大唐");
+    await page.getByLabel("我方军号", { exact: true }).fill("天策军");
     await page.getByLabel("玄甲军人数", { exact: true }).fill("5000");
     await page.getByLabel("玄甲军训练度", { exact: true }).fill("85");
     await page.getByLabel("我方初始金钱", { exact: true }).fill("880");
@@ -55,6 +59,12 @@ const fs = require("node:fs");
       .getByRole("button", { name: "读取", exact: true })
       .click();
     await page.locator("canvas").waitFor();
+    if (
+      !(await page.locator(".roster-title").textContent()).includes(
+        "大唐 · 天策军",
+      )
+    )
+      throw new Error("存读后国号或军号丢失");
     await page.getByRole("button", { name: "战争手册", exact: true }).click();
     await page.getByRole("button", { name: "溃散与集结", exact: true }).click();
     if (

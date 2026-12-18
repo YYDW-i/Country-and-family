@@ -1,5 +1,4 @@
 import { version } from "../../package.json";
-import { useState } from "react";
 import { BookOpen, ChevronRight, Flag, Save, Swords } from "lucide-react";
 import type { World } from "../core/types";
 import { createWorld } from "../core/world";
@@ -11,7 +10,7 @@ import { TrainingLobby } from "./TrainingLobby";
 import { createTraining } from "../systems/training";
 import { LongMarchLobby } from "../history/LongMarch";
 import { BattleReport } from "./BattleReport";
-import { setSoundEnabled, soundEnabled } from "./audio";
+import { SoundSettings } from "./SoundSettings";
 interface Props {
   modal: string;
   world: World;
@@ -28,9 +27,9 @@ export function Dialogs({
   onUpdate,
   onMessage,
 }: Props) {
-  const [sound, setSound] = useState(soundEnabled());
   const ui = useUI();
   const enter = (n: World) => {
+    if (w.training && n.training) n.identity = w.identity;
     onReplace(n);
     onModal(n.longMarch ? "" : "camp");
   };
@@ -81,6 +80,7 @@ export function Dialogs({
         world={w}
         onMessage={onMessage}
         onLoad={(n) => {
+          if (w.training && n.training) n.identity = w.identity;
           onReplace(n);
           onModal(
             n.phase === "camp" ? "camp" : n.phase === "report" ? "report" : "",
@@ -187,17 +187,7 @@ export function Dialogs({
     <>
       <span className="eyebrow">SETTINGS</span>
       <h2>设置</h2>
-      <label className="sound-setting">
-        <input
-          type="checkbox"
-          checked={sound}
-          onChange={(e) => {
-            setSound(e.target.checked);
-            setSoundEnabled(e.target.checked);
-          }}
-        />
-        开启军令鼓音 <small>声音在操作后启用，可随时关闭</small>
-      </label>
+      <SoundSettings />
       <p>完整规则请打开战场右侧的战争手册。</p>
       <button className="primary-button" onClick={() => onModal("")}>
         返回战场 <ChevronRight size={16} />

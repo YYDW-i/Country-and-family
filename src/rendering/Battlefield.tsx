@@ -1,3 +1,4 @@
+import { banner } from "../core/identity";
 import { siteArtwork } from "./sites";
 import { useEffect, useRef } from "react";
 import "pixi.js/unsafe-eval";
@@ -214,9 +215,7 @@ export function Battlefield(props: Props) {
             ? a.factionId === "sheng"
               ? "红"
               : "敌"
-            : a.factionId === "sheng"
-              ? "晟"
-              : "朔",
+            : banner(latest.current.snapshot.identity, a.factionId),
           style: { fontFamily: "serif", fontSize: 12, fill: "#eee3bd" },
         });
         flagText.scale.set(0.1);
@@ -1015,6 +1014,8 @@ export function Battlefield(props: Props) {
       if (app.renderer) app.destroy(true, { children: true, texture: true });
     };
   }, [
+    props.snapshot.identity?.sheng,
+    props.snapshot.identity?.shuo,
     props.snapshot.map.id,
     props.snapshot.map.size,
     props.snapshot.map.battlefield?.revision,

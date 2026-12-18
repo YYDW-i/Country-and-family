@@ -38,6 +38,7 @@ app.whenReady().then(() => {
     minHeight: 760,
     backgroundColor: "#182c23",
     title: "山河兵略",
+    icon: path.join(__dirname, "icon.png"),
     autoHideMenuBar: true,
     webPreferences: {
       preload: path.join(__dirname, "preload.cjs"),

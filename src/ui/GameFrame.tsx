@@ -13,7 +13,7 @@ import { useUI } from "../store/ui";
 import { TrainingApp } from "./App";
 import { TrainingLobby } from "./TrainingLobby";
 import { SaveManager } from "./SaveManager";
-import { setSoundEnabled, soundEnabled } from "./audio";
+import { SoundSettings } from "./SoundSettings";
 import { CareerApp } from "../career/ui/CareerApp";
 
 type Screen =
@@ -109,8 +109,7 @@ function Landscape() {
 export function App() {
   const [screen, setScreen] = useState<Screen>("home"),
     [session, setSession] = useState<World | null>(null);
-  const [message, setMessage] = useState(""),
-    [sound, setSound] = useState(soundEnabled);
+  const [message, setMessage] = useState("");
   const enter = (w: World) => {
     const ui = useUI.getState();
     ui.resetOrders();
@@ -242,17 +241,7 @@ export function App() {
             <>
               <span className="eyebrow">SETTINGS</span>
               <h1>设置</h1>
-              <label className="sound-setting">
-                <input
-                  type="checkbox"
-                  checked={sound}
-                  onChange={(e) => {
-                    setSound(e.target.checked);
-                    setSoundEnabled(e.target.checked);
-                  }}
-                />
-                开启军令鼓音
-              </label>
+              <SoundSettings />
               <p>本地运行，无需联网。窗口可调整大小；训练中可用空格暂停。</p>
             </>
           ) : (

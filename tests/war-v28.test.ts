@@ -53,9 +53,9 @@ it("有守军时仍可锁定攻城，破防后须进入城格，易主后修复�
   expect(distance(a.orders[0].destination!, b.position)).toBeLessThan(2.3);
   e.bases.shuo.hp = 1;
   updateControl(w);
-  expect(e.bases.shuo.hp).toBe(0);
+  expect(e.bases.shuo.hp).toBe(1);
   expect(city.owner).toBe("shuo");
-  expect(siteDefense(w, b)).toBe(1);
+  expect(siteDefense(w, b)).toBe(1.35);
   expect(deserialize(serialize(w)).armies[0].orders[0].targetSiteId).toBe(
     "city",
   );
@@ -63,6 +63,7 @@ it("有守军时仍可锁定攻城，破防后须进入城格，易主后修复�
   a.position.x = city.position.x - 0.01;
   updateControl(w);
   expect(city.owner).toBe("shuo");
+  expect(e.bases.shuo.hp).toBe(0);
   a.position.x += 0.02;
   updateControl(w);
   expect(city.owner).toBe("sheng");
@@ -115,6 +116,7 @@ it("营寨能独立告警，按军费连续组织两批援军，失守即停", (
     );
   }
   expect(e.accounts.shuo.money).toBe(820);
+  for (const u of w.armies.slice(2)) u.position.x -= 14;
   e.bases.shuo.hp = 1;
   a.position = { ...city.position };
   updateControl(w);
@@ -131,19 +133,24 @@ it("关隘单独结算攻防，不能招兵、提供军费或作为粮车起点"
   expect(siteState(w, gate).hp).toBe(PASS_HP);
   expect(issueSiteAttack(w, "sheng", [a.id], gate.id).ok).toBe(true);
   updateControl(w);
-  expect(siteState(w, gate).hp).toBeLessThan(PASS_HP);
-  siteState(w, gate).hp = 1;
-  updateControl(w);
+  expect(siteState(w, gate).hp).toBe(PASS_HP);
   expect(gate.owner).toBe("sheng");
   expect(siteDefense(w, a)).toBe(1.65);
   expect(e.accounts).toEqual(before);
   expect(raiseArmy(w, "sheng", "archers", 100, gate.id).ok).toBe(false);
   expect(routePreview(w, "sheng", a.id)[0]).not.toEqual(gate.position);
+  a.position.x -= 8;
+  w.armies[1].position = { ...gate.position };
+  updateControl(w);
+  expect(siteState(w, gate).hp).toBeLessThan(PASS_HP);
+  siteState(w, gate).hp = 1;
+  updateControl(w);
+  expect(gate.owner).toBe("shuo");
   expect(
     deserialize(serialize(w)).map.facilities.find((f) => f.id === gate.id)?.hp,
   ).toBe(PASS_HP / 4);
 });
-it("多营按份额划转收入，分营可独立发车和招募，最后一营失守才切断全部来源", () => {
+it("多营按份额划转收入，分营可独立招募，主营失守即停粮", () => {
   const m = template();
   m.customName = "山间营地";
   placeSite(m, "campB", { x: 83, y: 73 });
@@ -157,9 +164,10 @@ it("多营按份额划转收入，分营可独立发车和招募，最后一营�
   updateControl(w);
   expect(e.accounts.shuo).toEqual({ money: 500, income: 30 });
   expect(ownedBases(w, "shuo")).toEqual([camp]);
-  expect(routePreview(w, "shuo", b.id)[0]).toEqual(camp.position);
+  expect(routePreview(w, "shuo", b.id)).toEqual([]);
   expect(raiseArmy(w, "shuo", "archers", 100, camp.id).ok).toBe(true);
   expect(raiseArmy(w, "shuo", "archers", 100, city.id).ok).toBe(false);
+  w.armies[2].position.x -= 14;
   a.position = { ...camp.position };
   siteState(w, camp).hp = 1;
   issueSiteAttack(w, "sheng", [a.id], camp.id);

@@ -1,3 +1,4 @@
+import { defaultIdentity, banner } from "../core/identity";
 import { orderLabels } from "../systems/review";
 import { days } from "../systems/rations";
 import { useEffect, useRef, useState } from "react";
@@ -142,6 +143,7 @@ export function BattleDesk({
   const [board, setBoard] = useState(0);
   const mission =
     session?.mission ?? (world.training && trainingMission(world));
+  const identity = world.identity ?? defaultIdentity;
   const historic = marchStage(world.scenarioId);
   const mode = army
     ? (ui.orderModes[army.id] ?? army.orders[0]?.kind ?? "move")
@@ -453,7 +455,10 @@ export function BattleDesk({
     order: (p) => {
       if (mode === "ambush" || mode === "forcedMarch") return order(p, false);
       const result = issueOrder(world, "sheng", ui.selected, "move", p);
-      if (result.ok) ui.setOrderMode(ui.selected, "move");
+      if (result.ok) {
+        void playDrum();
+        ui.setOrderMode(ui.selected, "move");
+      }
       setToast(result.message);
       setRevision((n) => n + 1);
     },
@@ -578,9 +583,15 @@ export function BattleDesk({
               <span className="eyebrow">
                 {historic ? "THE RED ARMY" : "THE IMPERIAL ARMY"}
               </span>
-              <h2>{historic ? "中国工农红军" : "大晟 · 靖安军"}</h2>
+              <h2>
+                {historic
+                  ? "中国工农红军"
+                  : identity.sheng + " · " + identity.command}
+              </h2>
             </div>
-            <span className="faction-symbol">{historic ? "红" : "晟"}</span>
+            <span className="faction-symbol">
+              {historic ? "红" : banner(identity, "sheng")}
+            </span>
           </div>
           <div className="roster-summary">
             <span>
@@ -711,6 +722,31 @@ export function BattleDesk({
                       {strength(a).toLocaleString()} <small>人</small>
                     </b>
                   </span>
+                  {strength(a) > 0 && (
+                    <span className="army-vitals">
+                      <span
+                        className={
+                          a.food <=
+                          (world.economy?.rations.capacity ?? 100) * 0.2
+                            ? "risk"
+                            : ""
+                        }
+                      >
+                        粮{" "}
+                        <b>
+                          {world.economy
+                            ? days(a.food).replace(" ", "")
+                            : Math.round(a.food) + "%"}
+                        </b>
+                      </span>
+                      <span className={a.organization < 40 ? "risk" : ""}>
+                        组织 <b>{Math.round(a.organization)}</b>
+                      </span>
+                      <span className={a.morale < 50 ? "risk" : ""}>
+                        士气 <b>{Math.round(a.morale)}</b>
+                      </span>
+                    </span>
+                  )}
                   <span className="mini-bar">
                     <i
                       style={{
@@ -825,11 +861,11 @@ export function BattleDesk({
             <div className="map-legend">
               <span>
                 <i className="friendly" />
-                {historic ? "红军" : "大晟军"}
+                {historic ? "红军" : identity.sheng + "军"}
               </span>
               <span>
                 <i className="enemy" />
-                {historic ? "追堵部队" : "北朔军"}
+                {historic ? "追堵部队" : identity.shuo + "军"}
               </span>
               <span>
                 <i className="objective" />
@@ -1052,7 +1088,7 @@ export function BattleDesk({
         <div className="selected-banner">
           <div className="large-crest">
             <Shield size={39} />
-            <span>{historic ? "红" : "晟"}</span>
+            <span>{historic ? "红" : banner(identity, "sheng")}</span>
           </div>
           <div>
             <span className="eyebrow">

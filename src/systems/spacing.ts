@@ -88,15 +88,19 @@ export function siegePosition(
   a: Army,
   target: Point,
   reserved: Point[] = [],
+  defender?: Army,
 ) {
-  if (canStand(w, a, target, new Set(), reserved, true)) return { ...target };
-  const guard = w.armies.find(
-    (b) =>
-      a.factionId !== b.factionId &&
-      strength(b) &&
-      w.intelligence[a.factionId][b.id]?.current &&
-      distance(b.position, target) < OPPOSING_SEPARATION,
-  );
+  if (!defender && canStand(w, a, target, new Set(), reserved, true))
+    return { ...target };
+  const guard =
+    defender ??
+    w.armies.find(
+      (b) =>
+        a.factionId !== b.factionId &&
+        strength(b) &&
+        w.intelligence[a.factionId][b.id]?.current &&
+        distance(b.position, target) < OPPOSING_SEPARATION,
+    );
   if (guard) {
     const angle = Math.atan2(
       a.position.y - guard.position.y,

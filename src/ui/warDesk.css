@@ -789,3 +789,29 @@
   padding: 5px 8px;
   border: 1px solid #a8854f;
 }
+
+.war-desk .army-vitals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 5px;
+  justify-content: space-between;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: #c6dac9;
+  margin-top: 3px;
+}
+.army-vitals span {
+  white-space: nowrap;
+}
+.army-vitals b {
+  color: #f4d990;
+  font-weight: 600;
+}
+.army-vitals .risk,
+.army-vitals .risk b {
+  color: #ffab93;
+  font-weight: bold;
+}
+.war-desk .roster-title h2 {
+  overflow-wrap: anywhere;
+}

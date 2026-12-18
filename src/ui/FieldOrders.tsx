@@ -1,3 +1,4 @@
+import { playDrum } from "./audio";
 import { issueSiteAttack } from "../core/commands";
 import { convoyQuote, days } from "../systems/rations";
 import { useEffect, useMemo, useState } from "react";
@@ -40,7 +41,7 @@ import {
   visibleEconomy,
 } from "../systems/economy";
 import {
-  ownedBases,
+  recruitingBases,
   fortified,
   siteState,
   siteLimit,
@@ -95,9 +96,9 @@ export function useFieldOrders({
   const one =
     selected.length === 1 && army && strength(army) > 0 ? army : undefined;
   const [chosen, choose] = useState("");
-  const camps = e ? ownedBases(w, "sheng") : [];
-  const base =
-    camps.find((f) => f.id === chosen) ?? (e && headquarters(w, "sheng"));
+  const camps = e ? recruitingBases(w, "sheng") : [];
+  const source = e && headquarters(w, "sheng");
+  const base = camps.find((f) => f.id === chosen) ?? source ?? camps[0];
   const hp = base ? siteState(w, base).hp : 0;
   const home = baseSite(w, "sheng");
   const inBattle = !!e && w.phase === "battle" && !w.result;
@@ -178,7 +179,10 @@ export function useFieldOrders({
   });
   function attackSite(id: string, append = false) {
     const result = issueSiteAttack(w, "sheng", ui.selected, id, append);
-    if (result.ok) ui.setOrderMode(ui.selected, "attack");
+    if (result.ok) {
+      void playDrum();
+      ui.setOrderMode(ui.selected, "attack");
+    }
     apply(result);
   }
   const pauseSupply = one && (
@@ -260,7 +264,7 @@ export function useFieldOrders({
               apply(buildFort(w, "sheng", center, angle)),
           }
         : undefined,
-    base: path[0] ?? base?.position,
+    base: source?.position,
     route: path,
     via: via ?? [],
     editing,
@@ -314,7 +318,7 @@ export function useFieldOrders({
           规划粮道
         </button>
         <button
-          disabled={!one || !!wagon || !base || one.supplyPaused}
+          disabled={!one || !!wagon || !source || one.supplyPaused}
           title={
             one
               ? "按现员一车可供 " +
@@ -494,22 +498,22 @@ export function useFieldOrders({
       </div>
       <p>
         每游戏小时收入 {account.income} 钱。
-        {base?.owner === "sheng"
-          ? "粮车每 " +
+        {source
+          ? "粮车仅从己方主营每 " +
             CONVOY_INTERVAL / 60 +
             " 小时按需发车，每千人每天 " +
             e.rations.price +
             " 钱。"
-          : "大本营失守，暂停招募与发车。"}
+          : "主营失守，收复前不能发粮。"}
       </p>
       {home && (
         <button
           onClick={() => {
-            focusMap((base ?? home).position);
+            focusMap(home.position);
             setModal("");
           }}
         >
-          定位大本营 〔{position((base ?? home).position)}〕
+          定位大本营 〔{position(home.position)}〕
         </button>
       )}
       <h3>{w.longMarch ? "原建制补员" : "大本营募兵"}</h3>
@@ -613,7 +617,7 @@ export function useFieldOrders({
         </>
       )}
       <p>
-        右键地图任意位置筑垒，拖动定向。攻破敌营可接收军费与收入，并切断其后续发车。
+        右键地图任意位置筑垒，拖动定向。攻取敌营可接收军费和收入。粮车只从己方主营发出。
       </p>
     </section>
   );

@@ -1,3 +1,4 @@
+import { defaultIdentity } from "../core/identity";
 import { recordReview } from "./review";
 import type { Faction, World } from "../core/types";
 import { strength } from "../core/world";
@@ -18,7 +19,7 @@ export function finishBattle(w: World, winner: Faction, reason: string) {
 }
 // Capture precedes the economic tick so a breached base cannot dispatch
 // a final automatic convoy or spend the balance being transferred.
-export function updateControl(w: World) {
+export function updateControl(w: World, protectedSites?: ReadonlySet<string>) {
   if (w.result) return;
   for (const f of w.map.facilities) {
     const nearby = w.armies.filter(
@@ -33,7 +34,7 @@ export function updateControl(w: World) {
     let captor: Faction | null = null;
     if (fortified(w, f)) {
       f.capture = 0;
-      captor = besiege(w, f, nearby);
+      captor = besiege(w, f, nearby, protectedSites?.has(f.id));
     } else if (sheng !== shuo) {
       const side = sheng ? "sheng" : "shuo";
       if (f.owner !== side) {
@@ -54,7 +55,7 @@ export function updateControl(w: World) {
       );
       w.events.push({
         tick: w.tick,
-        text: `${f.name}已由${captor === "sheng" ? "大晟" : "北朔"}控制。`,
+        text: `${f.name}已由${(w.identity ?? defaultIdentity)[captor]}控制。`,
         factionId: captor,
       });
       if (former)

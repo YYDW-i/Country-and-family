@@ -1,3 +1,4 @@
+import { defaultIdentity, validIdentity } from "../core/identity";
 import { useState } from "react";
 import {
   ChevronRight,
@@ -47,6 +48,10 @@ export function Camp({
 }) {
   const [side, setSide] = useState<Faction>("sheng");
   const [funds, setFunds] = useState(() => fundsDraft(world));
+  const [identity, setIdentity] = useState(world.identity ?? defaultIdentity);
+  const armyNames = () =>
+    Object.fromEntries(world.armies.map((a) => [a.id, a.name]));
+  const [names, rename] = useState(armyNames);
   const accounts = readFunds(funds);
   const armies = world.armies.filter(
     (a) => world.training || a.factionId === "sheng",
@@ -88,9 +93,28 @@ export function Camp({
       onMessage(fundsError);
       return false;
     }
+    const next = {
+      sheng: identity.sheng.trim(),
+      shuo: identity.shuo.trim(),
+      command: identity.command.trim(),
+    };
+    if (world.training && !validIdentity(next)) {
+      onMessage("请填写军号及双方国号，双方国号须不同");
+      return false;
+    }
+    const seen = new Set<string>();
     const changes: ArmySetup[] = [];
     for (const a of armies) {
       const d = drafts[a.id];
+      if (world.training) {
+        const name = names[a.id].trim();
+        if (!name || seen.has(name)) {
+          setSide(a.factionId);
+          onMessage("军团番号不能为空或重复");
+          return false;
+        }
+        seen.add(name);
+      }
       if (!d.dirty) continue;
       if (
         !d.count.trim() ||
@@ -122,8 +146,13 @@ export function Camp({
       onMessage(result.message);
       return false;
     }
-    if (world.training && accounts)
+    if (world.training && accounts) {
+      world.identity = next;
+      setIdentity(next);
+      for (const a of world.armies) a.name = names[a.id].trim();
+      rename(armyNames());
       initEconomy(world, accounts, readRations(funds)!);
+    }
     onMessage(world.training ? "双方军团与军费配置已应用" : result.message);
     onUpdate();
     setDrafts(initial());
@@ -148,6 +177,25 @@ export function Camp({
       </header>
       {world.training && (
         <>
+          <div className="army-identity">
+            {(["sheng", "command", "shuo"] as const).map((k) => (
+              <label key={k}>
+                {
+                  { sheng: "我方国号", command: "我方军号", shuo: "敌方国号" }[
+                    k
+                  ]
+                }
+                <input
+                  value={identity[k]}
+                  maxLength={k === "command" ? 10 : 5}
+                  onChange={(e) =>
+                    setIdentity({ ...identity, [k]: e.target.value })
+                  }
+                />
+              </label>
+            ))}
+            <small>军旗取国号末字</small>
+          </div>
           <TrainingFunds draft={funds} onChange={setFunds} />
           {!accounts && <p role="alert">{fundsError}</p>}
         </>
@@ -181,7 +229,7 @@ export function Camp({
       </div>
       <div className="setup-table">
         <div className="setup-header">
-          <span>军团</span>
+          <span>{world.training ? "军团番号" : "军团"}</span>
           <span>兵种</span>
           <span>人数</span>
           <span>老兵比例 %</span>
@@ -195,7 +243,18 @@ export function Camp({
               className={"setup-row " + (d.dirty ? "modified" : "")}
             >
               <span className="setup-army-name">
-                <b>{a.name}</b>
+                {world.training ? (
+                  <input
+                    aria-label={a.name + "番号"}
+                    value={names[a.id]}
+                    maxLength={12}
+                    onChange={(e) =>
+                      rename({ ...names, [a.id]: e.target.value })
+                    }
+                  />
+                ) : (
+                  <b>{a.name}</b>
+                )}
                 <small>
                   {Math.round(
                     ((Number(d.count) || 0) * (Number(d.veteranPercent) || 0)) /
@@ -255,6 +314,8 @@ export function Camp({
           onClick={() => {
             setDrafts(initial());
             setFunds(fundsDraft(world));
+            rename(armyNames());
+            setIdentity(world.identity ?? defaultIdentity);
           }}
         >
           <RotateCcw size={14} />
