@@ -1,3 +1,4 @@
+import { banner } from "../core/identity";
 import { recordReview } from "./review";
 import {
   convoyQuote,
@@ -9,7 +10,7 @@ import {
 import {
   baseSite,
   initSites,
-  ownedBases,
+  recruitingBases,
   newBases,
   validCenter,
   updateForts,
@@ -247,7 +248,7 @@ export function validateEconomy(w: World) {
 
 export function headquarters(w: World, faction: Faction) {
   const site = baseSite(w, faction);
-  return site?.owner === faction ? site : ownedBases(w, faction)[0];
+  return site?.owner === faction ? site : undefined;
 }
 
 export function canAwaitFood(w: World, faction: Faction, army?: Army) {
@@ -341,14 +342,8 @@ export function routePreview(
   );
   if (!w.economy || !a) return [];
   const via = points ?? routeOf(w.economy, armyId);
-  const first = via[0] ?? a.position;
-  for (const base of ownedBases(w, faction).sort(
-    (a, b) => distance(first, a.position) - distance(first, b.position),
-  )) {
-    const path = supplyPath(w.map, base.position, via, a.position);
-    if (path.length) return path;
-  }
-  return [];
+  const base = headquarters(w, faction);
+  return base ? supplyPath(w.map, base.position, via, a.position) : [];
 }
 export function toggleSupply(w: World, faction: Faction, id: string) {
   const a = activeArmy(w, faction, id);
@@ -625,8 +620,8 @@ export function raiseArmy(
   if (!validCount(count)) return fail("人数须为1至100000之间的整数");
   const cost = recruitCost(count);
   const base = siteId
-    ? ownedBases(w, faction).find((f) => f.id === siteId)
-    : headquarters(w, faction);
+    ? recruitingBases(w, faction).find((f) => f.id === siteId)
+    : (headquarters(w, faction) ?? recruitingBases(w, faction)[0]);
   if (!base) return noBase();
   if (
     w.armies.length >= 128 ||
@@ -636,17 +631,22 @@ export function raiseArmy(
     return fail("军团数量已达上限");
   if (w.economy.accounts[faction].money < cost) return noFunds(cost);
   let serial = w.nextOrder,
-    id: string;
+    id: string,
+    name: string;
   do {
     id = `levy-${++serial}`;
+    name = `${banner(w.identity, faction)}·${units[type].name}${serial}营`;
   } while (
     w.armies.some(
-      (a) => a.id === id || a.cohorts.some((c) => c.id === id + "-0"),
+      (a) =>
+        a.name === name ||
+        a.id === id ||
+        a.cohorts.some((c) => c.id === id + "-0"),
     )
   );
   const a: Army = {
     id,
-    name: `${faction === "sheng" ? "晟" : "朔"}·${units[type].name}${serial}营`,
+    name,
     factionId: faction,
     position: { ...base.position },
     facing: faction === "sheng" ? 0 : Math.PI,
@@ -771,7 +771,7 @@ function spendForAI(w: World) {
   const own = w.armies.filter((a) => a.factionId === faction && strength(a));
   if (!w.longMarch && own.length < 20 && w.tick % 120 === 0) {
     // A damaged camp may send its own alarm even if the field army has no line of sight.
-    const siege = ownedBases(w, faction).find((site) => site.besieged);
+    const siege = recruitingBases(w, faction).find((site) => site.besieged);
     if (siege && e.accounts[faction].money >= COST.recruit) {
       const levy = raiseArmy(w, faction, "spearmen", RECRUIT_COUNT, siege.id);
       const guard = levy.ok && w.armies.find((a) => a.id === levy.id);

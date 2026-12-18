@@ -1,3 +1,4 @@
+import { version } from "../../package.json";
 import { test, expect } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import type { World } from "../../src/core/types";
@@ -45,7 +46,9 @@ test("开局设置粮价和天数，发车报价、在途装载、自动休整�
   await button("补给与休整").click();
   await expect(page.locator(".manual-content")).toContainText("体力为 0");
   await expect(page.locator(".manual-content")).toContainText("埋伏");
-  await expect(page.locator(".war-manual>.eyebrow")).toContainText("V2.8.0");
+  await expect(page.locator(".war-manual>.eyebrow")).toContainText(
+    "V" + version,
+  );
   await field("搜索战争规则").fill("休整恢复");
   await page.getByText("休整恢复", { exact: true }).scrollIntoViewIfNeeded();
   await page.screenshot({ path: "test-results/V2.6-rest.png" });

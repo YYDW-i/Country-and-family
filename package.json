@@ -1,7 +1,7 @@
 {
   "name": "shanhe-binglue",
   "private": true,
-  "version": "2.8.0",
+  "version": "2.9.0",
   "description": "山河兵略：离线军团战争、长征战役与历史生涯",
   "author": "Country-and-family",
   "type": "module",
@@ -49,7 +49,8 @@
     ],
     "win": {
       "target": "portable",
-      "signAndEditExecutable": false
+      "icon": "build/icon.ico",
+      "signExecutable": false
     },
     "portable": {
       "splashImage": "build/loading.bmp",

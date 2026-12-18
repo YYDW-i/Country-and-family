@@ -64,6 +64,7 @@
 .long-march-lobby .march-brief select,
 .training-camp .setup-row input,
 .training-camp .setup-row select,
+.army-identity input,
 .training-funds input {
   font: inherit;
   font-size: 17px;
@@ -346,4 +347,28 @@
   .rations-config small {
     grid-column: 1;
   }
+}
+
+.army-identity,
+.army-identity label {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  white-space: nowrap;
+  font-size: 16px;
+}
+.army-identity {
+  margin-top: 12px;
+  flex-wrap: wrap;
+  color: #e7ce9e;
+}
+.army-identity label {
+  flex: 1 1 180px;
+}
+.army-identity input,
+.training-camp .setup-army-name input {
+  padding: 6px 8px;
+}
+.army-identity small {
+  color: #b7c6ae;
 }

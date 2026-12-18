@@ -240,6 +240,7 @@ export interface Resources {
   recruits: number;
 }
 export interface World {
+  identity?: import("./identity").Identity;
   review?: import("../systems/review").ReviewPoint[];
   training?: {
     victory: "capture" | "defend" | "annihilate";
@@ -277,6 +278,7 @@ export interface World {
   settled: boolean;
 }
 export interface Observation {
+  identity?: import("./identity").Identity;
   tick: number;
   scenarioId: string;
   map: GameMap;

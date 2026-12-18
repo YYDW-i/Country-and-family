@@ -118,6 +118,7 @@ export function observe(w: World, faction: Faction): Observation {
   // Terrain consists solely of strings. Copy its flat array separately from
   // the mutable orders, contacts and facility data.
   const snapshot: Observation = structuredClone({
+    ...(w.identity && { identity: w.identity }),
     tick: w.tick,
     scenarioId: w.scenarioId,
     map: {

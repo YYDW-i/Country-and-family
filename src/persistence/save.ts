@@ -1,3 +1,4 @@
+import { validIdentity } from "../core/identity";
 import { validateReview } from "../systems/review";
 import { attributeLimit, MAX_MORALE } from "../systems/rations";
 import type { World } from "../core/types";
@@ -411,6 +412,8 @@ function validate(w: World) {
       "军团档案损坏",
     );
   }
+  if (w.identity !== undefined)
+    ensure(w.training && validIdentity(w.identity), "军号或国号无效");
   if (w.training !== undefined) {
     ensure(
       !w.longMarch &&

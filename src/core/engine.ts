@@ -1,4 +1,4 @@
-import { occupies } from "../systems/structures";
+import { occupies, guardedSites, isGuard } from "../systems/structures";
 import { recordReview } from "../systems/review";
 import { MAX_MORALE } from "../systems/rations";
 import type { World } from "./types";
@@ -74,19 +74,33 @@ export function step(w: World) {
         );
     }
     order.state = "active";
-    if (site && !occupies(a, site) && w.tick % 15 === 0) {
+    if (site && w.tick % 10 === 0) {
       const goal = order.destination ?? site.position;
-      const open = canStand(w, a, site.position, new Set(), [], true);
-      const occupied = !canStand(w, a, goal, new Set(), [], true);
-      if (
-        (open && distance(goal, site.position) > 0.01) ||
-        occupied ||
-        (!order.path.length && !w.armies.some((b) => canStrike(w, a, b)))
-      ) {
-        const free = siegePosition(w, a, site.position);
-        if (free && distance(free, a.position) > 0.01) {
-          order.destination = { ...free };
-          order.path = pathForArmy(w, a, a.position, free, true);
+      const defenders = site.owner
+        ? w.armies.filter(
+            (b) =>
+              w.intelligence[a.factionId][b.id]?.current && isGuard(w, site, b),
+          )
+        : [];
+      if (defenders.some((b) => canStrike(w, a, b))) {
+        order.path = [];
+        order.destination = { ...a.position };
+      } else if (defenders.length || !occupies(a, site)) {
+        const guard = defenders.sort(
+          (b, c) =>
+            distance(a.position, b.position) - distance(a.position, c.position),
+        )[0];
+        const occupied = !canStand(w, a, goal, new Set(), [], true);
+        const retarget = guard
+          ? distance(goal, guard.position) > attackRange(w, a)
+          : distance(goal, site.position) > 0.01 &&
+            canStand(w, a, site.position, new Set(), [], true);
+        if (retarget || occupied || !order.path.length) {
+          const free = siegePosition(w, a, site.position, [], guard);
+          if (free && distance(free, a.position) > 0.01) {
+            order.destination = { ...free };
+            order.path = pathForArmy(w, a, a.position, free, true);
+          }
         }
       }
     }
@@ -289,8 +303,9 @@ export function step(w: World) {
         delete a.marchUntil;
     }
   }
+  const protectedSites = guardedSites(w);
   const engaged = resolveCombat(w);
-  updateControl(w);
+  updateControl(w, protectedSites);
   updateLogistics(w, moved, engaged, forced);
   if (w.tick % 10 === 0) updateIntelligence(w);
   if (

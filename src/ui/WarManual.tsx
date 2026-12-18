@@ -36,7 +36,7 @@ const chapters: Chapter[] = [
       },
       {
         title: "先整军，再部署",
-        text: "军营可设置六类兵种、1～100000整数人数、0～100%老兵比例和0～100训练度，不消耗资源和时间。老兵人数四舍五入；新配置常备兵经验18、老兵经验55，装备沿用原水平，番号/荣誉/战史保留。未修改的兵员档案不重建。战役中不能直接修改这些参数。",
+        text: "普通训练可填写双方国号、我方军号和各军团番号。军旗与新募军团取国号末字。军营可设置六类兵种、1～100000整数人数、0～100%老兵比例和0～100训练度，不消耗资源和时间。老兵人数四舍五入；新配置常备兵经验18、老兵经验55，装备沿用原水平，番号/荣誉/战史保留。未修改的兵员档案不重建。战役中不能直接修改这些参数。",
       },
       {
         title: "新手四步",
@@ -80,7 +80,7 @@ const chapters: Chapter[] = [
       },
       {
         title: "读懂兵阵",
-        text: "地面三角箭头表示朝向；头顶显示番号、人数与兵力条。大晟青色、北朔朱色；己方兵力条按军团初始人数显示。敌方仅按已观测到的兵力基准显示，不读取隐藏的初始人数；初次发现一支残军也可能显示满条，判断战损应结合人数与情报等级。兵力条并非每个士兵的生命值，灰色半透明敌军是旧情报。",
+        text: "地面三角箭头表示朝向；头顶显示番号、人数与兵力条。我方青色，敌方朱色。左侧军团列表显示余粮、组织与士气，余粮不超过两成、组织低于 40 或士气低于 50 时对应数字标红。己方兵力条按军团初始人数显示。敌方仅按已观测到的兵力基准显示，不读取隐藏的初始人数；初次发现一支残军也可能显示满条，判断战损应结合人数与情报等级。兵力条并非每个士兵的生命值，灰色半透明敌军是旧情报。",
       },
     ],
   },
@@ -304,19 +304,19 @@ const chapters: Chapter[] = [
     id: "victory",
     title: "胜负、成长与存档",
     subtitle: "THE CAMPAIGN CONTINUES",
-    lead: "赢得战场目标，并让老兵活着走向下一战。",
+    lead: "先清守军，再破城防，最后进驻据点所在格。中立关隘可直接抢占。",
     rules: [
       {
         title: "攻打营寨、城池和关隘",
-        text: "选军后右键建筑选择攻打，或点进攻后左键点建筑。目标栏的“攻打敌营”可直取敌方主营。锁定后5格内可持续破防，守军仍能招募。无人争夺时也会自动攻打。每千人每游戏分钟造成1点损伤，不足千人按千人计，单军上限5，合计上限10。普通训练中的敌营受攻时，AI每两小时尝试花150钱增募500名长枪兵，受兵力、军费和空位限制。",
+        text: "选军后右键建筑选择攻打，或点进攻后左键点建筑。目标栏的“攻打敌营”可直取敌方主营。锁定后先打守军。守方在据点 3 格内有能通达的部队时，城防不受损，破城也不能占领。溃散或断粮的守军仍须清除，未现身的伏兵不参与守城。守军撤离或被歼灭后，5 格内的攻方继续破防。每千人每游戏分钟造成1点损伤，不足千人按千人计，单军上限5，合计上限10。普通训练中的敌营受攻时，AI每两小时尝试花150钱增募500名长枪兵，受兵力、军费和空位限制。",
       },
       {
         title: "占领设施与收复",
-        text: `营寨和城池耐久 ${HQ_HP}，关隘900。耐久归零后，须有己方军团进驻据点所在格才能易帜。接管时恢复四分之一耐久，停战后每游戏分钟修复1点。丢失据点后须再次攻打才能收复。关隘不产钱、不发粮、不募兵。桥渡等普通设施需连续独占${balance.campaign.captureMinutes}分钟。`,
+        text: `营寨和城池耐久 ${HQ_HP}，关隘 900。中立关隘满耐久无主，先到关隘格的有粮、未溃散且已现身的军团直接接管，保留全部耐久。已有归属的据点耐久归零后，须有己方军团进驻据点所在格才能易帜。接管时恢复四分之一耐久，停战后每游戏分钟修复1点。丢失据点后须再次攻打才能收复。关隘不产钱、不发粮、不募兵。桥渡等普通设施需连续独占${balance.campaign.captureMinutes}分钟。`,
       },
       {
         title: "多营与军费",
-        text: "战前收入由初始各营分摊。攻下敌营时接收该营收入和敌方当前军费的一份，份额按敌方当时拥有的营数平分。收复本营只转回该营收入。最后一营失守后无法再招兵、发粮。多营可选招募地点，粮车从最靠近首个途经点或收粮军团的可达营寨出发。",
+        text: "战前收入由初始各营分摊。攻下敌营时接收该营收入和敌方当前军费的一份，份额按敌方当时拥有的营数平分。收复本营只转回该营收入。粮车只从己方原属大本营发出。主营失守即停发，已在途的粮车继续前进。可在己方原属分营募兵，攻下的敌营不提供粮草或新兵。",
       },
       {
         title: "普通训练胜负",
@@ -386,6 +386,28 @@ const chapters: Chapter[] = [
   },
 ];
 
+function highlight(text: string, query: string) {
+  const tokens =
+    /(先打守军|中立关隘|城防不受损|只从己方原属大本营|立即溃散|自动休整|暂停|右键|左键|Shift|[×+−]?\d+(?:\.\d+)?(?:[～–]\d+)?\s*(?:%|×|格|步|秒|分钟|小时|天|日|钱|人)?)/g;
+  const parts = query
+    ? text.split(
+        new RegExp(
+          "(" + query.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + ")",
+          "gi",
+        ),
+      )
+    : [text];
+  return parts.map((part, i) =>
+    i % 2 ? (
+      <mark key={i}>{part}</mark>
+    ) : (
+      part
+        .split(tokens)
+        .map((t, j) => (j % 2 ? <strong key={j}>{t}</strong> : t))
+    ),
+  );
+}
+
 export function WarManual({ onClose }: { onClose: () => void }) {
   const [chapter, setChapter] = useState("start"),
     [query, setQuery] = useState("");
@@ -420,9 +442,7 @@ export function WarManual({ onClose }: { onClose: () => void }) {
           知兵，知势，知进退
         </span>
       </div>
-      <p className="manual-intro">
-        从第一道军令到军团重整，按当前实装规则整理。打开时战局暂停，关闭后恢复原时间状态。
-      </p>
+      <p className="manual-intro">查阅时战局暂停，关闭后恢复原来的时间状态。</p>
       <label className="manual-search">
         <Search size={17} />
         <input
@@ -476,8 +496,8 @@ export function WarManual({ onClose }: { onClose: () => void }) {
           {shown.map((c) => (
             <article key={c.id}>
               <span className="eyebrow">{c.subtitle}</span>
-              <h3>{c.title}</h3>
-              <p className="manual-lead">{c.lead}</p>
+              <h3>{highlight(c.title, needle)}</h3>
+              <p className="manual-lead">{highlight(c.lead, needle)}</p>
               {c.id === "units" && (
                 <div className="manual-table-wrap">
                   <table aria-label="兵种属性">
@@ -493,7 +513,7 @@ export function WarManual({ onClose }: { onClose: () => void }) {
                     <tbody>
                       {Object.values(units).map((u) => (
                         <tr key={u.name}>
-                          <td>{u.name}</td>
+                          <td>{highlight(u.name, needle)}</td>
                           <td>{u.attack}</td>
                           <td>{u.defense}</td>
                           <td>{u.mobility}</td>
@@ -507,10 +527,10 @@ export function WarManual({ onClose }: { onClose: () => void }) {
               {c.rules.map((r) => (
                 <section key={r.title}>
                   <h4>
-                    <Shield size={13} />
-                    {r.title}
+                    <Shield size={19} />
+                    <span>{highlight(r.title, needle)}</span>
                   </h4>
-                  <p>{r.text}</p>
+                  <p>{highlight(r.text, needle)}</p>
                 </section>
               ))}
               {c.id === "tactics" && (
@@ -525,8 +545,8 @@ export function WarManual({ onClose }: { onClose: () => void }) {
                   </p>
                   <p>
                     每步伤害 = 基础战力 × 0.0012 ÷ (方阵/防守倍率 × 地形防御倍率
-                    × 工事防御倍率) × 100/(50+目标兵种防御) × 侧背倍率 ×
-                    战技攻击倍率 × 伏击倍率 ×
+                    × 工事防御倍率 × 据点防御倍率) × 100/(50+目标兵种防御) ×
+                    侧背倍率 × 战技攻击倍率 × 伏击倍率 ×
                     冲锋倍率。小数损伤累积后取整减员；每点计算伤害使目标士气-0.03、组织-0.045，交战体力每步-0.015。
                   </p>
                   <p>
@@ -540,7 +560,7 @@ export function WarManual({ onClose }: { onClose: () => void }) {
         </div>
       </div>
       <footer className="manual-footer">
-        <span>敌我同规则 · 当前为战场训练营</span>
+        <span>红字为规则要点 · 金色为搜索结果</span>
         <button className="primary-button" onClick={onClose}>
           返回战场
           <ChevronRight size={16} />

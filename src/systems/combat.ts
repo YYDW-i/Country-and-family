@@ -1,4 +1,4 @@
-import { siteDefense } from "./structures";
+import { siteDefense, isGuard } from "./structures";
 import { updateIntelligence } from "./intelligence";
 import { MAX_MORALE } from "./rations";
 import type { Army, World } from "../core/types";
@@ -92,6 +92,11 @@ export function resolveCombat(w: World) {
   for (const a of live) {
     if (a.status === "routed") continue;
     // live is already in ID order, so equal distances keep the same tie break.
+    const targetSite = a.orders[0]?.targetSiteId;
+    const site = targetSite
+      ? w.map.facilities.find((f) => f.id === targetSite)
+      : undefined;
+    let foundGuard = false;
     let b: Army | undefined,
       nearest = Infinity;
     for (const other of live) {
@@ -100,8 +105,11 @@ export function resolveCombat(w: World) {
         b = other;
         break;
       }
+      const guard = !!site && isGuard(w, site, other);
+      if (foundGuard && !guard) continue;
       const d = distance(a.position, other.position);
-      if (d < nearest) {
+      if ((guard && !foundGuard) || d < nearest) {
+        foundGuard = guard;
         b = other;
         nearest = d;
       }

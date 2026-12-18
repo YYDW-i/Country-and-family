@@ -49,6 +49,7 @@ const fs = require("node:fs");
       .waitFor();
     if (await page.locator("canvas").count())
       throw new Error("便携版主菜单残留画布");
+    if ((await page.title()) !== "山河兵略") throw new Error("便携版标题错误");
     const verifyBattlefields = process.argv.includes("--battlefields");
     if (verifyBattlefields) {
       const button = (name) => page.getByRole("button", { name, exact: true });
@@ -93,7 +94,7 @@ const fs = require("node:fs");
       await button("战役报告").click();
       await page.locator(".replay").filter({ hasText: "万箭齐发" }).waitFor();
       await page.screenshot({
-        path: path.join(root, "test-results/V2.8-单文件复盘.png"),
+        path: path.join(root, "test-results/V2.9-单文件复盘.png"),
       });
       await page.reload();
     }
