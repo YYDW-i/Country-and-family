@@ -7,7 +7,7 @@ import { updateHistoricalObjectives } from "../history/cartography";
 import { marchOutcome } from "../history/campaign";
 import balance from "../../data/balance.json";
 import { isConcealed } from "./ambush";
-import { baseSite, breachBase } from "./structures";
+import { fortified, besiege, SIEGE_RADIUS } from "./structures";
 import { canAwaitFood } from "./economy";
 export function finishBattle(w: World, winner: Faction, reason: string) {
   if (w.result) return;
@@ -26,54 +26,44 @@ export function updateControl(w: World) {
           strength(a) > 0 &&
           a.status !== "routed" &&
           !isConcealed(a) &&
-          distance(a.position, f.position) < 5,
+          distance(a.position, f.position) < SIEGE_RADIUS,
       ),
       sheng = nearby.some((a) => a.factionId === "sheng"),
       shuo = nearby.some((a) => a.factionId === "shuo");
-    if (sheng !== shuo) {
-      const captor: Faction = sheng ? "sheng" : "shuo";
-      if (f.owner !== captor) {
-        if (
-          (captor === "sheng" && f.capture < 0) ||
-          (captor === "shuo" && f.capture > 0)
-        )
-          f.capture = 0;
-        const home =
-          w.economy &&
-          (f === baseSite(w, "sheng")
-            ? "sheng"
-            : f === baseSite(w, "shuo")
-              ? "shuo"
-              : undefined);
-        if (home) f.capture = 0;
-        else f.capture += captor === "sheng" ? 1 : -1;
-        if (
-          home
-            ? breachBase(w, f, home, captor, nearby)
-            : Math.abs(f.capture) >= balance.campaign.captureMinutes
-        ) {
-          const former = f.owner;
-          f.owner = captor;
-          f.capture = 0;
-          recordReview(
-            w,
-            (captor === "sheng" ? "我军占领" : "敌军占领") + f.name,
-            "event",
-          );
-          w.events.push({
-            tick: w.tick,
-            text: `${f.name}已由${captor === "sheng" ? "大晟" : "北朔"}控制。`,
-            factionId: captor,
-          });
-          if (former)
-            w.events.push({
-              tick: w.tick,
-              text: `${f.name}已失守。`,
-              factionId: former,
-            });
-        }
+    let captor: Faction | null = null;
+    if (fortified(w, f)) {
+      f.capture = 0;
+      captor = besiege(w, f, nearby);
+    } else if (sheng !== shuo) {
+      const side = sheng ? "sheng" : "shuo";
+      if (f.owner !== side) {
+        const sign = sheng ? 1 : -1;
+        f.capture = sign * (Math.max(0, sign * f.capture) + 1);
+        if (Math.abs(f.capture) >= balance.campaign.captureMinutes)
+          captor = side;
       } else f.capture = 0;
     } else f.capture = 0;
+    if (captor) {
+      const former = f.owner;
+      f.owner = captor;
+      f.capture = 0;
+      recordReview(
+        w,
+        (captor === "sheng" ? "我军占领" : "敌军占领") + f.name,
+        "event",
+      );
+      w.events.push({
+        tick: w.tick,
+        text: `${f.name}已由${captor === "sheng" ? "大晟" : "北朔"}控制。`,
+        factionId: captor,
+      });
+      if (former)
+        w.events.push({
+          tick: w.tick,
+          text: `${f.name}已失守。`,
+          factionId: former,
+        });
+    }
   }
 }
 

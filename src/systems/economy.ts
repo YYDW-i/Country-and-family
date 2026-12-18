@@ -8,6 +8,8 @@ import {
 } from "./rations";
 import {
   baseSite,
+  initSites,
+  ownedBases,
   newBases,
   validCenter,
   updateForts,
@@ -48,7 +50,7 @@ export const COST = {
 } as const;
 export const INCOME_INTERVAL = 60;
 export const CONVOY_INTERVAL = 480;
-export const CONVOY_SPEED = 0.3;
+export const CONVOY_SPEED = 0.22;
 export const RECRUIT_COUNT = 500;
 export const RECRUIT_RADIUS = 8;
 export const recruitCost = (count: number) =>
@@ -60,7 +62,7 @@ export const maxRecruitCount = (money: number, capacity = 100000) =>
   );
 const validCount = (count: number) =>
   Number.isInteger(count) && count >= 1 && count <= 100000;
-export const INTERCEPT_RADIUS = 1.2;
+export const INTERCEPT_RADIUS = 2;
 const MAX_FORTS = 64;
 const factions = ["sheng", "shuo"] as const;
 export interface Convoy {
@@ -90,8 +92,9 @@ function validateAccounts(accounts: WarEconomy["accounts"]) {
       !Number.isInteger(a.income) ||
       a.income < 0 ||
       a.income > 1999998 ||
-      (a.income > 999999 &&
-        accounts[faction === "sheng" ? "shuo" : "sheng"]?.income !== 0)
+      a.income +
+        (accounts[faction === "sheng" ? "shuo" : "sheng"]?.income ?? 0) >
+        1999998
     )
       throw new Error("军费或收入无效");
   }
@@ -115,6 +118,7 @@ export function initEconomy(
     convoys: [],
     forts: [],
   };
+  initSites(w);
   for (const a of w.armies) if (strength(a)) updateFoodStatus(w, a);
 }
 
@@ -164,7 +168,7 @@ export function validateEconomy(w: World) {
     if (
       !b ||
       !Number.isInteger(b.hp) ||
-      b.hp <= 0 ||
+      b.hp < 0 ||
       b.hp > HQ_HP ||
       !Number.isInteger(b.capturedIncome) ||
       b.capturedIncome < 0 ||
@@ -243,7 +247,7 @@ export function validateEconomy(w: World) {
 
 export function headquarters(w: World, faction: Faction) {
   const site = baseSite(w, faction);
-  return site?.owner === faction ? site : undefined;
+  return site?.owner === faction ? site : ownedBases(w, faction)[0];
 }
 
 export function canAwaitFood(w: World, faction: Faction, army?: Army) {
@@ -332,16 +336,30 @@ export function routePreview(
   armyId: string,
   points?: Point[],
 ): Point[] {
-  const base = headquarters(w, faction);
   const a = w.armies.find(
     (a) => a.id === armyId && a.factionId === faction && strength(a),
   );
-  if (!w.economy || !a || !base) return [];
-  return supplyPath(
-    w.map,
-    base.position,
-    points ?? routeOf(w.economy, armyId),
-    a.position,
+  if (!w.economy || !a) return [];
+  const via = points ?? routeOf(w.economy, armyId);
+  const first = via[0] ?? a.position;
+  for (const base of ownedBases(w, faction).sort(
+    (a, b) => distance(first, a.position) - distance(first, b.position),
+  )) {
+    const path = supplyPath(w.map, base.position, via, a.position);
+    if (path.length) return path;
+  }
+  return [];
+}
+export function toggleSupply(w: World, faction: Faction, id: string) {
+  const a = activeArmy(w, faction, id);
+  if (!a) return noArmy();
+  a.supplyPaused = !a.supplyPaused;
+  return report(
+    w,
+    faction,
+    a.name +
+      (a.supplyPaused ? "已断粮停运，已发车辆继续前行。" : "已恢复发车。"),
+    true,
   );
 }
 export function setSupplyRoute(
@@ -379,6 +397,7 @@ export function dispatchConvoy(
   const a = activeArmy(w, faction, armyId),
     e = w.economy;
   if (!a || !e) return noArmy();
+  if (a.supplyPaused) return fail("本军已暂停发车，请恢复供粮");
   if (!headquarters(w, faction)) return noBase();
   if (a.food >= e.rations.capacity) return fail("军团携粮已满");
   if (e.convoys.some((c) => c.armyId === armyId)) return fail("押粮车已在途中");
@@ -597,6 +616,7 @@ export function raiseArmy(
   faction: Faction,
   type: TroopType,
   count = RECRUIT_COUNT,
+  siteId?: string,
 ): { ok: boolean; message: string; id?: string } {
   if (!w.economy || w.result || w.phase !== "battle")
     return fail("仅战斗中可在大本营招兵");
@@ -604,7 +624,9 @@ export function raiseArmy(
     return fail("本战局不开放该兵种新编");
   if (!validCount(count)) return fail("人数须为1至100000之间的整数");
   const cost = recruitCost(count);
-  const base = headquarters(w, faction);
+  const base = siteId
+    ? ownedBases(w, faction).find((f) => f.id === siteId)
+    : headquarters(w, faction);
   if (!base) return noBase();
   if (
     w.armies.length >= 128 ||
@@ -658,7 +680,7 @@ export function raiseArmy(
     ...report(
       w,
       faction,
-      `大本营新编${a.name}，招募${count}人，支出${cost}钱。`,
+      `${base.name}新编${a.name}，招募${count}人，支出${cost}钱。`,
       true,
     ),
     id,
@@ -747,6 +769,22 @@ function spendForAI(w: World) {
   const faction = "shuo",
     e = w.economy!;
   const own = w.armies.filter((a) => a.factionId === faction && strength(a));
+  if (!w.longMarch && own.length < 20 && w.tick % 120 === 0) {
+    // A damaged camp may send its own alarm even if the field army has no line of sight.
+    const siege = ownedBases(w, faction).find((site) => site.besieged);
+    if (siege && e.accounts[faction].money >= COST.recruit) {
+      const levy = raiseArmy(w, faction, "spearmen", RECRUIT_COUNT, siege.id);
+      const guard = levy.ok && w.armies.find((a) => a.id === levy.id);
+      if (guard)
+        guard.ai = {
+          role: "guard",
+          splitUsed: true,
+          decisionAt: 0,
+          recovering: false,
+          ambushUntil: 0,
+        };
+    }
+  }
   if (!own.length) return;
   const reserve = own.reduce(
       (total, a) => total + convoyQuote(strength(a), e.rations).cost,
@@ -834,6 +872,7 @@ export function updateEconomy(w: World) {
           (a) =>
             a.factionId === faction &&
             strength(a) &&
+            !a.supplyPaused &&
             (a.food <= e.rations.capacity - e.rations.load + 1e-9 ||
               a.food <= e.rations.capacity * 0.3),
         )

@@ -17,11 +17,7 @@ import { MapPreview, MapStudio } from "./MapStudio";
 import { makeMap } from "../systems/map";
 import { loadMaps, storeMaps } from "../systems/customMaps";
 const boards = scenarios.map((s) => makeMap(s.id));
-const features = [
-  "临水双渡 · 河谷争桥",
-  "苍梧双隘 · 林间守关",
-  "十字驿道 · 高地迂回",
-];
+const features = ["淝水 · 争渡淮南", "井陉 · 背水出奇", "官渡 · 迂回袭粮"];
 
 export function TrainingLobby({
   onEnter,

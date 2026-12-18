@@ -135,7 +135,12 @@ export function observe(w: World, faction: Faction): Observation {
                 ? "shuo"
                 : w.scenarioId === "cangling" && f.id === "pass"
                   ? "sheng"
-                  : null),
+                  : (f.origin ?? null)),
+        besieged: f.owner === faction ? f.besieged : undefined,
+        incomeShare: f.owner === faction ? f.incomeShare : undefined,
+        hp: w.intelligence[faction]["facility-" + f.id]?.current
+          ? f.hp
+          : undefined,
         capture: w.intelligence[faction][`facility-${f.id}`]?.current
           ? f.capture
           : 0,

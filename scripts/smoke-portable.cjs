@@ -57,6 +57,12 @@ const fs = require("node:fs");
       await page.locator(".new-board").click();
       await page.getByLabel("地图名称").fill("便携演武图");
       await page.getByLabel("选用底图").selectOption("dongan");
+      await button("我方分营").click();
+      const canvas = page.getByLabel("战场画布");
+      const box = await canvas.boundingBox();
+      await canvas.click({
+        position: { x: box.width * 0.3, y: box.height * 0.5 },
+      });
       await button("保存地图").click();
       await button("便携演武图").waitFor();
       await page.reload();
@@ -73,12 +79,21 @@ const fs = require("node:fs");
       await page
         .locator('input[type="file"]')
         .setInputFiles(path.join(root, ".superpowers/v27-ui/siege.json"));
+      await button("规划粮道").click();
+      await button("断粮").click();
+      await button("规划粮道").click();
+      await button("恢复供粮").click();
+      await button("攻打敌营").click();
+      await page
+        .getByText(/已锁定攻打/)
+        .first()
+        .waitFor();
       await button("4×").click();
       await button("继续战役").click();
       await button("战役报告").click();
       await page.locator(".replay").filter({ hasText: "万箭齐发" }).waitFor();
       await page.screenshot({
-        path: path.join(root, "test-results/V2.7-单文件复盘.png"),
+        path: path.join(root, "test-results/V2.8-单文件复盘.png"),
       });
       await page.reload();
     }

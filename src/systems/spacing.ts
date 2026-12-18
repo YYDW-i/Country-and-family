@@ -1,6 +1,6 @@
 import type { Army, Point, World } from "../core/types";
 import { strength } from "../core/world";
-import { distance, findPath, passable, terrainAt } from "./map";
+import { distance, findPath, passable, terrainSpeed, terrainAt } from "./map";
 import balance from "../../data/balance.json";
 export const FRIENDLY_SEPARATION = balance.movement.friendlySeparation;
 export const OPPOSING_SEPARATION = 2;
@@ -41,6 +41,7 @@ export function destinationReservations(
       (b) =>
         b.id !== a.id &&
         !exclude.has(b.id) &&
+        !!b.orders.at(-1)?.path.length &&
         b.factionId === a.factionId &&
         strength(b) > 0,
     )
@@ -61,7 +62,9 @@ export function findFreePosition(
     reserved.every((q) => distance(p, q) >= slotSpacing - 1e-7);
   if (available(target)) return { ...target };
   for (let ring = 1; ring <= 32; ring++) {
-    const radius = ring * slotSpacing,
+    const radius =
+        ring *
+        (planning && slotSpacing === FRIENDLY_SEPARATION ? 1.2 : slotSpacing),
       points = Array.from({ length: Math.max(6, ring * 6) }, (_, i) => {
         const angle = (i * Math.PI * 2) / Math.max(6, ring * 6);
         return {
@@ -78,7 +81,140 @@ export function findFreePosition(
   }
   return null;
 }
-export function pathForArmy(w: World, a: Army, from: Point, to: Point) {
+// A garrison can stand right on the objective. Keep the siege order while
+// closing to melee distance, then step onto the tile once the guard falls.
+export function siegePosition(
+  w: World,
+  a: Army,
+  target: Point,
+  reserved: Point[] = [],
+) {
+  if (canStand(w, a, target, new Set(), reserved, true)) return { ...target };
+  const guard = w.armies.find(
+    (b) =>
+      a.factionId !== b.factionId &&
+      strength(b) &&
+      w.intelligence[a.factionId][b.id]?.current &&
+      distance(b.position, target) < OPPOSING_SEPARATION,
+  );
+  if (guard) {
+    const angle = Math.atan2(
+      a.position.y - guard.position.y,
+      a.position.x - guard.position.x,
+    );
+    for (let i = 0; i < 24; i++) {
+      const theta =
+        angle + ((i % 2 ? 1 : -1) * Math.ceil(i / 2) * Math.PI) / 12;
+      const p = {
+        x: guard.position.x + 2.15 * Math.cos(theta),
+        y: guard.position.y + 2.15 * Math.sin(theta),
+      };
+      if (
+        canStand(w, a, p, new Set(), reserved, true) &&
+        passable(w.map, {
+          x: (guard.position.x + p.x) * 0.5,
+          y: (guard.position.y + p.y) * 0.5,
+        })
+      )
+        return p;
+    }
+  }
+  return findFreePosition(w, a, target, reserved, new Set(), undefined, true);
+}
+// Traverse the exact cells crossed by a shortcut. At a grid corner both
+// neighbours must be open, so a diagonal cannot slip between peaks or banks.
+function directCost(w: World, a: Army, p: Point, q: Point) {
+  const dx = q.x - p.x,
+    dy = q.y - p.y,
+    len = Math.hypot(dx, dy);
+  if (!len) return 0;
+  for (const b of w.armies) {
+    if (a === b || a.id === b.id || !strength(b)) continue;
+    const friendly = a.factionId === b.factionId;
+    if (!friendly && !w.intelligence[a.factionId][b.id]?.current) continue;
+    const t = Math.max(
+      0,
+      Math.min(
+        1,
+        ((b.position.x - p.x) * dx + (b.position.y - p.y) * dy) / (len * len),
+      ),
+    );
+    if (
+      Math.hypot(p.x + t * dx - b.position.x, p.y + t * dy - b.position.y) <
+      (friendly ? FRIENDLY_SEPARATION : OPPOSING_SEPARATION) - 1e-7
+    )
+      return Infinity;
+  }
+  let x = Math.floor(p.x),
+    y = Math.floor(p.y),
+    cost = 0,
+    t = 0;
+  const sx = Math.sign(dx),
+    sy = Math.sign(dy);
+  while (t < 1) {
+    const speed = terrainSpeed[w.map.cells[y * w.map.size + x]];
+    if (!speed) return Infinity;
+    const tx = dx ? (x + (dx > 0 ? 1 : 0) - p.x) / dx : Infinity;
+    const ty = dy ? (y + (dy > 0 ? 1 : 0) - p.y) / dy : Infinity;
+    const end = Math.min(1, tx, ty);
+    cost += ((end - t) * len) / speed;
+    if (end >= 1) break;
+    if (
+      Math.abs(tx - ty) < 1e-8 &&
+      (!passable(w.map, { x: x + sx, y }) || !passable(w.map, { x, y: y + sy }))
+    )
+      return Infinity;
+    if (tx <= ty) x += sx;
+    if (ty <= tx) y += sy;
+    t = end;
+  }
+  return cost;
+}
+function smoothPath(w: World, a: Army, from: Point, path: Point[]) {
+  // On open ground even a long diagonal should follow one bearing. Keep the
+  // weighted route when a road or a ford makes the detour worthwhile.
+  if (path.length > 12) {
+    let total = 0,
+      previous = from;
+    for (const p of path) {
+      total += distance(previous, p) / terrainSpeed[terrainAt(w.map, p)];
+      previous = p;
+    }
+    if (directCost(w, a, from, previous) <= total * 1.08) return [previous];
+  }
+  const out: Point[] = [];
+  for (let i = 0; i < path.length;) {
+    let best = i,
+      cost = 0,
+      prev = from;
+    const max = Math.min(i + 12, path.length);
+    for (let j = i; j < max; j++) {
+      const p = path[j];
+      cost += distance(prev, p) / terrainSpeed[terrainAt(w.map, p)];
+      prev = p;
+    }
+    for (let j = max - 1; j > i; j--) {
+      if (directCost(w, a, from, path[j]) <= cost * 1.08) {
+        best = j;
+        break;
+      }
+      cost -=
+        distance(path[j - 1], path[j]) /
+        terrainSpeed[terrainAt(w.map, path[j])];
+    }
+    from = path[best];
+    out.push(from);
+    i = best + 1;
+  }
+  return out;
+}
+export function pathForArmy(
+  w: World,
+  a: Army,
+  from: Point,
+  to: Point,
+  smooth = false,
+) {
   // Rasterize known exclusion zones once per search instead of checking
   // every army at each A* edge. Pathfinding visits cell centers only.
   const n = w.map.size,
@@ -104,7 +240,8 @@ export function pathForArmy(w: World, a: Army, from: Point, to: Point) {
     to,
     (p) => !!blocked[Math.floor(p.y) * n + Math.floor(p.x)],
   );
-  return path.length ? path : findPath(w.map, from, to);
+  const route = path.length ? path : findPath(w.map, from, to);
+  return smooth ? smoothPath(w, a, from, route) : route;
 }
 export function engagementPath(
   w: World,

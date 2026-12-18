@@ -16,22 +16,60 @@ const key = "shanhe.maps.v1";
 export const sites: Record<string, string> = {
   west: "我营",
   city: "敌城",
-  north: "北哨",
-  south: "南哨",
-  pass: "关隘",
+  campA: "我方分营",
+  campB: "敌方分营",
+  gate: "关隘",
+  remove: "移除",
 };
+export function placeSite(map: GameMap, tool: string, p: Point) {
+  const list = map.facilities;
+  if (tool === "west" || tool === "city") {
+    list.find((f) => f.id === tool)!.position = p;
+    return;
+  }
+  if (tool === "remove") {
+    const i = list.findIndex(
+      (f) => !["west", "city"].includes(f.id) && distance(f.position, p) < 4,
+    );
+    if (i >= 0) list.splice(i, 1);
+    return;
+  }
+  if (list.length >= 32) throw Error("最多可设 32 座据点");
+  let n = 1;
+  while (list.some((f) => f.id === "site-" + n)) n++;
+  const owner = tool === "campA" ? "sheng" : tool === "campB" ? "shuo" : null;
+  list.push({
+    id: "site-" + n,
+    name: sites[tool] + n,
+    type: owner ? "camp" : "pass",
+    owner,
+    origin: owner,
+    position: p,
+    capture: 0,
+    food: owner ? 60000 : 0,
+  });
+}
 export function template(id = "") {
   const map = makeMap(id || "linchuan");
   if (!id) map.cells.fill("plain");
   map.id = "linchuan";
+  const gates = map.facilities.filter((f) => f.type === "pass");
+  map.facilities = map.facilities.filter((f) =>
+    ["west", "city"].includes(f.id),
+  );
   for (const f of map.facilities) {
     f.name = sites[f.id];
-    if (f.type === "bridge") f.type = "pass";
+    f.origin = f.owner;
     f.position = { x: Math.floor(f.position.x), y: Math.floor(f.position.y) };
   }
+  if (id)
+    for (const f of gates)
+      placeSite(map, "gate", {
+        x: Math.floor(f.position.x),
+        y: Math.floor(f.position.y),
+      });
   return map;
 }
-
 // 从两营沿可通行格向外展开，落点和据点必须处在同一片连通区域。
 export function startingPositions(map: GameMap) {
   const n = map.size,
@@ -105,14 +143,20 @@ export function loadMaps(): GameMap[] {
           r.name.length > 16 ||
           !/^([0-7]){16384}$/.test(r.grid) ||
           !Array.isArray(r.sites) ||
-          r.sites.length !== 5
+          r.sites.length < 2 ||
+          r.sites.length > 32
         )
           return [];
         const m = template();
         m.customName = r.name;
         m.cells = Array.from(r.grid as string, (d) => tiles[Number(d)]);
-        m.facilities.forEach((f, i) => {
-          const [x, y] = r.sites[i];
+        const legacy =
+          r.sites.length === 5 &&
+          r.sites.every((s: unknown) => Array.isArray(s) && s.length === 2);
+        const data = legacy
+          ? [r.sites[0], r.sites[3], [...r.sites[4], "gate"]]
+          : r.sites;
+        for (const [i, [x, y, tool, id]] of data.entries()) {
           if (
             !Number.isInteger(x) ||
             !Number.isInteger(y) ||
@@ -122,8 +166,22 @@ export function loadMaps(): GameMap[] {
             y >= 128
           )
             throw Error();
-          f.position = { x, y };
-        });
+          if (i >= 2 && !["campA", "campB", "gate"].includes(tool))
+            throw Error();
+          placeSite(m, i === 0 ? "west" : i === 1 ? "city" : tool, { x, y });
+          if (i >= 2 && id !== undefined) {
+            if (
+              !Number.isInteger(id) ||
+              id < 1 ||
+              id > 30 ||
+              m.facilities.slice(0, -1).some((f) => f.id === "site-" + id)
+            )
+              throw Error();
+            const f = m.facilities.at(-1)!;
+            f.id = "site-" + id;
+            f.name = sites[tool] + id;
+          }
+        }
         startingPositions(m);
         return [m];
       } catch {
@@ -141,7 +199,12 @@ export function storeMaps(maps: GameMap[]) {
       maps.map((m) => ({
         name: m.customName,
         grid: m.cells.map((t) => tiles.indexOf(t)).join(""),
-        sites: m.facilities.map((f) => [f.position.x, f.position.y]),
+        sites: m.facilities.map((f) => [
+          f.position.x,
+          f.position.y,
+          f.type === "pass" ? "gate" : f.owner === "sheng" ? "campA" : "campB",
+          f.id.startsWith("site-") ? Number(f.id.slice(5)) : null,
+        ]),
       })),
     ),
   );

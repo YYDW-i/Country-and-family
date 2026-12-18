@@ -150,7 +150,7 @@ it("零军费不会透支，断粮能等待在途粮车或后续收入，基地�
   expect(canAwaitFood(w, "sheng")).toBe(true);
   expect(dispatchConvoy(w, "sheng", b.id).ok).toBe(false);
   expect(raiseArmy(w, "sheng", "archers").ok).toBe(false);
-  run(39);
+  run(Math.ceil(12 / CONVOY_SPEED) - 1);
   expect(a.food).toBe(0);
   run(1);
   expect(a.food).toBeCloseTo(0.5);
@@ -206,7 +206,7 @@ it("可见车不泄露目标或路线；截车者获得有限粮食，失车一�
     armyId: "",
     path: [],
   });
-  run(15);
+  run(Math.ceil(4 / CONVOY_SPEED) - 1);
   expect(e.convoys.length).toBe(1);
   run(1);
   expect(e.convoys).toHaveLength(0);
@@ -232,7 +232,7 @@ it("隐蔽军团不会暴露目的地或自动截车", () => {
   };
   dispatchConvoy(w, "sheng", a.id);
   expect(visibleEconomy(w, "shuo").convoys).toHaveLength(0);
-  run(40);
+  run(Math.ceil(12 / CONVOY_SPEED));
   expect(a.food).toBeCloseTo(2 - w.tick / 1440 + 0.5);
 });
 
@@ -340,11 +340,11 @@ it("存档能续运并拒绝错方车、越界军费、非法工事及跳跃路�
   dispatchConvoy(w, "sheng", a.id);
   run(5);
   const restored = deserialize(serialize(w));
-  for (let i = 0; i < 35; i++) {
+  for (let i = 0; i < Math.ceil(12 / CONVOY_SPEED) - 5; i++) {
     restored.tick++;
     updateLogistics(restored);
   }
-  expect(restored.armies[0].food).toBeCloseTo(2 - 40 / 1440 + 0.5);
+  expect(restored.armies[0].food).toBeCloseTo(2 - restored.tick / 1440 + 0.5);
   const saved = structuredClone(e);
   for (const change of [
     () => (w.economy!.accounts.shuo.income = 1999999),

@@ -226,10 +226,10 @@ it("真实临川河边的侧翼终点必须能近战，不会到位却隔河无�
     b = w.armies.find((a) => a.id === "n0")!;
   w.armies = [a, b];
   w.difficulty = "easy";
-  a.position = { x: 64.5, y: 10.5 };
+  a.position = { x: 64.5, y: 28.5 };
   b.position = { x: 90, y: 60 };
   conceal(w, a.id);
-  b.position = { x: 69.5, y: 13.5 };
+  b.position = { x: 69.5, y: 27.5 };
   b.facing = 0;
   commands.issueOrder(w, "shuo", [b.id], "defend");
   updateIntelligence(w);

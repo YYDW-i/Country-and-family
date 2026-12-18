@@ -160,19 +160,30 @@ function validate(w: World) {
     "历史地图与战役不符",
   );
   ensure(
-    Array.isArray(w.map.facilities) && w.map.facilities.length === 5,
+    Array.isArray(w.map.facilities) &&
+      (w.map.customName
+        ? w.map.facilities.length <= 32
+        : w.map.facilities.length === 5),
     "设施损坏",
   );
   ensure(
-    ["west", "north", "south", "city", "pass"].every(
-      (id) => w.map.facilities.filter((f) => f.id === id).length === 1,
-    ),
+    new Set(w.map.facilities.map((f) => f.id)).size ===
+      w.map.facilities.length &&
+      (w.map.customName
+        ? ["west", "city"]
+        : ["west", "north", "south", "city", "pass"]
+      ).every((id) => w.map.facilities.filter((f) => f.id === id).length === 1),
     "设施ID缺失或重复",
   );
   for (const f of w.map.facilities)
     ensure(
       str(f.id) &&
         str(f.name) &&
+        (f.besieged === undefined || typeof f.besieged === "boolean") &&
+        (f.hp === undefined || int(f.hp, 0, f.type === "pass" ? 900 : 1200)) &&
+        (f.origin === undefined ||
+          [null, "sheng", "shuo"].includes(f.origin)) &&
+        (f.incomeShare === undefined || int(f.incomeShare, 0, 999999)) &&
         point(f.position) &&
         num(f.food) &&
         num(f.capture, -180, 180) &&
@@ -347,6 +358,11 @@ function validate(w: World) {
       );
       cohortIds.add(c.id);
     }
+    ensure(
+      (a.marchUntil === undefined || int(a.marchUntil, 0, w.tick + 100)) &&
+        (a.supplyPaused === undefined || typeof a.supplyPaused === "boolean"),
+      "军团行军或运粮状态无效",
+    );
     ensure(Array.isArray(a.orders) && a.orders.length < 256, "命令队列无效");
     for (const o of a.orders)
       ensure(
@@ -364,6 +380,12 @@ function validate(w: World) {
             "retreat",
             "ambush",
           ].includes(o.kind) &&
+          (o.targetSiteId === undefined ||
+            (o.kind === "attack" &&
+              !o.targetArmyId &&
+              w.map.facilities.some(
+                (f) => f.id === o.targetSiteId && f.type !== "bridge",
+              ))) &&
           (o.targetArmyId === undefined ||
             (str(o.targetArmyId) &&
               w.armies.some(

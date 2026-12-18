@@ -20,7 +20,7 @@ function battlefield() {
 }
 
 describe("玩家军令优先", () => {
-  it("行军遭遇可见敌军不改为自动追击，沿原目的地推进并还击", () => {
+  it("行军遭遇可见敌军不改为自动追击，沿原目的地推进且停火", () => {
     const { w, a, b } = battlefield();
     w.armies[1].position = { x: 31.5, y: 61.5 };
     updateIntelligence(w);
@@ -34,7 +34,7 @@ describe("玩家军令优先", () => {
     expect(a.orders[0].kind).toBe("move");
     expect(a.orders[0].targetArmyId).toBeUndefined();
     expect(a.position.y).toBeLessThan(59.6);
-    expect(strength(b)).toBeLessThan(before);
+    expect(strength(b)).toBe(before);
   });
 
   it("交战中的新行军令立即接替自动进攻，脱离接触也不回头追击", () => {

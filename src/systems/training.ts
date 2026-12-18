@@ -40,9 +40,17 @@ export function createTraining(
   if (custom) {
     const map = scaleMap(structuredClone(custom), mapSize);
     for (const f of map.facilities) {
-      const base = w.map.facilities.find((b) => b.id === f.id)!;
-      f.owner = base.owner;
-      f.food = base.food;
+      const base = w.map.facilities.find((b) => b.id === f.id);
+      f.owner =
+        f.id === "west"
+          ? "sheng"
+          : f.id === "city"
+            ? "shuo"
+            : (f.origin ?? null);
+      f.food = f.type === "pass" ? 0 : (base?.food ?? 60000);
+      delete f.besieged;
+      delete f.hp;
+      delete f.incomeShare;
       f.capture = 0;
     }
     const slots = startingPositions(map);
@@ -74,7 +82,7 @@ export function trainingMission(w: World) {
   const days = limit / 1440;
   const [name, description] =
     victory === "capture"
-      ? ["攻占", `${days}日内攻占${place}，独占敌营周围5格并耗尽耐久。`]
+      ? ["攻占", `${days}日内攻占${place}，击破城防后进驻城格。`]
       : victory === "defend"
         ? ["死守", `死守${place}${days}日。若据点失守，立即战败。`]
         : ["全歼", `${days}日内全歼敌军。溃军仍算兵力，占城不计胜。`];
