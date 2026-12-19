@@ -886,7 +886,7 @@ export function updateEconomy(w: World) {
       }
     }
   }
-  if (w.tick % INCOME_INTERVAL === 0) spendForAI(w);
+  if (!w.duel && w.tick % INCOME_INTERVAL === 0) spendForAI(w);
 }
 
 export function splitSupply(w: World, front: Army, rear: Army) {

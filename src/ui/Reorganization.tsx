@@ -26,6 +26,7 @@ const attributeNames: Record<AttributeKey, string> = {
   equipmentReserve: "军械储备",
 };
 type Props = {
+  submit?: import("../online/actions").Submit;
   world: World;
   ids: string[];
   kind: "split" | "merge";
@@ -57,7 +58,7 @@ function initialCounts(a: Army) {
     Object.entries(counts).map(([id, n]) => [id, String(n)]),
   );
 }
-function SplitPanel({ world, ids, onCancel, onComplete }: Props) {
+function SplitPanel({ submit, world, ids, onCancel, onComplete }: Props) {
   const a = world.armies.find((a) => a.id === ids[0])!;
   const [frontName, setFrontName] = useState(a.name),
     [rearName, setRearName] = useState(`${a.name.slice(0, 21)}后队`);
@@ -83,7 +84,7 @@ function SplitPanel({ world, ids, onCancel, onComplete }: Props) {
     try {
       if (!validCounts || attributeKeys.some((k) => !attrs[k].trim()))
         throw new Error("请完整填写分配参数，前后队都须至少保留1人");
-      splitBattleArmy(world, a.id, {
+      const options = {
         frontName,
         rearName,
         frontCounts: Object.fromEntries(
@@ -92,7 +93,11 @@ function SplitPanel({ world, ids, onCancel, onComplete }: Props) {
         frontAttributes: Object.fromEntries(
           attributeKeys.map((k) => [k, Number(attrs[k])]),
         ),
-      });
+      };
+      if (submit) {
+        const r = submit({ op: "split", id: a.id, options });
+        if (!r.ok) throw Error(r.message);
+      } else splitBattleArmy(world, a.id, options);
       onComplete(a.id);
     } catch (e) {
       setError(e instanceof Error ? e.message : "分离失败");
@@ -100,13 +105,16 @@ function SplitPanel({ world, ids, onCancel, onComplete }: Props) {
   };
   return (
     <>
-      <span className="eyebrow">DIVIDE THE BANNERS · SIMULATION PAUSED</span>
+      <span className="eyebrow">
+        DIVIDE THE BANNERS · {world.duel ? "LIVE" : "SIMULATION PAUSED"}
+      </span>
       <h2>
         <GitFork size={24} />
         分离军团
       </h2>
       <p className="reorg-intro">
-        战局已暂停。前队留在原位，保持当前军令；后队在身后空位集结并撤向我方军营。确认后仍暂停，便于继续调度。
+        {world.duel ? "战局继续，兵力变化时需重新分配。" : "战局已暂停。"}
+        前队保持军令，后队在身后空位集结并撤向我方军营。
       </p>
       <div className="reorg-summary">
         <article>
@@ -263,13 +271,16 @@ function MergePanel(props: Props) {
   const partner = candidates.find((a) => a.id === partnerId);
   return (
     <>
-      <span className="eyebrow">UNITE THE BANNERS · SIMULATION PAUSED</span>
+      <span className="eyebrow">
+        UNITE THE BANNERS · {world.duel ? "LIVE" : "SIMULATION PAUSED"}
+      </span>
       <h2>
         <Merge size={24} />
         合并军团
       </h2>
       <p className="reorg-intro">
-        战局已暂停。先选择合并对象；同兵种、6格内且有短地面通路时可命名合并。距离较远可下令会合，到位后再次打开确认。任一部队交战，合军继续交战。
+        {world.duel ? "战局继续。" : "战局已暂停。"}
+        先选择合并对象；同兵种、6格内且有短地面通路时可命名合并。距离较远可下令会合，到位后再次打开确认。任一部队交战，合军继续交战。
       </p>
       {anchor ? (
         <>
@@ -336,6 +347,7 @@ function MergeDetails({
   ids,
   onCancel,
   onComplete,
+  submit,
   onRendezvous,
 }: Props) {
   const [name, setName] = useState(""),
@@ -437,6 +449,12 @@ function MergeDetails({
           disabled={!!problem || !name.trim()}
           onClick={() => {
             try {
+              if (submit) {
+                const r = submit({ op: "merge", ids, name });
+                if (!r.ok) throw Error(r.message);
+                onComplete(a.id, b.id);
+                return;
+              }
               const id = mergeBattleArmies(world, ids, name);
               onComplete(id, b.id);
             } catch (e) {
@@ -450,7 +468,9 @@ function MergeDetails({
           <button
             disabled={!plan.ok}
             onClick={() => {
-              const result = issueMergeRendezvous(world, ids);
+              const result = submit
+                ? submit({ op: "meet", ids })
+                : issueMergeRendezvous(world, ids);
               if (!result.ok) {
                 setError(result.message);
                 return;

@@ -37,7 +37,7 @@ test("长征路线、分章演练、作战简报与384格存读", async ({ page 
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto("/");
   await page.getByRole("button", { name: "战场训练营", exact: true }).click();
-  await page.getByRole("button", { name: "开始新训练", exact: true }).click();
+  await page.getByRole("button", { name: "单机模式", exact: true }).click();
   await page
     .getByRole("button", { name: "红军长征 · 大地图历史战役", exact: true })
     .click();
@@ -84,7 +84,7 @@ test("长征路线、分章演练、作战简报与384格存读", async ({ page 
 test("原三个战役新开局默认256格，可切换128格", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "战场训练营", exact: true }).click();
-  await page.getByRole("button", { name: "开始新训练", exact: true }).click();
+  await page.getByRole("button", { name: "单机模式", exact: true }).click();
   await expect(page.getByLabel("战场规模", { exact: true })).toHaveValue("256");
   await page.getByLabel("战场规模", { exact: true }).selectOption("128");
   await expect(page.getByLabel("战场规模", { exact: true })).toHaveValue("128");

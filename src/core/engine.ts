@@ -308,13 +308,15 @@ export function step(w: World) {
   updateControl(w, protectedSites);
   updateLogistics(w, moved, engaged, forced);
   if (w.tick % 10 === 0) updateIntelligence(w);
-  if (
-    w.tick %
-      (w.difficulty === "easy" ? 240 : w.difficulty === "hard" ? 60 : 120) ===
-    0
-  )
-    updateAI(w);
-  else if (w.economy && w.tick % 30 === 0) updateAI(w, "shuo", true);
+  if (!w.duel) {
+    if (
+      w.tick %
+        (w.difficulty === "easy" ? 240 : w.difficulty === "hard" ? 60 : 120) ===
+      0
+    )
+      updateAI(w);
+    else if (w.economy && w.tick % 30 === 0) updateAI(w, "shuo", true);
+  }
   if (w.tick % 60 === 0) recordReview(w, "整点战况", "sample");
   checkOutcome(w);
   w.events = w.events.slice(-100);

@@ -1,6 +1,6 @@
 import { orderLabels as orderNames, recordReview } from "./review";
 import { attributeLimit } from "./rations";
-import type { Army, Point, World } from "../core/types";
+import type { Army, Point, World, Faction } from "../core/types";
 import { strength } from "../core/world";
 import { issueOrder } from "../core/commands";
 import { distance, findPath } from "./map";
@@ -60,11 +60,11 @@ export function attributeRange(
     max: Math.min(limit, (value * total) / front),
   };
 }
-function controllable(w: World, id: string) {
+function controllable(w: World, id: string, side: Faction = "sheng") {
   if (w.phase !== "battle" || w.result)
     throw new Error("仅在尚未结束的战役中分合军团");
   const a = w.armies.find((a) => a.id === id);
-  if (!a || a.factionId !== "sheng" || !strength(a))
+  if (!a || a.factionId !== side || !strength(a))
     throw new Error("请选择存活的我方军团");
   if (a.status === "routed") throw new Error("溃散部队须先重新集结，不能分合");
   if (a.ambush && ["preparing", "hidden"].includes(a.ambush.phase))
@@ -132,22 +132,23 @@ function cooldown(w: World, a: Army) {
   );
   a.charge.impactUntil = 0;
 }
-function log(w: World, text: string) {
+function log(w: World, side: Faction, text: string) {
   recordReview(w, text);
-  w.events.push({ tick: w.tick, text, factionId: "sheng" });
+  w.events.push({ tick: w.tick, text, factionId: side });
   w.events = w.events.slice(-100);
 }
 export function splitBattleArmy(
   w: World,
   id: string,
   options: SplitOptions,
+  side: Faction = "sheng",
 ): string {
-  const a = controllable(w, id),
+  const a = controllable(w, id, side),
     total = strength(a);
   if (w.armies.length >= 128)
     throw new Error("最多容纳128支军团，无法继续分离");
   if (
-    w.armies.filter((a) => a.factionId === "sheng" && strength(a)).length >=
+    w.armies.filter((a) => a.factionId === side && strength(a)).length >=
     MAX_PLAYER_ARMIES
   )
     throw new Error("我方最多120支军团，须为后续战场保留容量");
@@ -266,12 +267,14 @@ export function splitBattleArmy(
     armies: w.armies.map((x) => (x.id === id ? front : x)).concat(rear),
     nextOrder: serial,
   };
-  const camp = w.map.facilities.find(
-    (f) => f.type === "camp" && f.owner === a.factionId,
+  const camp = w.map.facilities.find((f) =>
+    w.duel
+      ? f.id === (side === "sheng" ? "west" : "city")
+      : f.type === "camp" && f.owner === a.factionId,
   );
   const retreat = issueOrder(
     draft,
-    "sheng",
+    side,
     [rearId],
     "retreat",
     camp?.position ?? { x: 24, y: 70 },
@@ -289,13 +292,18 @@ export function splitBattleArmy(
   updateIntelligence(w);
   log(
     w,
+    side,
     `${a.name}分为${frontName}（${frontCount}人，保持${currentCommand(front)}）与${rearName}（${rearCount}人，撤退）。`,
   );
   return rearId;
 }
-export function mergeProblem(w: World, ids: string[]): string {
+export function mergeProblem(
+  w: World,
+  ids: string[],
+  side: Faction = "sheng",
+): string {
   try {
-    const [a, b] = mergePair(w, ids);
+    const [a, b] = mergePair(w, ids, side);
     if (distance(a.position, b.position) > MERGE_DISTANCE + 1e-7)
       throw new Error(
         `两军距离${distance(a.position, b.position).toFixed(1)}格，须靠近至${MERGE_DISTANCE}格以内`,
@@ -320,11 +328,15 @@ export function mergeEntryProblem(w: World, ids: string[]): string {
     return e instanceof Error ? e.message : "无法打开合并面板";
   }
 }
-function mergePair(w: World, ids: string[]): [Army, Army] {
+function mergePair(
+  w: World,
+  ids: string[],
+  side: Faction = "sheng",
+): [Army, Army] {
   if (ids.length !== 2 || ids[0] === ids[1])
     throw new Error("请选择两支不同军团进行合并");
-  const a = controllable(w, ids[0]),
-    b = controllable(w, ids[1]);
+  const a = controllable(w, ids[0], side),
+    b = controllable(w, ids[1], side);
   const types = new Set(
     [...a.cohorts, ...b.cohorts].filter((c) => c.count).map((c) => c.troopType),
   );
@@ -342,10 +354,11 @@ export type MergeRendezvousPlan =
 export function planMergeRendezvous(
   w: World,
   ids: string[],
+  side: Faction = "sheng",
 ): MergeRendezvousPlan {
   try {
-    const [anchor, moving] = mergePair(w, ids);
-    if (!mergeProblem(w, ids))
+    const [anchor, moving] = mergePair(w, ids, side);
+    if (!mergeProblem(w, ids, side))
       return { ok: false, message: "两军已可直接合并，无需重新下令会合" };
     // A legal slot must share the anchor's terrain component. Reject a sealed
     // river once instead of running dozens of full-map failed A* searches.
@@ -402,8 +415,9 @@ export function planMergeRendezvous(
 export function issueMergeRendezvous(
   w: World,
   ids: string[],
+  side: Faction = "sheng",
 ): { ok: boolean; message: string } {
-  const plan = planMergeRendezvous(w, ids);
+  const plan = planMergeRendezvous(w, ids, side);
   if (!plan.ok) return plan;
   const selected = new Set(ids);
   const draft: World = {
@@ -413,7 +427,7 @@ export function issueMergeRendezvous(
     intelligence: structuredClone(w.intelligence),
     events: [...w.events],
   };
-  const hold = issueOrder(draft, "sheng", [ids[0]], "defend");
+  const hold = issueOrder(draft, side, [ids[0]], "defend");
   if (!hold.ok) return hold;
   // A meeting is an explicit request to approach inside the normal 9-grid
   // formation destination spacing. Actual friendly separation (3.6) still
@@ -421,7 +435,7 @@ export function issueMergeRendezvous(
   const held = draft.armies.find((a) => a.id === ids[0])!.orders[0];
   const anchorDestination = held.destination;
   delete held.destination;
-  const move = issueOrder(draft, "sheng", [ids[1]], "move", plan.destination);
+  const move = issueOrder(draft, side, [ids[1]], "move", plan.destination);
   held.destination = anchorDestination;
   if (!move.ok) return move;
   const anchor = draft.armies.find((a) => a.id === ids[0])!,
@@ -437,15 +451,16 @@ export function issueMergeRendezvous(
     }
   w.nextOrder = draft.nextOrder;
   const message = `已下令会合：${anchor.name}原地防御，${moving.name}沿路线靠近；继续战局，到位后再次打开合并确认`;
-  log(w, message);
+  log(w, side, message);
   return { ok: true, message };
 }
 export function mergeBattleArmies(
   w: World,
   ids: string[],
   name: string,
+  side: Faction = "sheng",
 ): string {
-  const problem = mergeProblem(w, ids);
+  const problem = mergeProblem(w, ids, side);
   if (problem) throw new Error(problem);
   const a = w.armies.find((a) => a.id === ids[0])!,
     b = w.armies.find((a) => a.id === ids[1])!;
@@ -542,6 +557,7 @@ export function mergeBattleArmies(
   updateIntelligence(w);
   log(
     w,
+    side,
     `${a.name}与${b.name}合为${mergedName}（${n + m}人），${merged.status === "fighting" ? "继续交战" : `保持${currentCommand(merged)}`}。`,
   );
   return merged.id;

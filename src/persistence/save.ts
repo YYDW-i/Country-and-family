@@ -23,7 +23,7 @@ const hash = (s: string) => {
   return (h >>> 0).toString(16);
 };
 export function serialize(w: World) {
-  if (w.mode !== undefined && w.mode !== "training")
+  if (w.duel || (w.mode !== undefined && w.mode !== "training"))
     throw new Error("存档模式不支持");
   const payload = JSON.stringify({
     ...w,
@@ -68,7 +68,7 @@ export function deserialize(text: string): World {
   }
 }
 function validate(w: World) {
-  if (w.mode !== undefined && w.mode !== "training")
+  if (w.duel || (w.mode !== undefined && w.mode !== "training"))
     throw new Error("存档模式不支持");
   const ensure = (v: unknown, message: string) => {
     if (!v) throw new Error(message);

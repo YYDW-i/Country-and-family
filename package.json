@@ -1,7 +1,7 @@
 {
   "name": "shanhe-binglue",
   "private": true,
-  "version": "2.9.0",
+  "version": "3.0.0",
   "description": "山河兵略：离线军团战争、长征战役与历史生涯",
   "author": "Country-and-family",
   "type": "module",
@@ -20,9 +20,11 @@
   },
   "dependencies": {
     "lucide-react": "^0.468.0",
+    "peerjs": "^1.5.5",
     "pixi.js": "^8.14.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
+    "zod": "^4.6.7",
     "zustand": "^5.0.8"
   },
   "devDependencies": {

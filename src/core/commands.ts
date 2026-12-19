@@ -95,24 +95,32 @@ export function issueOrder(
   }
   if (w.phase === "deployment") {
     const scale = w.map.size / 128;
+    const east = w.duel && faction === "shuo";
+    const outside = (x: number) => (east ? x < 80 * scale : x > 48 * scale);
+    const offset = east ? -4.5 : 4.5;
     if (
       kind !== "move" ||
       !target ||
-      target.x > 48 * scale ||
+      outside(target.x) ||
       target.y < 12 * scale ||
       target.y > 116 * scale ||
       !passable(w.map, target)
     )
-      return { ok: false, message: "仅可部署于西侧划定区域的可通行地形" };
+      return {
+        ok: false,
+        message: east
+          ? "仅可部署于东侧划定区域的可通行地形"
+          : "仅可部署于西侧划定区域的可通行地形",
+      };
     const deploying = new Set(ids),
       occupied: Point[] = [];
     for (let i = 0; i < armies.length; i++) {
       const p = {
-        x: target.x + (i % 3) * 4.5,
+        x: target.x + (i % 3) * offset,
         y: target.y + Math.floor(i / 3) * 4.5,
       };
       if (
-        p.x > 48 * scale ||
+        outside(p.x) ||
         p.y > 116 * scale ||
         !canStand(w, armies[i]!, p, deploying, occupied)
       )
@@ -121,7 +129,7 @@ export function issueOrder(
     }
     armies.forEach((a, i) => {
       a!.position = {
-        x: target.x + (i % 3) * 4.5,
+        x: target.x + (i % 3) * offset,
         y: target.y + Math.floor(i / 3) * 4.5,
       };
       a!.orders = [];

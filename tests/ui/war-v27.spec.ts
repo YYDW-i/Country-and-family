@@ -6,7 +6,7 @@ test("自绘战场持久保存，重新选择后发动战技和急行军", async
   const lobby = async () => {
     await page.goto("/");
     await button("战场训练营").click();
-    await button("开始新训练").click();
+    await button("单机模式").click();
   };
   await lobby();
   await page.screenshot({ path: "test-results/V2.7-maps.png" });
@@ -75,14 +75,12 @@ test("攻城战果与交互复盘", async ({ page }) => {
   });
   await page.screenshot({ path: "test-results/V2.7-result.png" });
   await button("战役报告").click();
-  await page
-    .getByLabel("按军令跳转")
-    .selectOption({
-      label: await page
-        .locator(".replay option")
-        .filter({ hasText: "万箭齐发" })
-        .innerText(),
-    });
+  await page.getByLabel("按军令跳转").selectOption({
+    label: await page
+      .locator(".replay option")
+      .filter({ hasText: "万箭齐发" })
+      .innerText(),
+  });
   await expect(page.locator(".decision")).toContainText("万箭齐发");
   await page.screenshot({ path: "test-results/V2.7-review.png" });
   await button("下一刻").click();

@@ -43,7 +43,7 @@ test("双边配置、粮道、筑垒、招募和战局读回", async ({ page }) 
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto("/");
   await button(page, "战场训练营").click();
-  await button(page, "开始新训练").click();
+  await button(page, "单机模式").click();
   await expect(button(page, "红军长征 · 大地图历史战役")).toBeVisible();
   await page.getByLabel("胜利方式").selectOption("annihilate");
   await page.screenshot({ path: "test-results/V2.3-剧本.png" });

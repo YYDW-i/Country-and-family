@@ -1,5 +1,5 @@
 import { playDrum } from "./audio";
-import { issueSiteAttack } from "../core/commands";
+import type { Submit } from "../online/actions";
 import { convoyQuote, days } from "../systems/rations";
 import { useEffect, useMemo, useState } from "react";
 import {
@@ -28,16 +28,9 @@ import {
   maxRecruitCount,
   recruitCost,
   CONVOY_INTERVAL,
-  buildFort,
-  dispatchConvoy,
-  toggleSupply,
   headquarters,
-  raiseArmy,
   recruit,
-  reorganize,
   routePreview,
-  setSupplyRoute,
-  shareFood,
   visibleEconomy,
 } from "../systems/economy";
 import {
@@ -55,6 +48,7 @@ import units from "../../data/units.json";
 
 type Result = { ok: boolean; message: string; id?: string };
 type FieldOptions = {
+  send: Submit;
   world: World;
   selected: Army[];
   army?: Army;
@@ -77,6 +71,7 @@ const position = (p: Point) => Math.floor(p.x) + "，" + Math.floor(p.y);
 
 export function useFieldOrders({
   world: w,
+  send,
   army,
   selected,
   mode,
@@ -125,7 +120,7 @@ export function useFieldOrders({
     show(null);
     place(null);
     edit(null);
-  }, [w, modal, ui.selected, inBattle]);
+  }, [w.duel ? null : w, modal, ui.selected, inBattle]);
   useEffect(() => {
     if (!menu) return;
     const outside = (ev: PointerEvent) => {
@@ -178,7 +173,7 @@ export function useFieldOrders({
     ];
   });
   function attackSite(id: string, append = false) {
-    const result = issueSiteAttack(w, "sheng", ui.selected, id, append);
+    const result = send({ op: "site", ids: ui.selected, id, append });
     if (result.ok) {
       void playDrum();
       ui.setOrderMode(ui.selected, "attack");
@@ -188,7 +183,7 @@ export function useFieldOrders({
   const pauseSupply = one && (
     <button
       title="仅停发本军后续粮车，已发车辆继续前行"
-      onClick={() => apply(toggleSupply(w, "sheng", one.id))}
+      onClick={() => apply(send({ op: "supply", id: one.id }))}
     >
       <Wheat size={15} />
       {one.supplyPaused ? "恢复供粮" : "断粮"}
@@ -235,7 +230,7 @@ export function useFieldOrders({
     place(null);
     if (!one) return;
     show(null);
-    ui.setPaused(true);
+    if (!w.duel) ui.setPaused(true);
     ui.setLayer("supply");
     edit({ id: one.id, via: e?.routes[one.id] ?? [] });
   }
@@ -243,7 +238,7 @@ export function useFieldOrders({
     show(null);
     place(null);
     edit(null);
-    ui.setPaused(true);
+    if (!w.duel) ui.setPaused(true);
     setQuantity(String(Math.min(RECRUIT_COUNT, limit)));
     setModal("headquarters");
   }
@@ -261,7 +256,7 @@ export function useFieldOrders({
             center,
             cancel,
             confirm: (angle: number) =>
-              apply(buildFort(w, "sheng", center, angle)),
+              apply(send({ op: "fort", point: center, angle })),
           }
         : undefined,
     base: source?.position,
@@ -327,7 +322,7 @@ export function useFieldOrders({
                 days(e.rations.capacity)
               : undefined
           }
-          onClick={() => one && apply(dispatchConvoy(w, "sheng", one.id))}
+          onClick={() => one && apply(send({ op: "cart", id: one.id }))}
         >
           <Truck size={16} />
           {one?.supplyPaused ? "停运中" : "发车 " + (quote?.cost ?? "")}
@@ -368,7 +363,9 @@ export function useFieldOrders({
           </button>
           <button
             className="accept"
-            onClick={() => apply(setSupplyRoute(w, "sheng", one.id, via ?? []))}
+            onClick={() =>
+              apply(send({ op: "route", id: one.id, via: via ?? [] }))
+            }
           >
             保存粮道
           </button>
@@ -425,7 +422,7 @@ export function useFieldOrders({
                 notify("军费不足，需" + COST.fort + "钱");
                 return;
               }
-              ui.setPaused(true);
+              if (!w.duel) ui.setPaused(true);
               place(menu.target);
               show(null);
             }}
@@ -571,7 +568,7 @@ export function useFieldOrders({
           apply(
             w.longMarch
               ? recruit(w, "sheng", one!.id, count)
-              : raiseArmy(w, "sheng", type, count, base?.id),
+              : send({ op: "raise", type, count, site: base?.id }),
           )
         }
       >
@@ -586,7 +583,7 @@ export function useFieldOrders({
             {Math.floor(one.organization)} · 士气 {Math.floor(one.morale)} ·
             体力 {Math.ceil(one.stamina)}
           </p>
-          <button onClick={() => apply(reorganize(w, "sheng", one.id))}>
+          <button onClick={() => apply(send({ op: "rally", id: one.id }))}>
             军团重整 · {COST.reorganize} 钱
           </button>
           <button
@@ -606,7 +603,9 @@ export function useFieldOrders({
             donors.map((a) => (
               <button
                 key={a.id}
-                onClick={() => apply(shareFood(w, "sheng", a.id, one.id))}
+                onClick={() =>
+                  apply(send({ op: "share", id: a.id, to: one.id }))
+                }
               >
                 {a.name} 送粮 → {one.name}
               </button>

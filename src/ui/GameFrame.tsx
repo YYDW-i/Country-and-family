@@ -1,3 +1,4 @@
+import { OnlineLobby } from "./OnlineLobby";
 import { version } from "../../package.json";
 import { useState } from "react";
 import {
@@ -17,7 +18,14 @@ import { SoundSettings } from "./SoundSettings";
 import { CareerApp } from "../career/ui/CareerApp";
 
 type Screen =
-  "home" | "training" | "scenarios" | "load" | "history" | "free" | "settings";
+  | "home"
+  | "online"
+  | "training"
+  | "scenarios"
+  | "load"
+  | "history"
+  | "free"
+  | "settings";
 const modes = [
   {
     id: "training",
@@ -139,6 +147,13 @@ export function App() {
     setScreen("home");
     setMessage("");
   };
+  if (screen === "online")
+    return (
+      <OnlineLobby
+        back={() => setScreen("training")}
+        landscape={<Landscape />}
+      />
+    );
   if (screen === "free") return <CareerApp onExit={home} />;
   return (
     <main className={`game-frame frame-${screen}`}>
@@ -147,7 +162,7 @@ export function App() {
       <header className="frame-header">
         <span className="frame-emblem">山河</span>
         <span>山河为局 · 百战成略</span>
-        <span>本地单机 / 离线可玩</span>
+        <span>离线单机 / 双人联机</span>
       </header>
       {screen === "home" ? (
         <section className="home-content">
@@ -219,8 +234,15 @@ export function App() {
                   className="primary-button"
                   onClick={() => setScreen("scenarios")}
                 >
-                  开始新训练
+                  单机模式
                   <ChevronRight size={18} />
+                </button>
+                <button
+                  className="p2p-entry"
+                  onClick={() => setScreen("online")}
+                  aria-label="联机模式"
+                >
+                  联机模式 <small>双人对战 · 房间码</small>
                 </button>
                 <button onClick={() => setScreen("load")}>读取存档</button>
               </div>
@@ -242,7 +264,9 @@ export function App() {
               <span className="eyebrow">SETTINGS</span>
               <h1>设置</h1>
               <SoundSettings />
-              <p>本地运行，无需联网。窗口可调整大小；训练中可用空格暂停。</p>
+              <p>
+                本地运行，无需联网。窗口可调整大小；单机训练中可用空格暂停。
+              </p>
             </>
           ) : (
             <>
