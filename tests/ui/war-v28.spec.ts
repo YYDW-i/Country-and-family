@@ -6,7 +6,7 @@ test("战场选图、自绘多营多关、单军断粮及分营招募", async ({
   const lobby = async () => {
     await page.goto("/");
     await b("战场训练营").click();
-    await b("开始新训练").click();
+    await b("单机模式").click();
   };
   await lobby();
   await expect(page.getByText(/淝水/).first()).toBeVisible();

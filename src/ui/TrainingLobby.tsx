@@ -20,9 +20,11 @@ const boards = scenarios.map((s) => makeMap(s.id));
 const features = ["淝水 · 争渡淮南", "井陉 · 背水出奇", "官渡 · 迂回袭粮"];
 
 export function TrainingLobby({
+  multiplayer = false,
   onEnter,
   onBack,
 }: {
+  multiplayer?: boolean;
   onEnter: (w: World) => void;
   onBack?: () => void;
 }) {
@@ -63,7 +65,7 @@ export function TrainingLobby({
           onClick={march ? () => setMarch(false) : onBack}
         >
           <ArrowLeft size={18} />
-          {march ? "返回剧本选择" : "返回训练营"}
+          {march ? "返回剧本选择" : multiplayer ? "返回联机大厅" : "返回训练营"}
         </button>
       )}
       {march ? (
@@ -72,7 +74,11 @@ export function TrainingLobby({
         <>
           <header>
             <h2>选择剧本</h2>
-            <p>普通训练为独立对局。选定地图后，可配置双方军团与军费。</p>
+            <p>
+              {multiplayer
+                ? "选择剧本与战场后生成六位房间码。双方同兵力、同军费，分别部署。"
+                : "普通训练为独立对局。选定地图后，可配置双方军团与军费。"}
+            </p>
           </header>
           <div className="training-rules">
             <label>
@@ -82,8 +88,12 @@ export function TrainingLobby({
                 value={victory}
                 onChange={(e) => setVictory(e.target.value as Victory)}
               >
-                <option value="capture">攻占 · 14 日内夺城</option>
-                <option value="defend">死守 · 坚守 10 日</option>
+                <option value="capture">
+                  {multiplayer ? "攻占 · 先夺对方主营" : "攻占 · 14 日内夺城"}
+                </option>
+                <option value="defend">
+                  {multiplayer ? "死守 · 房主守，客方攻" : "死守 · 坚守 10 日"}
+                </option>
                 <option value="annihilate">全歼 · 30 日内歼灭敌军</option>
               </select>
             </label>
@@ -98,20 +108,26 @@ export function TrainingLobby({
                 <option value={128}>128 × 128 · 标准</option>
               </select>
             </label>
-            <label>
-              战役难度
-              <select
-                aria-label="战役难度"
-                value={difficulty}
-                onChange={(e) =>
-                  setDifficulty(e.target.value as World["difficulty"])
-                }
-              >
-                <option value="easy">初阵 · 从容筹谋</option>
-                <option value="normal">争锋 · 势均力敌</option>
-                <option value="hard">名将 · 步步为营</option>
-              </select>
-            </label>
+            {multiplayer ? (
+              <div className="duel-rules">
+                固定 2× · 60 秒部署<small>双方确认可提前开战</small>
+              </div>
+            ) : (
+              <label>
+                战役难度
+                <select
+                  aria-label="战役难度"
+                  value={difficulty}
+                  onChange={(e) =>
+                    setDifficulty(e.target.value as World["difficulty"])
+                  }
+                >
+                  <option value="easy">初阵 · 从容筹谋</option>
+                  <option value="normal">争锋 · 势均力敌</option>
+                  <option value="hard">名将 · 步步为营</option>
+                </select>
+              </label>
+            )}
           </div>
           <div className="training-maps">
             {scenarios.map((s, i) => {
@@ -131,7 +147,8 @@ export function TrainingLobby({
                     双方各 {s.armyCount} 支军团
                   </span>
                   <b>
-                    进入军营 <ChevronRight size={18} />
+                    {multiplayer ? "创建房间" : "进入军营"}{" "}
+                    <ChevronRight size={18} />
                   </b>
                 </button>
               );
@@ -156,7 +173,8 @@ export function TrainingLobby({
                   <h3>{map.customName}</h3>
                   <span>自绘战场 · 双方各 6 支军团</span>
                   <b>
-                    进入军营 <ChevronRight size={18} />
+                    {multiplayer ? "创建房间" : "进入军营"}{" "}
+                    <ChevronRight size={18} />
                   </b>
                 </button>
                 <footer>
@@ -190,22 +208,24 @@ export function TrainingLobby({
             <MapPinned size={22} />
             自定义地图 <span>绘制新战场 · 保存在此设备</span>
           </button>
-          <button
-            className="training-story"
-            aria-label="红军长征 · 大地图历史战役"
-            onClick={() => setMarch(true)}
-          >
-            <Flag size={36} strokeWidth={1.4} />
-            <h3>红军长征</h3>
-            <span>
-              特殊剧本 · 13 章连续剧情
-              <br />
-              384 × 384 史实地图 · 保留建制与战损
-            </span>
-            <b>
-              查看路线 <ChevronRight size={18} />
-            </b>
-          </button>
+          {!multiplayer && (
+            <button
+              className="training-story"
+              aria-label="红军长征 · 大地图历史战役"
+              onClick={() => setMarch(true)}
+            >
+              <Flag size={36} strokeWidth={1.4} />
+              <h3>红军长征</h3>
+              <span>
+                特殊剧本 · 13 章连续剧情
+                <br />
+                384 × 384 史实地图 · 保留建制与战损
+              </span>
+              <b>
+                查看路线 <ChevronRight size={18} />
+              </b>
+            </button>
+          )}
         </>
       )}
     </div>

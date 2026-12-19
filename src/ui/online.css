@@ -1,0 +1,230 @@
+.frame-online .duel-lobby {
+  width: min(830px, 96%);
+  padding: 30px 42px;
+  background: linear-gradient(125deg, #203f3eeb, #102727ee);
+  border: 1px solid #c9ad7266;
+  border-top: 3px solid #ba955c;
+  box-shadow: 0 24px 70px #04191760;
+}
+.frame-online .frame-back {
+  font-size: 16px;
+  margin-bottom: 18px;
+}
+.duel-lobby .eyebrow {
+  color: #ceb080;
+  font-size: 12px;
+  letter-spacing: 3px;
+}
+.duel-lobby h1 {
+  margin: 8px 0 20px;
+  font-size: 38px;
+  color: #ffe5af;
+}
+.duel-choices,
+.duel-wait {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+  color: #e7d8ab;
+}
+.duel-choices > *,
+.duel-wait > div {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 24px 28px;
+  background: #42706c40;
+  border: 1px solid #91b3a459;
+  border-top: 2px solid #99c6ba;
+}
+.duel-choices > form,
+.duel-wait > div:last-child {
+  background: #99724621;
+  border-color: #c8ac7b6e;
+  border-top-color: #cfad7e;
+}
+.duel-choices h2,
+.duel-wait h2 {
+  margin: 11px 0;
+  font:
+    26px KaiTi,
+    serif;
+  color: #ffe2a2;
+}
+.duel-choices p,
+.duel-choices label,
+.duel-wait p {
+  font-size: 16px;
+  line-height: 1.65;
+  color: #d8e2d9;
+  margin-bottom: 12px;
+}
+.duel-choices label {
+  width: 100%;
+}
+.duel-choices input {
+  display: block;
+  margin: 10px 0;
+  width: 100%;
+  padding: 8px 14px;
+  border: 1px solid #baa47299;
+  border-radius: 3px;
+  background: #10221f;
+  color: #ffe5b0;
+  font: 26px monospace;
+  letter-spacing: 10px;
+}
+.duel-choices input:focus {
+  outline: 1px solid #f5d7a3;
+}
+.duel-choices .primary-button {
+  margin-top: auto;
+  width: 100%;
+  font-size: 18px;
+  background: #42796f75;
+  border-color: #8db7a6;
+  color: #f2edce;
+}
+.duel-choices form button.primary-button,
+.duel-clock button {
+  background: #88633199;
+  color: #ffe9a8;
+  border: 1px solid #d7b876;
+}
+.duel-choices .primary-button:hover,
+.duel-clock button:hover {
+  filter: brightness(1.22);
+}
+.duel-wait output {
+  font:
+    bold clamp(36px, 3vw, 50px) Georgia,
+    serif;
+  letter-spacing: 8px;
+  color: #ffdfa0;
+  user-select: all;
+  margin: 10px 0;
+}
+.duel-wait > div:only-child {
+  grid-column: 1/-1;
+}
+.duel-wait p,
+.duel-tips,
+.duel-tips span,
+.copy-code {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.duel-wait p {
+  margin-top: 22px;
+  color: #b1e5d7;
+}
+.duel-wait small,
+.duel-privacy {
+  font-size: 14px;
+  color: #b2c8bf;
+  line-height: 1.65;
+}
+.copy-code,
+.leave-room {
+  font-size: 16px;
+  color: #e9ce9c;
+}
+.leave-room {
+  margin-top: auto;
+  padding-top: 18px;
+}
+.duel-tips {
+  margin: 22px 0 14px;
+  justify-content: space-around;
+  color: #f7d499;
+  font-size: 16px;
+  padding: 13px 0;
+  border-block: 1px solid #ccaf6944;
+}
+.duel-lobby [role="alert"] {
+  color: #ffbb98;
+  font-size: 16px;
+}
+.duel-rules {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  color: #edd099;
+  align-self: center;
+}
+.duel-clock {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 14px;
+  white-space: nowrap;
+}
+.duel-clock strong,
+.duel-side {
+  color: #fcd38c;
+}
+.duel-clock button {
+  padding: 5px 11px;
+  font-size: 15px;
+  border-radius: 3px;
+}
+.duel-report p {
+  font-size: 17px;
+  color: #e5e3cf;
+  margin-bottom: 24px;
+}
+.training-entry-actions .p2p-entry {
+  background: linear-gradient(90deg, #395e5475, #24474099);
+  color: #bde8d6;
+  border-color: #8db2a26b;
+  letter-spacing: 2px;
+}
+.p2p-entry small {
+  font-size: 14px;
+  letter-spacing: 0;
+}
+@media (max-width: 1280px) {
+  .duel-clock {
+    gap: 6px;
+    font-size: 12px;
+  }
+  .duel-clock button {
+    padding: 4px;
+  }
+  .duel-side {
+    font-size: 13px;
+  }
+}
+@media (max-height: 800px) {
+  .frame-online .duel-lobby {
+    padding-block: 17px;
+  }
+  .duel-choices > *,
+  .duel-wait > div {
+    padding-block: 15px;
+  }
+  .duel-lobby .frame-back {
+    margin-bottom: 9px;
+  }
+  .duel-tips {
+    margin: 12px 0;
+  }
+}
+
+.duel-wait .map-mini {
+  width: min(100%, 240px, 29vh);
+  height: auto;
+  image-rendering: pixelated;
+}
+.duel-wait output {
+  font-family: Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+}
+.frame-online {
+  overflow-y: auto;
+  max-height: 100dvh;
+}
+.war-desk .duel-report .eyebrow {
+  color: #e4c583;
+}

@@ -41,6 +41,7 @@ app.whenReady().then(() => {
     icon: path.join(__dirname, "icon.png"),
     autoHideMenuBar: true,
     webPreferences: {
+      backgroundThrottling: false,
       preload: path.join(__dirname, "preload.cjs"),
       contextIsolation: true,
       nodeIntegration: false,

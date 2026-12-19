@@ -33,7 +33,10 @@ import {
 } from "lucide-react";
 import { average, strength, veterans } from "../core/world";
 import { advance } from "../core/engine";
-import { issueOrder, issueAttack, issueAmbushAttack } from "../core/commands";
+import { executeAction, type Submit } from "../online/actions";
+import type { OnlineGame } from "../online/match";
+import { duelMission } from "../online/duel";
+import { SoundSettings } from "./SoundSettings";
 import type { OrderKind, Point, World } from "../core/types";
 import { Battlefield } from "../rendering/Battlefield";
 import { useUI, type Layer, type OrderMode } from "../store/ui";
@@ -42,12 +45,7 @@ import { observe } from "../systems/intelligence";
 import { Dialogs } from "./Dialogs";
 import { playDrum } from "./audio";
 import { settleBattle } from "../systems/growth";
-import {
-  activateSkill,
-  specialty,
-  inFormation,
-  isCavalry,
-} from "../systems/tactics";
+import { specialty, inFormation, isCavalry } from "../systems/tactics";
 import { allScenarios as scenarios } from "../history/catalog";
 import { SaveManager } from "./SaveManager";
 import { Reorganization } from "./Reorganization";
@@ -108,20 +106,27 @@ export function BattleDesk({
   initialWorld,
   onExit,
   session,
+  online,
 }: {
   initialWorld: World;
   onExit: () => void;
   session?: CampaignSession;
+  online?: OnlineGame;
 }) {
   const currentSession = useRef(session);
   currentSession.current = session;
   const worldRef = useRef(initialWorld),
-    world = worldRef.current;
+    world = online?.world ?? worldRef.current;
+  const send: Submit =
+    online?.submit ?? ((a) => executeAction(world, "sheng", a));
   const returnPause = useRef(true);
   const reorgPause = useRef(true);
   const manualPause = useRef(true);
   const dialogRef = useRef<HTMLDivElement>(null);
-  const ui = useUI(),
+  const localUI = useUI();
+  const ui = online
+      ? { ...localUI, paused: false, setPaused: () => {} }
+      : localUI,
     [revision, setRevision] = useState(0),
     [toast, setToast] = useState(""),
     [modal, setModal] = useState(
@@ -141,8 +146,9 @@ export function BattleDesk({
     ...selected.map((a) => (a.skill?.readyAt ?? 0) - s.tick),
   );
   const [board, setBoard] = useState(0);
-  const mission =
-    session?.mission ?? (world.training && trainingMission(world));
+  const mission = online
+    ? duelMission(world, online.east)
+    : (session?.mission ?? (world.training && trainingMission(world)));
   const identity = world.identity ?? defaultIdentity;
   const historic = marchStage(world.scenarioId);
   const mode = army
@@ -157,6 +163,7 @@ export function BattleDesk({
   const activeOrder = army?.orders[0],
     activeTarget = s.contacts.find((c) => c.id === activeOrder?.targetArmyId);
   useEffect(() => {
+    if (online) return;
     let last = performance.now();
     const timer = setInterval(() => {
       const now = performance.now(),
@@ -176,13 +183,27 @@ export function BattleDesk({
     return () => clearInterval(timer);
   }, []);
   useEffect(() => {
+    if (online?.notice) {
+      setToast(online.notice.message);
+      if (online.notice.ok && online.notice.id) {
+        const unit = world.armies.find((a) => a.id === online.notice?.id);
+        if (unit) {
+          ui.select([unit.id]);
+          window.dispatchEvent(
+            new CustomEvent("battle-camera", { detail: unit.position }),
+          );
+        }
+      }
+    }
+  }, [online?.notice]);
+  useEffect(() => {
     if (!toast) return;
     const t = setTimeout(() => setToast(""), 3500);
     return () => clearTimeout(t);
   }, [toast]);
   useEffect(() => {
     if (!modal) return;
-    useUI.getState().setPaused(true);
+    if (!online) useUI.getState().setPaused(true);
     const previous = document.activeElement as HTMLElement | null,
       node = dialogRef.current;
     node?.focus();
@@ -245,7 +266,7 @@ export function BattleDesk({
       if (modal || field.editing) return;
       if (e.code === "Space") {
         e.preventDefault();
-        if (!session || world.phase === "battle")
+        if (!online && (!session || world.phase === "battle"))
           ui.setPaused(!useUI.getState().paused);
       }
       if (/^F[1-4]$/.test(e.key)) {
@@ -264,6 +285,10 @@ export function BattleDesk({
     return () => window.removeEventListener("keydown", fn);
   });
   const command = (kind: OrderMode) => {
+    if (online && world.phase === "deployment" && kind !== "move") {
+      setToast("部署期间请右键选择本方区域，开战后可下达其他军令");
+      return;
+    }
     if (!selected.length) {
       setToast("请选择我方军团");
       return;
@@ -281,7 +306,9 @@ export function BattleDesk({
     if (kind === "ambush") {
       ui.setOrderMode(ui.selected, kind);
       if (selected.every((a) => ambushTerrain(world, a.position)))
-        setToast(issueOrder(world, "sheng", ui.selected, "ambush").message);
+        setToast(
+          send({ op: "order", ids: ui.selected, kind: "ambush" }).message,
+        );
       else
         setToast(
           "埋伏：右键丘陵山地或森林前往设伏；到位准备2秒，8格内有已见敌军不能隐蔽",
@@ -294,15 +321,15 @@ export function BattleDesk({
       return;
     }
     if (["rest", "defend", "retreat"].includes(kind)) {
-      const result = issueOrder(
-        world,
-        "sheng",
-        ui.selected,
+      const result = send({
+        op: "order",
+        ids: ui.selected,
         kind,
-        kind === "retreat"
-          ? world.map.facilities.find((f) => f.id === "west")?.position
-          : undefined,
-      );
+        point:
+          kind === "retreat"
+            ? world.map.facilities.find((f) => f.id === "west")?.position
+            : undefined,
+      });
       if (result.ok) ui.setOrderMode(ui.selected, kind);
       setToast(result.message);
     } else {
@@ -333,7 +360,12 @@ export function BattleDesk({
     for (const a of selected) {
       const intent = ui.orderModes[a.id] ?? a.orders[0]?.kind ?? "move";
       if (intent === "ambushAttack") {
-        const result = issueAmbushAttack(world, "sheng", [a.id], id);
+        const result = send({
+          op: "target",
+          kind: "ambushAttack",
+          ids: [a.id],
+          id,
+        });
         messages.push(result.message);
         if (result.ok) ui.setOrderMode([a.id], "attack");
         continue;
@@ -343,7 +375,7 @@ export function BattleDesk({
         continue;
       }
       const kind = intent === "charge" ? "charge" : "attack";
-      const result = issueAttack(world, "sheng", [a.id], id, append, kind);
+      const result = send({ op: "target", kind, ids: [a.id], id, append });
       messages.push(result.message);
       if (result.ok) ui.setOrderMode([a.id], kind);
     }
@@ -364,14 +396,14 @@ export function BattleDesk({
     }
     for (const [kind, ids] of groups)
       messages.push(
-        issueOrder(world, "sheng", ids, kind, target, append).message,
+        send({ op: "order", kind, ids, point: target, append }).message,
       );
     setToast(messages.join("；") || "请选择我方军团");
     setRevision((n) => n + 1);
   };
   useEffect(() => {
     if (world.result) {
-      if (!session) settleBattle(world);
+      if (!session && !online) settleBattle(world);
       ui.setPaused(true);
       setModal("report");
     }
@@ -390,6 +422,10 @@ export function BattleDesk({
     session?.save();
   }
   const openMenu = () => {
+    if (online) {
+      setModal(world.result ? "report" : "exit");
+      return;
+    }
     if (session) ui.setPaused(true);
     setModal(session ? "orders" : "menu");
   };
@@ -422,7 +458,7 @@ export function BattleDesk({
     );
     useUI.setState((state) => ({
       selected: [id],
-      paused: true,
+      paused: !online,
       orderModes: Object.fromEntries(
         Object.entries(state.orderModes).filter(
           ([key]) => live.has(key) && key !== id,
@@ -443,10 +479,13 @@ export function BattleDesk({
     }));
     setModal("");
     setRevision((n) => n + 1);
-    setToast("军团调整完成；战局保持暂停，可继续下达军令");
+    setToast(
+      online ? "已提交整编军令" : "军团调整完成；战局保持暂停，可继续下达军令",
+    );
   };
   const field = useFieldOrders({
     world,
+    send,
     army,
     selected,
     mode,
@@ -454,7 +493,12 @@ export function BattleDesk({
     setModal,
     order: (p) => {
       if (mode === "ambush" || mode === "forcedMarch") return order(p, false);
-      const result = issueOrder(world, "sheng", ui.selected, "move", p);
+      const result = send({
+        op: "order",
+        kind: "move",
+        ids: ui.selected,
+        point: p,
+      });
       if (result.ok) {
         void playDrum();
         ui.setOrderMode(ui.selected, "move");
@@ -480,7 +524,13 @@ export function BattleDesk({
         </button>
         <div className="campaign-heading">
           <span className="chapter">
-            {session ? "军役" : mission ? "演武" : scenario.chapter}
+            {online
+              ? "联机"
+              : session
+                ? "军役"
+                : mission
+                  ? "演武"
+                  : scenario.chapter}
           </span>
           <div>
             <h1>
@@ -523,7 +573,19 @@ export function BattleDesk({
           )}
         </div>
         <div className="top-actions">
-          {session ? (
+          {online ? (
+            <>
+              <strong className="duel-side">
+                {online.east ? "东军 · 客方" : "西军 · 房主"}
+              </strong>
+              <button onClick={openMenu}>
+                {world.result ? "战果" : "退出对战"}
+              </button>
+              <button title="设置" onClick={() => setModal("settings")}>
+                <Settings size={18} />
+              </button>
+            </>
+          ) : session ? (
             <>
               <button onClick={openMenu}>
                 <Tent size={17} />
@@ -628,7 +690,7 @@ export function BattleDesk({
               </button>
               <button
                 disabled={!!mergeReason}
-                title={mergeReason || "同兵种且6格内，暂停并命名合军"}
+                title={mergeReason || "同兵种且6格内，命名合军"}
                 onClick={() => openReorganization("merge")}
               >
                 合并军团
@@ -766,66 +828,91 @@ export function BattleDesk({
               <span
                 className={ui.paused ? "status-dot paused" : "status-dot"}
               />
-              {s.phase === "deployment"
-                ? "部署阶段"
-                : ui.paused
-                  ? "战局已暂停"
-                  : "战局进行中"}
+              {online
+                ? world.result
+                  ? "战局结束"
+                  : s.phase === "deployment"
+                    ? "部署 · " + online.remaining + " 秒"
+                    : "联机中"
+                : s.phase === "deployment"
+                  ? "部署阶段"
+                  : ui.paused
+                    ? "战局已暂停"
+                    : "战局进行中"}
               <span className="toolbar-divider" />
               {timeLabel(s.tick)}
             </div>
-            <div className="time-controls">
-              <button
-                aria-label={
-                  s.phase === "deployment"
-                    ? "开始战役"
-                    : ui.paused
-                      ? "继续战役"
-                      : "暂停战役"
-                }
-                className="play-button"
-                disabled={field.editing || !!(session && world.result)}
-                onClick={() => {
-                  if (world.phase === "deployment" && session) {
-                    session.begin();
-                    ui.setPaused(false);
-                    setRevision((n) => n + 1);
-                  } else if (world.phase === "deployment") {
-                    setToast("");
-                    world.armies.forEach((a) => {
-                      a.formationStrength ??= a.initialStrength;
-                      delete a.strengthRoutTriggered;
-                      delete a.rallyBlockedSupportIds;
-                      a.initialStrength = strength(a);
-                      for (const c of a.cohorts) {
-                        c.battleStartCount = c.count;
-                        c.battleStartExperience = c.experience;
-                      }
-                    });
-                    world.phase = "battle";
-                    ui.setPaused(false);
-                    setRevision((n) => n + 1);
-                  } else if (world.phase === "camp") setModal("camp");
-                  else ui.setPaused(!ui.paused);
-                }}
-              >
-                {ui.paused ? <Play size={13} /> : <Pause size={13} />}
-              </button>
-              {[0.5, 1, 2, 4].map((speed) => (
+            {online ? (
+              <div className="duel-clock">
+                <strong>固定 2×</strong>
+                {s.phase === "deployment" && (
+                  <>
+                    <span>
+                      {online.opponentReady ? "对方已就绪" : "对方部署中"}
+                    </span>
+                    <button disabled={online.ready} onClick={online.start}>
+                      {online.ready ? "已就绪" : "开始战役"}
+                    </button>
+                  </>
+                )}
+              </div>
+            ) : (
+              <div className="time-controls">
                 <button
-                  key={speed}
-                  className={ui.speed === speed ? "active" : ""}
-                  onClick={() => ui.setSpeed(speed)}
+                  aria-label={
+                    s.phase === "deployment"
+                      ? "开始战役"
+                      : ui.paused
+                        ? "继续战役"
+                        : "暂停战役"
+                  }
+                  className="play-button"
+                  disabled={field.editing || !!(session && world.result)}
+                  onClick={() => {
+                    if (world.phase === "deployment" && session) {
+                      session.begin();
+                      ui.setPaused(false);
+                      setRevision((n) => n + 1);
+                    } else if (world.phase === "deployment") {
+                      setToast("");
+                      world.armies.forEach((a) => {
+                        a.formationStrength ??= a.initialStrength;
+                        delete a.strengthRoutTriggered;
+                        delete a.rallyBlockedSupportIds;
+                        a.initialStrength = strength(a);
+                        for (const c of a.cohorts) {
+                          c.battleStartCount = c.count;
+                          c.battleStartExperience = c.experience;
+                        }
+                      });
+                      world.phase = "battle";
+                      ui.setPaused(false);
+                      setRevision((n) => n + 1);
+                    } else if (world.phase === "camp") setModal("camp");
+                    else ui.setPaused(!ui.paused);
+                  }}
                 >
-                  {speed}×
+                  {ui.paused ? <Play size={13} /> : <Pause size={13} />}
                 </button>
-              ))}
-            </div>
+                {[0.5, 1, 2, 4].map((speed) => (
+                  <button
+                    key={speed}
+                    className={ui.speed === speed ? "active" : ""}
+                    onClick={() => ui.setSpeed(speed)}
+                  >
+                    {speed}×
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
           <div className="map-viewport">
             <Battlefield
               key={board}
               snapshot={s}
+              deploymentSide={
+                online ? (online.east ? "east" : "west") : undefined
+              }
               supply={field.supply}
               onContext={field.onContext}
               onPoint={field.onPoint}
@@ -842,7 +929,12 @@ export function BattleDesk({
             <BattleFeed s={s} />
             {s.phase === "deployment" && (
               <div className="deployment-note">
-                右键部署于西侧 · 完成后点击上方开始战役
+                {online
+                  ? online.ready
+                    ? "已确认部署，等待开战"
+                    : (online.east ? "右键部署于东侧" : "右键部署于西侧") +
+                      " · 双方就绪或倒计时结束即开战"
+                  : "右键部署于西侧 · 完成后点击上方开始战役"}
               </div>
             )}
 
@@ -1224,7 +1316,7 @@ export function BattleDesk({
                 onClick={() => {
                   if (c.id !== "charge" || !skill)
                     return command(c.id as OrderKind);
-                  const result = activateSkill(world, "sheng", ui.selected);
+                  const result = send({ op: "skill", ids: ui.selected });
                   if (result.ok) playDrum();
                   setToast(result.message);
                   setRevision((n) => n + 1);
@@ -1276,11 +1368,44 @@ export function BattleDesk({
             ) : modal === "march" ? (
               <MarchBriefing world={world} onClose={closeModal} />
             ) : modal === "manual" ? (
-              <WarManual onClose={closeModal} />
+              <WarManual online={!!online} onClose={closeModal} />
+            ) : online && modal === "settings" ? (
+              <>
+                <h2>联机设置</h2>
+                <SoundSettings />
+                <p>战局继续 · 固定 2×</p>
+              </>
+            ) : online && (modal === "exit" || modal === "report") ? (
+              <div className="duel-report">
+                <span className="eyebrow">
+                  双人对战 · {online.east ? "东军" : "西军"}
+                </span>
+                <h2>
+                  {world.result
+                    ? world.result.draw
+                      ? "和局"
+                      : world.result.winner === "sheng"
+                        ? "我军获胜"
+                        : "我军战败"
+                    : "退出对战？"}
+                </h2>
+                <p>
+                  {world.result
+                    ? world.result.reason + " · " + timeLabel(s.tick)
+                    : "离开将结束双方的本场对战。确认期间计时继续。"}
+                </p>
+                <div className="inline-actions">
+                  <button className="primary-button" onClick={onExit}>
+                    {world.result ? "返回联机大厅" : "确认退出"}
+                  </button>
+                  <button onClick={closeModal}>返回战场</button>
+                </div>
+              </div>
             ) : session ? (
               session.report(closeModal, openManual, saveSession)
             ) : modal === "split" || modal === "merge" ? (
               <Reorganization
+                submit={online?.submit}
                 kind={modal}
                 world={world}
                 ids={ui.selected}
@@ -1293,7 +1418,7 @@ export function BattleDesk({
                   ui.setPaused(true);
                   setModal("");
                   setRevision((n) => n + 1);
-                  setToast("已下令会合；继续战局，到位后再次打开合并确认");
+                  setToast("已下令会合，到位后再次打开合并确认");
                 }}
               />
             ) : modal === "exit" ? (

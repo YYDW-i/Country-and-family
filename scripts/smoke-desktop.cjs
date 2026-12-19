@@ -23,7 +23,7 @@ const fs = require("node:fs");
       path: path.join(root, "test-results/V2.1-桌面主菜单.png"),
     });
     await page.getByRole("button", { name: "战场训练营", exact: true }).click();
-    await page.getByRole("button", { name: "开始新训练", exact: true }).click();
+    await page.getByRole("button", { name: "单机模式", exact: true }).click();
     await page.getByLabel("战场规模", { exact: true }).selectOption("128");
     await page.getByRole("button", { name: "临川会战", exact: true }).click();
     if ((await page.title()) !== "山河兵略")
@@ -267,7 +267,7 @@ const fs = require("node:fs");
     await page.getByRole("button", { name: "返回主菜单", exact: true }).click();
     await page.getByRole("button", { name: "不保存返回", exact: true }).click();
     await page.getByRole("button", { name: "战场训练营", exact: true }).click();
-    await page.getByRole("button", { name: "开始新训练", exact: true }).click();
+    await page.getByRole("button", { name: "单机模式", exact: true }).click();
     await page
       .getByRole("button", { name: "红军长征 · 大地图历史战役", exact: true })
       .click();

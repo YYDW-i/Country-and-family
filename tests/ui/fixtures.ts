@@ -66,7 +66,7 @@ export function createFixture() {
 
 export async function startTraining(page: import("@playwright/test").Page) {
   await page.getByRole("button", { name: "战场训练营", exact: true }).click();
-  await page.getByRole("button", { name: "开始新训练", exact: true }).click();
+  await page.getByRole("button", { name: "单机模式", exact: true }).click();
   await page.getByRole("button", { name: "临川会战", exact: true }).click();
   await page
     .getByRole("button", { name: "完成配置，进入部署", exact: true })

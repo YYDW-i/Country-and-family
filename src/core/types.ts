@@ -240,6 +240,7 @@ export interface Resources {
   recruits: number;
 }
 export interface World {
+  duel?: boolean;
   identity?: import("./identity").Identity;
   review?: import("../systems/review").ReviewPoint[];
   training?: {
@@ -268,7 +269,12 @@ export interface World {
   nextOrder: number;
   difficulty: "easy" | "normal" | "hard";
   phase: "camp" | "deployment" | "battle" | "report";
-  result: null | { winner: Faction; reason: string; tick: number };
+  result: null | {
+    draw?: boolean;
+    winner: Faction;
+    reason: string;
+    tick: number;
+  };
   events: { tick: number; text: string; factionId?: Faction }[];
   resources: Record<Faction, Resources>;
   intelligence: Record<Faction, Record<string, IntelContact>>;

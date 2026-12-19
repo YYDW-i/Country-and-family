@@ -54,7 +54,7 @@ const fs = require("node:fs");
     if (verifyBattlefields) {
       const button = (name) => page.getByRole("button", { name, exact: true });
       await button("战场训练营").click();
-      await button("开始新训练").click();
+      await button("单机模式").click();
       await page.locator(".new-board").click();
       await page.getByLabel("地图名称").fill("便携演武图");
       await page.getByLabel("选用底图").selectOption("dongan");
@@ -68,7 +68,7 @@ const fs = require("node:fs");
       await button("便携演武图").waitFor();
       await page.reload();
       await button("战场训练营").click();
-      await button("开始新训练").click();
+      await button("单机模式").click();
       await button("便携演武图").click();
       await page
         .locator(".training-camp")
@@ -94,7 +94,7 @@ const fs = require("node:fs");
       await button("战役报告").click();
       await page.locator(".replay").filter({ hasText: "万箭齐发" }).waitFor();
       await page.screenshot({
-        path: path.join(root, "test-results/V2.9-单文件复盘.png"),
+        path: path.join(root, "test-results/V3-单文件复盘.png"),
       });
       await page.reload();
     }

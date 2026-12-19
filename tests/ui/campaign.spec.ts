@@ -5,7 +5,7 @@ test("选战、训练预览、部署、保存和恢复形成可用闭环", async
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto("/");
   await page.getByRole("button", { name: "战场训练营", exact: true }).click();
-  await page.getByRole("button", { name: "开始新训练", exact: true }).click();
+  await page.getByRole("button", { name: "单机模式", exact: true }).click();
   await page.getByLabel("胜利方式", { exact: true }).selectOption("defend");
   await page.getByRole("button", { name: "苍岭之役", exact: true }).click();
   await expect(

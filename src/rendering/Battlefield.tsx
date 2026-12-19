@@ -20,6 +20,7 @@ import { layoutArmyHeaders } from "./labels";
 import { mapArtwork, soldierArtwork } from "./art";
 import { drawFort, drawSupply, type SupplyView } from "./supplyArt";
 interface Props {
+  deploymentSide?: "east" | "west";
   supply?: SupplyView;
   onContext?: (target: Point, screen: Point) => void;
   onPoint?: (target: Point) => void;
@@ -610,9 +611,15 @@ export function Battlefield(props: Props) {
         if (s.phase === "deployment")
           overlays
             .rect(
-              (14 * s.map.size) / 128,
+              ((latest.current.deploymentSide === "east"
+                ? 80
+                : latest.current.deploymentSide === "west"
+                  ? 0
+                  : 14) *
+                s.map.size) /
+                128,
               (12 * s.map.size) / 128,
-              (34 * s.map.size) / 128,
+              ((latest.current.deploymentSide ? 48 : 34) * s.map.size) / 128,
               (104 * s.map.size) / 128,
             )
             .fill({ color: "#487f70", alpha: 0.13 })

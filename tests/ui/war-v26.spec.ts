@@ -1,7 +1,7 @@
-import { version } from "../../package.json";
 import { test, expect } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import type { World } from "../../src/core/types";
+const { version } = JSON.parse(readFileSync("package.json", "utf8"));
 test("开局设置粮价和天数，发车报价、在途装载、自动休整与手册一致", async ({
   page,
 }) => {
@@ -10,7 +10,7 @@ test("开局设置粮价和天数，发车报价、在途装载、自动休整�
     page.getByRole("button", { name, exact: true });
   await page.goto("/");
   await button("战场训练营").click();
-  await button("开始新训练").click();
+  await button("单机模式").click();
   await button("临川会战").click();
   const field = (name: string) => page.getByLabel(name, { exact: true });
   await expect(field("携粮上限")).toHaveValue("4");

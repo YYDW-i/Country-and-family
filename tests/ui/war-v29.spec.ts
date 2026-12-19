@@ -7,7 +7,7 @@ test("战前自定义国号与军号，战场总览、手册与标题", async ({
   await page.goto("/");
   await expect(page).toHaveTitle("山河兵略");
   await b("战场训练营").click();
-  await b("开始新训练").click();
+  await b("单机模式").click();
   await b("临川会战").click();
   for (const [label, value] of [
     ["我方国号", "大唐"],

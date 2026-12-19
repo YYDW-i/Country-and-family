@@ -85,6 +85,38 @@ export function checkOutcome(w: World) {
   const target = w.map.facilities.find(
     (f) => f.id === (w.training?.target ?? scenario.target),
   );
+  if (w.duel && w.training) {
+    const { victory, limit } = w.training;
+    const remaining = (side: Faction) =>
+      w.armies.reduce(
+        (n, a) => n + (a.factionId === side ? strength(a) : 0),
+        0,
+      );
+    const west = remaining("sheng"),
+      east = remaining("shuo");
+    const decide = (winner: Faction | null, reason: string) => {
+      finishBattle(w, winner ?? "sheng", reason);
+      if (!winner) w.result!.draw = true;
+    };
+    if (!west || !east)
+      return decide(west ? "sheng" : east ? "shuo" : null, "战场兵力耗尽");
+    if (victory === "capture") {
+      const a = target?.owner === "sheng",
+        b = w.map.facilities.find((f) => f.id === "west")?.owner === "shuo";
+      if (a || b)
+        return decide(
+          a && b ? null : a ? "sheng" : "shuo",
+          a && b ? "双方同时攻下主营" : "主营被攻占",
+        );
+    }
+    if (victory === "defend") {
+      if (target?.owner === "shuo")
+        return decide("shuo", target.name + "被攻克");
+      if (w.tick >= limit) return decide("sheng", "守方坚持至时限");
+    } else if (w.tick >= limit)
+      return decide(null, "时限已到，双方均未达成目标");
+    return;
+  }
   if (kind === "capture" && target?.owner === "sheng")
     finishBattle(w, "sheng", `已攻克${target.name}，诸军告捷！`);
   else if (kind === "defend" && target?.owner === "shuo")

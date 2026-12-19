@@ -129,7 +129,7 @@ export function recordReview(
   label: string,
   kind: ReviewPoint["kind"] = "order",
 ) {
-  if (w.phase !== "battle" || w.result) return;
+  if (w.duel || w.phase !== "battle" || w.result) return;
   const points = (w.review ??= []);
   if (!points.length)
     points.push(snapshot(w, w.tick ? "从此刻开始记录" : "开战部署", "sample"));

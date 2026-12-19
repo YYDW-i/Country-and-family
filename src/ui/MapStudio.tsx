@@ -23,10 +23,10 @@ const palette: Record<Terrain, string> = {
 };
 function paint(c: HTMLCanvasElement, map: GameMap, editor = false) {
   const ctx = c.getContext("2d")!,
-    s = c.width / 128;
+    s = c.width / map.size;
   map.cells.forEach((t, i) => {
     ctx.fillStyle = palette[t];
-    ctx.fillRect((i % 128) * s, Math.floor(i / 128) * s, s, s);
+    ctx.fillRect((i % map.size) * s, Math.floor(i / map.size) * s, s, s);
   });
   if (editor) {
     ctx.fillStyle = "#117c6729";
@@ -56,7 +56,7 @@ function paint(c: HTMLCanvasElement, map: GameMap, editor = false) {
     ctx.strokeStyle = "#fff6cc";
     ctx.lineWidth = s * 0.6;
     ctx.beginPath();
-    ctx.arc(x, y, s * (editor ? 1.3 : 2.7), 0, Math.PI * 2);
+    ctx.arc(x, y, editor ? s * 1.3 : (c.width * 2.7) / 128, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
     if (editor) {
