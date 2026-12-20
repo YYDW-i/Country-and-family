@@ -59,6 +59,8 @@ export interface SoldierCohort {
 }
 export interface ArmyOrder {
   targetSiteId?: string;
+  garrisonId?: string;
+  runupUntil?: number;
   source?: "manual" | "auto";
   destination?: Point;
   targetArmyId?: string;
@@ -138,6 +140,8 @@ export interface Army {
   position: Point;
   facing: number;
   autoResting?: boolean;
+  guardResting?: boolean;
+  encircled?: boolean;
   morale: number;
   organization: number;
   stamina: number;
@@ -244,6 +248,7 @@ export interface World {
   identity?: import("./identity").Identity;
   review?: import("../systems/review").ReviewPoint[];
   training?: {
+    opening?: import("../systems/economy").WarEconomy["accounts"];
     victory: "capture" | "defend" | "annihilate";
     target: string;
     limit: number;

@@ -119,6 +119,7 @@ it("骑兵冲锋目标消灭后自动接续进攻新的可见敌军", () => {
   b.cohorts.forEach((c) => (c.count = 0));
   updateIntelligence(w);
   for (let i = 0; i < 15; i++) step(w);
-  expect(a.orders[0]?.kind).toBe("attack");
+  expect(a.orders[0]?.kind).toBe("charge");
+  expect(a.charge?.phase).toBe("preparing");
   expect(a.orders[0]?.targetArmyId).toBe("n-new");
 });

@@ -1,3 +1,4 @@
+import { figure, mounted } from "./figures";
 import type { GameMap, TroopType } from "../core/types";
 import { historicalArtwork } from "./historicalArt";
 export function mapArtwork(map: GameMap): HTMLCanvasElement {
@@ -155,160 +156,52 @@ export function mapArtwork(map: GameMap): HTMLCanvasElement {
 export function soldierArtwork(
   type: TroopType,
   enemy: boolean,
+  frame = 0,
 ): HTMLCanvasElement {
+  if (
+    mounted(type) ||
+    !["rifleInfantry", "machineGunners", "engineers"].includes(type)
+  )
+    return figure(type, enemy, frame);
   const canvas = document.createElement("canvas");
   canvas.width = 48;
   canvas.height = 64;
   const c = canvas.getContext("2d")!;
-  if (
-    ["rifleInfantry", "machineGunners", "engineers", "mountedRifles"].includes(
-      type,
-    )
-  ) {
-    if (type === "mountedRifles") {
-      c.fillStyle = "#574936";
-      c.beginPath();
-      c.ellipse(24, 46, 19, 9, 0, 0, Math.PI * 2);
-      c.fill();
-      c.fillRect(6, 45, 4, 17);
-      c.fillRect(36, 45, 4, 17);
-      c.beginPath();
-      c.ellipse(40, 33, 5, 13, -0.3, 0, Math.PI * 2);
-      c.fill();
-    }
-    c.fillStyle = "#17231e55";
-    c.beginPath();
-    c.ellipse(25, 56, 16, 5, 0, 0, 7);
-    c.fill();
-    c.fillStyle = "#2c3938";
-    c.fillRect(15, 38, 7, 18);
-    c.fillRect(27, 38, 7, 18);
-    c.fillStyle = enemy ? "#80745a" : "#70837a";
-    c.fillRect(12, 24, 25, 24);
-    c.fillStyle = "#b69c7e";
-    c.beginPath();
-    c.arc(24, 18, 7, 0, 7);
-    c.fill();
-    c.fillStyle = enemy ? "#69634c" : "#657d77";
-    c.fillRect(16, 9, 17, 8);
-    c.fillRect(13, 15, 23, 3);
-    if (!enemy) {
-      c.fillStyle = "#ad4435";
-      c.fillRect(23, 11, 3, 3);
-    }
-    c.fillStyle = "#564631";
-    c.fillRect(12, 33, 26, 4);
-    c.fillStyle = "#252e2b";
-    c.fillRect(30, 31, type === "machineGunners" ? 17 : 14, 3);
-    c.fillStyle = "#514c39";
-    c.fillRect(17, 37, 18, 3);
-    if (type === "engineers") {
-      c.fillStyle = "#a79162";
-      c.fillRect(4, 28, 8, 17);
-      c.strokeStyle = "#c6bd97";
-      c.lineWidth = 2;
-      c.beginPath();
-      c.moveTo(7, 22);
-      c.lineTo(10, 48);
-      c.stroke();
-    }
-    return canvas;
+  c.fillStyle = "#17231e55";
+  c.beginPath();
+  c.ellipse(25, 56, 16, 5, 0, 0, 7);
+  c.fill();
+  c.fillStyle = "#2c3938";
+  c.fillRect(15, 38, 7, 18);
+  c.fillRect(27, 38, 7, 18);
+  c.fillStyle = enemy ? "#80745a" : "#70837a";
+  c.fillRect(12, 24, 25, 24);
+  c.fillStyle = "#b69c7e";
+  c.beginPath();
+  c.arc(24, 18, 7, 0, 7);
+  c.fill();
+  c.fillStyle = enemy ? "#69634c" : "#657d77";
+  c.fillRect(16, 9, 17, 8);
+  c.fillRect(13, 15, 23, 3);
+  if (!enemy) {
+    c.fillStyle = "#ad4435";
+    c.fillRect(23, 11, 3, 3);
   }
-  const red = enemy ? "#9a5145" : "#365f65",
-    light = enemy ? "#d59c7c" : "#8caeb0",
-    cavalry = type.includes("Cavalry");
-  c.fillStyle = "#1c292550";
-  c.beginPath();
-  c.ellipse(24, 55, 17, 6, -0.3, 0, 7);
-  c.fill();
-  if (cavalry) {
-    c.fillStyle = "#4b4033";
-    c.beginPath();
-    c.ellipse(23, 43, 10, 17, -0.25, 0, 7);
-    c.fill();
-    c.fillStyle = "#2e3029";
-    c.fillRect(14, 46, 4, 15);
-    c.fillRect(28, 47, 4, 14);
-    c.beginPath();
-    c.ellipse(19, 26, 6, 10, -0.4, 0, 7);
-    c.fill();
-    c.fillStyle = "#af9a77";
-    c.fillRect(17, 35, 13, 9);
-  }
-  c.fillStyle = "#293c3a";
-  c.fillRect(15, 40, 6, cavalry ? 10 : 16);
-  c.fillRect(26, 40, 6, cavalry ? 10 : 16);
-  c.fillStyle = "#1d2828";
-  c.fillRect(13, 53, 9, 4);
-  c.fillRect(26, 53, 9, 4);
-  c.fillStyle = red;
-  c.beginPath();
-  c.moveTo(13, 24);
-  c.lineTo(34, 24);
-  c.lineTo(37, 46);
-  c.lineTo(11, 46);
-  c.closePath();
-  c.fill();
-  c.fillStyle = "#758582";
-  c.fillRect(17, 26, 14, 15);
-  c.strokeStyle = "#384f4e";
-  c.lineWidth = 1;
-  for (let y = 27; y < 42; y += 4) {
-    c.beginPath();
-    c.moveTo(17, y);
-    c.lineTo(31, y);
-    c.stroke();
-  }
-  c.fillStyle = light;
-  c.fillRect(10, 25, 7, 5);
-  c.fillRect(31, 25, 7, 5);
-  c.fillStyle = "#b49c7c";
-  c.beginPath();
-  c.arc(24, 18, 6, 0, 7);
-  c.fill();
-  c.fillStyle = "#405552";
-  c.beginPath();
-  c.arc(24, 16, 8, Math.PI, Math.PI * 2);
-  c.lineTo(33, 18);
-  c.lineTo(15, 18);
-  c.fill();
-  c.fillStyle = red;
-  c.fillRect(23, 5, 3, 9);
-  c.strokeStyle = "#b3b5a1";
-  c.lineWidth = 2;
-  c.beginPath();
-  c.moveTo(39, 9);
-  c.lineTo(39, 49);
-  c.stroke();
-  c.fillStyle = "#e1dac0";
-  c.beginPath();
-  c.moveTo(39, 0);
-  c.lineTo(35, 13);
-  c.lineTo(42, 13);
-  c.fill();
-  if (type === "archers") {
-    c.clearRect(35, 0, 10, 45);
-    c.strokeStyle = "#bba16f";
+  c.fillStyle = "#564631";
+  c.fillRect(12, 33, 26, 4);
+  c.fillStyle = "#252e2b";
+  c.fillRect(30, 31, type === "machineGunners" ? 17 : 14, 3);
+  c.fillStyle = "#514c39";
+  c.fillRect(17, 37, 18, 3);
+  if (type === "engineers") {
+    c.fillStyle = "#a79162";
+    c.fillRect(4, 28, 8, 17);
+    c.strokeStyle = "#c6bd97";
     c.lineWidth = 2;
     c.beginPath();
-    c.arc(34, 29, 14, -1.2, 1.2);
+    c.moveTo(7, 22);
+    c.lineTo(10, 48);
     c.stroke();
-    c.strokeStyle = "#e1d6b4";
-    c.beginPath();
-    c.moveTo(39, 16);
-    c.lineTo(39, 42);
-    c.stroke();
-  }
-  if (type.includes("Infantry")) {
-    c.fillStyle = red;
-    c.strokeStyle = "#bca97c";
-    c.lineWidth = 2;
-    c.beginPath();
-    c.ellipse(12, 36, 8, 12, -0.2, 0, 7);
-    c.fill();
-    c.stroke();
-    c.fillStyle = "#c8b581";
-    c.fillRect(10, 29, 2, 14);
   }
   return canvas;
 }

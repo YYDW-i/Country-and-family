@@ -1,3 +1,4 @@
+import { mounted, arrows } from "./figures";
 import { banner } from "../core/identity";
 import { siteArtwork } from "./sites";
 import { useEffect, useRef } from "react";
@@ -39,6 +40,7 @@ export function Battlefield(props: Props) {
     const app = new Application(),
       root = new Container(),
       unitLayer = new Container(),
+      flight = new Graphics(),
       preview = new Graphics(),
       terrainLayer = new Graphics(),
       lines = new Graphics(),
@@ -52,10 +54,12 @@ export function Battlefield(props: Props) {
     const camera = { x: 0, y: 0, zoom: 6 },
       units = new Map<string, Container>(),
       textures = new Map<string, Texture>();
-    let frame = 0;
+    let frame = 0,
+      elapsed = 0;
     const formationScale = new Map<string, number>();
     let labelOffsets = new Map<string, number>();
-    const labelScale = () => Math.max(1, Math.min(1.85, 11 / camera.zoom));
+    const labelScale = () =>
+      Math.min(16 / camera.zoom, Math.max(1, Math.min(1.85, 11 / camera.zoom)));
     let down: {
       x: number;
       y: number;
@@ -98,6 +102,7 @@ export function Battlefield(props: Props) {
         overlays,
         lines,
         unitLayer,
+        flight,
         preview,
       );
       app.stage.addChild(selection);
@@ -159,20 +164,68 @@ export function Battlefield(props: Props) {
           camera.y = app.screen.height / 2 - a.position.y * 6;
         }
       }
-      for (const enemy of [false, true])
-        for (const t of [
-          "lightInfantry",
-          "heavyInfantry",
-          "spearmen",
-          "archers",
-          "lightCavalry",
-          "heavyCavalry",
-          "rifleInfantry",
-          "machineGunners",
-          "engineers",
-          "mountedRifles",
-        ] as TroopType[])
-          textures.set(t + enemy, Texture.from(soldierArtwork(t, enemy)));
+      function texture(type: TroopType, enemy: boolean, pose = 0) {
+        const key = type + enemy + pose;
+        let entry = textures.get(key);
+        if (!entry) {
+          entry = Texture.from(soldierArtwork(type, enemy, pose));
+          textures.set(key, entry);
+        }
+        return entry;
+      }
+      function animate(
+        node: Container,
+        type: TroopType,
+        enemy: boolean,
+        facing: number,
+        moving: boolean,
+        charging: boolean,
+        shooting: boolean,
+        square = false,
+      ) {
+        const cavalry = mounted(type),
+          bow = type === "archers";
+        const direction = Math.cos(facing) < 0 ? -1 : 1;
+        const cycle = (elapsed % 840) / 840;
+        const gait = elapsed / (charging ? 42 : 72);
+        const soldiers = node.getChildByLabel("soldiers")!;
+        for (let i = 0; i < soldiers.children.length; i++) {
+          const child = soldiers.children[i] as Sprite;
+          if (cavalry || bow) {
+            const pose = cavalry
+              ? moving
+                ? 1 + (Math.floor(gait + i * 1.75) % 8)
+                : 0
+              : shooting
+                ? Math.floor(((cycle + 0.75 - i * 0.012) % 1) * 8)
+                : 0;
+            const next = texture(type, enemy, pose);
+            if (next !== child.texture) child.texture = next;
+          }
+          child.scale.x = direction * Math.abs(child.scale.x);
+          if (cavalry) {
+            const row = Math.floor(i / 3);
+            child.x =
+              ((i % 3) - 1) * 1.64 + ((row % 2) - 0.5) * 0.48 * direction;
+            child.y = row * 1.02 - 0.53;
+          } else if (bow) {
+            child.x = ((i % 4) - 1.5) * 1.19 + (Math.floor(i / 4) % 2) * 0.24;
+            child.y = Math.floor(i / 4) * 0.94 - 0.4;
+          } else {
+            const row = Math.floor(i / 5),
+              v = (i % 5) - 2;
+            child.x = square
+              ? (row === 0 ? v : row === 1 ? 2 : row === 2 ? -v : -2) * 0.82
+              : v * 0.85;
+            child.y =
+              (square
+                ? (row === 0 ? -2 : row === 1 ? v : row === 2 ? 2 : -v) * 0.82 +
+                  0.65
+                : row * 0.74 - 0.42) +
+              (moving ? Math.sin(elapsed * 0.018 + i) * 0.085 : 0);
+          }
+        }
+      }
       function makeArmy(
         a: Pick<Army, "id" | "name" | "cohorts" | "factionId">,
       ) {
@@ -184,19 +237,15 @@ export function Battlefield(props: Props) {
         const formation = new Container();
         formation.label = "soldiers";
         node.addChild(formation);
-        const n = 20,
-          cavalry =
-            a.cohorts[0].troopType.includes("Cavalry") ||
-            a.cohorts[0].troopType === "mountedRifles";
+        const type = a.cohorts[0].troopType,
+          cavalry = mounted(type),
+          bow = type === "archers";
+        const n = cavalry ? 9 : bow ? 12 : 20;
         for (let i = 0; i < n; i++) {
-          const soldier = new Sprite(
-            textures.get(a.cohorts[0].troopType + (a.factionId === "shuo"))!,
-          );
+          const soldier = new Sprite(texture(type, a.factionId === "shuo"));
           soldier.anchor.set(0.5, 1);
-          soldier.width = cavalry ? 0.98 : 0.86;
-          soldier.height = cavalry ? 1.4 : 1.25;
-          soldier.x = ((i % 5) - 2) * 0.76;
-          soldier.y = Math.floor(i / 5) * 0.68 - 0.34;
+          soldier.width = cavalry ? 2.24 : bow ? 1.38 : 1.04;
+          soldier.height = cavalry ? 1.88 : bow ? 1.74 : 1.48;
           formation.addChild(soldier);
         }
         const flag = new Graphics();
@@ -209,7 +258,9 @@ export function Battlefield(props: Props) {
           .closePath()
           .fill(a.factionId === "sheng" ? "#355e63" : "#934f43")
           .stroke({ color: "#c6af75", width: 0.08 });
-        node.addChild(flag);
+        const standard = new Container();
+        standard.label = "standard";
+        node.addChild(standard);
         const flagText = new Text({
           resolution: 2,
           text: latest.current.snapshot.scenarioId.startsWith("lm-")
@@ -221,7 +272,7 @@ export function Battlefield(props: Props) {
         });
         flagText.scale.set(0.1);
         flagText.position.set(0.3, -4.55);
-        node.addChild(flagText);
+        standard.addChild(flag, flagText);
         const label = new Text({
           resolution: 2,
           text: a.name,
@@ -368,10 +419,7 @@ export function Battlefield(props: Props) {
         }
         const hit = hitAt(world);
         const site = latest.current.snapshot.map.facilities.find(
-          (f) =>
-            f.type !== "bridge" &&
-            f.owner !== "sheng" &&
-            distance(f.position, world) < 3.6,
+          (f) => f.type !== "bridge" && distance(f.position, world) < 3.6,
         );
         if (start.button === 2) {
           if (site && latest.current.onContext && !e.shiftKey)
@@ -414,7 +462,7 @@ export function Battlefield(props: Props) {
           p = { x: e.clientX - r.left, y: e.clientY - r.top },
           before = screenToWorld(p, camera);
         camera.zoom = Math.min(
-          22,
+          34,
           Math.max(0.6, camera.zoom * Math.exp(-e.deltaY * 0.001)),
         );
         camera.x = p.x - before.x * camera.zoom;
@@ -442,22 +490,37 @@ export function Battlefield(props: Props) {
           camera.zoom = Math.max(4, camera.zoom);
           camera.x = app.screen.width / 2 - detail.x * camera.zoom;
           camera.y = app.screen.height / 2 - detail.y * camera.zoom;
-        } else if (typeof detail === "number")
-          camera.zoom = Math.min(22, Math.max(0.6, camera.zoom * detail));
+        } else if (typeof detail === "number") {
+          const mid = { x: app.screen.width / 2, y: app.screen.height / 2 };
+          const anchor = screenToWorld(mid, camera);
+          camera.zoom = Math.min(34, Math.max(0.6, camera.zoom * detail));
+          camera.x = mid.x - anchor.x * camera.zoom;
+          camera.y = mid.y - anchor.y * camera.zoom;
+        }
       };
       window.addEventListener("battle-camera", viewEvent);
       let previous: Props | undefined,
-        previousZoom = 0;
+        previousZoom = 0,
+        previousY = NaN,
+        previousHeight = 0;
       let terrainReady = false;
       app.ticker.add(() => {
         frame++;
+        if (
+          !useUI.getState().paused &&
+          latest.current.snapshot.phase === "battle"
+        )
+          elapsed += Math.min(64, app.ticker.deltaMS);
         root.position.set(camera.x, camera.y);
         root.scale.set(camera.zoom);
         const s = latest.current.snapshot,
           selected = useUI.getState().selected;
         const state = useUI.getState();
         const changed =
-          previous !== latest.current || previousZoom !== camera.zoom;
+          previous !== latest.current ||
+          previousZoom !== camera.zoom ||
+          previousY !== camera.y ||
+          previousHeight !== app.screen.height;
         if (
           !changed &&
           (state.paused ||
@@ -467,6 +530,8 @@ export function Battlefield(props: Props) {
         if (changed) {
           previous = latest.current;
           previousZoom = camera.zoom;
+          previousY = camera.y;
+          previousHeight = app.screen.height;
           preview.clear();
           const placement = latest.current.supply?.placement;
           if (placement)
@@ -502,6 +567,10 @@ export function Battlefield(props: Props) {
             ],
             selected,
             labelScale(),
+            {
+              top: (6 - camera.y) / camera.zoom,
+              bottom: (app.screen.height - 6 - camera.y) / camera.zoom,
+            },
           );
         }
 
@@ -513,6 +582,12 @@ export function Battlefield(props: Props) {
           const k = labelScale(),
             base = enemy ? -3 : 0,
             offset = (labelOffsets.get(id) ?? 0) + (base - 5.55) * (1 - k);
+          // 近景将旗帜挂在番号左侧，给前后两排部队留出空间。
+          const standard = node.getChildByLabel("standard")!;
+          standard.scale.set(Math.min(k, 1));
+          if (k < 1)
+            standard.position.set(-6.1 * k, (base - 4.25) * k + offset);
+          else standard.position.set(0, 0);
           for (const name of ["unit-plaque", "healthbar"]) {
             const child = node.getChildByLabel(name)!;
             child.scale.set(k);
@@ -528,6 +603,7 @@ export function Battlefield(props: Props) {
         };
         lines.clear();
         overlays.clear();
+        flight.clear();
         for (const f of s.map.facilities) {
           overlays.circle(f.position.x, f.position.y, 4).fill({
             color:
@@ -806,23 +882,38 @@ export function Battlefield(props: Props) {
             ["lightInfantry", "heavyInfantry", "spearmen"].includes(
               a.cohorts[0].troopType,
             );
-          node.getChildByLabel("soldiers")!.children.forEach((child, i) => {
-            const row = Math.floor(i / 5),
-              v = (i % 5) - 2;
-            const stride =
-              !useUI.getState().paused &&
-              (a.status === "marching" || a.status === "retreating")
-                ? Math.sin(frame * 0.08 + i) * 0.08
-                : 0;
-            child.x = square
-              ? (row === 0 ? v : row === 1 ? 2 : row === 2 ? -v : -2) * 0.82
-              : v * 0.76;
-            child.y =
-              (square
-                ? (row === 0 ? -2 : row === 1 ? v : row === 2 ? 2 : -v) * 0.82 +
-                  0.65
-                : row * 0.68 - 0.34) + stride;
-          });
+          const shooting =
+            a.cohorts[0].troopType === "archers" && a.combat?.tick === s.tick
+              ? s.contacts.find(
+                  (c) => c.current && c.id === a.combat?.targetArmyId,
+                )
+              : undefined;
+          animate(
+            node,
+            a.cohorts[0].troopType,
+            false,
+            shooting
+              ? Math.atan2(
+                  shooting.position.y - a.position.y,
+                  shooting.position.x - a.position.x,
+                )
+              : a.facing,
+            (a.status === "marching" || a.status === "retreating") &&
+              a.charge?.phase !== "preparing",
+            a.charge?.phase === "charging",
+            !!shooting,
+            square,
+          );
+          if (shooting)
+            arrows(
+              flight,
+              a.position,
+              shooting.position,
+              (elapsed % 840) / 840,
+              !!a.combat?.skillName,
+              false,
+              camera.zoom,
+            );
           if (selected.includes(a.id)) {
             lines.moveTo(a.position.x, a.position.y);
             for (const order of a.orders)
@@ -902,6 +993,47 @@ export function Battlefield(props: Props) {
             node.visible = true;
             node.position.set(p.x, p.y);
             node.alpha = contact.current ? 1 : 0.42;
+            const shooting =
+              contact.type === "archers" &&
+              contact.current &&
+              contact.combat &&
+              s.tick - contact.combat.tick <= 10
+                ? s.armies.find(
+                    (a) =>
+                      a.id === contact.combat?.targetArmyId && strength(a) > 0,
+                  )
+                : undefined;
+            animate(
+              node,
+              contact.type,
+              true,
+              shooting
+                ? Math.atan2(
+                    shooting.position.y - p.y,
+                    shooting.position.x - p.x,
+                  )
+                : contact.facing,
+              contact.current &&
+                (contact.status === "marching" ||
+                  contact.status === "retreating") &&
+                !(
+                  contact.intent === "charge" &&
+                  (contact.chargeProgress ?? 0) < 100
+                ),
+              contact.intent === "charge",
+              !!shooting,
+              !!contact.formation,
+            );
+            if (shooting)
+              arrows(
+                flight,
+                p,
+                shooting.position,
+                (elapsed % 840) / 840,
+                !!contact.combat?.skillName,
+                true,
+                camera.zoom,
+              );
             (node.getChildByLabel("unit-name") as Text).text =
               contact.name +
               (contact.current && contact.status === "routed" ? " · 溃" : "");
@@ -954,14 +1086,19 @@ export function Battlefield(props: Props) {
             unknown.visible = true;
             unknown.position.set(p.x, p.y);
             unknown.alpha = contact.current ? 1 : 0.42;
-            unknown.children[0].y = -10.2 + (labelOffsets.get(contact.id) ?? 0);
+            unknown.children[0].scale.set(0.1 * labelScale());
+            unknown.children[0].y =
+              -8.55 - 1.65 * labelScale() + (labelOffsets.get(contact.id) ?? 0);
             if (!contact.current) continue;
             overlays
               .roundRect(
-                p.x - 3.6,
-                p.y - 9.2 + (labelOffsets.get(contact.id) ?? 0),
-                7.2,
-                0.62,
+                p.x - 3.6 * labelScale(),
+                p.y -
+                  8.55 -
+                  0.65 * labelScale() +
+                  (labelOffsets.get(contact.id) ?? 0),
+                7.2 * labelScale(),
+                0.62 * labelScale(),
                 0.15,
               )
               .fill("#7f5950")
@@ -1009,7 +1146,11 @@ export function Battlefield(props: Props) {
           }
         }
       });
-      cleanup = () => window.removeEventListener("battle-camera", viewEvent);
+      cleanup = () => {
+        window.removeEventListener("battle-camera", viewEvent);
+        for (const texture of textures.values()) texture.destroy(true);
+        textures.clear();
+      };
     };
     let cleanup = () => {};
     void init().catch((e) => {

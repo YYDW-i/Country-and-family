@@ -122,6 +122,7 @@ export function BattleDesk({
   const returnPause = useRef(true);
   const reorgPause = useRef(true);
   const manualPause = useRef(true);
+  const deployRef = useRef<HTMLButtonElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
   const localUI = useUI();
   const ui = online
@@ -341,7 +342,7 @@ export function BattleDesk({
             : "冲锋：点击具体敌军，需7格距离；蓄势3秒、助跑4格后冲击×1.85"
           : kind === "attack"
             ? world.economy
-              ? "进攻 · 点击敌军、营寨或关隘锁定，也可从右栏选择敌军"
+              ? "点击敌军锁定，点击己方据点进驻，敌营或敌关则攻打"
               : "进攻 · 点击敌军或从右栏选择目标"
             : kind === "forcedMarch"
               ? "急行军 · 右键选择目的地，速度 ×1.6，消耗更多体力、组织和粮食"
@@ -374,10 +375,13 @@ export function BattleDesk({
         messages.push(`${a.name}保持潜伏，请先点击“伏击”再指定敌军`);
         continue;
       }
-      const kind = intent === "charge" ? "charge" : "attack";
+      const kind =
+        intent === "charge" && (a.charge?.readyAt ?? 0) <= s.tick
+          ? "charge"
+          : "attack";
       const result = send({ op: "target", kind, ids: [a.id], id, append });
       messages.push(result.message);
-      if (result.ok) ui.setOrderMode([a.id], kind);
+      if (result.ok) ui.setOrderMode([a.id], "attack");
     }
     setToast(messages.join("；"));
     setRevision((n) => n + 1);
@@ -430,6 +434,10 @@ export function BattleDesk({
     setModal(session ? "orders" : "menu");
   };
   const closeModal = () => {
+    if (modal === "camp" && world.training && deployRef.current) {
+      deployRef.current.click();
+      return;
+    }
     if (modal === "exit" || modal === "exit-save") {
       setModal("");
       ui.setPaused(returnPause.current);
@@ -1017,14 +1025,15 @@ export function BattleDesk({
                 <p>{mission?.description ?? scenario.objective}</p>
                 {world.economy &&
                   world.phase === "battle" &&
-                  s.map.facilities.some(
-                    (f) => f.id === "city" && f.owner !== "sheng",
-                  ) && (
+                  s.map.facilities.some((f) => f.id === "city") && (
                     <button
                       disabled={!selected.length}
                       onClick={() => field.attackSite?.("city")}
                     >
-                      攻打敌营
+                      {s.map.facilities.find((f) => f.id === "city")?.owner ===
+                      "sheng"
+                        ? "进驻占领营寨"
+                        : "攻打敌营"}
                     </button>
                   )}
                 {(mission?.target ?? scenario.target) &&
@@ -1096,9 +1105,15 @@ export function BattleDesk({
           <Flag size={13} />
           {army?.name ?? "未选军团"} · 当前军令：
           <b>
-            {activeOrder
-              ? `${activeOrder.source === "auto" ? "自动" : ""}${orderNames[activeOrder.kind]}`
-              : "待命"}
+            {activeOrder?.garrisonId
+              ? "进驻 → " +
+                s.map.facilities.find((f) => f.id === activeOrder.garrisonId)
+                  ?.name
+              : activeOrder
+                ? `${activeOrder.source === "auto" ? "自动" : ""}${orderNames[activeOrder.kind]}`
+                : army?.autoResting
+                  ? "自动休整"
+                  : "待命"}
             {activeOrder?.targetSiteId &&
               " → " +
                 s.map.facilities.find((f) => f.id === activeOrder.targetSiteId)
@@ -1137,7 +1152,15 @@ export function BattleDesk({
           </small>
         )}
         <span>
-          {army?.autoResting &&
+          {army?.encircled && <b className="routed-help">遭夹击 · 防御 −20%</b>}
+          {army?.guardResting && (
+            <b className="formation-badge">驻防休整 · 半速</b>
+          )}
+          {activeOrder?.runupUntil && (
+            <b className="charge-badge">拉开冲锋距离</b>
+          )}
+          {activeOrder &&
+            army?.autoResting &&
             world.phase === "battle" &&
             strength(army) > 0 && <b className="formation-badge">自动休整</b>}
           {army && inFormation(army) && (
@@ -1253,7 +1276,7 @@ export function BattleDesk({
         </div>
         <div className="command-actions">
           <span className="eyebrow">
-            下达军令 <small>点击敌军锁定目标</small>
+            下达军令 <small>锁定敌军 · 自动战技</small>
           </span>
           <div>
             {[
@@ -1472,6 +1495,7 @@ export function BattleDesk({
                   <button onClick={requestExit}>返回游戏主菜单</button>
                 </nav>
                 <Dialogs
+                  deployRef={deployRef}
                   modal={modal}
                   world={world}
                   onModal={(kind) =>

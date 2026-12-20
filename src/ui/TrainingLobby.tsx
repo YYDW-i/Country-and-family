@@ -9,7 +9,7 @@ import {
 } from "lucide-react";
 import type { GameMap, World } from "../core/types";
 import { LongMarchLobby } from "../history/LongMarch";
-import { createTraining, type Victory } from "../systems/training";
+import { createTraining, defaultDays, type Victory } from "../systems/training";
 import scenarios from "../../data/scenarios.json";
 import "./trainingSetup.css";
 
@@ -32,6 +32,13 @@ export function TrainingLobby({
   const [difficulty, setDifficulty] = useState<World["difficulty"]>("normal");
   const [mapSize, setMapSize] = useState(256);
   const [victory, setVictory] = useState<Victory>("capture");
+  const [limits, setLimits] = useState<Record<Victory, string>>({
+    capture: String(defaultDays.capture),
+    defend: String(defaultDays.defend),
+    annihilate: String(defaultDays.annihilate),
+  });
+  const days = Number(limits[victory]);
+  const validDays = Number.isInteger(days) && days >= 1 && days <= 365;
   const [maps, setMaps] = useState(loadMaps),
     [editing, setEditing] = useState<number | null>(null);
   if (editing !== null)
@@ -89,13 +96,28 @@ export function TrainingLobby({
                 onChange={(e) => setVictory(e.target.value as Victory)}
               >
                 <option value="capture">
-                  {multiplayer ? "攻占 · 先夺对方主营" : "攻占 · 14 日内夺城"}
+                  {multiplayer ? "攻占 · 先夺对方主营" : "攻占 · 限时夺城"}
                 </option>
                 <option value="defend">
-                  {multiplayer ? "死守 · 房主守，客方攻" : "死守 · 坚守 10 日"}
+                  {multiplayer ? "死守 · 房主守，客方攻" : "死守 · 坚守据点"}
                 </option>
-                <option value="annihilate">全歼 · 30 日内歼灭敌军</option>
+                <option value="annihilate">全歼 · 歼灭敌军</option>
               </select>
+            </label>
+            <label>
+              {validDays ? "战役时限（天）" : "请输入 1 至 365 整日"}
+              <input
+                type="number"
+                aria-label="战役时限"
+                aria-invalid={!validDays}
+                min={1}
+                max={365}
+                step={1}
+                value={limits[victory]}
+                onChange={(e) =>
+                  setLimits({ ...limits, [victory]: e.target.value })
+                }
+              />
             </label>
             <label>
               战场规模
@@ -134,9 +156,19 @@ export function TrainingLobby({
               return (
                 <button
                   key={s.id}
+                  disabled={!validDays}
                   aria-label={s.name}
                   onClick={() =>
-                    onEnter(createTraining(s.id, victory, mapSize, difficulty))
+                    onEnter(
+                      createTraining(
+                        s.id,
+                        victory,
+                        mapSize,
+                        difficulty,
+                        undefined,
+                        days,
+                      ),
+                    )
                   }
                 >
                   <MapPreview map={boards[i]} />
@@ -156,6 +188,7 @@ export function TrainingLobby({
             {maps.map((map, i) => (
               <div className="user-board" key={map.customName}>
                 <button
+                  disabled={!validDays}
                   aria-label={map.customName}
                   onClick={() =>
                     onEnter(
@@ -165,6 +198,7 @@ export function TrainingLobby({
                         mapSize,
                         difficulty,
                         map,
+                        days,
                       ),
                     )
                   }

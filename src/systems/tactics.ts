@@ -112,7 +112,7 @@ const volley = {
   attack: 1.8,
   defense: 1,
   speed: 1,
-  range: 16,
+  range: 21,
   duration: 40,
   cooldown: 360,
   extra: 2,

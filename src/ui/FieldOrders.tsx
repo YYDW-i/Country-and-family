@@ -27,7 +27,7 @@ import {
   HQ_HP,
   maxRecruitCount,
   recruitCost,
-  CONVOY_INTERVAL,
+  deliveryInterval,
   headquarters,
   recruit,
   routePreview,
@@ -173,10 +173,18 @@ export function useFieldOrders({
     ];
   });
   function attackSite(id: string, append = false) {
-    const result = send({ op: "site", ids: ui.selected, id, append });
+    const own = w.map.facilities.some(
+      (f) => f.id === id && f.owner === "sheng",
+    );
+    const result = send({
+      op: own ? "garrison" : "site",
+      ids: ui.selected,
+      id,
+      append,
+    });
     if (result.ok) {
       void playDrum();
-      ui.setOrderMode(ui.selected, "attack");
+      ui.setOrderMode(ui.selected, own ? "move" : "attack");
     }
     apply(result);
   }
@@ -191,11 +199,14 @@ export function useFieldOrders({
   );
   const nearbyBase =
     menu && bases.find((b) => distance(b.position, menu.target) < 5);
-  const wagon = visible.convoys.find(
+  const shipments = visible.convoys.filter(
     (c) => c.armyId === one?.id && c.factionId === "sheng",
   );
+  const wagon = shipments[0];
   const quote = one && convoyQuote(strength(one), e.rations);
-  const personDays = wagon?.cargo ?? quote?.cargo ?? 0;
+  const personDays = wagon
+    ? Number(shipments.reduce((n, c) => n + c.cargo, 0).toFixed(1))
+    : (quote?.cargo ?? 0);
   const delivery = one ? days(personDays / strength(one)) : "";
   function apply(result: Result) {
     notify(result.message);
@@ -297,7 +308,10 @@ export function useFieldOrders({
           {!one
             ? "单选军团"
             : wagon
-              ? "在途约 " + eta([wagon.position, ...wagon.path]) + " 秒"
+              ? shipments.length +
+                " 车在途 · 首车 " +
+                eta([wagon.position, ...wagon.path]) +
+                " 秒"
               : one.supplyPaused
                 ? "暂停发车"
                 : !one.food
@@ -391,14 +405,19 @@ export function useFieldOrders({
               <X size={16} />
             </button>
           </header>
-          {nearSite && nearSite.owner !== "sheng" && (
+          {nearSite && (
             <button
               className="site-attack"
               disabled={!selected.length}
               onClick={() => attackSite(nearSite.id)}
             >
               <Castle size={16} />
-              攻打{nearSite.name}
+              {nearSite.owner === "sheng"
+                ? "进驻"
+                : !nearSite.owner
+                  ? "抢占"
+                  : "攻打"}
+              {nearSite.name}
             </button>
           )}
           <button
@@ -497,7 +516,7 @@ export function useFieldOrders({
         每游戏小时收入 {account.income} 钱。
         {source
           ? "粮车仅从己方主营每 " +
-            CONVOY_INTERVAL / 60 +
+            deliveryInterval(e.rations) / 60 +
             " 小时按需发车，每千人每天 " +
             e.rations.price +
             " 钱。"
@@ -595,8 +614,12 @@ export function useFieldOrders({
             定位军团
           </button>
           <p>
-            {wagon ? "在途" : "每车"} {personDays} 人日，可供现员 {delivery}
-            ，超出上限的粮食无法携带。
+            {wagon ? shipments.length + " 车在途共" : "每车"} {personDays}{" "}
+            人日，可供现员 {delivery}
+            ，仅本军可领。下次发车按现员 {strength(
+              one,
+            ).toLocaleString()} 人装载 {quote?.cargo} 人日，需 {quote?.cost}{" "}
+            钱。
           </p>
           <p>重整需有粮且脱战，友军送粮须在 6 格内可达。</p>
           {donors.length ? (

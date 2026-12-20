@@ -170,7 +170,7 @@ it("体力为零时停步自动休整，恢复后接着走，交战中不恢复"
   expect(a.stamina).toBe(0);
   expect(a.autoResting).toBe(false);
 });
-it("设伏、潜伏、驻防和待命都按休整速率恢复，士气最多自然恢复至100", () => {
+it("设伏、潜伏、待命自动休整，驻防半速恢复，士气最多自然恢复至100", () => {
   for (const kind of ["ambush", "defend", "rest", null] as const) {
     const { w, a } = field();
     w.map.cells[60 * 128 + 34] = "forest";
@@ -178,9 +178,10 @@ it("设伏、潜伏、驻防和待命都按休整速率恢复，士气最多自�
     a.stamina = a.organization = 50;
     a.morale = 99.99;
     for (let i = 0; i < 23; i++) step(w);
-    expect(a.autoResting).toBe(true);
-    expect(a.stamina).toBeCloseTo(50 + 23 * 0.035);
-    expect(a.organization).toBeCloseTo(50 + 23 * 0.035 * 0.65);
+    expect(a.autoResting).toBe(kind !== "defend");
+    const factor = kind === "defend" ? 0.5 : 1;
+    expect(a.stamina).toBeCloseTo(50 + 23 * 0.035 * factor);
+    expect(a.organization).toBeCloseTo(50 + 23 * 0.035 * 0.65 * factor);
     expect(a.morale).toBe(100);
     if (kind === "ambush") expect(a.ambush?.phase).toBe("hidden");
     a.morale = 114;
@@ -198,10 +199,13 @@ it("远程受击者不会休整，敌我脱战后无当前交战指示", () => {
   expect(b.status).toBe("fighting");
   expect(a.autoResting).toBe(false);
   expect(a.stamina).toBeLessThan(70);
+  const exhausted = a.stamina;
   b.position.x += 38;
   step(w);
   expect(b.status).not.toBe("fighting");
-  expect(a.autoResting).toBe(true);
+  expect(a.autoResting).toBe(false);
+  expect(a.status).toBe("defending");
+  expect(a.stamina).toBeCloseTo(exhausted + 0.0175);
   expect(b.combat?.tick).not.toEqual(w.tick);
 });
 it("歼灭后士气突破100并提高攻击，死者清除交战、目标和军令，不重复计奖", () => {
@@ -249,7 +253,7 @@ it("追击实际移动才鼓舞，撤退降士气，双侧夹击有惩罚，单�
   const before = a.morale;
   w.tick = 10;
   updateLogistics(w);
-  expect(a.morale).toBeCloseTo(before - 0.4);
+  expect(a.morale).toBeCloseTo(before - 0.65);
   other.status = "routed";
   expect(surrounded(w, a)).toBe(false);
   other.status = "idle";

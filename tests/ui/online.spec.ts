@@ -46,6 +46,7 @@ test("两台客户端六位码匹配、双向军令、视野与不可暂停的�
     await page.screenshot({ path: "test-results/V3-lobby.png" });
     await button(page, "创建房间").click();
     await page.getByLabel("战场规模").selectOption("128");
+    await page.getByLabel("战役时限").fill("22");
     await button(page, "临川会战").click();
     const code = page.getByLabel("房间码", { exact: true });
     await expect(code).toHaveText(/^\d{6}$/, { timeout: 26000 });
@@ -59,6 +60,8 @@ test("两台客户端六位码匹配、双向军令、视野与不可暂停的�
       timeout: 31000,
     });
     await expect(page.locator(".duel-side")).toContainText("西军");
+    for (const p of [page, guest])
+      await expect(p.locator(".mission-title")).toContainText("22 日");
     await expect(page.locator(".army-card").first()).toContainText("玄甲军");
     await expect(guest.locator(".army-card").first()).toContainText("铁浮屠");
     await expect(

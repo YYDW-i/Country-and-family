@@ -32,6 +32,7 @@ async function launch(side) {
       guest = await launch("guest");
     await button(host, "创建房间").click();
     await host.getByLabel("胜利方式").selectOption("defend");
+    await host.getByLabel("战役时限").fill("19");
     await expect(host.getByLabel("战场规模")).toHaveValue("256");
     await button(host, "苍岭之役").click();
     const code = host.getByLabel("房间码", { exact: true });
@@ -46,8 +47,13 @@ async function launch(side) {
     await expect(host.locator(".duel-side")).toContainText("西军");
     await expect(host.locator(".mission-title")).toContainText("守住");
     await expect(guest.locator(".mission-title")).toContainText("攻克");
+    for (const p of [host, guest]) {
+      await expect(p.locator(".mission-title")).toContainText("19 日");
+    }
     expect(signals).toBeGreaterThanOrEqual(2);
-    console.log("两端已通过云端信令连接，256 × 256 地图，双方攻守目标正确");
+    console.log(
+      "两端已通过云端信令连接，256 × 256 地图，双方 19 日攻守目标正确",
+    );
     await button(guest, "开始战役").click();
     await expect(host.locator(".duel-clock")).toContainText("对方已就绪");
     await expect(host.locator(".live-status")).toContainText("部署");

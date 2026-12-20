@@ -9,20 +9,28 @@ import scenarios from "../../data/scenarios.json";
 type Rules = NonNullable<World["training"]>;
 export type Victory = Rules["victory"];
 
-export function trainingRules(scenarioId: string, victory: Victory): Rules {
+export const defaultDays = { capture: 14, defend: 10, annihilate: 30 };
+export function trainingRules(
+  scenarioId: string,
+  victory: Victory,
+  days = defaultDays[victory],
+): Rules {
+  if (!Number.isInteger(days) || days < 1 || days > 365)
+    throw Error("战役时限须为 1 至 365 整日");
+  const limit = days * 1440;
   if (!scenarios.some((s) => s.id === scenarioId))
     throw new Error("仅普通地图可自定胜利方式");
   switch (victory) {
     case "capture":
-      return { victory, target: "city", limit: 14 * 1440 };
+      return { victory, target: "city", limit };
     case "defend":
       return {
         victory,
         target: scenarioId === "cangling" ? "pass" : "west",
-        limit: 10 * 1440,
+        limit,
       };
     case "annihilate":
-      return { victory, target: "", limit: 30 * 1440 };
+      return { victory, target: "", limit };
     default:
       throw new Error("未知胜利方式");
   }
@@ -34,8 +42,9 @@ export function createTraining(
   mapSize = 256,
   difficulty: World["difficulty"] = "normal",
   custom?: GameMap,
+  days?: number,
 ) {
-  const rules = trainingRules(scenarioId, victory);
+  const rules = trainingRules(scenarioId, victory, days);
   const w = createWorld(scenarioId, 1948, mapSize);
   if (custom) {
     const map = scaleMap(structuredClone(custom), mapSize);

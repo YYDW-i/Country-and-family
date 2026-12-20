@@ -17,6 +17,7 @@ import {
 import {
   findFreePosition,
   siegePosition,
+  garrisonPosition,
   destinationReservations,
   pathForArmy,
   engagementPath,
@@ -32,6 +33,7 @@ export function issueOrder(
   targetArmyId?: string,
   record = true,
   targetSiteId?: string,
+  garrisonId?: string,
 ): { ok: boolean; message: string } {
   const site = targetSiteId
     ? w.map.facilities.find((f) => f.id === targetSiteId)
@@ -47,6 +49,19 @@ export function issueOrder(
     )
       return { ok: false, message: "请选择敌方营寨、城池或待攻关隘" };
     target = site.position;
+  }
+  if (garrisonId) {
+    const home = w.map.facilities.find((f) => f.id === garrisonId);
+    if (
+      !home ||
+      !fortified(w, home) ||
+      home.owner !== faction ||
+      kind !== "move" ||
+      w.phase !== "battle" ||
+      targetArmyId
+    )
+      return { ok: false, message: "只能进驻己方营寨、城池或关隘" };
+    target = home.position;
   }
   if (w.result) return { ok: false, message: "战役已经结束" };
   if (targetArmyId) {
@@ -177,11 +192,18 @@ export function issueOrder(
     let destination = { ...pos },
       path: Point[] = [];
     if (targetArmyId) {
-      const approach = engagementPath(w, army, pos, attackRange(w, army));
+      const approach = engagementPath(
+        w,
+        army,
+        pos,
+        attackRange(w, army),
+        reserved,
+      );
       if (!approach)
         return { ok: false, message: "敌军附近无可通行的接敌位置" };
       destination = approach.destination;
       path = approach.path;
+      reserved.push(destination);
     } else if (kind === "ambush") {
       if (
         !canStand(w, army, pos, new Set(), [], true) ||
@@ -201,26 +223,28 @@ export function issueOrder(
     ) {
       const pending = destinationReservations(w, army, new Set(ids));
       const moving = kind === "move" || kind === "forcedMarch";
-      const slots = site ? reserved : [...reserved, ...pending];
+      const slots = [...reserved, ...pending];
       // Keep the formation spacing for a shared destination. A lone army
       // looking for a nearby alternative should not jump a full formation.
       const spread =
         !site &&
         (reserved.length > 0 ||
           pending.some((p) => Math.hypot(p.x - pos.x, p.y - pos.y) < 1));
-      const free = site
-        ? siegePosition(w, army, pos, reserved)
-        : findFreePosition(
-            w,
-            army,
-            pos,
-            slots,
-            new Set(),
-            spread
-              ? balance.movement.destinationSpacing
-              : balance.movement.friendlySeparation,
-            true,
-          );
+      const free = garrisonId
+        ? garrisonPosition(w, army, pos, slots)
+        : site
+          ? siegePosition(w, army, pos, slots)
+          : findFreePosition(
+              w,
+              army,
+              pos,
+              slots,
+              new Set(),
+              spread
+                ? balance.movement.destinationSpacing
+                : balance.movement.friendlySeparation,
+              true,
+            );
       if (!free) return { ok: false, message: "附近没有足够的军团站位空间" };
       destination = free;
       path = pathForArmy(w, army, from, free, moving || !!site);
@@ -245,6 +269,7 @@ export function issueOrder(
       source: "manual" as const,
       ...(targetArmyId ? { targetArmyId } : {}),
       ...(site ? { targetSiteId: site.id } : {}),
+      ...(garrisonId ? { garrisonId } : {}),
       target: { ...pos },
       issuedAt: w.tick,
       path,
@@ -258,6 +283,7 @@ export function issueOrder(
       army.marchUntil = w.tick + 100;
     else delete army.marchUntil;
     army.autoResting = false;
+    army.guardResting = false;
     visibilityChanged = isConcealed(army) || visibilityChanged;
     cancelAmbush(army);
     if (kind === "ambush") {
@@ -301,10 +327,42 @@ export function issueOrder(
           : "";
     recordReview(
       w,
-      who + (append ? "追加" : " · ") + orderLabels[kind] + where,
+      who +
+        (append ? "追加" : " · ") +
+        (garrisonId ? "进驻" : orderLabels[kind]) +
+        where,
     );
   }
   return { ok: true, message: `${armies.length}支军团已接令` };
+}
+export function issueGarrison(
+  w: World,
+  faction: Faction,
+  ids: string[],
+  id: string,
+  append = false,
+) {
+  const result = issueOrder(
+    w,
+    faction,
+    ids,
+    "move",
+    undefined,
+    append,
+    undefined,
+    true,
+    undefined,
+    id,
+  );
+  return result.ok
+    ? {
+        ok: true,
+        message:
+          "进驻" +
+          w.map.facilities.find((f) => f.id === id)!.name +
+          "，抵达后自动防御",
+      }
+    : result;
 }
 export function issueSiteAttack(
   w: World,
