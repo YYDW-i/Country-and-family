@@ -8,6 +8,7 @@ export const PREPARE_MS = 60000;
 export const SPEED = 2;
 export function duelMission(w: World, east: boolean) {
   const { victory, limit, target } = w.training!;
+  const days = limit / 1440;
   const place = w.map.facilities.find((f) => f.id === target)?.name;
   if (victory === "defend")
     return {
@@ -15,21 +16,21 @@ export function duelMission(w: World, east: boolean) {
       target,
       name: east ? "破阵" : "死守",
       description: east
-        ? "10 日内攻克" + place + "。"
-        : "守住" + place + "满 10 日。",
+        ? days + " 日内攻克" + place + "。"
+        : "守住" + place + "满 " + days + " 日。",
     };
   if (victory === "capture")
     return {
       limit,
       target: "city",
       name: "攻占",
-      description: "14 日内先占领对方主营获胜。超时和局。",
+      description: days + " 日内先占领对方主营获胜。超时和局。",
     };
   return {
     limit,
     target: "",
     name: "全歼",
-    description: "30 日内歼灭对方所有军团。超时和局。",
+    description: days + " 日内歼灭对方所有军团。超时和局。",
   };
 }
 
@@ -41,8 +42,10 @@ export function viewFor(w: World, side: Faction): World {
   const intel: Record<string, IntelContact> = {};
   for (const a of v.armies) {
     a.factionId = "sheng";
-    for (const o of a.orders)
+    for (const o of a.orders) {
       if (o.targetSiteId) o.targetSiteId = siteId(side, o.targetSiteId);
+      if (o.garrisonId) o.garrisonId = siteId(side, o.garrisonId);
+    }
   }
   for (const c of v.contacts) {
     c.factionId = "shuo";
@@ -106,7 +109,11 @@ export function viewFor(w: World, side: Faction): World {
       sheng: resources,
       shuo: { food: 0, equipment: 0, recruits: 0 },
     },
-    training: { ...w.training!, target: siteId(side, w.training!.target) },
+    training: {
+      victory: w.training!.victory,
+      limit: w.training!.limit,
+      target: siteId(side, w.training!.target),
+    },
     intelligence: { sheng: intel, shuo: {} },
     events: v.events
       .slice(-25)

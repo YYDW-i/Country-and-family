@@ -1,6 +1,5 @@
-import { isConcealed } from "./ambush";
 import { MAX_MORALE, MINUTES_PER_DAY } from "./rations";
-import type { World, Army } from "../core/types";
+import type { World } from "../core/types";
 import { clamp, strength } from "../core/world";
 import { controlGrid, reachable } from "./territory";
 import { distance } from "./map";
@@ -8,33 +7,8 @@ import { inflictLosses } from "./combat";
 import balance from "../../data/balance.json";
 import { updateRally } from "./rally";
 import { updateEconomy, updateFoodStatus } from "./economy";
-// A line of opponents all on one side is not an encirclement.
-export function surrounded(w: World, a: Army) {
-  if (isConcealed(a)) return false;
-  const angles: number[] = [];
-  for (const other of w.armies) {
-    if (
-      other.factionId === a.factionId ||
-      other.status === "routed" ||
-      isConcealed(other) ||
-      distance(a.position, other.position) > 6 ||
-      !strength(other)
-    )
-      continue;
-    angles.push(
-      Math.atan2(
-        other.position.y - a.position.y,
-        other.position.x - a.position.x,
-      ),
-    );
-  }
-  if (angles.length < 2) return false;
-  angles.sort((x, y) => x - y);
-  return angles.every(
-    (angle, i) =>
-      (angles[i + 1] ?? angles[0] + Math.PI * 2) - angle <= Math.PI + 1e-8,
-  );
-}
+import { surrounded } from "./pressure";
+export { surrounded };
 export function updateLogistics(
   w: World,
   moved = new Set<string>(),
@@ -62,6 +36,7 @@ export function updateLogistics(
     const n = strength(a);
     if (!n) continue;
     a.autoResting = false;
+    a.guardResting = false;
     const consumption = forced.has(a.id) ? 2.5 : 1;
     a.food = w.economy
       ? a.food <= consumption / MINUTES_PER_DAY + 1e-9
@@ -111,16 +86,35 @@ export function updateLogistics(
     }
     const stationary =
       !moved.has(a.id) && !engaged.has(a.id) && a.status !== "fighting";
-    if (stationary) {
-      a.autoResting = a.status !== "routed";
-      const rate = a.autoResting ? balance.logistics.restPerMinute : 0.012;
+    const intent = a.orders[0]?.kind;
+    const guard = intent === "defend";
+    const attacking = intent === "attack" || intent === "charge";
+    if (stationary && (!attacking || a.stamina === 0)) {
+      const routed = a.status === "routed";
+      a.autoResting = !routed && !guard && !attacking;
+      if (a.autoResting && !a.ambush) a.status = "resting";
+      if (guard && !routed) {
+        a.guardResting = true;
+        a.status = "defending";
+      }
+      const rate = routed
+        ? 0.012
+        : balance.logistics.restPerMinute * (guard ? 0.5 : 1);
       const supply = a.food >= capacity * 0.6 ? 1 : 0.35;
       a.stamina = clamp(a.stamina + rate * supply);
       a.organization = clamp(a.organization + rate * 0.65 * supply);
       if (a.morale < 100) a.morale = clamp(a.morale + rate * 0.3 * supply);
     }
-    if (w.tick % 10 === 0 && surrounded(w, a))
-      a.morale = Math.max(0, a.morale - 0.4);
+    if (w.tick % 10 === 0) {
+      a.encircled = surrounded(w, a);
+      if (a.encircled) {
+        a.morale = Math.max(0, a.morale - balance.combat.pincerMorale);
+        a.organization = Math.max(
+          0,
+          a.organization - balance.combat.pincerOrganization,
+        );
+      }
+    }
     if (a.food < capacity * 0.2) {
       a.morale = Math.max(0, a.morale - 0.008);
       a.organization = clamp(a.organization - 0.004);

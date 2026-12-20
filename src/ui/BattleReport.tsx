@@ -62,7 +62,9 @@ function analysis(w: World, last: ReviewPoint) {
     notes.push(
       "本战须守住" +
         w.map.facilities.find((f) => f.id === w.training?.target)?.name +
-        "至第 10 日结束。",
+        "满 " +
+        w.training.limit / 1440 +
+        " 日。",
     );
   if (Math.abs(a.org - b.org) >= 8)
     notes.push(

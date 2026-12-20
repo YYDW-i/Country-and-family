@@ -33,3 +33,38 @@ it("密集接敌时头顶兵力信息错开，互不覆盖且保持在军团上�
       ).toBe(true);
   }
 });
+
+it("放大后靠近上沿的番号可翻到阵型下方并保持避让", () => {
+  const points = [
+    { id: "s", position: { x: 20, y: 11 }, enemy: false },
+    { id: "n", position: { x: 21, y: 12 }, enemy: true },
+  ];
+  const offsets = layoutArmyHeaders(points, ["s"], 0.5, {
+    top: 10,
+    bottom: 30,
+  });
+  const [x, y] = points.map(
+    (p) =>
+      p.position.y - (p.enemy ? 8.55 : 5.55) - 3.5 * 0.5 + offsets.get(p.id)!,
+  );
+  expect(x).toBeGreaterThan(12);
+  expect(y).toBeGreaterThan(12);
+  expect(Math.abs(x - y)).toBeGreaterThan(1.8);
+});
+
+it("近景前后两排各自保留紧邻本阵的番号和军旗", () => {
+  for (const enemy of [false, true]) {
+    const points = [
+      { id: "front", position: { x: 22, y: 58 }, enemy },
+      { id: "rear", position: { x: 22, y: 65 }, enemy },
+    ];
+    const offsets = layoutArmyHeaders(points, ["front"], 16 / 34, {
+      top: 51,
+      bottom: 70,
+    });
+    for (const p of points) {
+      const bottom = p.position.y - (enemy ? 8.55 : 5.55) + offsets.get(p.id)!;
+      expect(bottom).toBeCloseTo(p.position.y - 2.6);
+    }
+  }
+});

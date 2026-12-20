@@ -11,10 +11,12 @@ import { updateIntelligence } from "../systems/intelligence";
 import { updateAI } from "../systems/ai";
 import { checkOutcome, updateControl } from "../systems/campaign";
 import { activeSkill, attackRange, prepareCharge } from "../systems/tactics";
+import { autoTactics } from "../systems/autoTactics";
 import { autoEngage } from "../systems/engagement";
 import {
   canStand,
   siegePosition,
+  destinationReservations,
   findFreePosition,
   attemptStep,
   engagementPath,
@@ -36,6 +38,7 @@ export function step(w: World) {
     visibilityChanged = updateAmbush(w, a) || visibilityChanged;
   if (visibilityChanged) updateIntelligence(w);
   autoEngage(w);
+  if (w.mode === "training") autoTactics(w);
   const forced = new Set<string>();
   const moved = new Set<string>();
   const armiesById = new Map(w.armies.map((a) => [a.id, a]));
@@ -53,6 +56,22 @@ export function step(w: World) {
     const site = order.targetSiteId
       ? w.map.facilities.find((f) => f.id === order.targetSiteId)
       : undefined;
+    if (
+      order.garrisonId &&
+      !w.map.facilities.some(
+        (f) => f.id === order.garrisonId && f.owner === a.factionId,
+      )
+    ) {
+      a.orders.shift();
+      a.status = "idle";
+      delete a.marchUntil;
+      w.events.push({
+        tick: w.tick,
+        factionId: a.factionId,
+        text: a.name + "进驻目标已失守，请重新下令。",
+      });
+      continue;
+    }
     if (site?.owner === a.factionId) {
       a.orders.shift();
       a.status = "idle";
@@ -96,7 +115,13 @@ export function step(w: World) {
           : distance(goal, site.position) > 0.01 &&
             canStand(w, a, site.position, new Set(), [], true);
         if (retarget || occupied || !order.path.length) {
-          const free = siegePosition(w, a, site.position, [], guard);
+          const free = siegePosition(
+            w,
+            a,
+            site.position,
+            destinationReservations(w, a),
+            guard,
+          );
           if (free && distance(free, a.position) > 0.01) {
             order.destination = { ...free };
             order.path = pathForArmy(w, a, a.position, free, true);
@@ -130,16 +155,25 @@ export function step(w: World) {
     const preferred = targetArmy && canStrike(w, a, targetArmy);
     if (order.targetArmyId) {
       const contact = w.intelligence[a.factionId][order.targetArmyId];
-      if (contact?.destroyed) {
+      if (
+        contact?.destroyed ||
+        (!contact?.current && !order.path.length && !order.runupUntil)
+      ) {
         a.orders.shift();
         a.status = "idle";
         continue;
       }
       if (
         contact?.current &&
+        !order.runupUntil &&
         (distance(contact.position, order.target) > 0.5 ||
           (!preferred &&
-            !order.path.length &&
+            (!order.path.length ||
+              (w.tick % 30 === 0 &&
+                !!order.destination &&
+                (distance(order.destination, contact.position) >
+                  attackRange(w, a) ||
+                  !canStand(w, a, order.destination, new Set(), [], true)))) &&
             a.ambush?.phase !== "attacking" &&
             w.tick % 10 === 0))
       ) {
@@ -178,7 +212,6 @@ export function step(w: World) {
       order.kind === "forcedMarch" ||
       order.kind === "retreat" ||
       (order.kind === "attack" &&
-        order.source !== "auto" &&
         order.targetArmyId !== undefined &&
         !preferred);
     if (a.status === "fighting" && (!canFight || movingOnCommand))
@@ -288,6 +321,14 @@ export function step(w: World) {
       !site &&
       ["move", "forcedMarch", "attack", "retreat"].includes(order.kind)
     ) {
+      if (order.garrisonId && a.orders.length === 1) {
+        order.kind = "defend";
+        order.target = order.destination = { ...a.position };
+        delete order.garrisonId;
+        delete a.marchUntil;
+        a.status = "defending";
+        continue;
+      }
       a.orders.shift();
       const next = a.orders[0];
       a.status = next

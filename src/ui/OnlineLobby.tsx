@@ -126,7 +126,8 @@ export function OnlineLobby({
                       scenarios.find((s) => s.id === w.scenarioId)?.name}
                   </h2>
                   <span>
-                    {w.map.size} × {w.map.size} ·{" "}
+                    {w.map.size} × {w.map.size} · {w.training!.limit / 1440} 日
+                    ·{" "}
                     {
                       { capture: "攻占", defend: "死守", annihilate: "全歼" }[
                         w.training!.victory

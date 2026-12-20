@@ -99,6 +99,7 @@ it("万箭齐发提升射程，波及近邻且无法伤及射程外敌人，冷�
   const w = duel(),
     [a, b] = w.armies;
   for (const c of a.cohorts) c.troopType = "archers";
+  b.position.x = a.position.x + 18;
   for (const [id, dx, dy] of [
     ["n1", 0, 4],
     ["n2", 0, -4],
@@ -111,10 +112,10 @@ it("万箭齐发提升射程，波及近邻且无法伤及射程外敌人，冷�
     t.position.y += dy;
     w.armies.push(t);
   }
-  expect(attackRange(w, a)).toBe(12);
+  expect(attackRange(w, a)).toBe(16);
   expect(canStrike(w, a, b)).toBe(false);
   expect(activateSkill(w, "sheng", [a.id]).ok).toBe(true);
-  expect(attackRange(w, a)).toBe(16);
+  expect(attackRange(w, a)).toBe(21);
   expect(canStrike(w, a, b)).toBe(true);
   const combat = resolveCombat(w);
   expect(combat.size).toBe(4);

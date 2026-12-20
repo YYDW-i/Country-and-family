@@ -7,11 +7,13 @@ import { Camp } from "./Camp";
 import { SaveManager } from "./SaveManager";
 import { useUI } from "../store/ui";
 import { TrainingLobby } from "./TrainingLobby";
+import { initEconomy } from "../systems/economy";
 import { createTraining } from "../systems/training";
 import { LongMarchLobby } from "../history/LongMarch";
 import { BattleReport } from "./BattleReport";
 import { SoundSettings } from "./SoundSettings";
 interface Props {
+  deployRef?: React.Ref<HTMLButtonElement>;
   modal: string;
   world: World;
   onModal: (s: string) => void;
@@ -22,6 +24,7 @@ interface Props {
 export function Dialogs({
   modal,
   world: w,
+  deployRef,
   onModal,
   onReplace,
   onUpdate,
@@ -29,7 +32,13 @@ export function Dialogs({
 }: Props) {
   const ui = useUI();
   const enter = (n: World) => {
-    if (w.training && n.training) n.identity = w.identity;
+    if (w.training && n.training) {
+      n.identity = w.identity;
+      if (w.training.opening && w.economy) {
+        n.training.opening = structuredClone(w.training.opening);
+        initEconomy(n, n.training.opening, w.economy.rations);
+      }
+    }
     onReplace(n);
     onModal(n.longMarch ? "" : "camp");
   };
@@ -42,6 +51,7 @@ export function Dialogs({
           w.map.size,
           w.difficulty,
           w.map.customName ? w.map : undefined,
+          w.training.limit / 1440,
         ),
       );
     } else if (w.longMarch && w.economy) {
@@ -56,6 +66,7 @@ export function Dialogs({
   if (modal === "camp")
     return (
       <Camp
+        deployRef={deployRef}
         world={w}
         onChoose={w.training ? () => onModal("scenarios") : undefined}
         onUpdate={onUpdate}

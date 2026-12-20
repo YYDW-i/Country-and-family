@@ -51,6 +51,11 @@ export const COST = {
 } as const;
 export const INCOME_INTERVAL = 60;
 export const CONVOY_INTERVAL = 480;
+export function deliveryInterval(r: RationRules) {
+  return Math.min(CONVOY_INTERVAL, Math.round(r.load * 1440));
+}
+export const MAX_IN_TRANSIT = 8;
+
 export const CONVOY_SPEED = 0.22;
 export const RECRUIT_COUNT = 500;
 export const RECRUIT_RADIUS = 8;
@@ -136,7 +141,7 @@ export function validateEconomy(w: World) {
   if (
     !e ||
     !Array.isArray(e.convoys) ||
-    e.convoys.length > 128 ||
+    e.convoys.length > MAX_IN_TRANSIT * 128 ||
     !Array.isArray(e.forts) ||
     e.forts.length > MAX_FORTS * 2 ||
     !e.routes ||
@@ -145,6 +150,7 @@ export function validateEconomy(w: World) {
   )
     throw new Error("战场经济数据无效");
   validateAccounts(e.accounts);
+  if (w.training?.opening) validateAccounts(w.training.opening);
   if (e.rations === undefined) {
     // Pre-2.6 stores were percentages and carts carried 30,000 person-points.
     e.rations = { ...DEFAULT_RATIONS };
@@ -179,7 +185,7 @@ export function validateEconomy(w: World) {
   }
   const armies = new Map(w.armies.map((a) => [a.id, a]));
   const ids = new Set<string>(),
-    destinations = new Set<string>();
+    destinations = new Map<string, number>();
   for (const [id, route] of Object.entries(e.routes)) {
     if (
       !armies.has(id) ||
@@ -199,7 +205,7 @@ export function validateEconomy(w: World) {
       !c.id ||
       c.id.length > 128 ||
       ids.has(c.id) ||
-      destinations.has(c.armyId) ||
+      (destinations.get(c.armyId) ?? 0) >= MAX_IN_TRANSIT ||
       !factions.includes(c.factionId) ||
       armies.get(c.armyId)?.factionId !== c.factionId ||
       !validPoint(w.map, c.position) ||
@@ -209,7 +215,7 @@ export function validateEconomy(w: World) {
     )
       throw new Error("押粮车无效");
     ids.add(c.id);
-    destinations.add(c.armyId);
+    destinations.set(c.armyId, (destinations.get(c.armyId) ?? 0) + 1);
     let previous = c.position;
     for (const p of c.path) {
       if (
@@ -395,7 +401,19 @@ export function dispatchConvoy(
   if (a.supplyPaused) return fail("本军已暂停发车，请恢复供粮");
   if (!headquarters(w, faction)) return noBase();
   if (a.food >= e.rations.capacity) return fail("军团携粮已满");
-  if (e.convoys.some((c) => c.armyId === armyId)) return fail("押粮车已在途中");
+  const inbound = e.convoys.filter(
+    (c) => c.armyId === armyId && c.factionId === faction,
+  );
+  if (inbound.length && (!automatic || inbound.length >= MAX_IN_TRANSIT))
+    return fail("押粮车已在途中");
+  const due = inbound.reduce((n, c) => n + c.cargo, 0) / strength(a);
+  if (
+    inbound.length &&
+    a.food + due >
+      Math.max(e.rations.capacity - e.rations.load, e.rations.capacity * 0.3) +
+        1e-9
+  )
+    return fail("已有足够粮草在途");
   const { cargo, cost } = convoyQuote(strength(a), e.rations);
   if (e.accounts[faction].money < cost) return noFunds(cost);
   const path = routePreview(w, faction, armyId);
@@ -792,16 +810,6 @@ function spendForAI(w: World) {
     ),
     account = e.accounts[faction];
   for (const a of own) {
-    if (a.food === 0) {
-      const donors = own.filter(
-        (b) =>
-          b.food > e.rations.capacity * 0.4 &&
-          distance(a.position, b.position) <= balance.rally.supportRadius,
-      );
-      donors
-        .sort((x, y) => y.food - x.food)
-        .some((b) => shareFood(w, faction, b.id, a.id).ok);
-    }
     if (
       a.food > 0 &&
       (a.status === "routed" ||
@@ -852,7 +860,12 @@ export function updateEconomy(w: World) {
     const byId = new Map(w.armies.map((a) => [a.id, a]));
     e.convoys = e.convoys.filter((c) => {
       const target = byId.get(c.armyId);
-      return target && strength(target) && advanceCart(w, c, target);
+      return (
+        target &&
+        target.factionId === c.factionId &&
+        strength(target) &&
+        advanceCart(w, c, target)
+      );
     });
   }
   if (w.tick % INCOME_INTERVAL === 0) {
@@ -864,7 +877,7 @@ export function updateEconomy(w: World) {
       );
     }
   }
-  if (w.tick % CONVOY_INTERVAL === 0) {
+  if (w.tick % deliveryInterval(e.rations) === 0) {
     for (const faction of factions) {
       if (!headquarters(w, faction)) continue;
       const recipients = w.armies
@@ -903,13 +916,18 @@ export function mergeSupply(w: World, merged: Army, removedId: string) {
   if (!routeOf(e, merged.id).length && routeOf(e, removedId).length)
     e.routes = { ...e.routes, [merged.id]: routeOf(e, removedId) };
   delete e.routes[removedId];
-  const incoming = e.convoys.find((c) => c.armyId === removedId);
-  if (incoming) {
-    // If both formations already had carts on the road, recall the redundant
-    // one without creating a second shipment or refunding spent money.
-    if (e.convoys.some((c) => c.armyId === merged.id))
-      e.convoys = e.convoys.filter((c) => c !== incoming);
-    else incoming.armyId = merged.id;
-  }
+  // Each paid shipment continues to the combined unit. Preserve physical
+  // cargo even when two long supply lines are consolidated at capacity.
+  const own = e.convoys.filter((c) => c.armyId === merged.id);
+  e.convoys = e.convoys.filter((c) => {
+    if (c.armyId !== removedId) return true;
+    if (own.length >= MAX_IN_TRANSIT) {
+      own.at(-1)!.cargo += c.cargo;
+      return false;
+    }
+    c.armyId = merged.id;
+    own.push(c);
+    return true;
+  });
   updateFoodStatus(w, merged);
 }

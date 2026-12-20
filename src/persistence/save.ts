@@ -312,7 +312,9 @@ function validate(w: World) {
       "军团状态无效",
     );
     ensure(
-      a.autoResting === undefined || typeof a.autoResting === "boolean",
+      [a.autoResting, a.guardResting, a.encircled].every(
+        (flag) => flag === undefined || typeof flag === "boolean",
+      ),
       "休整标记无效",
     );
     for (const key of [
@@ -381,6 +383,14 @@ function validate(w: World) {
             "retreat",
             "ambush",
           ].includes(o.kind) &&
+          (o.runupUntil === undefined ||
+            (o.kind === "attack" && !!o.targetArmyId && int(o.runupUntil))) &&
+          (o.garrisonId === undefined ||
+            (o.kind === "move" &&
+              !o.targetArmyId &&
+              w.map.facilities.some(
+                (f) => f.id === o.garrisonId && f.type !== "bridge",
+              ))) &&
           (o.targetSiteId === undefined ||
             (o.kind === "attack" &&
               !o.targetArmyId &&
@@ -422,7 +432,11 @@ function validate(w: World) {
         ["capture", "defend", "annihilate"].includes(w.training.victory),
       "训练剧本无效",
     );
-    const rules = trainingRules(w.scenarioId, w.training.victory);
+    const rules = trainingRules(
+      w.scenarioId,
+      w.training.victory,
+      w.training.limit / 1440,
+    );
     ensure(
       w.training.limit === rules.limit && w.training.target === rules.target,
       "训练目标或时限无效",

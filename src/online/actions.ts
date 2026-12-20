@@ -5,6 +5,7 @@ import {
   issueAttack,
   issueAmbushAttack,
   issueSiteAttack,
+  issueGarrison,
 } from "../core/commands";
 import { activateSkill } from "../systems/tactics";
 import {
@@ -56,6 +57,12 @@ const schema = z.discriminatedUnion("op", [
     ids,
     id,
     kind: z.enum(["attack", "charge", "ambushAttack"]),
+    append: z.boolean().optional(),
+  }),
+  z.object({
+    op: z.literal("garrison"),
+    ids,
+    id,
     append: z.boolean().optional(),
   }),
   z.object({ op: z.literal("site"), ids, id, append: z.boolean().optional() }),
@@ -157,6 +164,8 @@ export function executeAction(w: World, side: Faction, a: Action): Reply {
       return a.kind === "ambushAttack"
         ? issueAmbushAttack(w, side, a.ids, a.id)
         : issueAttack(w, side, a.ids, a.id, a.append, a.kind);
+    case "garrison":
+      return issueGarrison(w, side, a.ids, siteId(side, a.id), a.append);
     case "site":
       return issueSiteAttack(w, side, a.ids, siteId(side, a.id), a.append);
     case "skill":

@@ -81,6 +81,32 @@ export function findFreePosition(
   }
   return null;
 }
+// Leave the central approach free for other reinforcements. On cramped sites
+// the outer files form a perimeter instead of displacing existing defenders.
+export function garrisonPosition(
+  w: World,
+  a: Army,
+  target: Point,
+  reserved: Point[],
+) {
+  const angle = Math.atan2(a.position.y - target.y, a.position.x - target.x);
+  for (const radius of [2.85, 0, 4.4, 6.6, 8.5, 10.5]) {
+    for (let i = 0; i < (radius ? 24 : 1); i++) {
+      const theta =
+        angle + ((i % 2 ? 1 : -1) * Math.ceil(i / 2) * Math.PI) / 12;
+      const p = {
+        x: target.x + radius * Math.cos(theta),
+        y: target.y + radius * Math.sin(theta),
+      };
+      if (
+        canStand(w, a, p, new Set(), reserved, true) &&
+        passable(w.map, { x: (target.x + p.x) / 2, y: (target.y + p.y) / 2 })
+      )
+        return p;
+    }
+  }
+  return findFreePosition(w, a, target, reserved, new Set(), undefined, true);
+}
 // A garrison can stand right on the objective. Keep the siege order while
 // closing to melee distance, then step onto the tile once the guard falls.
 export function siegePosition(
@@ -174,6 +200,9 @@ function directCost(w: World, a: Army, p: Point, q: Point) {
   }
   return cost;
 }
+export function clearRunup(w: World, a: Army, to: Point) {
+  return Number.isFinite(directCost(w, a, a.position, to));
+}
 function smoothPath(w: World, a: Army, from: Point, path: Point[]) {
   // On open ground even a long diagonal should follow one bearing. Keep the
   // weighted route when a road or a ford makes the detour worthwhile.
@@ -252,6 +281,7 @@ export function engagementPath(
   a: Army,
   target: Point,
   range: number,
+  assigned: Point[] = [],
 ): { destination: Point; path: Point[] } | null {
   if (
     distance(a.position, target) <= range &&
@@ -263,17 +293,17 @@ export function engagementPath(
       }) !== "river")
   )
     return { destination: { ...a.position }, path: [] };
-  const reserved = destinationReservations(w, a),
+  const reserved = [...assigned, ...destinationReservations(w, a)],
     candidates: Point[] = [];
   const facing = Math.atan2(a.position.y - target.y, a.position.x - target.x);
   for (const radius of [
-    range * 0.94,
+    range * 0.99,
     range * 0.75,
     range + FRIENDLY_SEPARATION,
     range + FRIENDLY_SEPARATION * 2,
   ])
-    for (let i = 0; i < 16; i++) {
-      const angle = facing + (i * Math.PI * 2) / 16;
+    for (let i = 0; i < 24; i++) {
+      const angle = facing + (i * Math.PI * 2) / 24;
       const p = {
         x: target.x + Math.cos(angle) * radius,
         y: target.y + Math.sin(angle) * radius,

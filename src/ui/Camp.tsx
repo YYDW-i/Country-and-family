@@ -39,12 +39,14 @@ export function Camp({
   onStart,
   onMessage,
   onChoose,
+  deployRef,
 }: {
   world: World;
   onUpdate: () => void;
   onStart: () => void;
   onMessage: (s: string) => void;
   onChoose?: () => void;
+  deployRef?: React.Ref<HTMLButtonElement>;
 }) {
   const [side, setSide] = useState<Faction>("sheng");
   const [funds, setFunds] = useState(() => fundsDraft(world));
@@ -152,6 +154,7 @@ export function Camp({
       for (const a of world.armies) a.name = names[a.id].trim();
       rename(armyNames());
       initEconomy(world, accounts, readRations(funds)!);
+      world.training.opening = structuredClone(accounts);
     }
     onMessage(world.training ? "双方军团与军费配置已应用" : result.message);
     onUpdate();
@@ -307,7 +310,8 @@ export function Camp({
       </div>
       <p className="camp-hint">
         每军 1–100000 人，老兵比例与训练度 0–100。普通兵经验 18，老兵经验 55。
-        {world.training && "每 60 战场分钟结算收入。"}
+        {world.training &&
+          "每 60 战场分钟结算收入。关闭军营也会应用配置并进入部署。"}
       </p>
       <div className="setup-actions">
         <button
@@ -326,6 +330,7 @@ export function Camp({
           应用配置
         </button>
         <button
+          ref={deployRef}
           className="primary-button"
           onClick={() => {
             if (apply()) onStart();
