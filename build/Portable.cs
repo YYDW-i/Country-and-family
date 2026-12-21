@@ -14,7 +14,7 @@ using System.Windows.Forms;
 // inflates the two large files (the runtime and app.asar) in small chunks.
 internal sealed class Portable : Form
 {
-    readonly Bitmap landscape = LoadArt("dawn"), title = LoadArt("title");
+    readonly Bitmap backdrop = new Bitmap(800, 450);
     readonly Timer timer = new Timer { Interval = 33 };
     readonly Stopwatch clock = Stopwatch.StartNew();
     readonly string directory = Path.Combine(Path.GetTempPath(), "Shanhe-" + Guid.NewGuid().ToString("N"));
@@ -32,14 +32,26 @@ internal sealed class Portable : Form
 
     Portable()
     {
-        ClientSize = new Size(800, 450);
+        ClientSize = backdrop.Size;
+        // Paint the artwork once. Only the label and progress strip animate.
+        using (var g = Graphics.FromImage(backdrop))
+        using (var landscape = LoadArt("dawn"))
+        using (var title = LoadArt("title"))
+        using (var mist = new LinearGradientBrush(new Rectangle(0, 0, 390, 450),
+            Color.FromArgb(185, 255, 240, 210), Color.FromArgb(0, 255, 240, 210), 0f)) {
+            g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+            g.DrawImage(landscape, ClientRectangle);
+            mist.WrapMode = WrapMode.TileFlipX;
+            g.FillRectangle(mist, 0, 0, 390, 450);
+            g.DrawImage(title, 43, 104, 295, 95);
+        }
         FormBorderStyle = FormBorderStyle.None;
         StartPosition = FormStartPosition.CenterScreen;
         Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         DoubleBuffered = true;
         timer.Tick += delegate {
             Text = Application.ProductName + " · " + percent + "%";
-            Invalidate();
+            Invalidate(new Rectangle(40, 240, 310, 60));
         };
         FormClosing += (sender, e) => {
             if (!finished && e.CloseReason == CloseReason.UserClosing) {
@@ -52,13 +64,7 @@ internal sealed class Portable : Form
     protected override void OnPaint(PaintEventArgs e)
     {
         var g = e.Graphics;
-        g.InterpolationMode = InterpolationMode.HighQualityBicubic;
-        g.SmoothingMode = SmoothingMode.AntiAlias;
-        g.DrawImage(landscape, ClientRectangle);
-        using (var mist = new LinearGradientBrush(new Rectangle(0, 0, 390, 450),
-            Color.FromArgb(185, 255, 240, 210), Color.Transparent, 0f))
-            g.FillRectangle(mist, 0, 0, 390, 450);
-        g.DrawImage(title, 43, 104, 295, 95);
+        g.DrawImageUnscaled(backdrop, 0, 0);
         int progress = percent;
         double seconds = clock.Elapsed.TotalSeconds;
         var ink = Color.FromArgb(58, 38, 23);
@@ -164,8 +170,7 @@ internal sealed class Portable : Form
         using (var app = new Portable()) {
             Application.Run(app);
             app.timer.Dispose();
-            app.landscape.Dispose();
-            app.title.Dispose();
+            app.backdrop.Dispose();
             if (app.game != null) {
                 using (app.game) {
                     app.game.WaitForExit();
