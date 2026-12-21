@@ -168,7 +168,7 @@ function makePeople(s: CareerState): CareerPerson[] {
   );
   return people;
 }
-function generateTasks(s: CareerState) {
+export function generateTasks(s: CareerState) {
   if (!s.player.positionId) return;
   const level = POSITIONS.findIndex((p) => p.id === s.player.positionId);
   const kinds: CareerTask["kind"][] = [

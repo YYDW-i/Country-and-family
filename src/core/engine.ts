@@ -38,7 +38,7 @@ export function step(w: World) {
     visibilityChanged = updateAmbush(w, a) || visibilityChanged;
   if (visibilityChanged) updateIntelligence(w);
   autoEngage(w);
-  if (w.mode === "training") autoTactics(w);
+  if (w.mode === "training" || (w.training && !w.duel)) autoTactics(w);
   const forced = new Set<string>();
   const moved = new Set<string>();
   const armiesById = new Map(w.armies.map((a) => [a.id, a]));

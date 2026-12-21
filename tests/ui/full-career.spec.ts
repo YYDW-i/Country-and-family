@@ -13,7 +13,7 @@ test("首月公署是急件分流和证物听证，均有实际不同操作", as
   await expect(page.getByRole("dialog")).toContainText("来文急缓与签批分流");
   await page.getByLabel("拨款责任分流").selectOption("superior");
   await page
-    .getByRole("button", { name: "上班并签署 · 1 点", exact: true })
+    .getByRole("button", { name: "签署处置 · 1 点", exact: true })
     .click();
   await expect(page.getByRole("status")).toContainText("已");
   await page
@@ -158,15 +158,17 @@ test("自由战役部署和开战断点都可保存，读取不会退回战前",
   await loadFull(page, battleFixture());
   await expect(page.locator(".war-desk .roster")).toBeVisible();
   await expect(page.locator(".war-desk canvas")).toHaveCount(1);
-  await expect(page.locator(".war-desk .reorg-actions")).toHaveCount(0);
+  await expect(page.locator(".war-desk .reorg-actions")).toBeVisible();
   await expect(
     page.getByRole("button", { name: "军营", exact: true }),
   ).toHaveCount(0);
   await page.getByRole("button", { name: "查看军令" }).click();
-  await expect(page.getByRole("dialog")).toContainText("苍梧守隘");
+  await expect(page.getByRole("dialog")).toContainText("死守苍梧隘");
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "开始战役", exact: true }).click();
-  await expect(page.locator(".top-resources")).not.toContainText("0/1800刻");
+  await expect(
+    page.getByRole("button", { name: "暂停战役", exact: true }),
+  ).toBeVisible();
   await page.getByRole("button", { name: "暂停战役", exact: true }).click();
   await page.keyboard.press("Control+s");
   await page
@@ -187,7 +189,7 @@ test("自由战役部署和开战断点都可保存，读取不会退回战前",
 });
 test("自由军令从战报断点结算返回军营，不进入训练营", async ({ page }) => {
   await loadFull(page, battleFixture("report"));
-  await expect(page.getByRole("dialog")).toContainText("守隘");
+  await expect(page.getByRole("dialog")).toContainText("军团战绩");
   await page.getByRole("button", { name: "结算并返回军营" }).click();
   await expect(page.locator(".career-game")).toBeVisible();
   await expect(page.locator(".war-desk")).toHaveCount(0);

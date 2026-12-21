@@ -1,3 +1,17 @@
+import {
+  ArrowLeft,
+  ArrowRight,
+  ScrollText,
+  Stamp,
+  UsersRound,
+  Waves,
+  Wheat,
+  Landmark,
+  MessagesSquare,
+  FileText,
+  Flame,
+} from "lucide-react";
+import { backgrounds, portraits } from "./assets";
 import type { CSSProperties } from "react";
 import { POSITIONS, RANKS } from "../catalog";
 import {
@@ -22,13 +36,6 @@ import { dateLabel } from "./Primitives";
 import { onDuty } from "../workday";
 import { caseFor, hearingFor } from "../hearings";
 
-const paper: CSSProperties = {
-  background: "#f2ead7",
-  color: "#293b34",
-  padding: "18px 22px",
-  border: "1px solid #b7aa8b",
-  boxShadow: "inset 0 0 40px #d6c8a340",
-};
 const line: CSSProperties = {
   borderBottom: "1px solid #b9ad91",
   padding: "9px 7px",
@@ -78,49 +85,65 @@ function OrderedDocuments({
     onChange(v);
   };
   return (
-    <table className="career-table" style={{ width: "100%" }}>
-      <caption className="doc-caption">办理顺序</caption>
-      <thead>
-        <tr>
-          <th style={line}>顺序</th>
-          <th style={line}>来文</th>
-          <th style={line}>调整</th>
-        </tr>
-      </thead>
-      <tbody>
-        {current.map((id, index) => (
-          <tr key={id}>
-            <td style={line}>{index + 1}</td>
-            <td style={line}>
-              <b>{docs.find((m) => m.id === id)?.label}</b>
-              {docket.kind === "priority" && (
-                <small className="doc-time">
-                  {docs.find((m) => m.id === id)?.text}
-                </small>
-              )}
-            </td>
-            <td style={line}>
-              <button
-                type="button"
-                disabled={index === 0}
-                aria-label={`${docs.find((m) => m.id === id)?.label}提前`}
-                onClick={() => move(index, -1)}
-              >
-                上移
-              </button>{" "}
-              <button
-                type="button"
-                disabled={index === current.length - 1}
-                aria-label={`${docs.find((m) => m.id === id)?.label}延后`}
-                onClick={() => move(index, 1)}
-              >
-                下移
-              </button>
-            </td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
+    <div className="dispatches">
+      {current.map((id, index) => {
+        const doc = docs.find((m) => m.id === id)!;
+        const Icon =
+          (
+            { flood: Waves, register: UsersRound, grant: Wheat } as Record<
+              string,
+              typeof Wheat
+            >
+          )[id] ?? ScrollText;
+        return (
+          <div
+            className="dispatch"
+            key={id}
+            draggable
+            onDragStart={(e) => e.dataTransfer.setData("text/plain", id)}
+            onDragOver={(e) => e.preventDefault()}
+            onDrop={(e) => {
+              e.preventDefault();
+              const v = current.slice(),
+                from = v.indexOf(e.dataTransfer.getData("text/plain"));
+              if (from < 0) return;
+              v.splice(index, 0, ...v.splice(from, 1));
+              onChange(v);
+            }}
+          >
+            <div>
+              <i>{"壹贰叁肆"[index]}</i>
+              <Icon size={32} />
+            </div>
+            <b>{doc.label}</b>
+            <span>{doc.text.replaceAll("；", " · ")}</span>
+            <div>
+              {[-1, 1].map((dir) => (
+                <button
+                  key={dir}
+                  className="dispatch-action"
+                  disabled={!current[index + dir]}
+                  aria-label={doc.label + (dir === 1 ? "延后" : "提前")}
+                  onClick={() => move(index, dir)}
+                >
+                  {dir === 1 ? (
+                    <>
+                      延后
+                      <ArrowRight size={14} />
+                    </>
+                  ) : (
+                    <>
+                      <ArrowLeft size={14} />
+                      提前
+                    </>
+                  )}
+                </button>
+              ))}
+            </div>
+          </div>
+        );
+      })}
+    </div>
   );
 }
 
@@ -197,7 +220,9 @@ function DocketForm({
               }
             >
               <option value="">请选择责任</option>
-              <option value="superior">交县令签批</option>
+              <option value="superior">
+                {level >= 5 ? "交上级复核" : "交县令签批"}
+              </option>
               <option value="self">
                 本官亲自签批{level < 5 ? "（本任书未授权）" : ""}
               </option>
@@ -208,10 +233,23 @@ function DocketForm({
     case "evidence":
       return (
         <>
-          <fieldset>
-            <legend>收入听证卷宗的证物</legend>
+          <fieldset className="proofs">
+            <legend>
+              点取证物入卷　·　已收 {draft.selected?.length ?? 0} 件
+            </legend>
             {d.materials.map((m) => (
-              <label key={m.id} style={row}>
+              <label key={m.id}>
+                <span className="evidence-icon">
+                  {m.id === "seal" ? (
+                    <Stamp />
+                  ) : m.id === "witness" ? (
+                    <UsersRound />
+                  ) : m.id === "rumour" ? (
+                    <MessagesSquare />
+                  ) : (
+                    <FileText />
+                  )}
+                </span>
                 <input
                   type="checkbox"
                   checked={draft.selected?.includes(m.id) ?? false}
@@ -249,50 +287,81 @@ function DocketForm({
     case "patrol":
       return (
         <>
-          <fieldset>
-            <legend>三班人手，同一班不得复用</legend>
-            {(["market", "river"] as const).map((id, index) => (
-              <label key={id} style={row}>
-                {index === 0 ? "市集（需2班）" : "河岸（需1班）"}
-                <input
-                  type="number"
-                  min="0"
-                  max="3"
-                  aria-label={index === 0 ? "市集班数" : "河岸班数"}
-                  value={draft.assignments?.[id] ?? "0"}
-                  onChange={(e) =>
-                    change({
-                      assignments: {
-                        ...draft.assignments,
-                        [id]: e.target.value,
-                      },
-                    })
-                  }
-                />
-              </label>
-            ))}
-          </fieldset>
+          <div className="posts">
+            {(["market", "river"] as const).map((id, index) => {
+              const n = Number(draft.assignments?.[id] ?? 0),
+                total =
+                  n +
+                  Number(
+                    draft.assignments?.[index === 0 ? "river" : "market"] ?? 0,
+                  );
+              const set = (value: number) =>
+                change({
+                  assignments: { ...draft.assignments, [id]: String(value) },
+                });
+              return (
+                <div
+                  key={id}
+                  style={{
+                    backgroundImage:
+                      "linear-gradient(0deg,#102521ee,#1f332994 62%,#142f251f),url(" +
+                      (index ? backgrounds.river : backgrounds.town) +
+                      ")",
+                  }}
+                >
+                  <b>{index ? "河岸" : "市集"}</b>
+                  <span>{d.materials[index].text.replace("；", " · ")}</span>
+                  <div>
+                    <button
+                      className="patrol-unit"
+                      disabled={n <= 0}
+                      aria-label={d.materials[index].label + "撤班"}
+                      onClick={() => set(n - 1)}
+                    >
+                      −
+                    </button>
+                    <input
+                      type="number"
+                      min="0"
+                      max="3"
+                      aria-label={index === 0 ? "市集班数" : "河岸班数"}
+                      value={draft.assignments?.[id] ?? "0"}
+                      onChange={(e) => set(Number(e.target.value))}
+                    />
+                    <button
+                      className="patrol-unit"
+                      disabled={total >= 3}
+                      aria-label={d.materials[index].label + "增班"}
+                      onClick={() => set(n + 1)}
+                    >
+                      ＋
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
           <p>
-            已排
-            {Number(draft.assignments?.market ?? 0) +
-              Number(draft.assignments?.river ?? 0)}
-            /3班；县库预支
-            {(Number(draft.assignments?.market ?? 0) +
-              Number(draft.assignments?.river ?? 0)) *
-              3}
-            两。下月查两点覆盖。
+            余下{" "}
+            {3 -
+              Number(draft.assignments?.market ?? 0) -
+              Number(draft.assignments?.river ?? 0)}{" "}
+            班　·　每班支三两，下月回报巡情。
           </p>
         </>
       );
     case "engineering":
     case "policy":
       return (
-        <fieldset>
+        <fieldset className="proofs plans">
           <legend>
             {d.kind === "engineering" ? "工料、风险与工期" : "听证后拟行政策"}
           </legend>
           {d.materials.map((m) => (
-            <label key={m.id} style={{ ...row, alignItems: "flex-start" }}>
+            <label key={m.id}>
+              <span className="evidence-icon">
+                {m.value ? <Landmark /> : <ScrollText />}
+              </span>
               <input
                 type="radio"
                 name={`plan-${d.id}`}
@@ -300,7 +369,8 @@ function DocketForm({
                 onChange={() => change({ plan: m.id })}
               />
               <span>
-                <b>{m.label}</b> · {m.text}
+                <b>{m.label}</b>
+                {m.text.replaceAll("；", " · ")}
               </span>
             </label>
           ))}
@@ -312,8 +382,29 @@ function DocketForm({
       ];
       return (
         <>
+          <div className="warehouses">
+            {countyIds.map((id) => {
+              const grain = g.counties[id].grain,
+                rest = transfers.reduce(
+                  (v, t) =>
+                    v +
+                    (t.to === id ? t.amount : 0) -
+                    (t.from === id ? t.amount : 0),
+                  grain,
+                );
+              return (
+                <span key={id} data-low={rest < 80}>
+                  <Wheat size={23} />
+                  {g.counties[id].name}
+                  <b>
+                    {grain} → {rest} 石
+                  </b>
+                </span>
+              );
+            })}
+          </div>
           <table className="career-table">
-            <caption>来源与接收同时结账，来源仓须保留80石</caption>
+            <caption>临江请粮 120 石　·　来源仓须保留 80 石</caption>
             <thead>
               <tr>
                 <th style={line}>来源仓</th>
@@ -531,6 +622,102 @@ function DocketForm({
   }
 }
 
+const caseScenes: Record<
+  GovernmentDocket["kind"],
+  [keyof typeof backgrounds, string, string, string]
+> = {
+  priority: [
+    "river",
+    "ordinary-clerk",
+    "排定发文次序",
+    "东堤的驿马还在门外。三封文书，您看先送哪封？",
+  ],
+  evidence: [
+    "town",
+    "ordinary-elder",
+    "辨契取证",
+    "河改了道，两家人都说那块地是自家的。可这份新契上的印……您瞧。",
+  ],
+  patrol: [
+    "town",
+    "ordinary-artisan",
+    "发放巡牌",
+    "集上刚丢了两匹布，渡头又报水涨。咱们手里只有三班人。",
+  ],
+  engineering: [
+    "river",
+    "ordinary-artisan",
+    "择定工法",
+    "堤脚渗水了。就地补一补能省银子，汛期一到，我怕它撑不住。",
+  ],
+  grain: [
+    "river",
+    "ordinary-scholar",
+    "调舟运粮",
+    "临江还差一百二十石。渡口的空船都候着，就等您发签。",
+  ],
+  evaluation: [
+    "office",
+    "ordinary-elder",
+    "朱笔定考",
+    "人情我替您挡回去了。谁误了公事，谁真正出了力，翻翻旧案就知道。",
+  ],
+  policy: [
+    "court",
+    "ordinary-scholar",
+    "议定新政",
+    "百姓在等一口新粮，户部却说银根紧。是先救急，还是挖渠给工钱？",
+  ],
+  coordination: [
+    "river",
+    "ordinary-scholar",
+    "两县共治",
+    "永安的粮船下月就到。临江只清了六成河泥，两县还在推诿。",
+  ],
+  council: [
+    "court",
+    "ordinary-clerk",
+    "排定朝议",
+    "边关急着整备，灾民等着开仓。朝上能先定下的，只有一件。",
+  ],
+};
+function Witness({ d }: { d: GovernmentDocket }) {
+  const [scene, portrait, , words] = caseScenes[d.kind];
+  const account =
+    d.kind === "priority" && d.month > 1
+      ? "三封来文一齐送到了。驿马在外头等着，先发哪一件？"
+      : d.draft.selected?.includes("seal")
+        ? "比过底簿了。新契上的县印，比写契那年还晚。"
+        : d.draft.selected?.includes("witness")
+          ? "里正说，旧河道才是田界。要不要派人去河边量量？"
+          : words;
+  return (
+    <aside
+      className="case-speaker"
+      style={{ backgroundImage: "url(" + backgrounds[scene] + ")" }}
+    >
+      <img src={portraits[portrait]} alt="" />
+      <div>
+        <b>{d.speaker}</b>
+        <p>
+          {d.status === "completed"
+            ? "批文已经送出去了。下回有了消息，我再来回禀。"
+            : account}
+        </p>
+        <details>
+          <summary>追问详情</summary>
+          {d.dialogue}
+          {["coordination", "evaluation", "council"].includes(d.kind) &&
+            d.materials.map((m) => (
+              <p key={m.id}>
+                {m.label} · {m.text}
+              </p>
+            ))}
+        </details>
+      </div>
+    </aside>
+  );
+}
 export function GovernmentWorkbench({
   state: s,
   update,
@@ -564,40 +751,41 @@ export function GovernmentWorkbench({
       !payload.reviewMonth
     )
       payload.reviewMonth = s.month + 1;
-    update((w) => submitDocket(w, d.id, payload), "处置回执已收入卷宗");
+    update((w) => {
+      const next = submitDocket(w, d.id, payload);
+      next.ui.draft.taskId = d.id;
+      return next;
+    }, "处置回执已收入卷宗");
   };
   const spent = g.records
     .filter((r) => r.month === s.month && r.officeId === s.player.positionId)
     .reduce((n, r) => n + r.cost, 0);
   return (
     <section aria-label="政务工作台">
-      <header className="career-page-intro">
+      <div className="yamen-roster">
         {position && (
           <button
             className="hearing-entry"
             onClick={() => patchUI({ panel: "hearing" })}
           >
+            <Stamp size={18} />
             {hearingFor(s).filed ? "回看案卷" : "升堂断案"} ·{" "}
             {caseFor(s.month).title}
           </button>
         )}
-        <h3>
-          {GOVERNMENT_GROUPS[group]} · {position?.name ?? "在野阅卷"}
-        </h3>
-        <p>
-          {RANKS.find((r) => r.id === s.player.rankId)?.name} · 任书月度额度
-          {position?.budgetLimit ?? 0}两，已办支出{spent}两 · 任职地
-          {GOVERNMENT_LOCATIONS.find((l) => l.id === g.officeLocationId)?.name}
-        </p>
-      </header>
-      {s.ui.panel !== "travel" && (
-        <button
-          className="route-button"
-          onClick={() => patchUI({ panel: "travel" })}
-        >
-          五地行程与三县实账
-        </button>
-      )}
+        {s.ui.panel !== "travel" && (
+          <button
+            className="route-button"
+            onClick={() => patchUI({ panel: "travel" })}
+          >
+            五地行程与三县实账
+          </button>
+        )}
+        <span>
+          {GOVERNMENT_GROUPS[group]}　·　已支 {spent} /{" "}
+          {position?.budgetLimit ?? 0} 两
+        </span>
+      </div>
       {s.ui.panel === "travel" && (
         <details open>
           <summary>五地行程与三县实账</summary>
@@ -659,116 +847,87 @@ export function GovernmentWorkbench({
           </p>
         </details>
       )}
-      <div
-        className="docket-grid"
-        style={{
-          display: "grid",
-          gridTemplateColumns: "minmax(155px, 24%) minmax(0, 1fr)",
-          gap: 16,
-          marginTop: 18,
-        }}
-      >
-        <nav
-          aria-label="卷宗目录"
-          style={{ borderRight: "1px solid #a99d80", paddingRight: 12 }}
-        >
-          <h4>来文簿</h4>
-          {open.map((item) => (
-            <button
-              type="button"
-              key={item.id}
-              aria-pressed={d?.id === item.id}
-              onClick={() => choose(item.id)}
-              style={{
-                display: "block",
-                width: "100%",
-                textAlign: "left",
-                marginBottom: 10,
-                borderBottom: "1px solid #a99d80",
-                padding: "9px 8px",
-              }}
-            >
-              <small>
-                {item.urgent ? "急" : "常"} · {statusText[item.status]} ·{" "}
-                {dateLabel(item.dueMonth)}
-              </small>
-              <br />
-              <b>{item.title}</b>
-            </button>
-          ))}
-        </nav>
-        {d ? (
-          <article style={paper} aria-label={d.title}>
-            <h3>{d.title}</h3>
-            <blockquote
-              className="career-meeting-line"
-              style={{
-                margin: "12px 0",
-                padding: "12px 16px",
-                borderLeft: "3px solid #6e8070",
-              }}
-            >
-              <b>{d.speaker}：</b>
-              {d.dialogue}
-            </blockquote>
-            {d.kind !== "priority" && d.kind !== "evidence" && (
-              <table
-                className="career-table"
-                style={{ width: "100%", marginBottom: 16 }}
-              >
-                <caption>随卷材料</caption>
-                <thead>
-                  <tr>
-                    <th style={line}>文书/证物</th>
-                    <th style={line}>内容与代价</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {d.materials.map((m) => (
-                    <tr key={m.id}>
-                      <th scope="row" style={{ ...line, width: "28%" }}>
-                        {m.label}
-                      </th>
-                      <td style={line}>{m.text}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+      <nav className="case-tabs" aria-label="卷宗目录">
+        {open.map((item) => (
+          <button
+            className="ink-tab"
+            key={item.id}
+            aria-pressed={d?.id === item.id}
+            onClick={() => choose(item.id)}
+          >
+            {item.status === "completed" ? (
+              <Stamp size={18} />
+            ) : item.urgent ? (
+              <Flame size={18} />
+            ) : (
+              <ScrollText size={18} />
+            )}{" "}
+            {item.title}
+            <small>{statusText[item.status]}</small>
+          </button>
+        ))}
+      </nav>
+      {d ? (
+        <article key={d.id} className="audience" aria-label={d.title}>
+          <Witness d={d} />
+          <div className="case-desk">
+            <header>
+              <h3>{caseScenes[d.kind][2]}</h3>
+              <span>{dateLabel(d.dueMonth)} 止</span>
+            </header>
+            {["completed", "handed-over"].includes(d.status) ? (
+              <div className="filed-report">
+                <strong>{statusText[d.status]}</strong>
+                <p>{d.result}</p>
+                {d.score !== null && (
+                  <details>
+                    <summary>展开考绩</summary>评定 {d.score} 分
+                  </details>
+                )}
+                {open.some(
+                  (a) => a.status === "pending" || a.status === "overdue",
+                ) && (
+                  <button
+                    className="career-primary"
+                    onClick={() =>
+                      choose(
+                        open.find(
+                          (a) =>
+                            a.status === "pending" || a.status === "overdue",
+                        )!.id,
+                      )
+                    }
+                  >
+                    传下一件 <ArrowRight size={17} />
+                  </button>
+                )}
+              </div>
+            ) : (
+              <>
+                <DocketForm docket={d} state={s} change={change} />
+                <footer>
+                  <span>
+                    {onDuty(s)
+                      ? "本月余件免耗行动"
+                      : "首件用一点，本月余件免费"}
+                  </span>
+                  <button
+                    className="career-primary"
+                    disabled={!onDuty(s) && s.ap === 0}
+                    onClick={submit}
+                  >
+                    <Stamp size={18} />
+                    {onDuty(s) ? "签署处置" : "签署处置 · 1 点"}
+                  </button>
+                </footer>
+                {d.result && <p className="career-result">{d.result}</p>}
+              </>
             )}
-            <fieldset
-              disabled={d.status === "completed" || d.status === "handed-over"}
-              style={{ border: 0, padding: 0, minWidth: 0 }}
-            >
-              {d.kind !== "priority" && <legend>本官处置</legend>}
-              <DocketForm docket={d} state={s} change={change} />
-              <p className="career-hint">
-                {onDuty(s)
-                  ? "本月已上班，继续办件不耗点。"
-                  : "首次办公自动上班，扣 1 点。本月后续办件免费。"}{" "}
-                阅卷和拟稿随时可办。
-              </p>
-              <button
-                className="career-primary"
-                type="button"
-                disabled={!onDuty(s) && s.ap === 0}
-                onClick={submit}
-              >
-                {onDuty(s) ? "签署处置" : "上班并签署 · 1 点"}
-              </button>
-            </fieldset>
-            {d.result && (
-              <p className="career-result" role="status">
-                {d.result}
-                {d.score !== null ? ` · 评定${d.score}` : ""}
-              </p>
-            )}
-          </article>
-        ) : (
-          <article style={paper}>
-            <p>暂无待办来文。任用新职或推进月份后生成卷宗。</p>
-          </article>
-        )}
-      </div>
+          </div>
+        </article>
+      ) : (
+        <p>暂无待办来文。任用新职或推进月份后生成卷宗。</p>
+      )}
       <details style={{ marginTop: 18 }}>
         <summary>季度异地空缺与任期交接</summary>
         <p>

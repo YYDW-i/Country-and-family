@@ -23,8 +23,11 @@ import {
   CalendarDays,
 } from "lucide-react";
 import type { CareerState } from "../types";
-import { onDuty, startDuty } from "../workday";
-import { createFullCareer as createCareer, upgradeCareer } from "../fullCareer";
+import { RoutinePanel } from "./RoutinePanel";
+import { onDuty } from "../workday";
+import { upgradeCareer } from "../fullCareer";
+import { startPath } from "../origins";
+import { OriginView } from "./OriginView";
 import { onGovernmentAppointment, GOVERNMENT_LOCATIONS } from "../government";
 import { GovernmentWorkbench } from "./GovernmentWorkbench";
 import { LifeWorkbench } from "./LifeWorkbench";
@@ -48,8 +51,11 @@ import { HearingRoom } from "./HearingRoom";
 import { caseFor, hearingFor } from "../hearings";
 import "./career.css";
 import "./court.css";
+import "./origins.css";
+import "./scenes.css";
 
 const panelNames: Record<string, string> = {
+  routine: "常务代办",
   hearing: "听讼堂",
   tasks: "案牍核验",
   budget: "地方治理预算",
@@ -181,9 +187,9 @@ export function CareerApp({ onExit }: { onExit: () => void }) {
     return (
       <>
         <CharacterCreation
-          onCreate={(options) => {
+          onCreate={(options, path) => {
             try {
-              const next = createCareer(options);
+              const next = startPath(options, path);
               setState(next);
               stateRef.current = next;
             } catch (e) {
@@ -207,6 +213,78 @@ export function CareerApp({ onExit }: { onExit: () => void }) {
         )}
       </>
     );
+  if (state.prologue)
+    return (
+      <div className="career">
+        <OriginView
+          state={state}
+          key={battleEpoch.current}
+          open={open}
+          change={(next, checkpoint) => {
+            stateRef.current = next;
+            setState(next);
+            if (checkpoint)
+              try {
+                saveCareerSlot(
+                  next,
+                  "auto-1",
+                  next.player.name + " · " + checkpoint,
+                );
+              } catch {
+                message("已推进，但自动保存失败，请手动导出卷宗");
+              }
+          }}
+        />
+        {state.ui.panel && (
+          <WorkWindow
+            title={state.ui.panel === "save" ? "生涯卷宗" : "生涯菜单"}
+            onClose={close}
+            wide
+          >
+            {state.ui.panel === "save" ? (
+              <SavePanel
+                state={{ ...state, ui: { ...state.ui, panel: "" } }}
+                onLoad={load}
+                onMessage={message}
+                onNameChange={(saveName) =>
+                  patchUI({ draft: { ...state.ui.draft, saveName } })
+                }
+              />
+            ) : (
+              <div className="career-menu">
+                <button onClick={close}>继续启程</button>
+                <button onClick={() => open("save")}>
+                  保存 / 读取生涯卷宗
+                </button>
+                <button
+                  onClick={() => {
+                    if (window.confirm("重新选择出身？未保存的进度将丢失。")) {
+                      setState(null);
+                      stateRef.current = null;
+                    }
+                  }}
+                >
+                  重选来路
+                </button>
+                <button
+                  onClick={() => {
+                    if (window.confirm("返回主菜单？请先保存需要保留的进度。"))
+                      onExit();
+                  }}
+                >
+                  返回主菜单
+                </button>
+              </div>
+            )}
+          </WorkWindow>
+        )}
+        {toast && (
+          <div className="career-toast" role="status">
+            {toast}
+          </div>
+        )}
+      </div>
+    );
   const s = state,
     position = POSITIONS.find((p) => p.id === s.player.positionId),
     rank = RANKS.find((r) => r.id === s.player.rankId),
@@ -216,17 +294,33 @@ export function CareerApp({ onExit }: { onExit: () => void }) {
   const location = s.expansion?.government.locationId ?? "linchuan";
   const placeName =
     GOVERNMENT_LOCATIONS.find((p) => p.id === location)?.name ?? "临川县";
-  const background = record
-    ? backgrounds.home
-    : s.ui.scene === "river"
-      ? backgrounds.river
-      : location === "capital"
-        ? backgrounds.court
-        : location === "frontier"
-          ? backgrounds.camp
-          : town
-            ? backgrounds.town
-            : backgrounds.office;
+  const armyOffice = s.expansion?.military.office;
+  const inCamp = !!armyOffice && !town && !people && !record;
+  const season = Math.floor(((s.month - 1) % 12) / 3);
+  const actor = town
+    ? "zhuge-liang"
+    : inCamp
+      ? "huo-qubing"
+      : season === 0
+        ? "xiao-he"
+        : season === 1
+          ? "ordinary-clerk"
+          : season === 2
+            ? "ordinary-scholar"
+            : "ordinary-elder";
+  const background = inCamp
+    ? backgrounds.camp
+    : record
+      ? backgrounds.home
+      : s.ui.scene === "river"
+        ? backgrounds.river
+        : location === "capital"
+          ? backgrounds.court
+          : location === "frontier"
+            ? backgrounds.camp
+            : town
+              ? backgrounds.town
+              : backgrounds.office;
   const currentTasks = s.tasks.filter(
       (t) =>
         t.month === s.month ||
@@ -274,11 +368,27 @@ export function CareerApp({ onExit }: { onExit: () => void }) {
               wide
             >
               {s.ui.panel === "save" ? (
-                <SavePanel
-                  state={{ ...s, ui: { ...s.ui, panel: "" } }}
-                  onLoad={load}
-                  onMessage={message}
-                />
+                <>
+                  <SavePanel
+                    state={{ ...s, ui: { ...s.ui, panel: "" } }}
+                    onLoad={load}
+                    onMessage={message}
+                  />
+                  <div className="career-button-row">
+                    <button
+                      onClick={() => {
+                        if (
+                          window.confirm(
+                            "已手动保存战役断点？返回主菜单不会另存进度。",
+                          )
+                        )
+                          onExit();
+                      }}
+                    >
+                      返回主菜单
+                    </button>
+                  </div>
+                </>
               ) : (
                 <div className="career-menu">
                   <button onClick={close}>返回战役</button>
@@ -296,7 +406,9 @@ export function CareerApp({ onExit }: { onExit: () => void }) {
       </div>
     );
   return (
-    <main className={`career career-game scene-${s.ui.scene}`}>
+    <main
+      className={`career career-game scene-${s.ui.scene} season-${season}${inCamp ? " camp-scene" : ""}`}
+    >
       <header className="career-topbar" inert={!!s.ui.panel}>
         <button
           className="career-brand"
@@ -334,16 +446,10 @@ export function CareerApp({ onExit }: { onExit: () => void }) {
             <button
               className="career-duty"
               data-working={onDuty(s)}
-              title="上班扣 1 点，本月再办公务不耗点"
-              disabled={!onDuty(s) && !s.ap}
-              onClick={() =>
-                onDuty(s)
-                  ? open("government")
-                  : update(startDuty, "已到署。本月再办公务不耗行动点。")
-              }
+              title="预览代办结果，可一次推进至多三个月"
+              onClick={() => open("routine")}
             >
-              <Stamp size={17} />
-              {onDuty(s) ? "已上班 · 阅卷" : "上班 · 1 点"}
+              <Stamp size={17} /> 常务代办
             </button>
           )}
           <button onClick={() => open("save")}>
@@ -377,7 +483,9 @@ export function CareerApp({ onExit }: { onExit: () => void }) {
               onClick={() => go(item.id)}
             >
               <item.icon size={21} strokeWidth={1.4} />
-              <span>{item.text}</span>
+              <span>
+                {item.id === "office" && armyOffice ? "军营" : item.text}
+              </span>
             </button>
           ))}
           <button onClick={() => open("government")}>
@@ -410,7 +518,12 @@ export function CareerApp({ onExit }: { onExit: () => void }) {
                 ? "以诚相待 / 共理政事"
                 : record
                   ? "纪年手卷 / 来路可寻"
-                  : "案牍之间 / 初识民生"}
+                  : [
+                      "春 · 杏雨初晴",
+                      "夏 · 荷风入户",
+                      "秋 · 金桂飘香",
+                      "冬 · 围炉听雪",
+                    ][season]}
           </small>
           <h1>
             {town
@@ -421,26 +534,28 @@ export function CareerApp({ onExit }: { onExit: () => void }) {
                 ? "故人名录"
                 : record
                   ? "家书与灯火"
-                  : location === "capital"
-                    ? "中枢公署"
-                    : location === "frontier"
-                      ? "边镇军署"
-                      : `${placeName}署`}
+                  : inCamp
+                    ? "边军大营"
+                    : location === "capital"
+                      ? "中枢公署"
+                      : location === "frontier"
+                        ? "边镇军署"
+                        : `${placeName}署`}
           </h1>
           <p>
             {s.player.name}{" "}
             <span>
-              {rank?.name} · {position?.name ?? "在野"}
+              {rank?.name} · {position?.name ?? armyOffice?.title ?? "在野"}
             </span>
           </p>
         </div>
         {!people && !record && (
           <>
             <img
-              key={town ? "zhuge-liang" : "xiao-he"}
+              key={actor}
               className="career-scene-person"
-              src={portraits[town ? "zhuge-liang" : "xiao-he"]}
-              alt={town ? "诸葛亮人物立绘" : "萧何人物立绘"}
+              src={portraits[actor]}
+              alt=""
             />
             {town ? (
               <>
@@ -465,6 +580,30 @@ export function CareerApp({ onExit }: { onExit: () => void }) {
                   <Map size={18} />{" "}
                   {s.ui.scene === "river" ? "查看修缮" : "河堤巡看"}
                   <small>修缮与民生</small>
+                </button>
+              </>
+            ) : inCamp ? (
+              <>
+                <button
+                  className="career-hotspot office-ledger"
+                  onClick={() => open("military")}
+                >
+                  <Flag size={18} />
+                  军令帐<small>军需、整备与出征</small>
+                </button>
+                <button
+                  className="career-hotspot office-docs"
+                  onClick={() => open("events")}
+                >
+                  <BookOpen size={18} />
+                  辕门见闻<small>与军中故友相会</small>
+                </button>
+                <button
+                  className="career-hotspot office-register"
+                  onClick={() => open("family")}
+                >
+                  <House size={18} />
+                  家书<small>问候亲人</small>
                 </button>
               </>
             ) : (
@@ -504,19 +643,19 @@ export function CareerApp({ onExit }: { onExit: () => void }) {
             <aside className="career-agenda">
               <small>
                 <Scroll size={17} />
-                {town ? "地方月报" : "案头待办"}
+                {town ? "地方月报" : inCamp ? "军情简报" : "案头待办"}
                 <i />
                 {town
                   ? "治绩"
                   : !position
                     ? "在军"
                     : onDuty(s)
-                      ? "已上班"
-                      : "未上班"}
+                      ? "余事免费"
+                      : "首件 1 点"}
               </small>
               {town ? (
                 <>
-                  <h3>临川 · 一县之责</h3>
+                  <h3>{placeName} · 民情</h3>
                   {Object.entries(s.county).map(([key, value]) => (
                     <div className="career-county-index" key={key}>
                       <span>
@@ -535,6 +674,24 @@ export function CareerApp({ onExit }: { onExit: () => void }) {
                   ))}
                   <button onClick={() => open("budget")}>
                     查看治理预算 <ChevronRight size={13} />
+                  </button>
+                </>
+              ) : inCamp ? (
+                <>
+                  <h3>
+                    {armyOffice.title} · 军功 {s.player.militaryMerit}
+                  </h3>
+                  <p>
+                    授权 {armyOffice.authorizedArmyIds.length} 营　·　军费{" "}
+                    {s.treasury.military} 两<br />
+                    军粮 {s.expansion!.military.stores.food} 份　·　后备{" "}
+                    {s.expansion!.military.stores.recruits} 人
+                  </p>
+                  <button onClick={() => open("military")}>
+                    查看军令与军档 <ChevronRight size={14} />
+                  </button>
+                  <button onClick={() => open("events")}>
+                    营中见闻 · {visits} <ChevronRight size={14} />
                   </button>
                 </>
               ) : (
@@ -635,39 +792,65 @@ export function CareerApp({ onExit }: { onExit: () => void }) {
               </div>
             </aside>
             <Dialogue
-              name={town ? "诸葛亮" : "萧何"}
-              role={town ? "地方政务顾问" : "县署度支顾问 · 历史名臣"}
+              name={
+                town
+                  ? "诸葛亮"
+                  : inCamp
+                    ? "营中教头"
+                    : ["萧何", "掌案吏", "西席", "乡老"][season]
+              }
+              role={
+                town
+                  ? "地方政务顾问"
+                  : inCamp
+                    ? "边镇 · 军情"
+                    : ["度支顾问", "公署 · 文书", "书院 · 民生", "乡里 · 见闻"][
+                        season
+                      ]
+              }
               lines={
                 town
                   ? [
                       "治一县如理丝。先听民情，再量财力，方可议定赈济与河工。",
-                      "书办不可越权动用县库。待任书授权后，每一笔支出都要留下凭据。",
+                      "拨款要看任书的额度。若想知道钱用在了何处，就去翻一翻钱粮账本。",
                     ]
                   : [
                       !position
-                        ? "军中有军中的规矩。任书、军粮和出征的事，可以一并在军务里查明。"
+                        ? "战时先看补给线。请领军令后，守城或攻坚都由你亲自调度。军功够了，朝廷自会加授兵权。"
                         : onDuty(s)
-                          ? "今日已点过卯。余下的公务只管一并办了，闲时也可走走街巷。"
+                          ? "今日还想再审几份卷宗，尽管吩咐。若想松快些，也可去游艺阁听听街谈巷议。"
                           : s.month > 1
                             ? "堂前有人递状，案名《" +
                               currentCase.title +
                               "》。先听几句口供，再看哪两样证物能对得上。"
-                            : "新任书办到了。案上的粮册与仓单尚有出入，请先核对，再将差额如实报来。",
-                      visits
-                        ? "街上又有新鲜事。去游艺阁坐坐，也许有人正等着你搭把手。"
-                        : "本月到署一次，案上的公事便可一并办完。留些时间走一趟街市，也好听听百姓的说法。",
+                            : "新官到任，想亲断一案，还是先访访故人？琐事交给上方的「常务代办」，核过清单即可放手。",
+                      inCamp
+                        ? "若缺粮饷，可先申请军费，再采买军粮。"
+                        : [
+                            "春耕一到，先看县里还缺不缺种粮。",
+                            "汛期怕的是临时抱佛脚，巡查和堤工的回报下月就能见到。",
+                            "秋收后若想兴学，不妨到治理预算里看看文教支出。",
+                            "岁末风紧，记得给家中捎一封信。",
+                          ][season],
                     ]
               }
               actions={
                 <button
                   onClick={() => {
+                    if (inCamp) return open("military");
+                    if (!town && season !== 0) return open("events");
                     patchUI({
                       selectedPersonId: town ? "zhuge-liang" : "xiao-he",
                       panel: "person-life",
                     });
                   }}
                 >
-                  当面请教 <ChevronRight size={13} />
+                  {inCamp
+                    ? "入帐议事"
+                    : !town && season !== 0
+                      ? "听听见闻"
+                      : "当面请教"}{" "}
+                  <ChevronRight size={13} />
                 </button>
               }
             />
@@ -860,7 +1043,7 @@ export function CareerApp({ onExit }: { onExit: () => void }) {
         <WorkWindow
           key={s.ui.panel}
           title={panelNames[s.ui.panel] ?? "政务工作窗"}
-          subtitle={`${dateLabel(s.month)} / ${s.player.name} · ${position?.name ?? "在野"}`}
+          subtitle={`${dateLabel(s.month)} / ${s.player.name} · ${position?.name ?? armyOffice?.title ?? "在野"}`}
           onClose={close}
           wide={[
             "hearing",
@@ -877,7 +1060,23 @@ export function CareerApp({ onExit }: { onExit: () => void }) {
             "ending",
           ].includes(s.ui.panel)}
         >
-          {s.ui.panel === "hearing" ? (
+          {s.ui.panel === "routine" &&
+          position &&
+          s.expansion &&
+          !s.expansion.life.ending ? (
+            <RoutinePanel
+              state={s}
+              open={open}
+              apply={(next) => {
+                if (next.month !== s.month) month(next);
+                else
+                  update(
+                    () => ({ ...next, ui: { ...next.ui, panel: "" } }),
+                    "常务已办，余下行动可自由安排",
+                  );
+              }}
+            />
+          ) : s.ui.panel === "hearing" ? (
             <HearingRoom {...props} />
           ) : ["government", "travel", "government-reports"].includes(
               s.ui.panel,
@@ -943,7 +1142,7 @@ export function CareerApp({ onExit }: { onExit: () => void }) {
                   点击场景中的粮册或来文匣，对照账面、实核与原始凭证，输入差额并提交。
                 </li>
                 <li>
-                  每月三点行动。上班或首次办公扣一点，本月核账、复查、办案、签批与公务事件共享这一次。交往、家庭、差旅和军务单独计费。
+                  每月三点行动。首次办理公务扣一点，后续办件共享这次行动。顶部「常务代办」可批量处理琐事或安度一季。交往、家庭、差旅和军务单独计费。
                 </li>
                 <li>
                   月末先核对账本预览，确认后推进月份；俸禄与事件收益均不会重复发放。

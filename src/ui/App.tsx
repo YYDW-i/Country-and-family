@@ -552,7 +552,7 @@ export function BattleDesk({
           </div>
         </div>
         <div className="top-resources">
-          {session ? (
+          {session && !world.economy ? (
             <>
               <span>
                 <Wheat size={15} />
@@ -680,7 +680,7 @@ export function BattleDesk({
               全选 <ChevronRight size={12} />
             </button>
           </div>
-          {!session && (
+          {(!session || world.training) && (
             <div className="reorg-actions">
               <button
                 disabled={
@@ -1424,7 +1424,7 @@ export function BattleDesk({
                   <button onClick={closeModal}>返回战场</button>
                 </div>
               </div>
-            ) : session ? (
+            ) : session && modal !== "split" && modal !== "merge" ? (
               session.report(closeModal, openManual, saveSession)
             ) : modal === "split" || modal === "merge" ? (
               <Reorganization

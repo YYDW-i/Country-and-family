@@ -1,3 +1,4 @@
+import { backgrounds, portraits } from "./assets";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { X, ChevronRight } from "lucide-react";
 
@@ -14,6 +15,19 @@ export function WorkWindow({
   children: ReactNode;
   wide?: boolean;
 }) {
+  const painting = title.includes("卷宗")
+    ? portraits.archives
+    : title.includes("家书")
+      ? backgrounds.home
+      : /将|战役/.test(title)
+        ? portraits.watchfire
+        : /任用|生涯终章|月末/.test(title)
+          ? backgrounds.court
+          : /预算|行旅/.test(title)
+            ? backgrounds.river
+            : /会面|游艺|世事/.test(title)
+              ? backgrounds.town
+              : backgrounds.office;
   const ref = useRef<HTMLDivElement>(null);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
@@ -74,7 +88,14 @@ export function WorkWindow({
         tabIndex={-1}
         className={`career-window ${wide ? "wide" : ""}`}
       >
-        <header>
+        <header
+          style={{
+            backgroundImage:
+              "linear-gradient(93deg,#102f2af7 4%,#1e3c32d9 38%,#14292550 78%,#102923b8),url(" +
+              painting +
+              ")",
+          }}
+        >
           <div>
             <small>{subtitle ?? "大晟 · 临川官署"}</small>
             <h2>{title}</h2>

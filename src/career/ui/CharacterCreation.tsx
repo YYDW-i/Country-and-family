@@ -8,24 +8,28 @@ import type {
   Gender,
 } from "../types";
 import { backgrounds, portraits } from "./assets";
+import type { Origin } from "../origins";
 
 export function CharacterCreation({
   onCreate,
   onLoad,
   onExit,
 }: {
-  onCreate: (options: CreateCareerOptions) => void;
+  onCreate: (options: CreateCareerOptions, path: Origin["path"]) => void;
   onLoad: () => void;
   onExit: () => void;
 }) {
   const [name, setName] = useState("沈知行"),
+    [path, setPath] = useState<Origin["path"]>("civil"),
     [gender, setGender] = useState<Gender>("male"),
     [background, setBackground] = useState<Background>("scholar"),
     [focus, setFocus] = useState<Ability>("administration");
   return (
     <main
-      className="career career-creation"
-      style={{ backgroundImage: `url(${backgrounds.town})` }}
+      className={"career career-creation first-scroll " + path}
+      style={{
+        backgroundImage: `url(${path === "civil" ? backgrounds.town : backgrounds.camp})`,
+      }}
     >
       <button className="career-return" onClick={onExit}>
         <ArrowLeft size={17} /> 返回主菜单
@@ -33,36 +37,66 @@ export function CharacterCreation({
       <div className="career-creation-intro">
         <small>山河兵略 / 自由模式</small>
         <h1>
-          一纸任书
+          {path === "civil" ? "十年寒窗" : "一骑出关"}
           <br />
           <em>半生山河</em>
         </h1>
         <p>
-          从九品入仕，在一方水土间
-          <br />
-          理案牍、识故人，写下自己的生涯。
+          {path === "civil" ? (
+            <>
+              布衣赴试，执笔答天下。
+              <br />
+              进士授正七品，一甲授从六品。
+            </>
+          ) : (
+            <>
+              从军为卒，亲身破敌。
+              <br />
+              雁门十二战，立功拜将掌兵符。
+            </>
+          )}
         </p>
         <span>架空王朝 · 大晟 / 单代人生 / 离线游玩</span>
       </div>
       <img
         className="career-creation-portrait"
-        src={portraits["xiao-he"]}
-        alt="持卷的文官立绘"
+        src={portraits[path === "civil" ? "xiao-he" : "huo-qubing"]}
+        alt=""
       />
       <form
         className="career-create-form"
         onSubmit={(e) => {
           e.preventDefault();
-          onCreate({ name, gender, background, focus });
+          onCreate({ name, gender, background, focus }, path);
         }}
       >
         <small>生涯第一卷</small>
-        <h2>初入仕途</h2>
-        <p>
-          年方二十，授临川县署书办。
-          <br />
-          品秩是资格，任书才是权责。
-        </p>
+        <h2>择一路启程</h2>
+        <div className="origin-choices">
+          {(["civil", "martial"] as const).map((k) => (
+            <button
+              type="button"
+              key={k}
+              aria-pressed={path === k}
+              onClick={() => {
+                if (k !== path) {
+                  setPath(k);
+                  setFocus(k === "martial" ? "leadership" : "administration");
+                  setBackground(k === "martial" ? "soldier" : "scholar");
+                }
+              }}
+              style={{
+                backgroundImage:
+                  "linear-gradient(90deg,#112b29ee,#112b2966),url(" +
+                  (k === "civil" ? backgrounds.court : backgrounds.camp) +
+                  ")",
+              }}
+            >
+              {k === "civil" ? "科举" : "从军"}
+              <small>{k === "civil" ? "读书 · 策问" : "护粮 · 突阵"}</small>
+            </button>
+          ))}
+        </div>
         <label>
           姓名
           <input
@@ -117,13 +151,15 @@ export function CharacterCreation({
           </div>
         </fieldset>
         <button className="career-primary" type="submit">
-          入仕大晟 <ArrowRight size={18} />
+          {path === "civil" ? "赴县应试" : "投身行伍"} <ArrowRight size={18} />
         </button>
         <button type="button" className="career-load-entry" onClick={onLoad}>
           <BookOpen size={16} /> 读取生涯卷宗
         </button>
         <small className="career-form-note">
-          每月三点行动 · 上班一点可办多件公务
+          {path === "civil"
+            ? "不限时 · 候考快进 · 保留功名"
+            : "键鼠皆可 · 随时暂停 · 败后可重试"}
         </small>
       </form>
     </main>

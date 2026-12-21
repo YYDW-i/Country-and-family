@@ -10,14 +10,22 @@ export interface MilitaryOffice {
   authorizedArmyIds: string[];
   monthlyBudget: number;
 }
+export interface FieldPlan {
+  scenario: string;
+  victory: NonNullable<World["training"]>["victory"];
+  size: number;
+  difficulty: World["difficulty"];
+  days: number;
+}
 export interface BattleRequest {
   mode: "free";
   id: string;
-  scenarioId: "cangling";
-  mapId: "cangling";
+  scenarioId: string;
+  mapId: string;
+  plan?: FieldPlan;
   armyIds: string[];
   authorization: { officeId: string; level: number; armyIds: string[] };
-  objective: { kind: "defend"; facilityId: "pass"; text: string };
+  objective: { kind: FieldPlan["victory"]; facilityId: string; text: string };
   seed: number;
   lockedMonth: number;
   maxTicks: number;
@@ -25,6 +33,7 @@ export interface BattleRequest {
   committedFood: number;
 }
 export interface BattleResult {
+  plan?: FieldPlan;
   mode: "free";
   requestId: string;
   month: number;

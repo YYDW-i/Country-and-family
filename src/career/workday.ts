@@ -22,10 +22,11 @@ export function reserveDutyPoint(s: CareerState) {
 }
 
 export function checkDuty(s: CareerState) {
-  if (s.expansion?.military?.pending) throw new Error("战役期间不能上班");
+  if (s.expansion?.military?.pending) throw new Error("战役期间不能办理公务");
   if (s.expansion?.life?.ending) throw new Error("生涯已结束");
   if (!s.player.positionId) throw new Error("暂无文职任书");
-  if (!onDuty(s) && s.ap < 1) throw new Error("本月行动点不足，上班需要 1 点");
+  if (!onDuty(s) && s.ap < 1)
+    throw new Error("本月行动点不足，首件公务需要 1 点");
 }
 
 // Called on a private copy before recording any results.
@@ -38,7 +39,7 @@ export function clockIn(s: CareerState) {
     id: "duty-" + s.month,
     month: s.month,
     kind: "task",
-    text: "到署上班，使用 1 点行动。本月办理公务不再耗点。",
+    text: "处理案牍，使用 1 点行动。本月办理公务不再耗点。",
   });
 }
 

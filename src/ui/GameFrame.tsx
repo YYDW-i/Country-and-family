@@ -51,7 +51,7 @@ const modes = [
     sub: "A WORLD OF YOUR OWN",
     seal: "国",
     icon: Crown,
-    desc: "山河辽阔，由你落笔。不拘预设剧情与发展路线，探索自己的治国与征战之路。",
+    desc: "读书赴试，执掌一方。或从军为卒，亲身破敌，凭战功登坛拜将。",
     state: "生涯初启",
   },
 ] as const;
