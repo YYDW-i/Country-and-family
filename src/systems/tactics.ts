@@ -4,6 +4,7 @@ import { strength } from "../core/world";
 import type { Faction } from "../core/types";
 import type { Army, World } from "../core/types";
 import balance from "../../data/balance.json";
+export const isArcher = (a: Army) => a.cohorts[0].troopType === "archers";
 export const isCavalry = (a: Army) =>
   a.cohorts.every(
     (c) =>

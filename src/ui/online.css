@@ -174,16 +174,6 @@
   color: #e5e3cf;
   margin-bottom: 24px;
 }
-.training-entry-actions .p2p-entry {
-  background: linear-gradient(90deg, #395e5475, #24474099);
-  color: #bde8d6;
-  border-color: #8db2a26b;
-  letter-spacing: 2px;
-}
-.p2p-entry small {
-  font-size: 14px;
-  letter-spacing: 0;
-}
 @media (max-width: 1280px) {
   .duel-clock {
     gap: 6px;

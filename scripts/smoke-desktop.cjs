@@ -6,7 +6,8 @@ const fs = require("node:fs");
   const app = await electron.launch({
     executablePath: path.join(root, "release/win-unpacked/山河兵略.exe"),
     args: [
-      "--user-data-dir=" + path.join(root, "test-results/desktop-profile"),
+      "--user-data-dir=" +
+        path.join(root, "test-results/desktop-profile-" + process.pid),
     ],
     timeout: 60000,
   });
@@ -317,6 +318,7 @@ const fs = require("node:fs");
       .first()
       .getByRole("button", { name: "保存", exact: true })
       .click();
+    await page.getByRole("button", { name: "确认覆盖", exact: true }).click();
     await page
       .locator(".save-slots>div")
       .first()

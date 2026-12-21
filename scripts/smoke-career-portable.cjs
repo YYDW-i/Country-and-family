@@ -77,7 +77,7 @@ const path = require("node:path");
       await cdp.send("Browser.close").catch(() => {});
       await browser.close().catch(() => {});
     }
-    if (child.exitCode === null) child.kill();
+    if (child.exitCode === null && !browser) child.kill();
   }
 })().catch((error) => {
   console.error(error);

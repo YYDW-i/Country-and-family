@@ -1,8 +1,33 @@
 const { chromium } = require("playwright");
-const { spawn } = require("node:child_process");
+const { spawn, execFile } = require("node:child_process");
+const { promisify } = require("node:util");
 const net = require("node:net");
 const path = require("node:path");
 const fs = require("node:fs");
+
+// Observe the actual Windows launcher, before Chromium is available.
+async function progressSamples(pid) {
+  const { stdout } = await promisify(execFile)(
+    "powershell.exe",
+    [
+      "-NoProfile",
+      "-NonInteractive",
+      "-Command",
+      `$p = Get-Process -Id ${pid}
+     $until = [DateTime]::UtcNow.AddSeconds(30)
+     while (!$p.HasExited -and [DateTime]::UtcNow -lt $until) {
+       $p.Refresh()
+       if ($p.MainWindowTitle -match '(\\d+)%') {
+         $matches[1]
+         if ($matches[1] -eq '100') { break }
+       }
+       Start-Sleep -Milliseconds 40
+     }`,
+    ],
+    { windowsHide: true },
+  );
+  return stdout.trim().split(/\s+/).filter(Boolean).map(Number);
+}
 
 (async () => {
   const root = path.resolve(__dirname, "..");
@@ -20,6 +45,7 @@ const fs = require("node:fs");
     { cwd: root, stdio: "ignore", windowsHide: true },
   );
   let browser;
+  const samples = progressSamples(child.pid).catch(() => []);
   try {
     // The portable launcher first unpacks Electron and the offline artwork.
     const deadline = Date.now() + 120000;
@@ -47,6 +73,14 @@ const fs = require("node:fs");
       .locator(".frame-footer")
       .filter({ hasText: "V" + version })
       .waitFor();
+    const progress = await samples;
+    if (
+      !progress.some((n) => n > 0 && n < 100) ||
+      progress.at(-1) !== 100 ||
+      progress.some((n, i) => i > 0 && n < progress[i - 1])
+    )
+      throw new Error("启动进度异常 " + JSON.stringify(progress));
+    console.log("启动进度", [...new Set(progress)].join(" → "));
     if (await page.locator("canvas").count())
       throw new Error("便携版主菜单残留画布");
     if ((await page.title()) !== "山河兵略") throw new Error("便携版标题错误");
@@ -197,7 +231,7 @@ const fs = require("node:fs");
       await session.send("Browser.close").catch(() => {});
       await browser.close().catch(() => {});
     }
-    if (child.exitCode === null) child.kill();
+    if (child.exitCode === null && !browser) child.kill();
   }
 })().catch((e) => {
   console.error(e);

@@ -8,6 +8,7 @@ import {
   issueGarrison,
 } from "../core/commands";
 import { activateSkill } from "../systems/tactics";
+import { breakMarch } from "../systems/engagement";
 import {
   toggleSupply,
   dispatchConvoy,
@@ -67,6 +68,7 @@ const schema = z.discriminatedUnion("op", [
   }),
   z.object({ op: z.literal("site"), ids, id, append: z.boolean().optional() }),
   z.object({ op: z.literal("skill"), ids }),
+  z.object({ op: z.literal("engage"), ids }),
   z.object({ op: z.literal("fort"), point, angle: z.number().min(-7).max(7) }),
   z.object({
     op: z.literal("raise"),
@@ -168,8 +170,13 @@ export function executeAction(w: World, side: Faction, a: Action): Reply {
       return issueGarrison(w, side, a.ids, siteId(side, a.id), a.append);
     case "site":
       return issueSiteAttack(w, side, a.ids, siteId(side, a.id), a.append);
-    case "skill":
-      return activateSkill(w, side, a.ids);
+    case "engage":
+      return breakMarch(w, side, a.ids, "attack");
+    case "skill": {
+      const result = activateSkill(w, side, a.ids);
+      if (result.ok) breakMarch(w, side, a.ids, "skill");
+      return result;
+    }
     case "fort":
       return buildFort(w, side, a.point, a.angle);
     case "raise":

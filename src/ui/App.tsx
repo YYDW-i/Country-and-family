@@ -54,6 +54,7 @@ import { WarManual } from "./WarManual";
 import { armyInitialStrength, routStrengthLine } from "../systems/rally";
 import { ambushTerrain, isConcealed } from "../systems/ambush";
 import { distance } from "../systems/map";
+import { marching } from "../systems/engagement";
 import { marchStage } from "../history/catalog";
 import { MarchBriefing, MarchMission } from "../history/LongMarch";
 import { MiniMap } from "./MiniMap";
@@ -321,7 +322,11 @@ export function BattleDesk({
       setToast("蓄力冲锋仅适用于骑兵，请选择骑兵军团");
       return;
     }
-    if (["rest", "defend", "retreat"].includes(kind)) {
+    if (kind === "attack" && selected.some((a) => marching(a, s.tick))) {
+      const result = send({ op: "engage", ids: ui.selected });
+      ui.setOrderMode(ui.selected, kind);
+      setToast(result.message);
+    } else if (["rest", "defend", "retreat"].includes(kind)) {
       const result = send({
         op: "order",
         ids: ui.selected,
@@ -1340,7 +1345,14 @@ export function BattleDesk({
                   if (c.id !== "charge" || !skill)
                     return command(c.id as OrderKind);
                   const result = send({ op: "skill", ids: ui.selected });
-                  if (result.ok) playDrum();
+                  if (result.ok) {
+                    playDrum();
+                    // The skill may either start a fight or leave the route intact.
+                    const orderModes = { ...ui.orderModes };
+                    for (const a of selected)
+                      if (marching(a, s.tick)) delete orderModes[a.id];
+                    useUI.setState({ orderModes });
+                  }
                   setToast(result.message);
                   setRevision((n) => n + 1);
                 }}
@@ -1462,9 +1474,6 @@ export function BattleDesk({
               </>
             ) : modal === "exit-save" ? (
               <>
-                <p>
-                  选择要保存的卷宗；点击保存后返回主菜单。已有卷宗将由您选择覆盖。
-                </p>
                 <SaveManager
                   world={world}
                   onMessage={setToast}

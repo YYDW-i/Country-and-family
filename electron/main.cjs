@@ -32,11 +32,12 @@ app.whenReady().then(() => {
     return net.fetch(pathToFileURL(file).href);
   });
   window = new BrowserWindow({
+    show: false,
     width: 1500,
     height: 980,
     minWidth: 1120,
     minHeight: 760,
-    backgroundColor: "#182c23",
+    backgroundColor: "#ecdac0",
     title: "山河兵略",
     icon: path.join(__dirname, "icon.png"),
     autoHideMenuBar: true,
@@ -70,6 +71,7 @@ app.whenReady().then(() => {
   window.webContents.on("will-navigate", (event, url) => {
     if (!url.startsWith("shanhe://game/")) event.preventDefault();
   });
+  window.once("ready-to-show", () => window.show());
   window.loadURL("shanhe://game/index.html");
   const trusted = (event) => {
     if (

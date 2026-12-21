@@ -148,7 +148,7 @@ const fs = require("node:fs");
       await s.send("Browser.close").catch(() => {});
       await browser.close().catch(() => {});
     }
-    if (child && child.exitCode === null) child.kill();
+    if (child && child.exitCode === null && !browser) child.kill();
   }
 })().catch((e) => {
   console.error(e);

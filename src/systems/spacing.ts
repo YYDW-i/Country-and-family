@@ -297,7 +297,11 @@ export function engagementPath(
     candidates: Point[] = [];
   const facing = Math.atan2(a.position.y - target.y, a.position.x - target.x);
   for (const radius of [
-    range * 0.99,
+    // A retreating target can move between intelligence updates. Aim a
+    // fraction inside melee reach so pursuit doesn't stop just short.
+    range <= 3
+      ? Math.max(OPPOSING_SEPARATION + 0.05, range - 0.2)
+      : range * 0.99,
     range * 0.75,
     range + FRIENDLY_SEPARATION,
     range + FRIENDLY_SEPARATION * 2,

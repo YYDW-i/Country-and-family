@@ -9,27 +9,17 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#182724" />
     <link rel="icon" type="image/png" href="./electron/icon.png" />
+    <link rel="preload" href="./assets/dawn.png" as="image" />
+    <link rel="preload" href="./assets/shanhe-title.png" as="image" />
+    <link rel="stylesheet" href="./src/boot.css" />
     <title>山河兵略</title>
   </head>
   <body>
     <div id="root">
-      <div
-        role="status"
-        style="
-          position: fixed;
-          inset: 0;
-          display: grid;
-          place-content: center;
-          background: #122c2b;
-          color: #f6dfab;
-          text-align: center;
-          letter-spacing: 0.3em;
-          font:
-            22px KaiTi,
-            serif;
-        "
-      >
-        正在展开山河舆图…
+      <div class="boot">
+        <img src="./assets/shanhe-title.png" alt="山河兵略" />
+        <div role="progressbar" aria-label="正在展开山河舆图"><i></i></div>
+        正在展开山河舆图
       </div>
     </div>
     <script type="module" src="/src/main.tsx"></script>

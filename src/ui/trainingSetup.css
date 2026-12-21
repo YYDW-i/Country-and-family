@@ -7,15 +7,12 @@
   width: min(1210px, 100%);
   margin-block: 20px;
 }
-.frame-training .frame-panel,
 .training-lobby,
 .training-camp,
 .long-march-lobby {
   font-size: 17px;
   color: #c7d5c3;
 }
-.frame-training .frame-note,
-.frame-training .frame-back,
 .training-lobby .frame-back {
   font-size: 15px;
   color: #c0d0bc;

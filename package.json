@@ -1,7 +1,7 @@
 {
   "name": "shanhe-binglue",
   "private": true,
-  "version": "3.3.0",
+  "version": "3.4.0",
   "description": "山河兵略：离线军团战争、长征战役与历史生涯",
   "author": "Country-and-family",
   "type": "module",
@@ -16,7 +16,7 @@
     "desktop": "electron .",
     "test:desktop": "node scripts/smoke-desktop.cjs",
     "format": "prettier --write src tests electron scripts *.ts *.html",
-    "package:win": "npm run build && electron-builder --win portable --x64 --config.electronDist=node_modules/electron/dist"
+    "package:win": "npm run build && electron-builder --win dir --x64 --config.electronDist=node_modules/electron/dist && powershell.exe -NoProfile -NonInteractive -File scripts/package-win.ps1"
   },
   "dependencies": {
     "lucide-react": "^0.468.0",
@@ -50,13 +50,9 @@
       "package.json"
     ],
     "win": {
-      "target": "portable",
+      "target": "dir",
       "icon": "build/icon.ico",
       "signExecutable": false
-    },
-    "portable": {
-      "splashImage": "build/loading.bmp",
-      "artifactName": "Shanhe-Binglue-${version}-Windows.exe"
     }
   }
 }
