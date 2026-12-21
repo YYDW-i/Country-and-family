@@ -9,6 +9,42 @@ import {
   destinationReservations,
 } from "./spacing";
 import balance from "../../data/balance.json";
+import units from "../../data/units.json";
+
+// One short step leaves the attack order and any Shift queue intact. Never
+// trade distance from the target for a closer encounter with another enemy.
+export function archerStep(w: World, a: Army, target: Point, stride: number) {
+  const gap = distance(a.position, target);
+  const safe = units.archers.range * 0.75;
+  if (gap >= safe || !stride) return;
+  // Drawing and firing slows the retreat. Close pressure disrupts it further.
+  const speed = stride * (gap < 4 ? 0.2 : 0.5);
+  const away = Math.atan2(a.position.y - target.y, a.position.x - target.x);
+  const enemies = Object.values(w.intelligence[a.factionId]).filter(
+    (c) =>
+      c.current &&
+      !c.destroyed &&
+      c.kind !== "facility" &&
+      distance(a.position, c.position) <= safe + 1,
+  );
+  for (const turn of [0, 1, -1, 2, -2]) {
+    const angle = away + (turn * Math.PI) / 6;
+    const next = {
+      x: a.position.x + Math.cos(angle) * speed,
+      y: a.position.y + Math.sin(angle) * speed,
+    };
+    if (
+      canStand(w, a, next) &&
+      clearRunup(w, a, next) &&
+      enemies.every(
+        (c) =>
+          distance(next, c.position) >=
+          Math.min(gap, distance(a.position, c.position)),
+      )
+    )
+      return next;
+  }
+}
 
 // Detach along a clear lane. Do not teleport through a river, a wall of
 // friendly troops or a congested approach in order to start a charge.
@@ -62,6 +98,12 @@ function charge(w: World, a: Army) {
   if (d < required || (o.runupUntil && o.path.length && d < required + 2.5)) {
     if (o.runupUntil && o.path.length) return;
     if (o.runupUntil) return cancel();
+    // A fresh manual attack must land before an automatic withdrawal.
+    if (
+      o.source === "manual" &&
+      (a.combat?.targetArmyId !== o.targetArmyId || a.combat.tick <= o.issuedAt)
+    )
+      return;
     const lane = withdrawForRunup(w, a, p, required);
     if (!lane) return cancel();
     o.runupUntil = w.tick + 210;

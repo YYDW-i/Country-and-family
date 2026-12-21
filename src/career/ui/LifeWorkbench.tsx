@@ -548,8 +548,8 @@ function Events({ state: s, update, patchUI }: LifeUIProps) {
                     <p className="career-consequence">
                       {p.duty
                         ? p.apAfter === s.ap
-                          ? "本月已上班 · 不耗点"
-                          : "上班 · 1 点"
+                          ? "公务 · 不耗点"
+                          : "首件公务 · 1 点"
                         : c.ap + " 点行动"}{" "}
                       {c.household > 0 && " · 家财 " + c.household + " 两"}
                       {c.publicCost > 0 && " · 公款 " + c.publicCost + " 两"}
@@ -1137,103 +1137,156 @@ function Warehouse({ update, game: g }: LifeUIProps & { game: MiniGame }) {
     </>
   );
 }
-function Ending({ state: s, update }: LifeUIProps) {
+function Ending({ state: s, update, patchUI }: LifeUIProps) {
   const l = getLife(s),
     options = endingOptions(s),
     [dynasty, setDynasty] = useState("承明"),
     [era, setEra] = useState("元和");
-  if (l.ending)
+  if (l.ending) {
+    const e = l.ending;
+    const painting = {
+      retired: art.backgrounds.home,
+      natural: art.backgrounds.town,
+      fallen: art.portraits.archives,
+      loyalist: art.portraits.watchfire,
+      "new-dynasty": art.backgrounds.court,
+    }[e.kind];
     return (
-      <article>
-        <small>生涯终章 · 第{l.ending.month}月</small>
-        <h2>{l.ending.title}</h2>
-        <h3>
-          {l.ending.dynasty} · {l.ending.era}
-        </h3>
-        {l.ending.paragraphs.map((p, i) => (
-          <p className="career-result" key={i}>
-            {p}
-          </p>
-        ))}
-        <p>本代卷宗已完结，可随时保存、导出或回顾履历。</p>
+      <article
+        className="last-page"
+        style={{
+          backgroundImage:
+            "linear-gradient(90deg,#0c1c1efa,#112829c4 35%,#11282900 83%),url(" +
+            painting +
+            ")",
+        }}
+      >
+        <section>
+          <div className="proclaim">
+            {e.dynasty}　·　{e.era}　/　第 {e.month} 月
+          </div>
+          <h2>{e.title}</h2>
+          <p>{e.paragraphs[0]}</p>
+          <div className="epilogue-stats">
+            <span>
+              <b>{s.player.completedTasks}</b>公务
+            </span>
+            <span>
+              <b>{s.player.merit}</b>政绩
+            </span>
+            <span>
+              <b>{s.player.militaryMerit}</b>军功
+            </span>
+          </div>
+          <details>
+            <summary>展开履历、家书与地方志</summary>
+            {e.paragraphs.slice(1).map((v, i) => (
+              <p key={i}>{v}</p>
+            ))}
+          </details>
+          <button
+            className="edict-go"
+            onClick={() => patchUI({ panel: "save" })}
+          >
+            珍藏此卷
+          </button>
+        </section>
       </article>
     );
+  }
+  const turn = options.includes("new-dynasty");
   return (
-    <article>
-      <h3>一代人的生涯去向</h3>
-      <p>
-        政治支持{Math.round(l.politicalSupport)} · 王朝稳定
-        {Math.round(l.dynastyStability)} · 重要职务履历{l.importantMonths}月。
-      </p>
-      <p>
-        权臣需实际正二品及以上重要职责、任职履历≥12月、政绩≥60、朝廷信任≥60、政治支持≥65、无重大处分。王朝稳定≤45时可在朝局转折中选择新朝或尽忠；也可继续履职或退隐。
-      </p>
-      {options.includes("new-dynasty") && (
+    <article className="fate">
+      <header
+        style={{
+          backgroundImage:
+            "linear-gradient(90deg,#17251ff5,#19251e8a 70%,transparent),url(" +
+            (turn ? art.backgrounds.court : art.backgrounds.home) +
+            ")",
+        }}
+      >
+        <div className="proclaim">
+          {s.player.name}　·　
+          {POSITIONS.find((p) => p.id === s.player.positionId)?.name ??
+            s.expansion?.military.office?.title ??
+            "在野"}
+        </div>
+        <h2>{turn ? "天下将变" : "一代人的生涯去向"}</h2>
+        <span>
+          政治支持 {Math.round(l.politicalSupport)}　·　王朝稳定{" "}
+          {Math.round(l.dynastyStability)}　·　重要职务 {l.importantMonths} 个月
+        </span>
+      </header>
+      <details>
+        <summary>查看王朝转折条件</summary>
+        正二品及以上实任重要职务，重要履历满十二月，政绩或军功至少六十，朝廷信任至少六十，政治支持至少六十五，处分少于三次，王朝稳定不高于四十五时可以开国或尽忠。健康、年龄和处分记录会影响月结时的自然终老与失势。
+      </details>
+      <div className="fate-routes">
+        {turn && (
+          <section className="career-offer">
+            <h4>朝堂风雨</h4>
+            <p>印玺已在案前。开国须定国号与年号，也可以旧臣之身守到最后。</p>
+            <label>
+              国号{" "}
+              <input
+                maxLength={8}
+                value={dynasty}
+                onChange={(e) => setDynasty(e.target.value)}
+              />
+            </label>
+            <label>
+              年号{" "}
+              <input
+                maxLength={8}
+                value={era}
+                onChange={(e) => setEra(e.target.value)}
+              />
+            </label>
+            <div className="career-button-row">
+              <button
+                onClick={() =>
+                  update(
+                    (w) => chooseEnding(w, "new-dynasty", dynasty, era),
+                    "新朝终章已写入生涯卷",
+                  )
+                }
+              >
+                开创新朝 · 进入终章
+              </button>
+              <button
+                onClick={() =>
+                  update(
+                    (w) => chooseEnding(w, "loyalist"),
+                    "尽忠终章已写入生涯卷",
+                  )
+                }
+              >
+                忠于旧朝 · 进入终章
+              </button>
+              <button
+                onClick={() =>
+                  update(continueCareer, "继续履职，稳定方案已登记")
+                }
+              >
+                继续履职
+              </button>
+            </div>
+          </section>
+        )}
         <section className="career-offer">
-          <h4>王朝转折</h4>
-          <label>
-            国号{" "}
-            <input
-              maxLength={8}
-              value={dynasty}
-              onChange={(e) => setDynasty(e.target.value)}
-            />
-          </label>
-          <label>
-            年号{" "}
-            <input
-              maxLength={8}
-              value={era}
-              onChange={(e) => setEra(e.target.value)}
-            />
-          </label>
-          <div className="career-button-row">
-            <button
-              onClick={() =>
-                update(
-                  (w) => chooseEnding(w, "new-dynasty", dynasty, era),
-                  "新朝终章已写入生涯卷",
-                )
-              }
-            >
-              开创新朝 · 进入终章
-            </button>
-            <button
-              onClick={() =>
-                update(
-                  (w) => chooseEnding(w, "loyalist"),
-                  "尽忠终章已写入生涯卷",
-                )
-              }
-            >
-              忠于旧朝 · 进入终章
-            </button>
-            <button
-              onClick={() => update(continueCareer, "继续履职，稳定方案已登记")}
-            >
-              继续履职
-            </button>
-          </div>
+          <h4>归田与回顾</h4>
+          <p>
+            退隐将交还印信并结束本代生涯。终章汇总实际官职履历、亲属、地方治理与军功，不开启子女继承。
+          </p>
+          <button
+            onClick={() =>
+              update((w) => chooseEnding(w, "retired"), "退隐终章已写入生涯卷")
+            }
+          >
+            退隐归田 · 进入终章
+          </button>
         </section>
-      )}
-      <section className="career-offer">
-        <h4>归田与回顾</h4>
-        <p>
-          退隐将交还印信并结束本代生涯。终章汇总实际官职履历、亲属、地方治理与军功，不开启子女继承。
-        </p>
-        <button
-          onClick={() =>
-            update((w) => chooseEnding(w, "retired"), "退隐终章已写入生涯卷")
-          }
-        >
-          退隐归田 · 进入终章
-        </button>
-      </section>
-      <p>
-        当前实际职务：
-        {POSITIONS.find((p) => p.id === s.player.positionId)?.name ?? "在野"}
-        。自然终老与失势由健康、年龄和处分记录在月结时判定。
-      </p>
+      </div>
     </article>
   );
 }

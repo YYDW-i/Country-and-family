@@ -20,7 +20,8 @@ function duel() {
 it("近战受弓箭攻击后继续接敌，双方均承担战损", () => {
   const w = duel();
   issueOrder(w, "sheng", ["s0"], "attack", { x: 36, y: 60 });
-  for (let i = 0; i < 120; i++) step(w);
+  // 弓弩兵能边射边退，重步兵持续追击仍能在战场内接敌。
+  for (let i = 0; i < 420 && strength(w.armies[1]) === 4200; i++) step(w);
   expect(w.armies[0].position.x).toBeGreaterThan(32);
   expect(strength(w.armies[0])).toBeLessThan(4200);
   expect(strength(w.armies[1])).toBeLessThan(4200);

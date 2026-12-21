@@ -1,3 +1,4 @@
+import { portraits, backgrounds } from "./assets";
 import { Scale, BookmarkCheck, MessageCircle } from "lucide-react";
 import { caseFor, hearingFor, hearCase, ruling } from "../hearings";
 import type { GovernmentWorkbenchProps } from "../governmentTypes";
@@ -42,7 +43,25 @@ export function HearingRoom({
             pin = h.pins.includes(i);
           return (
             <article key={i} className={pin ? "pinned" : ""}>
-              <b>{name}</b>
+              <div
+                className="witness-face"
+                style={{ backgroundImage: "url(" + backgrounds.office + ")" }}
+              >
+                <img
+                  src={
+                    portraits[
+                      [
+                        "ordinary-elder",
+                        "ordinary-scholar",
+                        "ordinary-artisan",
+                        "ordinary-clerk",
+                      ][i % 4]
+                    ]
+                  }
+                  alt=""
+                />
+                <b>{name}</b>
+              </div>
               <p>{asked || h.filed ? "“" + quote + "”" : "尚未问话"}</p>
               {asked || h.filed ? (
                 <button
@@ -109,7 +128,7 @@ export function HearingRoom({
             {!atOffice
               ? "请先返回任职地问案"
               : !onDuty(s) && !s.ap
-                ? "本月已无行动点上班"
+                ? "本月已无行动点办理首件公务"
                 : "本月选办 · 问话与采证不耗点，未办下月换案"}
           </span>
           <button
@@ -122,7 +141,7 @@ export function HearingRoom({
             className="career-primary"
             onClick={() => act({ type: "file" })}
           >
-            {onDuty(s) ? "呈交案卷" : "上班并呈卷 · 1 点"}
+            {onDuty(s) ? "呈交案卷" : "呈交案卷 · 1 点"}
           </button>
         </footer>
       )}

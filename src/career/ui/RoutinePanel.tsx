@@ -1,0 +1,79 @@
+import { useMemo, useState } from "react";
+import { previewRoutine } from "../routine";
+import type { CareerState } from "../types";
+import { dateLabel } from "./Primitives";
+export function RoutinePanel({
+  state,
+  apply,
+  open,
+}: {
+  state: CareerState;
+  apply: (s: CareerState) => void;
+  open: (p: string) => void;
+}) {
+  const [months, setMonths] = useState<0 | 3>(0),
+    [repair, setRepair] = useState(false);
+  const { next, receipts, stop, cost, skipped } = useMemo(
+    () => previewRoutine(state, months, repair),
+    [state, months, repair],
+  );
+  const elapsed = next.month - state.month;
+  return (
+    <>
+      <h3>请幕僚打理常务</h3>
+      <p>
+        只代办对账、来文、证据补勘、巡查与堤工。人事、调粮和朝议留给你。每月首次办事共用一点行动。
+      </p>
+      <div className="career-segment">
+        <button aria-pressed={!months} onClick={() => setMonths(0)}>
+          只办本月 · 留下闲暇
+        </button>
+        <button aria-pressed={!!months} onClick={() => setMonths(3)}>
+          安度一季 · 最多三个月
+        </button>
+      </div>
+      <p>
+        <label>
+          <input
+            type="checkbox"
+            checked={repair}
+            onChange={(e) => setRepair(e.target.checked)}
+          />{" "}
+          堤工分期修缮，每次 80 两。留空则上呈请援，巡查每次用县库 9 两。
+        </label>
+      </p>
+      <div className="career-result">
+        预计办妥 {receipts.length} 件　·　公款支出 {cost} 两　·　
+        {dateLabel(next.month)} 余 {next.ap} 点行动
+      </div>
+      {elapsed > 0 && (
+        <p>
+          将结算 {elapsed} 个月，期间剩余行动不保留。家财{" "}
+          {state.treasury.household} → {next.treasury.household} 两，信任{" "}
+          {state.player.trust} → {next.player.trust}。错过 {skipped}{" "}
+          条到期见闻。
+        </p>
+      )}
+      {stop && <p className="career-notice">暂停缘由　{stop}</p>}
+      <div className="career-button-row">
+        <button
+          className="career-primary"
+          disabled={!receipts.length && !elapsed}
+          onClick={() => apply(next)}
+        >
+          照此办理{elapsed ? "并推进 " + elapsed + " 个月" : ""}
+        </button>
+        <button onClick={() => open("government")}>亲自阅卷</button>
+        <button onClick={() => open("appointments")}>查看任书</button>
+      </div>
+      {receipts.length > 0 && (
+        <details open={!elapsed}>
+          <summary>逐件查看拟办结果</summary>
+          {receipts.map((r, i) => (
+            <p key={i}>{r}</p>
+          ))}
+        </details>
+      )}
+    </>
+  );
+}

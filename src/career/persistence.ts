@@ -1,3 +1,4 @@
+import { campName, ranks, rankOf } from "./frontier";
 import type { CareerState, CareerUI } from "./types";
 import { BACKGROUNDS, FOCUSES, POSITIONS, RANKS } from "./catalog";
 import { validateGovernment } from "./government";
@@ -14,6 +15,8 @@ export interface CareerSlot {
   month: number;
   playerName: string;
   scene: CareerUI["scene"];
+  chapter?: string;
+  art?: string;
   recovered?: boolean;
   corrupt?: boolean;
 }
@@ -90,6 +93,8 @@ function validateIndicators(value: unknown) {
 function unique(values: string[]) {
   return new Set(values).size === values.length;
 }
+import { EXAMS, validateOrigin } from "./origins";
+import { packMap, unpackMap } from "../persistence/mapCodec";
 function validateCareer(value: unknown): asserts value is CareerState {
   safeTree(value);
   const expanded =
@@ -100,9 +105,11 @@ function validateCareer(value: unknown): asserts value is CareerState {
     value,
     "mode schemaVersion seed rng month ap player treasury county budget tasks people appointments declinedOfferIds history monthlyLedger lastSettledMonth ui" +
       (expanded ? " expansion" : "") +
+      (Object.hasOwn(value as object, "prologue") ? " prologue" : "") +
       (Object.hasOwn(value as object, "dutyMonth") ? " dutyMonth" : ""),
   );
   const s = value as CareerState;
+  if (Object.hasOwn(s, "prologue")) validateOrigin(s);
   ensure(s.mode === "free" && s.schemaVersion === 1, "存档模式或版本无效");
   ensure(
     integer(s.seed, 0, 4294967295) && integer(s.rng, 0, 4294967295),
@@ -439,7 +446,11 @@ function validateCareer(value: unknown): asserts value is CareerState {
 }
 export function serializeCareer(state: CareerState): string {
   validateCareer(state);
-  const payload = JSON.stringify(state);
+  const map = state.expansion?.military.pending?.world.map;
+  const payload =
+    map && map.size > 128
+      ? JSON.stringify(state, (_, v) => (v === map ? packMap(map) : v))
+      : JSON.stringify(state);
   const text = JSON.stringify({
     format: "shanhe-career-save",
     mode: "free",
@@ -463,6 +474,34 @@ export function deserializeCareer(text: string): CareerState {
     );
     ensure(e.checksum === checksum(e.payload), "存档校验失败");
     const state: unknown = JSON.parse(e.payload);
+    const world = (state as CareerState)?.expansion?.military?.pending?.world;
+    if (world?.map) world.map = unpackMap(world.map);
+    const career = state as CareerState;
+    const p = career?.prologue;
+    // 3.2 used a single lane and promoted on each of three wins.
+    if (p?.path === "martial" && p.version === undefined) {
+      exact(p, "path stage attempts feedback battle");
+      ensure(
+        integer(p.stage, 0, 3) &&
+          [0, 2, 5, 9][p.stage] === career.player.militaryMerit,
+        "旧哨战战功不符",
+      );
+      const stage = [0, 3, 6, 12][p.stage];
+      career.prologue = {
+        ...p,
+        stage,
+        version: 2,
+        drills: [0, 0, 0, 0],
+        choices: Array(stage / 3).fill(0),
+        kills: career.player.militaryMerit,
+        hard: false,
+        traces: [],
+        battle: null,
+        feedback:
+          "旧卷续篇 · 保留军衔与战功，已过章节按首项选择结算。" +
+          (p.battle ? "旧战场已改建，回营重新出战。" : ""),
+      };
+    }
     validateCareer(state);
     return state;
   } catch (error) {
@@ -532,6 +571,41 @@ function readSlot(storage: CareerStorage, id: string) {
   if (main === null && backup === null) return null;
   throw new Error("卷宗与备份损坏，无法恢复");
 }
+export function archiveChapter(s: CareerState) {
+  const p = s.prologue,
+    m = s.expansion?.military;
+  if (p?.path === "civil")
+    return {
+      chapter: EXAMS[p.marks.length]?.[0] ?? "金榜题名",
+      art:
+        p.marks.length === EXAMS.length
+          ? "golden-procession"
+          : "imperial-court",
+    };
+  if (p?.path === "martial")
+    return {
+      chapter:
+        ranks[rankOf(p.stage)] +
+        " · " +
+        campName(p.stage) +
+        (p.battle ? " · 阵中" : ""),
+      art: "watchfire",
+    };
+  if (m?.pending)
+    return {
+      chapter: "领军在外 · " + (m.office?.title ?? "出征"),
+      art: "military-camp",
+    };
+  const role =
+    POSITIONS.find((v) => v.id === s.player.positionId)?.name ??
+    m?.office?.title ??
+    "在野";
+  return {
+    chapter:
+      (RANKS.find((v) => v.id === s.player.rankId)?.name ?? "") + " " + role,
+    art: m?.office ? "military-camp" : undefined,
+  };
+}
 export function listCareerSlots(storage?: CareerStorage): CareerSlot[] {
   const store = storageOrDefault(storage);
   return SLOT_IDS.map((id) => {
@@ -556,6 +630,7 @@ export function listCareerSlots(storage?: CareerStorage): CareerSlot[] {
         month: found.state.month,
         playerName: found.state.player.name,
         scene: found.state.ui.scene,
+        ...archiveChapter(found.state),
         ...(found.recovered ? { recovered: true } : {}),
       };
     } catch {

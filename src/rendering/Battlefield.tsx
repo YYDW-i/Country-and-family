@@ -444,10 +444,10 @@ export function Battlefield(props: Props) {
               )
               .map((a) => a.id),
           );
-        } else if (site && latest.current.onSiteTarget) {
-          latest.current.onSiteTarget(site.id, e.shiftKey);
         } else if (hit?.enemy) {
           latest.current.onEnemyTarget(hit.id, e.shiftKey);
+        } else if (site && latest.current.onSiteTarget) {
+          latest.current.onSiteTarget(site.id, e.shiftKey);
         } else if (hit) {
           latest.current.onSelect(
             e.shiftKey

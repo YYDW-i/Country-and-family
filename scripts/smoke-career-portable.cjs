@@ -41,7 +41,7 @@ const path = require("node:path");
     page.on("pageerror", (error) => errors.push(error.message));
     await context.setOffline(true);
     await page.getByRole("button", { name: "自由模式", exact: true }).click();
-    await page.getByRole("button", { name: "入仕大晟", exact: true }).click();
+    await require("./play-civil.cjs")(page);
     await page.getByRole("button", { name: "核对粮册", exact: true }).click();
     await page.getByLabel("核实差额").fill("8");
     await page.keyboard.press("Control+s");
@@ -77,7 +77,7 @@ const path = require("node:path");
       await cdp.send("Browser.close").catch(() => {});
       await browser.close().catch(() => {});
     }
-    if (child.exitCode === null) child.kill();
+    if (child.exitCode === null && !browser) child.kill();
   }
 })().catch((error) => {
   console.error(error);

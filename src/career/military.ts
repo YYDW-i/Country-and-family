@@ -1,6 +1,8 @@
+import { missions } from "./frontier";
 import type { Army, OrderKind, Point, World } from "../core/types";
 import type { CareerState } from "./types";
 import type {
+  FieldPlan,
   BattleRequest,
   BattleResult,
   MilitaryState,
@@ -10,7 +12,13 @@ import { createWorld, strength } from "../core/world";
 import { step } from "../core/engine";
 import { issueOrder, issueAttack, issueAmbushAttack } from "../core/commands";
 import { updateIntelligence } from "../systems/intelligence";
-import { finishBattle } from "../systems/campaign";
+import {
+  createTraining,
+  trainingMission,
+  trainingRules,
+} from "../systems/training";
+import { settleBattle } from "../systems/growth";
+import { checkOutcome, finishBattle } from "../systems/campaign";
 import { passable } from "../systems/map";
 import { serialize, deserialize } from "../persistence/save";
 import { specialtyEffects } from "./life";
@@ -189,6 +197,7 @@ export function applyMilitaryOffice(
     throw new Error("生涯已经写成终章，不能再申请军职");
   if (!["supply", "command"].includes(role))
     throw new Error("军职任用类别无效");
+  if (state.prologue) throw new Error("启程期间尚未获授军职");
   const m = getMilitary(state),
     level = levelOf(state);
   if (m.office?.role === role && m.office.level === level) return state;
@@ -205,6 +214,43 @@ export function applyMilitaryOffice(
       tenure < 6)
   )
     throw new Error("领军任用须从八资格、统率达标且现职任期六个月");
+  return installOffice(state, role);
+}
+export function commissionSoldier(state: CareerState) {
+  const p = state.prologue;
+  if (
+    p?.path !== "martial" ||
+    p.stage !== missions.length ||
+    p.battle ||
+    state.player.militaryMerit !== 9 ||
+    state.player.abilities.leadership < 41
+  )
+    throw Error("未立足够军功");
+  const s = structuredClone(state);
+  s.history.push({
+    id: "frontier-debut",
+    month: 1,
+    kind: "appointment",
+    text:
+      "雁门十二战，斩敌 " +
+      p.kills +
+      "，寻得物证 " +
+      p.traces.length +
+      " 件，拜从八品队官。" +
+      (p.traces.length === missions.length
+        ? "十二物证呈堂，哨兵沉冤得雪。"
+        : ""),
+  });
+  delete s.prologue;
+  s.player.rankId = RANKS[2].id;
+  s.player.trust = 45;
+  const next = installOffice(s, "command");
+  next.ui.panel = "military";
+  next.ap = 3;
+  return next;
+}
+function installOffice(state: CareerState, role: "supply" | "command") {
+  const level = levelOf(state);
   const s = structuredClone(state),
     n = getMilitary(s);
   if (s.player.positionId)
@@ -422,9 +468,25 @@ function freePosition(w: World, base: Point, occupied: Point[]): Point {
       }
   throw new Error("授权军团缺乏合法部署空间");
 }
+export const DEFAULT_PLAN: FieldPlan = {
+  scenario: "cangling",
+  victory: "defend",
+  days: 1,
+  difficulty: "normal",
+  size: 128,
+};
+function rulesOf(plan: FieldPlan) {
+  if (
+    ![128, 256, 384].includes(plan.size) ||
+    !["easy", "normal", "hard"].includes(plan.difficulty)
+  )
+    throw Error("军令舆图或难度无效");
+  return trainingRules(plan.scenario, plan.victory, plan.days);
+}
 export function beginCareerBattle(
   state: CareerState,
   ids?: string[],
+  plan: FieldPlan = DEFAULT_PLAN,
 ): CareerState {
   const o = office(state, true),
     m = getMilitary(state),
@@ -458,11 +520,24 @@ export function beginCareerBattle(
         );
       }
     }
+  const rules = rulesOf(plan);
+  const w = createTraining(
+    plan.scenario,
+    plan.victory,
+    plan.size,
+    plan.difficulty,
+    undefined,
+    plan.days,
+  );
+  // Career authorizes units and provisions. Theatre accounts stay local to this battle.
+  w.seed = w.rng = s.rng;
+  delete w.mode;
   const request: BattleRequest = {
     mode: "free",
     id: `free-${s.seed}-${s.month}-${n.nextRequest++}`,
-    scenarioId: "cangling",
-    mapId: "cangling",
+    scenarioId: plan.scenario,
+    mapId: plan.scenario,
+    plan: { ...plan },
     armyIds: [...chosen],
     authorization: {
       officeId: o.id,
@@ -470,28 +545,37 @@ export function beginCareerBattle(
       armyIds: [...o.authorizedArmyIds],
     },
     objective: {
-      kind: "defend",
-      facilityId: "pass",
-      text: "守住苍梧隘至第1800刻接防；军团全部溃散或关隘失守即失败",
+      kind: plan.victory,
+      facilityId: rules.target,
+      text: trainingMission(w).description,
     },
     seed: s.rng,
     lockedMonth: s.month,
-    maxTicks: 1800,
+    maxTicks: rules.limit,
     initialArmies: structuredClone(chosen.map((id) => army(s, id))),
     committedFood: food,
   };
-  const w = createWorld(request.scenarioId, request.seed);
-  delete w.mode;
-  const enemyTemplate = w.armies.find((a) => a.factionId === "shuo")!,
-    occupied: Point[] = [];
+  const occupied: Point[] = [];
+  const ratio = w.map.size / 128;
+  const spawn = (i: number, enemy: boolean) => {
+    const home = w.map.facilities.find((f) => f.id === rules.target);
+    const x = enemy ? 1 : -1;
+    const base =
+      plan.victory === "defend" && home
+        ? {
+            x: home.position.x + x * ((enemy ? 12 : 2) + (i % 3) * 6) * ratio,
+            y: home.position.y + Math.floor(i / 3) * 6 * ratio,
+          }
+        : {
+            x: (enemy ? 92 : 32) * ratio + (i % 2) * 8 * ratio,
+            y: (45 + Math.floor(i / 2) * 14) * ratio,
+          };
+    return freePosition(w, base, occupied);
+  };
   const friends = request.initialArmies.map((a, i) => {
     const fresh = structuredClone(a);
-    fresh.position = freePosition(
-      w,
-      { x: 33 - (i % 3) * 6, y: 27 + Math.floor(i / 3) * 6 },
-      occupied,
-    );
-    fresh.food = 100;
+    fresh.position = spawn(i, false);
+    fresh.food = w.economy!.rations.capacity;
     fresh.orders = [];
     fresh.status = "idle";
     fresh.morale = a.morale;
@@ -508,38 +592,40 @@ export function beginCareerBattle(
     delete fresh.charge;
     delete fresh.ambush;
     delete fresh.combat;
+    delete fresh.skill;
+    delete fresh.marchUntil;
+    delete fresh.supplyPaused;
     delete fresh.strengthRoutTriggered;
     delete fresh.rallyBlockedSupportIds;
     for (const c of fresh.cohorts) {
+      c.careerGroup = c.id;
+      c.engagement = 0;
       c.battleStartCount = c.count;
       c.battleStartExperience = c.experience;
     }
     return fresh;
   });
+  const opposition = w.armies.filter((a) => a.factionId === "shuo");
   const enemies = chosen.map((_, i) => {
-    const a = structuredClone(enemyTemplate);
-    a.id = `free-enemy-${i}`;
-    a.name = `北朔前哨${i + 1}`;
-    a.position = freePosition(
-      w,
-      { x: 43 + (i % 3) * 6, y: 27 + Math.floor(i / 3) * 6 },
-      occupied,
-    );
-    a.cohorts = [
-      {
-        id: `free-enemy-cohort-${i}`,
-        troopType: "lightInfantry",
-        count: 500,
-        training: 42,
-        experience: 12,
-        equipment: 55,
-        engagement: 0,
-        battleStartCount: 500,
-        battleStartExperience: 12,
-      },
-    ];
-    a.initialStrength = 500;
-    a.formationStrength = 500;
+    const a = structuredClone(opposition[i % opposition.length]);
+    a.id = "free-enemy-" + i;
+    a.position = spawn(i, true);
+    const count =
+      plan.difficulty === "hard"
+        ? 700
+        : plan.difficulty === "normal"
+          ? 500
+          : 380;
+    a.cohorts = a.cohorts.map((c, j) => ({
+      ...c,
+      id: a.id + "-" + j,
+      count: j ? count * 0.7 : count * 0.3,
+      battleStartCount: j ? count * 0.7 : count * 0.3,
+      training: j ? 40 : 48,
+      experience: j ? 10 : 20,
+      equipment: 55,
+    }));
+    a.initialStrength = a.formationStrength = count;
     return a;
   });
   w.armies = [...friends, ...enemies];
@@ -548,14 +634,6 @@ export function beginCareerBattle(
     sheng: { food: 0, equipment: 0, recruits: 0 },
     shuo: { food: 0, equipment: 0, recruits: 0 },
   };
-  // Remove training's free depot stocks; both sides have finite mission supplies.
-  for (const f of w.map.facilities)
-    f.food =
-      f.id === "pass"
-        ? chosen.length * 200
-        : f.id === "city"
-          ? enemies.length * 200
-          : 0;
   w.events = [
     {
       tick: 0,
@@ -615,7 +693,11 @@ export function tickCareerBattle(
   ) {
     step(p.world);
     p.simulatedTicks++;
-    if (!p.world.result && p.world.tick >= p.request.maxTicks) {
+    if (
+      !p.world.training &&
+      !p.world.result &&
+      p.world.tick >= p.request.maxTicks
+    ) {
       const held =
         p.world.map.facilities.find(
           (f) => f.id === p.request.objective.facilityId,
@@ -648,8 +730,14 @@ export function issueCareerBattleOrder(
   enemyId?: string,
 ): CareerState {
   const p = pending(state);
-  authorized(state, ids);
-  if (ids.some((id) => !p.request.armyIds.includes(id)))
+  office(state, true);
+  if (
+    !ids.length ||
+    ids.some(
+      (id) =>
+        !p.world.armies.some((a) => a.id === id && a.factionId === "sheng"),
+    )
+  )
     throw new Error("军团未获本次战役授权");
   if (
     ![
@@ -685,6 +773,50 @@ export function checkpointCareerBattle(state: CareerState): CareerState {
   validatePending(p, s);
   return s;
 }
+// Sum the original detachments wherever they ended up. Newly levied groups
+// carry no careerGroup, so a battlefield purchase can never refill the roster.
+export function homeArmy(w: World, initial: Army): Army {
+  if (!w.training)
+    return structuredClone(w.armies.find((a) => a.id === initial.id)!);
+  const real = structuredClone(initial);
+  const parts = w.armies
+    .filter((a) => a.factionId === "sheng")
+    .flatMap((a) => a.cohorts.map((c) => ({ a, c })));
+  let morale = 0,
+    organization = 0,
+    stamina = 0;
+  for (const c of real.cohorts) {
+    const fragments = parts.filter((x) => x.c.careerGroup === c.id);
+    c.battleStartCount = c.count;
+    c.battleStartExperience = c.experience;
+    c.count = fragments.reduce((n, x) => n + x.c.count, 0);
+    if (c.count) {
+      for (const key of ["training", "experience", "equipment"] as const)
+        c[key] = Math.min(
+          100,
+          fragments.reduce((n, x) => n + x.c.count * x.c[key], 0) / c.count,
+        );
+      c.engagement = Math.max(...fragments.map((x) => x.c.engagement));
+    }
+    for (const x of fragments) {
+      morale += x.a.morale * x.c.count;
+      organization += x.a.organization * x.c.count;
+      stamina += x.a.stamina * x.c.count;
+    }
+  }
+  const count = Math.max(1, strength(real));
+  real.organization = Math.min(100, organization / count);
+  real.morale = Math.min(100, morale / count);
+  real.stamina = Math.min(100, stamina / count);
+  return real;
+}
+// Evaluate the common training report on a private roster. Reopening the
+// report or loading a checkpoint must never add experience a second time.
+export function fieldReport(w: World) {
+  const view = { ...w, armies: structuredClone(w.armies) };
+  settleBattle(view);
+  return view;
+}
 function resultOf(
   p: NonNullable<MilitaryState["pending"]>,
   state: CareerState,
@@ -693,9 +825,10 @@ function resultOf(
     r = p.request;
   if (!w.result || w.phase !== "report")
     throw new Error("战役尚未结束，不能制造战果");
+  const finished = r.plan ? fieldReport(w) : w;
   const won = w.result.winner === "sheng",
     armies = r.initialArmies.map((a) => {
-      const after = w.armies.find((b) => b.id === a.id)!;
+      const after = homeArmy(finished, a);
       return {
         id: a.id,
         before: strength(a),
@@ -712,7 +845,26 @@ function resultOf(
     .reduce((n, f) => n + f.food, 0);
   const foodReturned = Math.max(
     0,
-    Math.min(r.committedFood, Math.floor(carried + depot)),
+    Math.min(
+      r.committedFood,
+      Math.floor(
+        w.economy
+          ? w.armies
+              .filter((a) => a.factionId === "sheng")
+              .reduce(
+                (n, a) =>
+                  n +
+                  (a.cohorts.reduce(
+                    (m, c) => m + (c.careerGroup ? c.count : 0),
+                    0,
+                  ) *
+                    a.food) /
+                    w.economy!.rations.capacity,
+                0,
+              )
+          : carried + depot,
+      ),
+    ),
   );
   const baseMilitaryMerit = won
     ? 8 +
@@ -730,6 +882,7 @@ function resultOf(
     baseMilitaryMerit + Math.round((baseMilitaryMerit * appraisal) / 100);
   return {
     mode: "free",
+    ...(r.plan ? { plan: { ...r.plan } } : {}),
     requestId: r.id,
     month: r.lockedMonth,
     objective: r.objective.text,
@@ -742,15 +895,33 @@ function resultOf(
     report: w.events.map((e) => `${e.tick}刻：${e.text}`),
     meritFacts: won
       ? [
-          "奉合法军令守住苍梧隘",
+          "完成军令 · " + r.objective.text,
           `实际存活${armies.reduce((n, a) => n + a.survivors, 0)}人，按兵员组保留经验`,
           ...(appraisal
-            ? [`边镇考绩职责加成${appraisal}%，按真实守隘成绩评定并取整`]
+            ? [`边镇考绩职责加成${appraisal}%，按战果评定并取整`]
             : []),
         ]
       : ["任务失败，真实损失及失败履历已记入军档"],
     militaryMerit,
   };
+}
+export const promotionMerit = (level: number) => 18 + (level - 2) * 14;
+const retreatReason = "奉令收兵，保留当前战损，未完成军令。";
+export function withdrawFromField(state: CareerState) {
+  const s = structuredClone(state),
+    p = pending(s);
+  if (
+    !p.request.plan ||
+    p.phase !== "battle" ||
+    !p.world.tick ||
+    p.world.result
+  )
+    throw Error("仅在开战后方可收兵");
+  finishBattle(p.world, "shuo", retreatReason);
+  p.completion = structuredClone(p.world.result!);
+  p.phase = "report";
+  p.paused = true;
+  return settleCareerBattle(s, p.request.id);
 }
 export function settleCareerBattle(
   state: CareerState,
@@ -767,7 +938,10 @@ export function settleCareerBattle(
     n = getMilitary(s);
   for (const record of r.armies) {
     const index = n.armies.findIndex((a) => a.id === record.id),
-      real = structuredClone(p.world.armies.find((a) => a.id === record.id)!);
+      real = homeArmy(
+        p.world,
+        p.request.initialArmies.find((a) => a.id === record.id)!,
+      );
     real.history.push({
       scenarioId: p.request.scenarioId,
       won: r.won,
@@ -784,6 +958,17 @@ export function settleCareerBattle(
         training: c.training,
       })),
     });
+    real.cohorts = structuredClone(
+      record.cohorts.filter(
+        (c, i) => c.count || (!record.survivors && i === 0),
+      ),
+    );
+    if (
+      r.won &&
+      record.cohorts.some((c) => c.engagement) &&
+      !real.honors.includes("临阵不退")
+    )
+      real.honors.push("临阵不退");
     real.battlesParticipated++;
     if (r.won) real.battlesWon++;
     real.orders = [];
@@ -802,10 +987,35 @@ export function settleCareerBattle(
     0,
     Math.min(100, s.player.trust + (r.won ? 2 : -3)),
   );
+  if (
+    r.plan &&
+    r.won &&
+    n.office &&
+    n.office.level < 17 &&
+    s.player.militaryMerit >= promotionMerit(n.office.level)
+  ) {
+    const o = n.office;
+    o.level++;
+    s.player.rankId = RANKS[o.level].id;
+    o.id = "mil-office-" + s.month + "-command-" + o.level;
+    o.appointedMonth = s.month;
+    o.title = titles[o.level];
+    o.monthlyBudget = 600 + o.level * 100;
+    o.authorizedArmyIds = n.armies.slice(0, limitFor(o.level)).map((a) => a.id);
+    log(
+      s,
+      "论功晋为" +
+        RANKS[o.level].name +
+        o.title +
+        "，可调军团" +
+        o.authorizedArmyIds.length +
+        "支",
+    );
+  }
   s.ui.panel = "military";
   log(
     s,
-    `${r.won ? "守隘告捷" : "守隘失利"}：${r.reason}；战损${r.armies.reduce((n, a) => n + a.losses, 0)}人，军功${r.militaryMerit}；军令${requestId}一次结算`,
+    `${r.won ? "出征告捷" : "出征失利"}：${r.reason}；战损${r.armies.reduce((n, a) => n + a.losses, 0)}人，军功${r.militaryMerit}；军令${requestId}一次结算`,
   );
   return s;
 }
@@ -909,14 +1119,30 @@ function validatePending(
     "自由军令模式、序号或锁月不匹配",
   );
   ensure(
-    r.scenarioId === "cangling" &&
-      r.mapId === r.scenarioId &&
-      r.objective?.kind === "defend" &&
-      r.objective.facilityId === "pass" &&
-      typeof r.objective.text === "string" &&
-      r.maxTicks === 1800 &&
-      int(r.seed, 0, 4294967295) &&
-      int(r.committedFood),
+    r.plan
+      ? !!w.training &&
+          !!w.economy &&
+          r.plan.scenario === w.scenarioId &&
+          r.plan.size === w.map.size &&
+          r.plan.difficulty === w.difficulty &&
+          r.plan.victory === r.objective.kind &&
+          w.training.victory === r.plan.victory &&
+          rulesOf(r.plan).target === r.objective.facilityId &&
+          rulesOf(r.plan).limit === r.maxTicks &&
+          r.maxTicks === w.training.limit &&
+          r.objective.text === trainingMission(w).description &&
+          r.seed === s.rng &&
+          r.mapId === r.scenarioId
+      : !w.training &&
+          !w.economy &&
+          r.scenarioId === "cangling" &&
+          r.mapId === r.scenarioId &&
+          r.objective?.kind === "defend" &&
+          r.objective.facilityId === "pass" &&
+          typeof r.objective.text === "string" &&
+          r.maxTicks === 1800 &&
+          int(r.seed, 0, 4294967295) &&
+          int(r.committedFood),
     "目标或历时无效",
   );
   ensure(
@@ -948,21 +1174,35 @@ function validatePending(
     typeof p.paused === "boolean" &&
       [0.5, 1, 2, 4].includes(p.speed) &&
       strings(p.selected) &&
-      p.selected.every((id) => r.armyIds.includes(id)),
+      p.selected.every((id) =>
+        w.armies.some((a) => a.factionId === "sheng" && a.id === id),
+      ),
     "暂停、倍率或选军无效",
   );
   ensure(
     strings(w.armies.filter((a) => a.factionId === "sheng").map((a) => a.id)) &&
-      JSON.stringify(
-        w.armies.filter((a) => a.factionId === "sheng").map((a) => a.id),
-      ) === JSON.stringify(r.armyIds),
+      (r.plan
+        ? w.armies
+            .filter((a) => a.factionId === "sheng")
+            .every(
+              (a) =>
+                r.armyIds.includes(a.id) ||
+                (w.phase !== "deployment" &&
+                  /^(levy|detachment)-[1-9]\d*$/.test(a.id)),
+            )
+        : JSON.stringify(
+            w.armies.filter((a) => a.factionId === "sheng").map((a) => a.id),
+          ) === JSON.stringify(r.armyIds)),
     "出现未授权友军",
   );
   ensure(
-    w.armies.filter((a) => a.factionId === "shuo").length ===
-      r.armyIds.length &&
+    w.armies.filter(
+      (a) => a.factionId === "shuo" && !(r.plan && /^levy-\d+$/.test(a.id)),
+    ).length === r.armyIds.length &&
       w.armies
-        .filter((a) => a.factionId === "shuo")
+        .filter(
+          (a) => a.factionId === "shuo" && !(r.plan && /^levy-\d+$/.test(a.id)),
+        )
         .every((a, i) => a.id === `free-enemy-${i}`),
     "敌军剧本不匹配",
   );
@@ -971,13 +1211,14 @@ function validatePending(
       const r = w.resources[f as "sheng" | "shuo"];
       return r.food === 0 && r.recruits === 0 && r.equipment === 0;
     }) &&
-      w.map.facilities.every((f) =>
-        num(
-          f.food,
-          0,
-          ["pass", "city"].includes(f.id) ? r.armyIds.length * 200 : 0,
-        ),
-      ),
+      (!!r.plan ||
+        w.map.facilities.every((f) =>
+          num(
+            f.food,
+            0,
+            ["pass", "city"].includes(f.id) ? r.armyIds.length * 200 : 0,
+          ),
+        )),
     "混入训练营免费库存或额外补给",
   );
   ensure(
@@ -990,6 +1231,65 @@ function validatePending(
       r.initialArmies.reduce((n, a) => n + strength(a) + 200, 0),
     "军粮调拨与实际军团不符",
   );
+  ensure(
+    JSON.stringify(r.initialArmies.map((a) => a.id)) ===
+      JSON.stringify(r.armyIds),
+    "军团与军令不符",
+  );
+  if (r.plan) {
+    const known = new Set(
+      r.initialArmies.flatMap((a) => a.cohorts.map((c) => c.id)),
+    );
+    const groups = w.armies
+      .filter((a) => a.factionId === "sheng")
+      .flatMap((a) => a.cohorts);
+    ensure(
+      groups.every((c) =>
+        c.careerGroup
+          ? known.has(c.careerGroup)
+          : /^(levy|detachment)-/.test(c.id),
+      ),
+      "战时征募编制无效",
+    );
+    for (const a of r.initialArmies) {
+      ensure(
+        JSON.stringify(a) === JSON.stringify(army(s, a.id)),
+        "军档与任书不符",
+      );
+      for (const c of a.cohorts) {
+        const parts = groups.filter((b) => b.careerGroup === c.id);
+        ensure(
+          parts.every(
+            (b) =>
+              b.troopType === c.troopType &&
+              b.count <= b.battleStartCount! &&
+              b.battleStartExperience === c.experience,
+          ) && parts.reduce((n, b) => n + b.battleStartCount!, 0) === c.count,
+          "拆合军后兵员来源不符",
+        );
+      }
+    }
+    deserialize(serialize({ ...w, mode: "training" }));
+    const probe: World = {
+      ...w,
+      phase: "battle",
+      result: null,
+      review: [],
+      events: [],
+    };
+    checkOutcome(probe);
+    const withdrew =
+      !probe.result &&
+      w.tick > 0 &&
+      w.result?.winner === "shuo" &&
+      w.result.reason === retreatReason;
+    ensure(
+      (w.phase === "report") === !!w.result &&
+        (withdrew || JSON.stringify(probe.result) === JSON.stringify(w.result)),
+      "战果与军令不符",
+    );
+    return;
+  }
   for (const a of r.initialArmies) {
     const current = w.armies.find((b) => b.id === a.id),
       roster = getMilitary(s).armies.find((b) => b.id === a.id);
@@ -1040,7 +1340,11 @@ export function validateMilitary(value: unknown, state: CareerState): void {
     ensure(depth < 50, "嵌套过深");
     if (typeof v === "number") ensure(Number.isFinite(v), "包含非有限数值");
     if (Array.isArray(v)) {
-      ensure(v.length <= 30000, "列表过长");
+      ensure(
+        v.length <= 30000 ||
+          (v === m.pending?.world?.map?.cells && v.length <= 384 * 384),
+        "列表过长",
+      );
       for (const x of v) finiteTree(x, depth + 1);
     } else if (v && typeof v === "object")
       for (const x of Object.values(v)) finiteTree(x, depth + 1);
@@ -1124,7 +1428,7 @@ export function validateMilitary(value: unknown, state: CareerState): void {
         typeof r.won === "boolean" &&
         typeof r.objective === "string" &&
         typeof r.reason === "string" &&
-        int(r.tick, 1, 1800) &&
+        int(r.tick, 1, r.plan ? rulesOf(r.plan).limit : 1800) &&
         int(r.foodUsed) &&
         int(r.foodReturned) &&
         int(r.militaryMerit, 0, 14) &&

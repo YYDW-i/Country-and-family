@@ -140,6 +140,7 @@ export interface CareerUI {
   draft: { taskId: string; answer: string; budget: Budget; saveName: string };
 }
 export interface CareerState {
+  prologue?: import("./origins").Origin;
   mode: "free";
   expansion?: import("./expansion").FullCareer;
   schemaVersion: 1;

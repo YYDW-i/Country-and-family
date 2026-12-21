@@ -10,8 +10,13 @@ import { updateLogistics } from "../systems/logistics";
 import { updateIntelligence } from "../systems/intelligence";
 import { updateAI } from "../systems/ai";
 import { checkOutcome, updateControl } from "../systems/campaign";
-import { activeSkill, attackRange, prepareCharge } from "../systems/tactics";
-import { autoTactics } from "../systems/autoTactics";
+import {
+  activeSkill,
+  attackRange,
+  prepareCharge,
+  isArcher,
+} from "../systems/tactics";
+import { autoTactics, archerStep } from "../systems/autoTactics";
 import { autoEngage } from "../systems/engagement";
 import {
   canStand,
@@ -38,7 +43,7 @@ export function step(w: World) {
     visibilityChanged = updateAmbush(w, a) || visibilityChanged;
   if (visibilityChanged) updateIntelligence(w);
   autoEngage(w);
-  if (w.mode === "training") autoTactics(w);
+  if (w.mode === "training" || (w.training && !w.duel)) autoTactics(w);
   const forced = new Set<string>();
   const moved = new Set<string>();
   const armiesById = new Map(w.armies.map((a) => [a.id, a]));
@@ -93,7 +98,7 @@ export function step(w: World) {
         );
     }
     order.state = "active";
-    if (site && w.tick % 10 === 0) {
+    if (site && (w.tick % 10 === 0 || isArcher(a))) {
       const goal = order.destination ?? site.position;
       const defenders = site.owner
         ? w.armies.filter(
@@ -104,7 +109,10 @@ export function step(w: World) {
       if (defenders.some((b) => canStrike(w, a, b))) {
         order.path = [];
         order.destination = { ...a.position };
-      } else if (defenders.length || !occupies(a, site)) {
+      } else if (
+        w.tick % 10 === 0 &&
+        (defenders.length || !occupies(a, site))
+      ) {
         const guard = defenders.sort(
           (b, c) =>
             distance(a.position, b.position) - distance(a.position, c.position),
@@ -177,7 +185,14 @@ export function step(w: World) {
             a.ambush?.phase !== "attacking" &&
             w.tick % 10 === 0))
       ) {
-        order.target = { ...contact.position };
+        // Visible melee contacts can move between reports. On the last step
+        // close on their current position, never on a hidden army's location.
+        const close =
+          targetArmy &&
+          !preferred &&
+          !isConcealed(targetArmy) &&
+          distance(a.position, targetArmy.position) < 4;
+        order.target = { ...(close ? targetArmy.position : contact.position) };
         const approach =
           a.ambush?.phase === "attacking"
             ? flankApproach(w, a, contact)
@@ -225,7 +240,30 @@ export function step(w: World) {
             : order.kind === "retreat"
               ? "retreating"
               : "marching";
+    const stride = () =>
+      (units[a.cohorts[0].troopType].mobility / 900) *
+      terrainSpeed[terrainAt(w.map, a.position)] *
+      (activeSkill(w, a)?.speed ?? 1) *
+      (0.5 + a.stamina * 0.005);
     if (
+      preferred &&
+      targetArmy &&
+      isArcher(a) &&
+      order.kind === "attack" &&
+      !a.ambush &&
+      a.stamina > 0 &&
+      w.intelligence[a.factionId][targetArmy.id]?.current
+    ) {
+      // Drop the old approach line when in range, including after a volley.
+      order.path = [];
+      const next = archerStep(w, a, targetArmy.position, stride());
+      if (next) {
+        a.position = next;
+        moved.add(a.id);
+        a.stamina = clamp(a.stamina - 0.002);
+      }
+      order.destination = { ...a.position };
+    } else if (
       a.stamina > 0 &&
       order.path.length &&
       (a.status !== "fighting" || movingOnCommand) &&
@@ -235,11 +273,8 @@ export function step(w: World) {
       const before = { ...a.position },
         previousFacing = a.facing;
       let remaining =
-        (units[a.cohorts[0].troopType].mobility / 900) *
-        terrainSpeed[terrainAt(w.map, a.position)] *
-        (activeSkill(w, a)?.speed ?? 1) *
+        stride() *
         (order.kind === "forcedMarch" ? 1.6 : 1) *
-        (0.5 + a.stamina * 0.005) *
         (a.status === "retreating" ? 0.7 : 1);
       if (a.charge?.phase === "charging")
         remaining *= balance.charge.speedMultiplier;

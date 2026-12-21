@@ -1,9 +1,14 @@
 import { useState } from "react";
 import { POSITIONS, RANKS } from "../catalog";
 import { average, strength } from "../../core/world";
+import scenarios from "../../../data/scenarios.json";
+import { defaultDays } from "../../systems/training";
+import type { FieldPlan } from "../militaryTypes";
 import {
   applyMilitaryOffice,
   beginCareerBattle,
+  DEFAULT_PLAN,
+  promotionMerit,
   getMilitary,
   militaryFoodCost,
   militaryPreparationQuote,
@@ -24,19 +29,44 @@ export function MilitaryWorkbench({
     [tab, setTab] = useState("office"),
     [amount, setAmount] = useState(200),
     [food, setFood] = useState(1000),
+    [plan, setPlan] = useState<FieldPlan>(DEFAULT_PLAN),
     [chosen, setChosen] = useState<string[]>([]);
   const ids = chosen.filter((id) => m.office?.authorizedArmyIds.includes(id));
   const commanded = m.armies.filter((a) =>
     m.office?.authorizedArmyIds.includes(a.id),
   );
-  const vacancies = [
-    ...(
-      s.expansion?.government?.vacancies.filter(
-        (v) => !v.filled && v.expiresMonth >= s.month,
-      ) ?? []
-    ).map((v) => ({ id: v.id, positionId: v.positionId })),
-    ...s.appointments.filter((o) => o.expiresMonth >= s.month),
-  ];
+  const ration = commanded
+    .filter((a) => ids.includes(a.id))
+    .reduce((n, a) => n + strength(a) + 200, 0);
+  const vacancies = POSITIONS.flatMap((pos, i) => {
+    if (
+      !m.office ||
+      i > m.office.level ||
+      s.player.completedTasks < pos.minCompleted ||
+      s.player.trust < Math.max(30, pos.minTrust) ||
+      s.player.abilities.administration < pos.minAbility ||
+      s.player.discipline >= 3
+    )
+      return [];
+    const open = s.expansion!.government.vacancies.filter(
+      (v) =>
+        v.positionId === pos.id &&
+        !v.filled &&
+        v.month <= s.month &&
+        v.expiresMonth >= s.month,
+    );
+    const vacancy =
+      open.find((v) => v.locationId === s.expansion!.government.locationId) ??
+      open[0] ??
+      s.appointments.find(
+        (v) =>
+          v.positionId === pos.id &&
+          v.month <= s.month &&
+          v.expiresMonth >= s.month &&
+          !s.declinedOfferIds.includes(v.id),
+      );
+    return vacancy ? [vacancy] : [];
+  });
   return (
     <>
       <div className="career-page-intro">
@@ -80,7 +110,18 @@ export function MilitaryWorkbench({
       {tab === "office" && (
         <>
           <p className="career-meeting-line">
-            军中长史：“从九可以申请军需；领军须从八资格、统率达标、现职六个月。任命后移交文职，军功与政绩各自入册。”
+            {m.office?.role === "command" ? (
+              <>
+                已获领军权，去「军团整备」选择出征部队。每月补充后备新兵 100
+                人，上限 300 人。
+                {m.office.level < 17 &&
+                  "下次获胜且累计军功达到 " +
+                    promotionMerit(m.office.level) +
+                    " 时晋升。"}
+              </>
+            ) : (
+              "转任领军须从八品及以上、统率达标、现职满六个月。任命后移交文职，军功与政绩各自入册。"
+            )}
           </p>
           <div className="career-button-row">
             <button
@@ -93,17 +134,26 @@ export function MilitaryWorkbench({
             >
               申请军需职
             </button>
-            <button
-              className="career-primary"
-              onClick={() =>
-                update(
-                  (w) => applyMilitaryOffice(w, "command"),
-                  "领军任书已签发",
-                )
-              }
-            >
-              申请领军任用
-            </button>
+            {m.office?.role === "command" ? (
+              <button
+                className="career-primary"
+                onClick={() => setTab("armies")}
+              >
+                整备出征
+              </button>
+            ) : (
+              <button
+                className="career-primary"
+                onClick={() =>
+                  update(
+                    (w) => applyMilitaryOffice(w, "command"),
+                    "领军任书已签发",
+                  )
+                }
+              >
+                申请领军任用
+              </button>
+            )}
           </div>
           {m.office && (
             <>
@@ -237,24 +287,37 @@ export function MilitaryWorkbench({
                   {militaryPreparationQuote(s, a.id).recoveryFood}粮 / 1行动
                 </button>
                 <button
-                  disabled={strength(a) >= 600 || m.stores.recruits <= 0}
+                  disabled={
+                    strength(a) >= 600 ||
+                    m.stores.recruits <= 0 ||
+                    s.treasury.military < 2 ||
+                    m.stores.food < 1 ||
+                    m.monthlyActions.includes("recruit-" + s.month + "-" + a.id)
+                  }
                   onClick={() =>
                     update(
                       (w) =>
                         replenishMilitaryArmy(
                           w,
                           a.id,
-                          Math.min(50, 600 - strength(a), m.stores.recruits),
+                          Math.min(
+                            300,
+                            600 - strength(a),
+                            m.stores.recruits,
+                            Math.floor(w.treasury.military / 2),
+                            Math.floor(m.stores.food),
+                          ),
                         ),
                       "新兵实扣入营，保留老兵组",
                     )
                   }
                 >
-                  补员至多50人 · 每人2两/1粮 · 1行动
+                  按余粮军费补员至多300人 · 每人2两/1粮 · 1行动
                 </button>
                 <label>
                   <input
                     type="checkbox"
+                    disabled={!strength(a)}
                     checked={ids.includes(a.id)}
                     onChange={(e) =>
                       setChosen(
@@ -299,15 +362,115 @@ export function MilitaryWorkbench({
           ))}
           {commanded.length > 0 && (
             <>
-              <p>
-                有限目标：守住苍梧隘，待接防部队到达。真实即时战场可暂停、部署、下令；战中锁定外层月份，胜败均保留战损。军粮需每军团当前人数加200份。
-              </p>
+              <section className="field-plan">
+                <h3>请领军令</h3>
+                <div>
+                  <label>
+                    战区
+                    <select
+                      value={plan.scenario}
+                      onChange={(e) =>
+                        setPlan({ ...plan, scenario: e.target.value })
+                      }
+                    >
+                      {scenarios.map((m) => (
+                        <option key={m.id} value={m.id}>
+                          {m.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label>
+                    胜利目标
+                    <select
+                      value={plan.victory}
+                      onChange={(e) => {
+                        const victory = e.target.value as FieldPlan["victory"];
+                        setPlan({
+                          ...plan,
+                          victory,
+                          days: defaultDays[victory],
+                        });
+                      }}
+                    >
+                      <option value="defend">死守</option>
+                      <option value="capture">攻占</option>
+                      <option value="annihilate">全歼</option>
+                    </select>
+                  </label>
+                  <label>
+                    地图边长
+                    <select
+                      value={plan.size}
+                      onChange={(e) =>
+                        setPlan({ ...plan, size: Number(e.target.value) })
+                      }
+                    >
+                      {[128, 256, 384].map((size) => (
+                        <option value={size} key={size}>
+                          {size} 格
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label>
+                    难度
+                    <select
+                      value={plan.difficulty}
+                      onChange={(e) =>
+                        setPlan({
+                          ...plan,
+                          difficulty: e.target.value as FieldPlan["difficulty"],
+                        })
+                      }
+                    >
+                      <option value="easy">轻松</option>
+                      <option value="normal">普通</option>
+                      <option value="hard">困难</option>
+                    </select>
+                  </label>
+                  <label>
+                    时限（天）
+                    <input
+                      type="number"
+                      value={plan.days || ""}
+                      min={1}
+                      max={365}
+                      onChange={(e) =>
+                        setPlan({ ...plan, days: Number(e.target.value) })
+                      }
+                    />
+                  </label>
+                </div>
+                <p>
+                  每营调粮为现员人数加 200 份，合计 {ration}{" "}
+                  份。战时钱款单列，可征兵、筑垒、运粮和拆合军团。战后原兵归建，临时兵与战场钱款不带回。
+                </p>
+                <small>
+                  {plan.days >= 1 && plan.days <= 365
+                    ? "按 4 倍速约 " + (plan.days * 0.6).toFixed(1) + " 分钟。"
+                    : "请输入 1 至 365 整日。"}
+                  {ration > m.stores.food
+                    ? " 军粮不足，请先到任书与军需采购。"
+                    : m.monthlyActions.includes("battle-" + s.month)
+                      ? " 本月已出征，下月可再领军令。"
+                      : " 战中可暂停、保存，生涯月份暂缓推进。"}
+                </small>
+              </section>
               <button
                 className="career-primary"
-                disabled={!ids.length}
+                disabled={
+                  !ids.length ||
+                  ration > m.stores.food ||
+                  !s.ap ||
+                  m.monthlyActions.includes("battle-" + s.month) ||
+                  !Number.isInteger(plan.days) ||
+                  plan.days < 1 ||
+                  plan.days > 365
+                }
                 onClick={() =>
                   update(
-                    (w) => beginCareerBattle(w, ids),
+                    (w) => beginCareerBattle(w, ids, plan),
                     "奉军令出征，外层月份锁定",
                   )
                 }
@@ -325,7 +488,8 @@ export function MilitaryWorkbench({
               <small>
                 第{r.month}月 · {r.requestId}
               </small>
-              <h3>{r.won ? "守隘告捷" : "守隘失利"}</h3>
+              <h3>{r.won ? "出征告捷" : "出征失利"}</h3>
+              <p>{r.objective}</p>
               <p>{r.reason}</p>
               <p>
                 军功{r.militaryMerit} · 军粮消耗{r.foodUsed} / 归还

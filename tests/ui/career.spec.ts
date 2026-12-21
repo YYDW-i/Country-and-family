@@ -1,4 +1,6 @@
 import { test, expect } from "@playwright/test";
+import { loadFull, fullFixture } from "./full-fixtures";
+import playCivil from "../../scripts/play-civil.cjs";
 
 async function sceneReady(page: import("@playwright/test").Page) {
   await page.locator(".career-stage").evaluate(async (node) => {
@@ -18,7 +20,7 @@ async function begin(page: import("@playwright/test").Page) {
   await page.goto("/");
   await page.getByRole("button", { name: "自由模式", exact: true }).click();
   await page.getByLabel("姓名", { exact: true }).fill("沈知行");
-  await page.getByRole("button", { name: "入仕大晟", exact: true }).click();
+  await playCivil(page);
   await expect(
     page.getByRole("heading", { name: "临川县署", exact: true }),
   ).toBeVisible();
@@ -102,7 +104,7 @@ test("核验草稿断点恢复、跨模式坏档拒绝且训练目录不变", as
 test("保存写入失败不误报，书办越权签批被拒绝，工作窗焦点可达", async ({
   page,
 }) => {
-  await begin(page);
+  await loadFull(page, fullFixture(0));
   await page.getByRole("button", { name: "县城", exact: true }).click();
   await page.getByRole("button", { name: /街市民情/ }).click();
   await expect(page.getByRole("dialog")).toContainText("无预算签批权限");
@@ -192,3 +194,50 @@ for (const viewport of [
     await expect(page.getByRole("dialog")).toContainText("生涯菜单");
   });
 }
+
+test("从军抉择、鏖战与战中存读点", async ({ page }) => {
+  await page.goto("/");
+  const button = (name: string | RegExp) =>
+    page.getByRole("button", { name, exact: typeof name === "string" });
+  await button("自由模式").click();
+  await button(/从军/).click();
+  await button("投身行伍").click();
+  await expect(button("披甲出战")).toHaveCount(0);
+  await button(/接过老兵的角弓/).click();
+  await button(/常规 · 边军/).click();
+  await button("披甲出战").click();
+  await expect(page.locator(".wilds")).toContainText("鏖战");
+  await expect(button(/引弓/)).toContainText("×10");
+  await page.keyboard.down("d");
+  await page.keyboard.down("l");
+  await expect(button(/引弓/)).not.toContainText("×10");
+  await page.keyboard.up("l");
+  await page.keyboard.up("d");
+  await page.keyboard.press("Control+s");
+  await page.getByLabel("卷宗名称").fill("雪前试射");
+  await button("保存到手动槽1").click();
+  await expect(page.getByRole("dialog")).toContainText("雪前一烽 · 阵中");
+  await page.reload();
+  await button("自由模式").click();
+  await button("读取生涯卷宗").click();
+  await button("读取手动槽1").click();
+  await expect(page.locator(".wilds")).toContainText("鏖战");
+  await expect(button(/引弓/)).not.toContainText("×10");
+  await page.keyboard.press("Escape");
+  await expect(button("继续启程")).toBeVisible();
+});
+test("三联凭证能自动落数，取消勾选可重算", async ({ page }) => {
+  await loadFull(page, fullFixture());
+  await page.getByRole("button", { name: "核对粮册", exact: true }).click();
+  const cards = page.locator(".receipts button"),
+    answer = page.getByLabel("核实差额");
+  const diff =
+    Number(await page.getByTestId("ledger-recorded").textContent()) -
+    Number(await page.getByTestId("ledger-received").textContent());
+  for (let i = 0; i < 3; i++) await cards.nth(i).click();
+  await expect(answer).toHaveValue(String(diff));
+  await cards.first().click();
+  await expect(answer).toHaveValue("");
+  await page.getByRole("button", { name: "一键勾稽" }).click();
+  await expect(answer).toHaveValue(String(diff));
+});

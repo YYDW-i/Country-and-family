@@ -43,6 +43,7 @@ export function advanceFullMonth(
   expectedMonth: number,
 ): CareerState {
   if (expectedMonth <= state.lastSettledMonth) return state;
+  if (state.prologue) throw new Error("请先完成启程篇章");
   if (state.expansion?.military.pending)
     throw new Error("战役尚未交接，外层月份锁定；请先结算战役");
   if (state.expansion?.life.ending)
@@ -54,6 +55,10 @@ export function advanceFullMonth(
   s.tasks = s.tasks.filter((t) => t.month !== s.month || t === first);
   s = settleGovernmentMonth(s);
   s = advanceLifeMonth(s);
+  if (s.expansion?.military.office?.role === "command") {
+    const stores = s.expansion.military.stores;
+    stores.recruits = Math.min(300, stores.recruits + 100);
+  }
   return s;
 }
 export function previewFullMonth(

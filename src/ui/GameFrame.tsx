@@ -3,12 +3,18 @@ import { version } from "../../package.json";
 import { useState } from "react";
 import {
   ChevronRight,
-  Flag,
   ScrollText,
-  Crown,
+  Swords,
+  Feather,
+  Users,
+  Tent,
+  BookOpen,
+  LockKeyhole,
   Settings,
   ArrowLeft,
 } from "lucide-react";
+import titleArt from "../../assets/shanhe-title.png";
+import "./titleScreen.css";
 import type { World } from "../core/types";
 import { useUI } from "../store/ui";
 import { TrainingApp } from "./App";
@@ -30,31 +36,81 @@ const modes = [
   {
     id: "training",
     title: "战场训练营",
-    sub: "THE ART OF COMMAND",
-    seal: "兵",
-    icon: Flag,
-    desc: "自定地图与双方军力，演练攻占、死守与全歼。也可沿史实路线，指挥红军长征。",
-    state: "可进入",
-  },
-  {
-    id: "history",
-    title: "历史模式",
-    sub: "A DYNASTY TO REMEMBER",
-    seal: "史",
-    icon: ScrollText,
-    desc: "循时代之脉，执王朝之舵。在历史背景、剧情与阶段目标中，书写王朝篇章。",
-    state: "待开发",
+    icon: Swords,
+    desc: "调兵布阵　·　单机与双人对战",
   },
   {
     id: "free",
     title: "自由模式",
-    sub: "A WORLD OF YOUR OWN",
-    seal: "国",
-    icon: Crown,
-    desc: "山河辽阔，由你落笔。不拘预设剧情与发展路线，探索自己的治国与征战之路。",
-    state: "生涯初启",
+    icon: Feather,
+    desc: "读书入仕　·　从军拜将",
+  },
+  {
+    id: "history",
+    title: "历史模式",
+    icon: ScrollText,
+    desc: "历代风云　·　尚未开放",
   },
 ] as const;
+const trainingModes = [
+  {
+    id: "scenarios",
+    title: "单机模式",
+    icon: Tent,
+    desc: "自选战场　·　红军长征",
+  },
+  { id: "online", title: "联机模式", icon: Users, desc: "双人对战　·　房间码" },
+  { id: "load", title: "读取存档", icon: BookOpen, desc: "继续上次的战役" },
+] as const;
+
+function TitleMenu({
+  training,
+  navigate,
+}: {
+  training: boolean;
+  navigate: (screen: Screen) => void;
+}) {
+  const choices = training ? trainingModes : modes;
+  return (
+    <section className="title-menu">
+      {training ? (
+        <button className="title-return" onClick={() => navigate("home")}>
+          <ArrowLeft size={17} /> 返回主菜单
+        </button>
+      ) : null}
+      <div className="title-heading">
+        <h1>
+          {training ? "战场训练营" : <img src={titleArt} alt="山河兵略" />}
+        </h1>
+        <span aria-hidden="true">{training ? "演武" : "山河"}</span>
+      </div>
+      <nav
+        key={training ? "training" : "home"}
+        aria-label={training ? "训练营" : "游戏模式"}
+      >
+        {choices.map((m) => (
+          <button
+            className="title-choice"
+            key={m.id}
+            aria-label={m.title}
+            onClick={() => navigate(m.id)}
+          >
+            <m.icon size={32} strokeWidth={1.5} />
+            <span>
+              {m.title}
+              <small>{m.desc}</small>
+            </span>
+            {m.id === "history" ? (
+              <LockKeyhole size={17} />
+            ) : (
+              <ChevronRight size={23} />
+            )}
+          </button>
+        ))}
+      </nav>
+    </section>
+  );
+}
 
 function Landscape() {
   return (
@@ -155,146 +211,84 @@ export function App() {
       />
     );
   if (screen === "free") return <CareerApp onExit={home} />;
+  const title = screen === "home" || screen === "training";
   return (
     <main className={`game-frame frame-${screen}`}>
-      <Landscape />
-      <div className="frame-grain" />
-      <header className="frame-header">
-        <span className="frame-emblem">山河</span>
-        <span>山河为局 · 百战成略</span>
-        <span>离线单机 / 双人联机</span>
-      </header>
-      {screen === "home" ? (
-        <section className="home-content">
-          <div className="home-title">
-            <span className="eyebrow">SHANHE · THE ART OF WAR</span>
-            <h1>山河兵略</h1>
-            <p>观山河之势，谋百战之略。</p>
-          </div>
-          <div className="mode-cards">
-            {modes.map((m) => (
-              <button
-                key={m.id}
-                aria-label={m.title}
-                className={`mode-card ${m.id !== "history" ? "available" : "planned"}`}
-                onClick={() => setScreen(m.id)}
-              >
-                <div className="mode-card-top">
-                  <span>0{modes.indexOf(m) + 1}</span>
-                  <span className="mode-state">{m.state}</span>
-                </div>
-                <div className="mode-art">
-                  <span>{m.seal}</span>
-                  <m.icon strokeWidth={1} size={66} />
-                </div>
-                <small>{m.sub}</small>
-                <h2>{m.title}</h2>
-                <p>{m.desc}</p>
-                <div className="mode-card-bottom">
-                  {m.id === "training"
-                    ? "步入演武场"
-                    : m.id === "free"
-                      ? "开启一世生涯"
-                      : "静候新篇"}
-                  <ChevronRight size={18} />
-                </div>
-              </button>
-            ))}
-          </div>
-        </section>
+      {title ? (
+        <TitleMenu training={screen === "training"} navigate={setScreen} />
       ) : (
-        <section
-          className={`frame-panel ${screen === "scenarios" ? "selection-panel" : ""}`}
-        >
-          {screen !== "scenarios" && (
-            <button
-              className="frame-back"
-              onClick={
-                screen === "load"
-                  ? () => {
-                      setScreen("training");
-                      setMessage("");
-                    }
-                  : home
-              }
-            >
-              <ArrowLeft size={16} />
-              {screen === "load" ? "返回训练营" : "返回主菜单"}
-            </button>
-          )}
-          {screen === "training" ? (
+        <>
+          {screen !== "load" && (
             <>
-              <span className="eyebrow">THE TRAINING GROUND</span>
-              <h1>战场训练营</h1>
-              <p>
-                自选战场，整备双方军团。也可跟随中央红军，从瑞金一路行至吴起镇。
-              </p>
-              <div className="training-entry-actions">
-                <button
-                  className="primary-button"
-                  onClick={() => setScreen("scenarios")}
-                >
-                  单机模式
+              <Landscape />
+              <div className="frame-grain" />
+              <header className="frame-header">
+                <span className="frame-emblem">山河</span>
+                <span>山河为局 · 百战成略</span>
+                <span>离线单机 / 双人联机</span>
+              </header>
+            </>
+          )}
+          <section
+            className={`frame-panel ${screen === "scenarios" ? "selection-panel" : ""}`}
+          >
+            {screen !== "scenarios" && (
+              <button
+                className="frame-back"
+                onClick={
+                  screen === "load"
+                    ? () => {
+                        setScreen("training");
+                        setMessage("");
+                      }
+                    : home
+                }
+              >
+                <ArrowLeft size={16} />
+                {screen === "load" ? "返回训练营" : "返回主菜单"}
+              </button>
+            )}
+            {screen === "load" ? (
+              <SaveManager readOnly onLoad={enter} onMessage={setMessage} />
+            ) : screen === "scenarios" ? (
+              <TrainingLobby
+                onEnter={enter}
+                onBack={() => setScreen("training")}
+              />
+            ) : screen === "settings" ? (
+              <>
+                <span className="eyebrow">SETTINGS</span>
+                <h1>设置</h1>
+                <SoundSettings />
+                <p>
+                  本地运行，无需联网。窗口可调整大小；单机训练中可用空格暂停。
+                </p>
+              </>
+            ) : (
+              <>
+                <span className="eyebrow">A CHAPTER YET TO BE WRITTEN</span>
+                <div className="planned-seal">待启</div>
+                <h1>历史模式 · 待开发</h1>
+                <p className="frame-note">
+                  这一篇章尚未开放。当前可前往战场训练营体验完整战争玩法。
+                </p>
+                <button className="primary-button" onClick={home}>
+                  返回总主菜单
                   <ChevronRight size={18} />
                 </button>
-                <button
-                  className="p2p-entry"
-                  onClick={() => setScreen("online")}
-                  aria-label="联机模式"
-                >
-                  联机模式 <small>双人对战 · 房间码</small>
-                </button>
-                <button onClick={() => setScreen("load")}>读取存档</button>
-              </div>
-              <small className="frame-note">
-                三张独立地图 · 六类兵种 · 红军长征连续剧情
-                <br />
-                训练营的战绩、成长与资源独立保存。
-              </small>
-            </>
-          ) : screen === "load" ? (
-            <SaveManager readOnly onLoad={enter} onMessage={setMessage} />
-          ) : screen === "scenarios" ? (
-            <TrainingLobby
-              onEnter={enter}
-              onBack={() => setScreen("training")}
-            />
-          ) : screen === "settings" ? (
-            <>
-              <span className="eyebrow">SETTINGS</span>
-              <h1>设置</h1>
-              <SoundSettings />
-              <p>
-                本地运行，无需联网。窗口可调整大小；单机训练中可用空格暂停。
-              </p>
-            </>
-          ) : (
-            <>
-              <span className="eyebrow">A CHAPTER YET TO BE WRITTEN</span>
-              <div className="planned-seal">待启</div>
-              <h1>{screen === "history" ? "历史模式" : "自由模式"} · 待开发</h1>
-              <p>{modes.find((m) => m.id === screen)?.desc}</p>
-              <p className="frame-note">
-                这一篇章尚未开放。当前可前往战场训练营体验完整战争玩法。
-              </p>
-              <button className="primary-button" onClick={home}>
-                返回总主菜单
-                <ChevronRight size={18} />
-              </button>
-            </>
-          )}
-        </section>
+              </>
+            )}
+          </section>
+        </>
       )}
-      <footer className="frame-footer">
-        <span>
-          V{version} <i /> 一代山河，出将入相
-        </span>
-        <button onClick={() => setScreen("settings")}>
-          <Settings size={15} />
-          设置
-        </button>
-        <span>退出请关闭游戏窗口</span>
-      </footer>
+      {screen !== "load" && (
+        <footer className="frame-footer">
+          <button onClick={() => setScreen("settings")}>
+            <Settings size={17} /> 设置
+          </button>
+          <span>V{version}</span>
+        </footer>
+      )}
       {message && (
         <div role="status" className="toast" onClick={() => setMessage("")}>
           {message}

@@ -1,0 +1,184 @@
+.game-frame:is(.frame-home, .frame-training) {
+  --margin: clamp(42px, 7vw, 168px);
+  --menu-size: clamp(332px, min(31vw, 53vh), 610px);
+  background:
+    linear-gradient(90deg, #fff0d576 0%, #fff0d549 23%, transparent 46%),
+    url("../../assets/dawn.png") 55% 40% / cover no-repeat #ecdac0;
+  padding: 6vh var(--margin) 4vh;
+  color: #282521;
+}
+.title-menu {
+  width: var(--menu-size);
+  margin-block: auto;
+  position: relative;
+}
+.title-heading {
+  width: 107%;
+  display: flex;
+  align-items: center;
+  margin: 0 0 clamp(30px, 6vh, 78px) -3%;
+  gap: 1.5%;
+}
+.title-heading h1 {
+  line-height: 1;
+  width: 91%;
+  font:
+    500 calc(var(--menu-size) * 0.17) "STXingkai",
+    "KaiTi",
+    serif;
+  white-space: nowrap;
+  text-align: center;
+}
+.title-heading img {
+  display: block;
+  width: 100%;
+}
+.title-heading > span {
+  writing-mode: vertical-rl;
+  font:
+    calc(var(--menu-size) * 0.048) "STKaiti",
+    "KaiTi",
+    serif;
+  padding: 0.23em 0.1em;
+  background: #a5321e;
+  border-radius: 4px 2px 5px 2px;
+  color: #fff0c8;
+  border: 1px solid #8f2712;
+  box-shadow: inset 0 0 0 1px #f5d6a7;
+  transform: rotate(5deg);
+  align-self: end;
+  margin-bottom: 5.5%;
+}
+.title-menu nav {
+  display: grid;
+  gap: clamp(8px, 1.6vh, 18px);
+}
+.title-menu .title-choice {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 6%;
+  text-align: left;
+  padding: 0 12% 0 10%;
+  height: clamp(76px, 10.5vh, 122px);
+  color: #29251b;
+  font:
+    600 clamp(26px, 3.5vh, 40px) "STKaiti",
+    "KaiTi",
+    serif;
+  letter-spacing: 0.11em;
+  transition:
+    color 0.18s,
+    transform 0.2s;
+}
+.title-choice::before,
+.title-choice::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: linear-gradient(95deg, #fbecd1aa, #fcecd0dd 55%, #fae5c480);
+  mask-image: url("./brush.svg");
+  mask-size: 100% 100%;
+}
+.title-choice::after {
+  background:
+    linear-gradient(100deg, #6e2015fa, #a7351e 44%, #902911f2 80%, #742512bf),
+    url("../../assets/dawn.png") top left;
+  opacity: 0;
+  transition: opacity 0.18s;
+}
+.title-choice small {
+  display: block;
+  margin-top: 0.25em;
+  font:
+    400 clamp(13px, 1.58vh, 18px) "Microsoft YaHei",
+    sans-serif;
+  letter-spacing: 0.09em;
+  opacity: 0.9;
+  white-space: nowrap;
+}
+.title-choice > svg:first-child {
+  color: #963624;
+  width: clamp(25px, 3.8vh, 45px);
+  height: auto;
+}
+.title-choice > svg:last-child {
+  justify-self: end;
+}
+.title-choice:last-child > svg {
+  color: #675e4c;
+}
+.title-menu nav:not(:has(:hover, :focus-visible)) .title-choice:first-child,
+.title-menu .title-choice:is(:hover, :focus-visible) {
+  color: #fff0cc;
+}
+.title-menu
+  nav:not(:has(:hover, :focus-visible))
+  .title-choice:first-child::after,
+.title-choice:is(:hover, :focus-visible)::after {
+  opacity: 1;
+}
+.title-menu
+  nav:not(:has(:hover, :focus-visible))
+  .title-choice:first-child
+  > svg,
+.title-menu .title-choice:is(:hover, :focus-visible) > svg {
+  color: #f5d49b;
+}
+.title-menu .title-choice:is(:hover, :focus-visible) {
+  transform: translateX(9px);
+}
+.title-choice:focus-visible {
+  outline: 2px solid #77331e;
+}
+.title-menu .title-return {
+  position: absolute;
+  bottom: calc(100% + 4vh);
+  left: 5%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 16px;
+}
+.game-frame .title-menu + .frame-footer {
+  border: 0;
+  width: var(--menu-size);
+  padding: 2vh 8% 0 2.5%;
+  color: #32251a;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 2px #fff4de;
+}
+.title-menu + .frame-footer button {
+  margin: 0;
+  padding: 8px 0;
+}
+.title-menu + .frame-footer button:hover,
+.title-menu .title-return:hover {
+  color: #972d18;
+}
+.title-menu + .frame-footer > span:last-child {
+  font-size: 13px;
+  border-left: 1px solid #68472977;
+  padding-left: 20px;
+}
+@media (max-aspect-ratio: 5/4) {
+  .game-frame:is(.frame-home, .frame-training) {
+    background-position: 62% center;
+    background-image:
+      linear-gradient(90deg, #fff1dadd, #ffefd19c 40%, transparent 75%),
+      url("../../assets/dawn.png");
+    --margin: 5vw;
+    --menu-size: min(370px, 86vw);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .title-menu .title-choice,
+  .title-choice::after {
+    transition: none;
+    transform: none;
+  }
+}

@@ -1,0 +1,54 @@
+.boot {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  flex-direction: column;
+  background:
+    linear-gradient(90deg, #ffefd880, transparent 55%),
+    url("../assets/dawn.png") 55% 40% / cover no-repeat #ecdac0;
+  color: #543923;
+  padding-left: 7vw;
+  letter-spacing: 0.25em;
+  font:
+    20px "KaiTi",
+    serif;
+}
+.boot img,
+.boot [role="progressbar"] {
+  width: min(35vw, 540px);
+}
+.boot [role="progressbar"] {
+  height: 5px;
+  overflow: hidden;
+  background: #65472540;
+  margin: 32px 0 14px;
+}
+.boot i {
+  display: block;
+  width: 42%;
+  height: 100%;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    #8c2315,
+    #d99437,
+    transparent
+  );
+  animation: boot-light 1.3s ease-in-out infinite;
+}
+@keyframes boot-light {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(240%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .boot i {
+    animation: none;
+    width: 100%;
+  }
+}

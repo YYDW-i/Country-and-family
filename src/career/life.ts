@@ -1126,8 +1126,7 @@ export function advanceLifeMonth(state: CareerState): CareerState {
         l.dynastyStability - 4 + (s.county.livelihood < 35 ? -3 : 0),
       );
       for (const p of s.people)
-        if (!p.historical || !l.family.some((r) => r.adultPersonId === p.id))
-          p.age++;
+        if (!(p.id.startsWith("adult-") && p.availableMonth === month)) p.age++;
     }
   }
   l.lastAdvancedMonth = s.month;
@@ -1152,7 +1151,11 @@ export function advanceLifeMonth(state: CareerState): CareerState {
         e.result = "街市散场，下一回再来。";
         continue;
       }
-      e.result = "超过约定期限，来文转为逾期记录，未结算选项收益。";
+      if (!e.followupOf) {
+        e.result = "错过这段见闻，无额外奖惩。";
+        continue;
+      }
+      e.result = "未履行后续约定，信任减一。";
       s.player.trust = clamp(s.player.trust - 1);
     }
   }

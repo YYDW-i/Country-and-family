@@ -1,10 +1,11 @@
 import { expect, test } from "@playwright/test";
+import playCivil from "../../scripts/play-civil.cjs";
 
 for (const viewport of [
   { width: 1366, height: 768 },
   { width: 1080, height: 680 },
 ]) {
-  test("从上班到听讼、游艺与事件 " + viewport.width, async ({ page }) => {
+  test("从代办到听讼、游艺与事件 " + viewport.width, async ({ page }) => {
     await page.setViewportSize(viewport);
     const click = (name: string | RegExp) =>
       page
@@ -28,12 +29,13 @@ for (const viewport of [
       .locator(".career-creation-portrait")
       .evaluate((img: HTMLImageElement) => img.decode());
     await shot("创建");
-    await click("入仕大晟");
+    await playCivil(page);
     await click("跳过文字");
     await shot("县署");
-    await click("上班 · 1 点");
+    await click("常务代办");
+    await click("照此办理");
     await expect(page.getByTestId("career-ap")).toContainText("2 / 3");
-    await click("已上班 · 阅卷");
+    await click("公署");
     await shot("公署");
     await page
       .getByRole("dialog")

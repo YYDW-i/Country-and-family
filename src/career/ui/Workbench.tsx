@@ -1,3 +1,5 @@
+import { useState } from "react";
+import { Stamp, ScrollText, Check, Calculator } from "lucide-react";
 import type { Budget, CareerState } from "../types";
 import { POSITIONS, RANKS, FOCUSES } from "../catalog";
 import {
@@ -15,7 +17,7 @@ import {
   previewFullMonth as previewMonth,
 } from "../fullCareer";
 import { dateLabel, signed } from "./Primitives";
-import { portraits } from "./assets";
+import { backgrounds, portraits } from "./assets";
 import { onDuty } from "../workday";
 
 type Props = {
@@ -41,14 +43,55 @@ const statusNames = {
 };
 
 export function TaskWorkbench({ state: s, update, patchUI }: Props) {
+  const [crossed, setCrossed] = useState<{ id: string; marks: number[] }>({
+    id: "",
+    marks: [],
+  });
   const selected =
     s.tasks.find((t) => t.id === s.ui.draft.taskId) ??
     s.tasks.find((t) => t.status === "pending" || t.status === "review") ??
     s.tasks.at(-1);
   if (!selected) return <p>本月案牍已清，等待下月来文。</p>;
   const done = !["pending", "review", "overdue"].includes(selected.status);
+  const { ledger } = selected;
+  const all = ledger.vouchers.map((_, i) => i),
+    gap = String(ledger.recorded - ledger.vouchers.reduce((n, a) => n + a, 0));
+  const marks =
+    crossed.id === selected.id
+      ? crossed.marks
+      : s.ui.draft.taskId === selected.id && s.ui.draft.answer === gap
+        ? all
+        : [];
+
+  const fill = (answer: string) =>
+    patchUI({ draft: { ...s.ui.draft, taskId: selected.id, answer } });
+  const pin = (index: number) => {
+    const checked = marks.includes(index)
+      ? marks.filter((i) => i !== index)
+      : [...marks, index];
+    setCrossed({ id: selected.id, marks: checked });
+    fill(checked.length === ledger.vouchers.length ? gap : "");
+  };
+  const unit =
+    selected.kind === "documents"
+      ? "份"
+      : selected.kind === "governance"
+        ? "两"
+        : selected.kind === "works"
+          ? "担"
+          : selected.kind === "patrol"
+            ? "次"
+            : "石";
+  const stories = {
+    documents: "门房说文书全送到了，可我按名册一数，还是少了几份。",
+    ledger: "运粮的船已经走了。您看这三张收条，和账上对不上啊。",
+    warehouse: "库门的封条没破。会不会是领用簿里多记了一笔？",
+    patrol: "账上记得勤，街坊却说有几夜没见着巡更的灯。",
+    works: "石料卸了一上午，工头说够了，堤上却差了一截。",
+    governance: "三笔银钱都在这儿了。可照这本账交差，月底怕是要出事。",
+  };
   return (
-    <div className="career-task-layout">
+    <div className="tally-room">
       <nav aria-label="公务列表">
         {s.tasks
           .filter(
@@ -78,106 +121,165 @@ export function TaskWorkbench({ state: s, update, patchUI }: Props) {
             </button>
           ))}
       </nav>
-      <article>
-        <div className="career-document-heading">
-          <small>临川县署 · 来文 {selected.id}</small>
-          <h3>{selected.title}</h3>
-          <span className="career-stamp">{statusNames[selected.status]}</span>
-        </div>
-        <p>{selected.description}</p>
-        <div className="career-ledger">
-          <div>
-            <small>账面记录 / 石</small>
-            <strong data-testid="ledger-recorded">
-              {selected.ledger.recorded}
-            </strong>
-          </div>
-          <div>
-            <small>实核入库 / 石</small>
-            <strong data-testid="ledger-received">
-              {selected.ledger.received}
-            </strong>
-          </div>
-          <div>
-            <small>原始凭证</small>
-            <strong>{selected.ledger.vouchers.join(" + ")}</strong>
-          </div>
-        </div>
-        <p className="career-hint">
-          先比较账面与实核数字，标出差额后提交。核验记录用于考绩，不会凭空补足库存。
-        </p>
-        <label className="career-answer">
-          核实差额
-          <input
-            type="text"
-            inputMode="numeric"
-            maxLength={9}
-            aria-label="核实差额"
-            value={s.ui.draft.answer}
-            disabled={done}
-            onChange={(e) =>
-              patchUI({
-                draft: {
-                  ...s.ui.draft,
-                  taskId: selected.id,
-                  answer: e.target.value,
-                },
-              })
+      <article className="audience" key={selected.id}>
+        <aside
+          className="case-speaker"
+          style={{
+            backgroundImage:
+              "url(" +
+              (selected.kind === "works"
+                ? backgrounds.river
+                : selected.kind === "patrol"
+                  ? backgrounds.town
+                  : backgrounds.office) +
+              ")",
+          }}
+        >
+          <img
+            src={
+              portraits[
+                selected.kind === "works"
+                  ? "ordinary-artisan"
+                  : "ordinary-clerk"
+              ]
             }
+            alt=""
           />
-          <span>石</span>
-        </label>
-        <div className="career-consequence">
-          {onDuty(s)
-            ? "已上班 · 本月办公不再耗点"
-            : "本月首次办公自动上班，扣 1 点"}
-          。核错会退回复查。
-          <br />
-          呈报交由上级处置。委派占用官署人力，仍需承担责任。
+          <div>
+            <b>{selected.kind === "works" ? "工匠" : "当值书吏"}</b>
+            <p>
+              {done
+                ? "这张回执我替您收好。账已经封了，留待月末查考。"
+                : stories[selected.kind]}
+            </p>
+          </div>
+        </aside>
+        <div className="case-desk">
+          <header>
+            <h3>{selected.title}</h3>
+            <span>{statusNames[selected.status]}</span>
+          </header>
+          <div className="tally-total">
+            <div>
+              账面申报{" "}
+              <strong data-testid="ledger-recorded">{ledger.recorded}</strong>{" "}
+              {unit}
+            </div>
+            <div>
+              实核{" "}
+              <strong data-testid="ledger-received">{ledger.received}</strong>{" "}
+              {unit}
+            </div>
+          </div>
+          <div className="slip-head">
+            原始凭证　·　点齐三张自动落数
+            {!done && (
+              <button
+                className="abacus"
+                onClick={() => {
+                  setCrossed({
+                    id: selected.id,
+                    marks: all,
+                  });
+                  fill(gap);
+                }}
+              >
+                <Calculator size={17} />
+                一键勾稽
+              </button>
+            )}
+          </div>
+          <div className="receipts">
+            {ledger.vouchers.map((v, i) => (
+              <button
+                className="receipt"
+                key={i}
+                disabled={done}
+                aria-pressed={marks.includes(i) || done}
+                onClick={() => pin(i)}
+              >
+                <ScrollText size={20} />
+                {"甲乙丙"[i]}联 <b>{v}</b> {unit}
+                {(marks.includes(i) || done) && <Check size={20} />}
+              </button>
+            ))}
+          </div>
+          <label className="career-answer">
+            核实差额
+            <input
+              type="text"
+              inputMode="numeric"
+              maxLength={9}
+              aria-label="核实差额"
+              value={s.ui.draft.answer}
+              disabled={done}
+              onChange={(e) =>
+                patchUI({
+                  draft: {
+                    ...s.ui.draft,
+                    taskId: selected.id,
+                    answer: e.target.value,
+                  },
+                })
+              }
+            />
+            <span>
+              {unit}　·　{onDuty(s) ? "余件免耗行动" : "首件耗 1 点"}
+            </span>
+          </label>
+          <div className="career-button-row">
+            <button
+              className="career-primary"
+              disabled={done || s.ui.draft.answer === ""}
+              onClick={() =>
+                update(
+                  (w) =>
+                    resolveTask(
+                      w,
+                      selected.id,
+                      "verify",
+                      Number(s.ui.draft.answer),
+                    ),
+                  "核验记录已提交",
+                )
+              }
+            >
+              <Stamp size={18} />
+              提交核验
+            </button>
+            <button
+              disabled={done}
+              onClick={() =>
+                update(
+                  (w) => resolveTask(w, selected.id, "report"),
+                  "已如实呈报上级",
+                )
+              }
+            >
+              呈报上级
+            </button>
+            <button
+              disabled={done}
+              onClick={() =>
+                update(
+                  (w) => resolveTask(w, selected.id, "delegate"),
+                  "公务已委派，请于月末查看结果",
+                )
+              }
+            >
+              委派属员
+            </button>
+          </div>
+          {selected.result && (
+            <p className="career-result">{selected.result}</p>
+          )}
+          {!done && (
+            <details>
+              <summary>呈报与委派有何区别</summary>
+              呈报由上级处置。委派占用官署人力，仍需承担责任。核错会退回复查。
+            </details>
+          )}
         </div>
-        <div className="career-button-row">
-          <button
-            className="career-primary"
-            disabled={done || s.ui.draft.answer === ""}
-            onClick={() =>
-              update(
-                (w) =>
-                  resolveTask(
-                    w,
-                    selected.id,
-                    "verify",
-                    Number(s.ui.draft.answer),
-                  ),
-                "核验记录已提交",
-              )
-            }
-          >
-            提交核验
-          </button>
-          <button
-            disabled={done}
-            onClick={() =>
-              update(
-                (w) => resolveTask(w, selected.id, "report"),
-                "已如实呈报上级",
-              )
-            }
-          >
-            呈报上级
-          </button>
-          <button
-            disabled={done}
-            onClick={() =>
-              update(
-                (w) => resolveTask(w, selected.id, "delegate"),
-                "公务已委派，请于月末查看结果",
-              )
-            }
-          >
-            委派属员
-          </button>
-        </div>
-        {selected.result && <p className="career-result">{selected.result}</p>}
       </article>
     </div>
   );
@@ -259,7 +361,7 @@ export function BudgetWorkbench({ state: s, update, patchUI }: Props) {
             update((w) => setBudget(w, draft), "预算已登记，将在月末拨付")
           }
         >
-          登记本月预算{onDuty(s) ? "" : " · 上班 1 点"}
+          登记本月预算{onDuty(s) ? "" : " · 1 点"}
         </button>
         <button
           onClick={() =>
@@ -364,14 +466,23 @@ export function AppointmentWorkbench({ state: s, update }: Props) {
   const current = POSITIONS.find((p) => p.id === s.player.positionId),
     rank = RANKS.find((r) => r.id === s.player.rankId),
     candidates = appointmentCandidates(s),
-    next = POSITIONS[(current ? POSITIONS.indexOf(current) : -1) + 1];
+    next = s.expansion?.military.office
+      ? null
+      : POSITIONS[(current ? POSITIONS.indexOf(current) : -1) + 1];
   return (
     <>
       <div className="career-page-intro">
         <h3>品秩是资格，职务有实权</h3>
         <p>
-          当前品秩：{rank?.name} / 实际职务：{current?.name ?? "在野待起用"} /
-          任职 {s.player.tenure} 月
+          当前品秩：{rank?.name} / 实际职务：
+          {current?.name ??
+            s.expansion?.military.office?.title ??
+            "在野待起用"}{" "}
+          / 任职{" "}
+          {s.expansion?.military.office
+            ? s.month - s.expansion.military.office.appointedMonth
+            : s.player.tenure}{" "}
+          月
         </p>
       </div>
       <div className="career-qualification">
@@ -566,8 +677,8 @@ export function RecordWorkbench({ state: s }: Props) {
         <p>
           年 {s.player.age} ·{" "}
           {RANKS.find((r) => r.id === s.player.rankId)?.name} ·{" "}
-          {current?.name ?? "在野"} / 政绩 {s.player.merit} / 军功{" "}
-          {s.player.militaryMerit}
+          {current?.name ?? s.expansion?.military.office?.title ?? "在野"} /
+          政绩 {s.player.merit} / 军功 {s.player.militaryMerit}
         </p>
       </div>
       <div className="career-qualification">

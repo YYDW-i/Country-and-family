@@ -46,6 +46,8 @@ export interface Camera {
   zoom: number;
 }
 export interface SoldierCohort {
+  /** Career roster key, retained through detachments but never assigned to levies. */
+  careerGroup?: string;
   origin?: string;
   battleStartCount?: number;
   battleStartExperience?: number;

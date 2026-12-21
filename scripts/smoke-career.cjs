@@ -23,7 +23,7 @@ const fs = require("node:fs");
     await page.context().setOffline(true);
     await page.getByRole("button", { name: "自由模式", exact: true }).click();
     await page.getByLabel("姓名", { exact: true }).fill("离线验收");
-    await page.getByRole("button", { name: "入仕大晟", exact: true }).click();
+    await require("./play-civil.cjs")(page);
     await page.locator(".career-stage").evaluate(async (node) => {
       const background = new Image();
       background.src = getComputedStyle(node).backgroundImage.slice(5, -2);
