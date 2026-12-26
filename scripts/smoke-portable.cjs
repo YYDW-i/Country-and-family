@@ -87,6 +87,48 @@ async function progressSamples(pid) {
     const verifyBattlefields = process.argv.includes("--battlefields");
     if (verifyBattlefields) {
       const button = (name) => page.getByRole("button", { name, exact: true });
+      // Verify the packaged shanhe:// audio assets and automatic scene switch.
+      await page.evaluate(() => {
+        const start = AudioBufferSourceNode.prototype.start;
+        AudioBufferSourceNode.prototype.start = function (...args) {
+          if (this.loop && this.buffer) {
+            document.body.dataset.track = String(
+              Math.round(this.buffer.duration),
+            );
+            this.disconnect(); // Keep the smoke test silent.
+          }
+          return start.apply(this, args);
+        };
+      });
+      await button("设置").click();
+      await page.getByLabel("开启背景音乐").check();
+      await page.locator('body[data-track="64"]').waitFor();
+      await button("返回主菜单").click();
+      await button("战场训练营").click();
+      await button("世界模式").click();
+      await button("执掌蜀汉，开创新局").click();
+      await button("会盟").click();
+      await button("合兵共伐 · 240 金").last().click();
+      await button("魏 · 长安").click();
+      await button("出兵长安 · 200 金").click();
+      if ((await page.getByLabel("我方初始金钱").inputValue()) !== "1250")
+        throw new Error("便携版合兵援金没有进入战场");
+      await page.getByLabel("我方收入").fill("20");
+      await page.getByLabel("军费用途").selectOption("routed");
+      await button("完成配置，进入部署").click();
+      await button("开始战役").click();
+      await page.locator('body[data-track="69"]').waitFor();
+      await page.locator(".funds").filter({ hasText: "每时 +20" }).waitFor();
+      await button("大本营").click();
+      await page
+        .locator(".hq-panel")
+        .filter({ hasText: "归营溃兵 0 人" })
+        .waitFor();
+      await page.reload();
+      await button("设置").click();
+      await page.getByLabel("开启背景音乐").uncheck();
+      await button("返回主菜单").click();
+      console.log("便携版离线配乐切换、会盟援金、每时收入和溃兵规则通过");
       await button("战场训练营").click();
       await button("单机模式").click();
       await page.locator(".new-board").click();
@@ -127,6 +169,8 @@ async function progressSamples(pid) {
       await button("继续战役").click();
       await button("战役报告").click();
       await page.locator(".replay").filter({ hasText: "万箭齐发" }).waitFor();
+      await page.getByLabel("战役高光画面").waitFor();
+      await button("导出视频").waitFor();
       await page.screenshot({
         path: path.join(root, "test-results/V3-单文件复盘.png"),
       });

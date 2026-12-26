@@ -5,23 +5,27 @@ import {
   type RationRules,
 } from "../systems/rations";
 import type { Faction, World } from "../core/types";
+import { openingAccounts, type Recruitment } from "../systems/economy";
 
 export const sides = ["sheng", "shuo"] as const;
 const fields = ["money", "income"] as const;
 const labels = { money: "初始金钱", income: "收入" };
 type Draft = Record<Faction, Record<(typeof fields)[number], string>> & {
   rations: Record<keyof RationRules, string>;
+  recruitment: Recruitment;
 };
 
 export function fundsDraft(w?: World): Draft {
+  const accounts = openingAccounts(w);
   const side = (id: Faction) => ({
-    money: String(w?.economy?.accounts[id].money ?? 1000),
-    income: String(w?.economy?.accounts[id].income ?? 60),
+    money: String(accounts[id].money),
+    income: String(accounts[id].income),
   });
   const rules = w?.economy?.rations ?? DEFAULT_RATIONS;
   return {
     sheng: side("sheng"),
     shuo: side("shuo"),
+    recruitment: w?.economy?.recruitment ?? "standard",
     rations: {
       capacity: String(rules.capacity),
       load: String(rules.load),
@@ -41,6 +45,8 @@ export function readRations(draft: Draft) {
 }
 export function readFunds(draft: Draft) {
   if (!readRations(draft)) return null;
+  if (draft.recruitment !== "standard" && draft.recruitment !== "routed")
+    return null;
   for (const side of sides)
     for (const field of fields) {
       const raw = draft[side][field];
@@ -63,12 +69,47 @@ export function readFunds(draft: Draft) {
 export const fundsError =
   "双方初始金钱与收入须为 0–999999 的整数。携粮上限 1–30 天，每车 0.1 天至上限，均可填一位小数。粮价为 1–9999 的整数。";
 
+export function RecruitmentRules({
+  mode,
+  onChange,
+  historical = false,
+}: {
+  mode: Recruitment;
+  onChange: (mode: Recruitment) => void;
+  historical?: boolean;
+}) {
+  return (
+    <div className="recruitment-rules">
+      <label>
+        军费用途
+        <select
+          aria-label="军费用途"
+          value={mode}
+          onChange={(ev) => onChange(ev.target.value as Recruitment)}
+        >
+          <option value="standard">可招募士兵</option>
+          <option value="routed">招募溃兵</option>
+        </select>
+      </label>
+      <small>
+        {mode === "routed"
+          ? "双方只能购粮和收拢溃兵。士气或组织崩溃时，幸存者的一半逃回主营，按原价 5 倍收拢。阵亡者不归队，主营失守时无法收拢。"
+          : historical
+            ? "双方可购粮、筑垒、重整，在大本营 8 格内给原建制补员。"
+            : "双方可购粮、筑垒、重整，在己方营寨选择兵种招募新兵。"}
+      </small>
+    </div>
+  );
+}
+
 export function TrainingFunds({
   draft,
   onChange,
+  historical,
 }: {
   draft: Draft;
   onChange: (draft: Draft) => void;
+  historical?: boolean;
 }) {
   const r = readRations(draft);
   return (
@@ -143,6 +184,11 @@ export function TrainingFunds({
           </small>
         )}
       </div>
+      <RecruitmentRules
+        mode={draft.recruitment}
+        historical={historical}
+        onChange={(recruitment) => onChange({ ...draft, recruitment })}
+      />
     </div>
   );
 }

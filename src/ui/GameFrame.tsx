@@ -1,9 +1,12 @@
+import { WorldLobby, storeRealm } from "../kingdoms/WorldLobby";
+import { finishCampaignBattle, type Realm } from "../kingdoms/realm";
 import { OnlineLobby } from "./OnlineLobby";
 import { version } from "../../package.json";
 import { useState } from "react";
 import {
   ChevronRight,
   ScrollText,
+  Map as WorldMap,
   Swords,
   Feather,
   Users,
@@ -25,6 +28,7 @@ import { CareerApp } from "../career/ui/CareerApp";
 
 type Screen =
   | "home"
+  | "world"
   | "online"
   | "training"
   | "scenarios"
@@ -37,7 +41,7 @@ const modes = [
     id: "training",
     title: "战场训练营",
     icon: Swords,
-    desc: "调兵布阵　·　单机与双人对战",
+    desc: "单机对阵　·　联机　·　三国争霸",
   },
   {
     id: "free",
@@ -60,6 +64,12 @@ const trainingModes = [
     desc: "自选战场　·　红军长征",
   },
   { id: "online", title: "联机模式", icon: Users, desc: "双人对战　·　房间码" },
+  {
+    id: "world",
+    title: "世界模式",
+    icon: WorldMap,
+    desc: "三国争霸　·　出兵与结盟",
+  },
   { id: "load", title: "读取存档", icon: BookOpen, desc: "继续上次的战役" },
 ] as const;
 
@@ -112,67 +122,11 @@ function TitleMenu({
   );
 }
 
-function Landscape() {
-  return (
-    <svg
-      className="menu-landscape"
-      viewBox="0 0 1600 850"
-      preserveAspectRatio="xMidYMid slice"
-      aria-hidden="true"
-    >
-      <defs>
-        <linearGradient id="mist" x2="0" y2="1">
-          <stop stopColor="#577a78" stopOpacity=".1" />
-          <stop offset="1" stopColor="#071a1b" />
-        </linearGradient>
-        <radialGradient id="sun">
-          <stop stopColor="#dfc48a" stopOpacity=".27" />
-          <stop offset="1" stopColor="#dfc48a" stopOpacity="0" />
-        </radialGradient>
-      </defs>
-      <circle cx="1090" cy="240" r="235" fill="url(#sun)" />
-      <path
-        d="M0 450 140 255 230 330 395 170 520 350 650 250 815 425 1030 195 1180 290 1310 160 1510 410 1600 310V850H0Z"
-        fill="#314a49"
-        opacity=".42"
-      />
-      <path
-        d="M0 580 170 410 330 510 505 370 680 540 865 425 1050 555 1245 370 1440 495 1600 425V850H0Z"
-        fill="#203c3a"
-        opacity=".65"
-      />
-      <path
-        d="M0 680Q250 510 490 675T1040 620T1600 605V850H0Z"
-        fill="url(#mist)"
-      />
-      <path
-        d="M1090 480Q650 610 950 690T500 850"
-        fill="none"
-        stroke="#aabb9e"
-        strokeWidth="15"
-        opacity=".06"
-      />
-      {Array.from({ length: 25 }, (_, i) => (
-        <g
-          key={i}
-          transform={`translate(${70 + i * 61},${765 + (i % 3) * 12})`}
-          fill="#020e10"
-          opacity=".65"
-        >
-          <path d="M-5 0-7 22-4 37H0L2 22 5 37H9L6 0Z" />
-          <circle cy="-7" r="6" />
-          <path d="M5-2 11-13 13-12 10 10H5Z" />
-          <path d="M18-48V35H20V-48L18-55Z" />
-          {i % 4 === 0 && <path d="M20-47 51-43 43-31 20-32Z" fill="#596454" />}
-        </g>
-      ))}
-    </svg>
-  );
-}
-
 export function App() {
   const [screen, setScreen] = useState<Screen>("home"),
     [session, setSession] = useState<World | null>(null);
+  const [realm, setRealm] = useState<Realm | null>(null);
+  const [saveFailed, setSaveFailed] = useState(false);
   const [message, setMessage] = useState("");
   const enter = (w: World) => {
     const ui = useUI.getState();
@@ -191,11 +145,18 @@ export function App() {
     return (
       <TrainingApp
         initialWorld={session}
-        onExit={() => {
+        onExit={(current) => {
           useUI.getState().setPaused(true);
           setSession(null);
-          setScreen("home");
           setMessage("");
+          if (current.theater) {
+            const next = current.result
+              ? finishCampaignBattle(current)
+              : current.theater.realm;
+            setSaveFailed(!!current.result && !storeRealm(next));
+            setRealm(next);
+            setScreen("world");
+          } else setScreen("home");
         }}
       />
     );
@@ -204,10 +165,18 @@ export function App() {
     setMessage("");
   };
   if (screen === "online")
+    return <OnlineLobby back={() => setScreen("training")} />;
+  if (screen === "world")
     return (
-      <OnlineLobby
-        back={() => setScreen("training")}
-        landscape={<Landscape />}
+      <WorldLobby
+        initial={realm}
+        saveFailed={saveFailed}
+        back={() => {
+          setRealm(null);
+          setSaveFailed(false);
+          setScreen("training");
+        }}
+        enter={enter}
       />
     );
   if (screen === "free") return <CareerApp onExit={home} />;
@@ -218,17 +187,6 @@ export function App() {
         <TitleMenu training={screen === "training"} navigate={setScreen} />
       ) : (
         <>
-          {screen !== "load" && (
-            <>
-              <Landscape />
-              <div className="frame-grain" />
-              <header className="frame-header">
-                <span className="frame-emblem">山河</span>
-                <span>山河为局 · 百战成略</span>
-                <span>离线单机 / 双人联机</span>
-              </header>
-            </>
-          )}
           <section
             className={`frame-panel ${screen === "scenarios" ? "selection-panel" : ""}`}
           >
@@ -257,31 +215,36 @@ export function App() {
               />
             ) : screen === "settings" ? (
               <>
-                <span className="eyebrow">SETTINGS</span>
-                <h1>设置</h1>
+                <h1>
+                  设置<span>音律</span>
+                </h1>
                 <SoundSettings />
                 <p>
-                  本地运行，无需联网。窗口可调整大小；单机训练中可用空格暂停。
+                  选择「随场景切换」，开战时从《荷塘》转入《龙舞》。
                 </p>
               </>
             ) : (
               <>
-                <span className="eyebrow">A CHAPTER YET TO BE WRITTEN</span>
                 <div className="planned-seal">待启</div>
-                <h1>历史模式 · 待开发</h1>
-                <p className="frame-note">
-                  这一篇章尚未开放。当前可前往战场训练营体验完整战争玩法。
+                <h1 aria-label="历史模式 · 待开发">历史模式</h1>
+                <p className="frame-note">列朝往事，尚待开卷。</p>
+                <p>
+                  想先在史实战场上推演一局？
+                  <br />
+                  从瑞金启程，沿中央红军的路线走完十三章长征。
                 </p>
-                <button className="primary-button" onClick={home}>
-                  返回总主菜单
-                  <ChevronRight size={18} />
+                <button
+                  className="primary-button"
+                  onClick={() => setScreen("scenarios")}
+                >
+                  前往剧本选择 <ChevronRight size={18} />
                 </button>
               </>
             )}
           </section>
         </>
       )}
-      {screen !== "load" && (
+      {title && (
         <footer className="frame-footer">
           <button onClick={() => setScreen("settings")}>
             <Settings size={17} /> 设置

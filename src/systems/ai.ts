@@ -12,7 +12,12 @@ import { observe } from "./intelligence";
 import { ambushTerrain, isConcealed } from "./ambush";
 import { canStand, pathForArmy } from "./spacing";
 import balance from "../../data/balance.json";
-import { specialty, activateSkill, attackRange, isArcher } from "./tactics";
+import {
+  specialty,
+  activateSkill,
+  attackRange,
+  isRangedInfantry,
+} from "./tactics";
 import { allScenarios as scenarios } from "../history/catalog";
 import {
   marchEnemyObjective,
@@ -60,7 +65,7 @@ function order(
     ? issueAttack(w, a.factionId, [a.id], targetId)
     : issueOrder(w, a.factionId, [a.id], kind, target);
   if (result.ok) {
-    if (targetId && isArcher(a)) a.orders[0].source = "auto";
+    if (targetId && isRangedInfantry(a)) a.orders[0].source = "auto";
     recordDecision(w, a, task);
   }
   return result.ok;

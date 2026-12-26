@@ -1,5 +1,6 @@
 import { occupies, guardedSites, isGuard } from "../systems/structures";
 import { recordReview } from "../systems/review";
+import { captureFrame, FRAME_INTERVAL } from "../systems/battleHighlights";
 import { MAX_MORALE } from "../systems/rations";
 import type { World } from "./types";
 import { clamp, strength } from "./world";
@@ -14,9 +15,10 @@ import {
   activeSkill,
   attackRange,
   prepareCharge,
-  isArcher,
+  isRangedInfantry,
 } from "../systems/tactics";
-import { autoTactics, archerStep } from "../systems/autoTactics";
+import { autoTactics, rangedStep } from "../systems/autoTactics";
+import { finishPathPoint, refreshAttackRoute } from "../systems/attackRoutes";
 import { autoEngage } from "../systems/engagement";
 import {
   canStand,
@@ -32,6 +34,7 @@ import { updateAmbush, isConcealed, flankApproach } from "../systems/ambush";
 export function step(w: World) {
   if (w.phase !== "battle" || w.result) return;
   if (!w.review?.length) recordReview(w, "开战部署", "sample");
+  if (!w.duel && !w.review?.[0].footage) captureFrame(w);
   w.tick++;
   if (
     w.tick % 10 === 1 ||
@@ -82,7 +85,8 @@ export function step(w: World) {
       a.status = "idle";
       continue;
     }
-    if (order.state === "queued") {
+    const queued = order.state === "queued";
+    if (queued) {
       if (march) a.marchUntil = w.tick + 99;
       else delete a.marchUntil;
       if (
@@ -98,7 +102,7 @@ export function step(w: World) {
         );
     }
     order.state = "active";
-    if (site && (w.tick % 10 === 0 || isArcher(a))) {
+    if (site && (w.tick % 10 === 0 || isRangedInfantry(a))) {
       const goal = order.destination ?? site.position;
       const defenders = site.owner
         ? w.armies.filter(
@@ -165,16 +169,21 @@ export function step(w: World) {
       const contact = w.intelligence[a.factionId][order.targetArmyId];
       if (
         contact?.destroyed ||
-        (!contact?.current && !order.path.length && !order.runupUntil)
+        (!contact?.current &&
+          !order.path.length &&
+          !order.runupUntil &&
+          !order.attackVia)
       ) {
         a.orders.shift();
         a.status = "idle";
         continue;
       }
-      if (
+      if (order.attackVia) refreshAttackRoute(w, a, order, queued);
+      else if (
         contact?.current &&
         !order.runupUntil &&
-        (distance(contact.position, order.target) > 0.5 ||
+        (queued ||
+          distance(contact.position, order.target) > 0.5 ||
           (!preferred &&
             (!order.path.length ||
               (w.tick % 30 === 0 &&
@@ -248,7 +257,7 @@ export function step(w: World) {
     if (
       preferred &&
       targetArmy &&
-      isArcher(a) &&
+      isRangedInfantry(a) &&
       order.kind === "attack" &&
       !a.ambush &&
       a.stamina > 0 &&
@@ -256,7 +265,7 @@ export function step(w: World) {
     ) {
       // Drop the old approach line when in range, including after a volley.
       order.path = [];
-      const next = archerStep(w, a, targetArmy.position, stride());
+      const next = rangedStep(w, a, targetArmy.position, stride());
       if (next) {
         a.position = next;
         moved.add(a.id);
@@ -278,11 +287,23 @@ export function step(w: World) {
         (a.status === "retreating" ? 0.7 : 1);
       if (a.charge?.phase === "charging")
         remaining *= balance.charge.speedMultiplier;
+      const reroute = () => {
+        if (w.tick % 20 !== 0) return;
+        if (order.attackVia) refreshAttackRoute(w, a, order, true);
+        else
+          order.path = pathForArmy(
+            w,
+            a,
+            a.position,
+            order.destination ?? order.target,
+            march || !!site,
+          );
+      };
       while (remaining > 0 && order.path.length) {
         const p = order.path[0],
           d = distance(a.position, p);
         if (d < 1e-7) {
-          order.path.shift();
+          finishPathPoint(order);
           continue;
         }
         const length = Math.min(d, remaining),
@@ -292,30 +313,16 @@ export function step(w: World) {
           };
         const next = attemptStep(w, a, desired, length);
         if (!next) {
-          if (w.tick % 20 === 0)
-            order.path = pathForArmy(
-              w,
-              a,
-              a.position,
-              order.destination ?? order.target,
-              march || !!site,
-            );
+          reroute();
           break;
         }
         const direct = distance(next, desired) < 1e-7;
         a.facing = Math.atan2(next.y - a.position.y, next.x - a.position.x);
         a.position = next;
         remaining -= length;
-        if (direct && d <= length + 1e-7) order.path.shift();
+        if (direct && d <= length + 1e-7) finishPathPoint(order);
         if (!direct) {
-          if (w.tick % 20 === 0)
-            order.path = pathForArmy(
-              w,
-              a,
-              a.position,
-              order.destination ?? order.target,
-              march || !!site,
-            );
+          reroute();
           remaining = 0;
         }
       }
@@ -395,6 +402,11 @@ export function step(w: World) {
   }
   if (w.tick % 60 === 0) recordReview(w, "整点战况", "sample");
   checkOutcome(w);
+  if (w.tick % FRAME_INTERVAL === 0 && !w.result) {
+    const clip = captureFrame(w);
+    if (clip && w.review?.at(-1)?.tick !== w.tick)
+      recordReview(w, clip.title + " · " + clip.detail, "event");
+  }
   w.events = w.events.slice(-100);
 }
 export function advance(

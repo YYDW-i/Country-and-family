@@ -35,7 +35,8 @@ import { isConcealed } from "./ambush";
 import { distance, findPath, terrainAt } from "./map";
 import { MAX_PLAYER_ARMIES } from "./deployment";
 import { findFreePosition } from "./spacing";
-import { routStrengthLine } from "./rally";
+import { routStrengthLine, returneeCount } from "./rally";
+export { returneeCount };
 import {
   MAX_ROUTE_STEPS,
   MAX_WAYPOINTS,
@@ -59,12 +60,24 @@ export const MAX_IN_TRANSIT = 8;
 export const CONVOY_SPEED = 0.22;
 export const RECRUIT_COUNT = 500;
 export const RECRUIT_RADIUS = 8;
-export const recruitCost = (count: number) =>
-  Math.ceil((count * COST.recruit) / RECRUIT_COUNT);
-export const maxRecruitCount = (money: number, capacity = 100000) =>
+export type Recruitment = "standard" | "routed";
+const multiplier = (mode?: Recruitment) => (mode === "routed" ? 5 : 1);
+export const recruitCost = (count: number, mode?: Recruitment) =>
+  Math.ceil((count * COST.recruit) / RECRUIT_COUNT) * multiplier(mode);
+export const maxRecruitCount = (
+  money: number,
+  capacity = 100000,
+  mode?: Recruitment,
+) =>
   Math.max(
     0,
-    Math.min(capacity, Math.floor((money * RECRUIT_COUNT) / COST.recruit)),
+    Math.min(
+      capacity,
+      100000,
+      Math.floor(
+        (Math.floor(money / multiplier(mode)) * RECRUIT_COUNT) / COST.recruit,
+      ),
+    ),
   );
 const validCount = (count: number) =>
   Number.isInteger(count) && count >= 1 && count <= 100000;
@@ -80,12 +93,46 @@ export interface Convoy {
   path: Point[];
 }
 export interface WarEconomy {
+  recruitment?: Recruitment;
   rations: RationRules;
   bases: ReturnType<typeof newBases>;
   accounts: Record<Faction, { money: number; income: number }>;
   routes: Record<string, Point[]>;
   convoys: Convoy[];
   forts: Fort[];
+}
+export const defaultAccounts = () => ({
+  sheng: { money: 1000, income: 60 },
+  shuo: { money: 1000, income: 60 },
+});
+
+export function openingAccounts(w?: World) {
+  return (
+    w?.training?.opening ??
+    w?.longMarch?.opening ??
+    w?.economy?.accounts ??
+    defaultAccounts()
+  );
+}
+
+// Copy both ways. Spending and captured income must never rewrite a restart.
+export function configureOpening(
+  w: World,
+  accounts: WarEconomy["accounts"],
+  rations: RationRules,
+  recruitment: Recruitment,
+) {
+  const scenario = w.training ?? w.longMarch;
+  if (
+    !scenario ||
+    w.tick ||
+    w.result ||
+    w.duel ||
+    (w.training ? w.phase !== "camp" : w.longMarch?.completed.length)
+  )
+    throw new Error("只能在新战局开始前设置军费");
+  initEconomy(w, accounts, rations, recruitment);
+  scenario.opening = structuredClone(accounts);
 }
 
 function validateAccounts(accounts: WarEconomy["accounts"]) {
@@ -107,16 +154,17 @@ function validateAccounts(accounts: WarEconomy["accounts"]) {
 }
 export function initEconomy(
   w: World,
-  accounts: WarEconomy["accounts"] = {
-    sheng: { money: 1000, income: 60 },
-    shuo: { money: 1000, income: 60 },
-  },
-  rations: RationRules = DEFAULT_RATIONS,
+  accounts: WarEconomy["accounts"] = openingAccounts(w),
+  rations: RationRules = w.economy?.rations ?? DEFAULT_RATIONS,
+  recruitment: Recruitment = w.economy?.recruitment ?? "standard",
 ) {
   validateAccounts(accounts);
+  if (recruitment !== "standard" && recruitment !== "routed")
+    throw new Error("补员规则无效");
   if (!validRations(rations)) throw new Error("粮草设置无效");
   convertFood(w, w.economy?.rations.capacity ?? 100, rations.capacity);
   w.economy = {
+    recruitment,
     rations: { ...rations },
     bases: newBases(),
     accounts: { sheng: { ...accounts.sheng }, shuo: { ...accounts.shuo } },
@@ -151,6 +199,13 @@ export function validateEconomy(w: World) {
     throw new Error("战场经济数据无效");
   validateAccounts(e.accounts);
   if (w.training?.opening) validateAccounts(w.training.opening);
+  if (w.longMarch?.opening) validateAccounts(w.longMarch.opening);
+  if (
+    e.recruitment !== undefined &&
+    e.recruitment !== "standard" &&
+    e.recruitment !== "routed"
+  )
+    throw new Error("补员规则无效");
   if (e.rations === undefined) {
     // Pre-2.6 stores were percentages and carts carried 30,000 person-points.
     e.rations = { ...DEFAULT_RATIONS };
@@ -500,6 +555,7 @@ export function shareFood(
 export function buildFort(w: World, faction: Faction, p: Point, angle = 0) {
   const e = w.economy;
   if (!e || w.result || w.phase !== "battle") return fail("仅战斗中可以筑垒");
+  if (e.recruitment === "routed") return fail("本局军费仅可购粮或收拢溃兵");
   if (
     !validCenter(w, p) ||
     !Number.isFinite(angle) ||
@@ -527,6 +583,8 @@ export function buildFort(w: World, faction: Faction, p: Point, angle = 0) {
 }
 
 export function reorganize(w: World, faction: Faction, armyId: string) {
+  if (w.economy?.recruitment === "routed")
+    return fail("本局军费仅可购粮或收拢溃兵");
   const a = activeArmy(w, faction, armyId);
   if (!a) return noArmy();
   if (!a.food) return fail("断粮须先由押粮车或友军送粮");
@@ -589,6 +647,7 @@ export function recruit(
   armyId: string,
   count = RECRUIT_COUNT,
 ) {
+  if (w.economy?.recruitment === "routed") return fail("本局只能收拢归营溃兵");
   const a = activeArmy(w, faction, armyId);
   if (!a) return noArmy();
   if (!validCount(count)) return fail("人数须为1至100000之间的整数");
@@ -633,6 +692,7 @@ export function raiseArmy(
 ): { ok: boolean; message: string; id?: string } {
   if (!w.economy || w.result || w.phase !== "battle")
     return fail("仅战斗中可在大本营招兵");
+  if (w.economy.recruitment === "routed") return fail("本局只能收拢归营溃兵");
   if (w.longMarch || !RECRUIT_TYPES.includes(type))
     return fail("本战局不开放该兵种新编");
   if (!validCount(count)) return fail("人数须为1至100000之间的整数");
@@ -702,6 +762,133 @@ export function raiseArmy(
       true,
     ),
     id,
+  };
+}
+
+export function returningArmies(w: World, faction: Faction) {
+  if (w.economy?.recruitment !== "routed") return [];
+  return w.armies.filter(
+    (a) => a.factionId === faction && !strength(a) && returneeCount(a) > 0,
+  );
+}
+
+function regroupPosition(w: World, a: Army) {
+  const base = headquarters(w, a.factionId);
+  if (!base) return;
+  const p = findFreePosition(w, a, base.position);
+  if (p && withinReach(w.map, base.position, p, RECRUIT_RADIUS)) return p;
+}
+
+// An empty roster may still have enough survivors and income to take the field.
+// In escort chapters count just the cohorts that can satisfy the objective.
+export function recoverableReturnees(
+  w: World,
+  faction: Faction,
+  origins?: readonly string[],
+) {
+  const e = w.economy;
+  if (e?.recruitment !== "routed" || !headquarters(w, faction)) return 0;
+  const account = e.accounts[faction];
+  let money = account.income ? Number.MAX_SAFE_INTEGER : account.money;
+  let total = 0;
+  for (const a of returningArmies(w, faction)) {
+    const eligible = a.cohorts.reduce(
+      (n, c) =>
+        n +
+        (!origins || origins.includes(c.origin ?? "") ? (c.returnees ?? 0) : 0),
+      0,
+    );
+    if (!eligible) continue;
+    const count = maxRecruitCount(money, eligible, "routed");
+    if (!count || (!total && !regroupPosition(w, a))) continue;
+    if (count < returneeCount(a) && w.armies.length >= 128) continue;
+    money -= recruitCost(count, "routed");
+    total += count;
+  }
+  return total;
+}
+
+export function regroup(
+  w: World,
+  faction: Faction,
+  armyId: string,
+  count: number,
+): { ok: boolean; message: string; id?: string } {
+  const e = w.economy;
+  if (e?.recruitment !== "routed" || w.result || w.phase !== "battle")
+    return fail("仅在招募溃兵模式的战斗中可以收拢");
+  if (!headquarters(w, faction)) return noBase();
+  const source = returningArmies(w, faction).find((a) => a.id === armyId);
+  if (!source || !validCount(count) || count > returneeCount(source))
+    return fail("归营溃兵不足，请选择原部队并填写可收拢人数");
+  const cost = recruitCost(count, "routed");
+  if (e.accounts[faction].money < cost) return noFunds(cost);
+  const partial = count < returneeCount(source);
+  if (
+    (partial && w.armies.length >= 128) ||
+    w.armies.filter((a) => a.factionId === faction && strength(a)).length >=
+      MAX_PLAYER_ARMIES
+  )
+    return fail("军团数量已达上限");
+  const position = regroupPosition(w, source);
+  if (!position) return fail("大本营附近没有展开空间，请移开驻军");
+
+  // A complete return restores the original unit. A partial return transfers
+  // part of its recorded starting strength to the detachment, never a new levy.
+  const army = partial ? structuredClone(source) : source;
+  if (partial) {
+    do {
+      army.id = "regroup-" + ++w.nextOrder;
+      army.name = source.name + "·归队" + w.nextOrder;
+    } while (
+      w.armies.some(
+        (a) =>
+          a.id === army.id ||
+          a.name === army.name ||
+          a.cohorts.some((c) => c.id.startsWith(army.id + "-")),
+      )
+    );
+    army.initialStrength = count;
+    source.initialStrength -= count;
+    army.formationStrength = Math.min(count, source.formationStrength ?? count);
+    if (source.formationStrength !== undefined)
+      source.formationStrength -= army.formationStrength;
+    army.lossCarry = 0;
+    w.armies.push(army);
+  }
+  let rest = count;
+  for (const [i, c] of army.cohorts.entries()) {
+    const original = source.cohorts[i];
+    c.count = Math.min(rest, original.returnees ?? 0);
+    rest -= c.count;
+    if (partial) {
+      c.id = army.id + "-" + i;
+      c.battleStartCount = c.count;
+      original.battleStartCount! -= c.count;
+      if (original.returnees) {
+        original.returnees -= c.count;
+        if (!original.returnees) delete original.returnees;
+      }
+    }
+    delete c.returnees;
+  }
+  if (partial) army.cohorts = army.cohorts.filter((c) => c.count);
+  else army.cohorts.sort((a, b) => Number(b.count > 0) - Number(a.count > 0));
+  army.position = position;
+  army.status = "idle";
+  army.morale = 75;
+  army.organization = balance.rally.organization;
+  army.strengthRoutTriggered = strength(army) < routStrengthLine(army);
+  if (army.ai) army.ai.decisionAt = 0;
+  pay(w, faction, cost);
+  return {
+    ...report(
+      w,
+      faction,
+      "大本营收拢" + army.name + "溃兵" + count + "人，支出" + cost + "钱。",
+      true,
+    ),
+    id: army.id,
   };
 }
 
@@ -787,6 +974,21 @@ function spendForAI(w: World) {
   const faction = "shuo",
     e = w.economy!;
   const own = w.armies.filter((a) => a.factionId === faction && strength(a));
+  if (e.recruitment === "routed") {
+    const reserve = own.reduce(
+      (total, a) => total + convoyQuote(strength(a), e.rations).cost,
+      0,
+    );
+    for (const a of returningArmies(w, faction)) {
+      const count = maxRecruitCount(
+        e.accounts[faction].money - reserve,
+        returneeCount(a),
+        "routed",
+      );
+      if (count && regroup(w, faction, a.id, count).ok) break;
+    }
+    return;
+  }
   if (!w.longMarch && own.length < 20 && w.tick % 120 === 0) {
     // A damaged camp may send its own alarm even if the field army has no line of sight.
     const siege = recruitingBases(w, faction).find((site) => site.besieged);

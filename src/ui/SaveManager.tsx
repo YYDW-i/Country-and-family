@@ -20,11 +20,13 @@ import {
 } from "../persistence/slots";
 import { serialize, deserialize } from "../persistence/save";
 import { allScenarios as scenarios } from "../history/catalog";
+import { campaignName } from "../kingdoms/realm";
 function summary(w: World) {
   const roster = w.armies.filter((a) => a.factionId === "sheng" && strength(a));
   const soldiers = roster.reduce((n, a) => n + strength(a), 0);
   return {
     title:
+      campaignName(w) ??
       w.map.customName ??
       scenarios.find((c) => c.id === w.scenarioId)?.name ??
       w.scenarioId,

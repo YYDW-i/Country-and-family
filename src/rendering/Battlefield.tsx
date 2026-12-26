@@ -20,9 +20,17 @@ import { isConcealed } from "../systems/ambush";
 import { layoutArmyHeaders } from "./labels";
 import { mapArtwork, soldierArtwork } from "./art";
 import { drawFort, drawSupply, type SupplyView } from "./supplyArt";
+import { ASSEMBLY_RADIUS, marchAssembly } from "../history/cartography";
+import {
+  drawArmyOrders,
+  routeLabels,
+  type AttackRouteView,
+} from "./attackRouteArt";
 interface Props {
   deploymentSide?: "east" | "west";
   supply?: SupplyView;
+  attackRoute?: AttackRouteView;
+  onAttackPoint?: (target: Point, screen: Point) => void;
   onContext?: (target: Point, screen: Point) => void;
   onPoint?: (target: Point) => void;
   snapshot: Observation;
@@ -106,6 +114,9 @@ export function Battlefield(props: Props) {
         preview,
       );
       app.stage.addChild(selection);
+      const waypointLabels = routeLabels();
+      const waypointMarks = new Graphics();
+      root.addChild(waypointMarks, ...waypointLabels);
       for (const f of latest.current.snapshot.map.facilities) {
         if (f.type !== "bridge") {
           const building = new Sprite(Texture.from(siteArtwork(f.type)));
@@ -377,9 +388,10 @@ export function Battlefield(props: Props) {
           return;
         }
         if (!down) {
-          app.canvas.style.cursor = hitAt(screenToWorld(p, camera))?.enemy
-            ? "crosshair"
-            : "grab";
+          app.canvas.style.cursor =
+            latest.current.onPoint || hitAt(screenToWorld(p, camera))?.enemy
+              ? "crosshair"
+              : "grab";
           return;
         }
         if (Math.hypot(p.x - down.x, p.y - down.y) < 5) return;
@@ -425,6 +437,8 @@ export function Battlefield(props: Props) {
           if (site && latest.current.onContext && !e.shiftKey)
             latest.current.onContext(world, p);
           else if (hit?.enemy) latest.current.onEnemyTarget(hit.id, e.shiftKey);
+          else if (latest.current.onAttackPoint && !e.shiftKey)
+            latest.current.onAttackPoint(world, p);
           else if (latest.current.onContext && !e.shiftKey)
             latest.current.onContext(world, p);
           else latest.current.onOrder(world, e.shiftKey);
@@ -602,6 +616,8 @@ export function Battlefield(props: Props) {
           count.y = (-6.98 + base) * k + offset;
         };
         lines.clear();
+        waypointMarks.clear();
+        for (const label of waypointLabels) label.visible = false;
         overlays.clear();
         flight.clear();
         for (const f of s.map.facilities) {
@@ -684,7 +700,20 @@ export function Battlefield(props: Props) {
           }
           fog.texture.source.update();
         }
-        if (s.phase === "deployment")
+        if (s.phase === "deployment" && s.map.battlefield) {
+          const drawn = new Set<string>();
+          for (const a of s.armies) {
+            if (selected.length && !selected.includes(a.id)) continue;
+            const p = marchAssembly(s.map, a);
+            const key = p.x + "," + p.y;
+            if (drawn.has(key)) continue;
+            drawn.add(key);
+            overlays
+              .circle(p.x, p.y, ASSEMBLY_RADIUS)
+              .fill({ color: "#487f70", alpha: 0.13 })
+              .stroke({ color: "#f4e7b4", width: 0.22 });
+          }
+        } else if (s.phase === "deployment")
           overlays
             .rect(
               ((latest.current.deploymentSide === "east"
@@ -738,11 +767,21 @@ export function Battlefield(props: Props) {
         }
         for (const [i, label] of baseLabels.entries()) {
           const base = latest.current.supply?.bases[i];
-          label.visible = !!base && base.hp < base.cap;
+          label.visible =
+            !!base && (base.hp < base.cap || base.returnees !== undefined);
           if (base && label.visible) {
-            label.text = base.name + " · " + base.hp + " / " + base.cap;
+            label.text =
+              base.name +
+              (base.hp < base.cap ? " · " + base.hp + " / " + base.cap : "") +
+              (base.returnees !== undefined ? " · 溃兵 " + base.returnees : "");
             label.scale.set(1 / camera.zoom);
-            label.position.set(base.position.x, base.position.y - 3.7);
+            if (base.returnees !== undefined) {
+              label.anchor.set(0.5, 0);
+              label.position.set(base.position.x, base.position.y + 5.8);
+            } else {
+              label.anchor.set(0.5, 1);
+              label.position.set(base.position.x, base.position.y - 3.7);
+            }
           }
         }
         if (latest.current.supply) {
@@ -915,33 +954,15 @@ export function Battlefield(props: Props) {
               camera.zoom,
             );
           if (selected.includes(a.id)) {
-            lines.moveTo(a.position.x, a.position.y);
-            for (const order of a.orders)
-              for (const p of order.path) lines.lineTo(p.x, p.y);
-            lines.stroke({ color: "#315b5c", width: 0.18, alpha: 0.8 });
-            if (a.orders[0]?.targetArmyId) {
-              const order = a.orders[0];
-              const contact = s.contacts.find(
-                (c) => c.id === order.targetArmyId && c.current,
-              );
-              if (contact) {
-                lines
-                  .moveTo(a.position.x, a.position.y)
-                  .lineTo(contact.position.x, contact.position.y)
-                  .stroke({
-                    color: order.kind === "charge" ? "#e6ad4d" : "#bb5947",
-                    width: 0.25,
-                  });
-                lines
-                  .circle(contact.position.x, contact.position.y, 4.2)
-                  .stroke({ color: "#c15343", width: 0.22 });
-              }
-            }
-            for (const order of a.orders)
-              if (!order.targetArmyId)
-                lines
-                  .circle(order.target.x, order.target.y, 0.65)
-                  .stroke({ color: "#f8e1a3", width: 0.2 });
+            drawArmyOrders(
+              lines,
+              waypointMarks,
+              a,
+              s.contacts,
+              camera.zoom,
+              selected.length === 1 ? waypointLabels : [],
+              latest.current.attackRoute,
+            );
           }
         }
         for (const contact of s.contacts) active.add(contact.id);

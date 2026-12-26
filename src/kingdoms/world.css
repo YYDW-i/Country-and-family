@@ -1,0 +1,403 @@
+.world-hall {
+  --ink: #352b21;
+  --rust: #8e301e;
+  --kaishu: "STKaiti", "KaiTi", serif;
+  background:
+    linear-gradient(90deg, #172622f0, #18262098),
+    url("../../assets/career/military-camp.png") center / cover;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  color: #fcecca;
+  padding: 0 clamp(16px, 3vw, 70px) 2.5vh;
+  font-size: 16px;
+}
+.world-hall > header {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  max-width: 1600px;
+  width: 100%;
+  margin: 0 auto;
+  height: 9vh;
+  min-height: 54px;
+}
+.world-hall > header button,
+.world-hall .world-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.world-hall > header button:hover {
+  color: #ffc587;
+}
+.world-hall > header button:last-child {
+  margin-left: auto;
+}
+.world-hall h1 {
+  font: 600 clamp(24px, 4vh, 42px) var(--kaishu);
+  letter-spacing: 0.12em;
+  padding-left: 22px;
+  border-left: 1px solid #d5bb8366;
+}
+.world-desk {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(358px, 30vw, 460px);
+  width: 100%;
+  max-width: 1600px;
+  margin: auto;
+  flex: 1;
+  min-height: 0;
+  box-shadow: 0 14px 39px #0d110b77;
+  border: 1px solid #b49e74;
+}
+.atlas {
+  position: relative;
+  min-height: 0;
+  overflow: hidden;
+  background: linear-gradient(140deg, #dccca7, #d9c9a7 48%, #89a69a);
+  border: 6px double #675944;
+}
+.kingdom-atlas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  user-select: none;
+}
+.kingdom-atlas text {
+  font: 600 18px var(--kaishu);
+  paint-order: stroke;
+  stroke: #f6e7c9;
+  stroke-width: 4px;
+  stroke-linejoin: round;
+}
+.kingdom-atlas .seat {
+  cursor: pointer;
+  outline: none;
+}
+.kingdom-atlas .selected text,
+.kingdom-atlas .capital text {
+  font-size: 21px;
+}
+.kingdom-atlas .place {
+  font-size: 16px;
+  fill: #424a40;
+  opacity: 0.77;
+  text-anchor: middle;
+  stroke-width: 1.6px;
+  letter-spacing: 2px;
+}
+.kingdom-atlas .cursor {
+  stroke: transparent;
+}
+.kingdom-atlas .seat:hover .cursor,
+.kingdom-atlas .seat:focus-visible .cursor {
+  stroke: #ffe58a;
+}
+.kingdom-atlas .selected .cursor {
+  stroke: #fff0ad;
+  filter: drop-shadow(0 1px 3px #4d200c);
+}
+.atlas-zoom,
+.atlas-legend {
+  position: absolute;
+  background: #ffefd2e6;
+  color: var(--ink);
+  box-shadow: 0 2px 8px #5c391733;
+  border: 1px solid #85734c88;
+  display: flex;
+}
+.atlas-zoom {
+  right: 14px;
+  bottom: 14px;
+}
+.atlas-zoom button {
+  padding: 9px;
+  display: grid;
+  place-items: center;
+}
+.atlas-zoom svg {
+  width: 18px;
+  height: 18px;
+}
+.atlas-zoom button:hover {
+  background: #b6845440;
+}
+.atlas-legend {
+  left: 16px;
+  bottom: 16px;
+  flex-direction: column;
+  gap: 5px;
+  padding: 10px 16px;
+  font: 16px var(--kaishu);
+}
+.world-edict {
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
+  padding: clamp(16px, 2.3vh, 30px) clamp(18px, 2vw, 36px);
+  color: var(--ink);
+  background:
+    linear-gradient(160deg, #fff2d8aa, #f6e7cdee 50%, #f3e3cfe0),
+    url("../../assets/dawn.png") left top/auto 130%;
+  box-shadow: inset 4px 0 12px #50401b38;
+  scrollbar-color: #91724b #dfcfab;
+}
+.world-edict h2 {
+  font: 600 clamp(26px, 3.8vh, 42px) var(--kaishu);
+  letter-spacing: 2px;
+}
+.world-edict h3 {
+  font: 600 22px var(--kaishu);
+  margin-bottom: 7px;
+}
+.world-edict p {
+  font-size: 15px;
+  line-height: 1.72;
+  color: #59452f;
+  margin: 12px 0;
+}
+.world-edict small {
+  font-size: 14px;
+  line-height: 1.5;
+  color: #775637;
+}
+.world-edict .world-entry > small,
+.world-edict .world-content > small {
+  display: block;
+  color: #8a321f;
+  letter-spacing: 2px;
+  margin-bottom: 9px;
+}
+.kingdom-counts,
+.world-line,
+.world-edict nav,
+.town-title,
+.treasury {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.kingdom-counts {
+  justify-content: space-between;
+  border-bottom: 3px double #aa8e60;
+  padding-bottom: 12px;
+  margin-bottom: 16px;
+}
+.kingdom-counts button {
+  white-space: nowrap;
+  font-size: 14px;
+}
+.kingdom-counts i {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 36px;
+  font: 23px var(--kaishu);
+  font-style: normal;
+  color: #fff6df;
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 82%, 0 100%);
+  padding-bottom: 4px;
+}
+.world-edict .nation-row {
+  padding: clamp(12px, 2vh, 25px) 0;
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 12px;
+  border-top: 1px solid #ab865345;
+  font-size: 15px;
+  text-align: left;
+}
+.nation-row strong {
+  writing-mode: vertical-rl;
+  font: 25px var(--kaishu);
+}
+.nation-row small {
+  display: block;
+  margin-top: 4px;
+}
+.nation-row svg {
+  opacity: 0;
+  flex: none;
+}
+.nation-row[aria-pressed="true"] svg,
+.nation-row:hover svg {
+  opacity: 1;
+}
+.nation-row[aria-pressed="true"] {
+  background: linear-gradient(90deg, #e2c79b30, #e2c79bad, transparent);
+  box-shadow: -3px 0 var(--rust);
+}
+.world-edict .world-primary,
+.world-edict .world-normal,
+.world-edict .world-line button {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 100%;
+  min-height: 42px;
+  margin-top: 13px;
+  border: 1px solid #947649;
+  padding: 8px 6px;
+  font-weight: 600;
+  font-size: 16px;
+}
+.world-edict .world-primary {
+  min-height: 55px;
+  background: linear-gradient(95deg, #792615, #a5371d, #792615);
+  color: #fff2d4;
+  mask: url("../ui/brush.svg") center/100% 100%;
+  font: 22px var(--kaishu);
+}
+.world-edict .world-line button {
+  font-weight: 400;
+  font-size: 14px;
+  white-space: nowrap;
+  flex: 1;
+}
+.world-edict button:hover:not(:disabled) {
+  color: var(--rust);
+  border-color: var(--rust);
+}
+.world-edict button.world-primary:hover:not(:disabled) {
+  filter: brightness(1.19);
+  color: white;
+}
+.world-edict button:disabled,
+.atlas-zoom button:disabled {
+  opacity: 0.42;
+  cursor: default;
+}
+.world-entry {
+  margin: auto 0;
+}
+.treasury {
+  justify-content: space-between;
+  padding: 0 2px 16px;
+}
+.treasury span {
+  text-align: right;
+}
+.treasury b {
+  font-size: 20px;
+  color: #862e16;
+}
+.treasury small {
+  display: block;
+  margin-top: 4px;
+}
+.world-edict nav {
+  gap: 0;
+  border-block: 1px solid #9c805c80;
+}
+.world-edict nav button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 11px 0;
+  flex: 1;
+}
+.world-edict nav button[aria-pressed="true"] {
+  background: #374f42;
+  color: #fff0cf !important;
+}
+.world-content {
+  flex: 1;
+  padding-top: clamp(12px, 2.6vh, 34px);
+}
+.town-title > span {
+  margin-left: auto;
+  color: #7c4b32;
+  font-size: 14px;
+}
+.world-content label {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  font-size: 15px;
+}
+.world-content select {
+  color: var(--ink);
+  border: 1px solid #a38962;
+  background: #fff3d9;
+  flex: 1;
+  padding: 6px 10px;
+}
+.world-content .fronts {
+  margin-top: 22px;
+  border-top: 1px solid #aa8e6077;
+  padding-top: 12px;
+}
+.fronts div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+.fronts button {
+  padding: 6px 10px;
+  border: 1px solid #a3896280;
+  font-size: 14px;
+}
+.fronts button[aria-pressed="true"],
+.fronts button:hover {
+  color: var(--rust);
+  border-color: currentColor;
+}
+.world-edict p.latest {
+  font-size: 14px;
+  border-left: 2px solid #974726;
+  padding-left: 12px;
+}
+.world-edict .saved {
+  font-size: 12px;
+}
+.treaty {
+  margin-bottom: 20px;
+}
+.treaty .gift {
+  font-size: 14px;
+  margin-top: 9px;
+  color: #832c15;
+}
+.world-notes .world-back {
+  float: right;
+}
+.world-notes h3 {
+  margin-top: 20px;
+}
+.chronicle p {
+  padding: 0 0 11px;
+  margin-top: 0;
+  border-bottom: 1px solid #b1946277;
+}
+@media (max-height: 780px) {
+  .world-content {
+    padding-top: 14px;
+  }
+  .world-edict p {
+    margin: 8px 0;
+    font-size: 14px;
+  }
+  .world-edict .world-primary {
+    min-height: 47px;
+    margin-top: 8px;
+  }
+  .world-edict .world-normal {
+    margin-top: 8px;
+  }
+  .world-content .fronts {
+    margin-top: 12px;
+  }
+  .kingdom-counts {
+    margin-bottom: 10px;
+    padding-bottom: 8px;
+  }
+  .treasury {
+    padding-bottom: 9px;
+  }
+}

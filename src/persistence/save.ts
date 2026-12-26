@@ -1,9 +1,12 @@
 import { validIdentity } from "../core/identity";
+import { checkTheater } from "../kingdoms/realm";
 import { validateReview } from "../systems/review";
 import { attributeLimit, MAX_MORALE } from "../systems/rations";
 import type { World } from "../core/types";
 import { packMap, unpackMap } from "./mapCodec";
 import { passable } from "../systems/map";
+import { MAX_WAYPOINTS } from "../systems/supplyRoutes";
+import { refreshAttackRoute } from "../systems/attackRoutes";
 import units from "../../data/units.json";
 import {
   allScenarios as scenarios,
@@ -56,10 +59,14 @@ export function deserialize(text: string): World {
     }
     w.map = unpackMap(w.map);
     validate(w);
+    if (w.theater !== undefined) checkTheater(w);
     validateReview(w);
     w.mode = "training";
     for (const a of w.armies) a.formationStrength ??= a.initialStrength;
-    settleFriendlyPositions(w);
+    if (settleFriendlyPositions(w)) {
+      for (const a of w.armies)
+        if (a.orders[0]?.attackVia) refreshAttackRoute(w, a, a.orders[0], true);
+    }
     return w;
   } catch (e) {
     throw new Error(
@@ -100,6 +107,8 @@ function validate(w: World) {
         ) &&
         int(h.initialStrength, 1) &&
         int(h.detachedStrength) &&
+        (h.limit === undefined || int(h.limit / 1440, 1, 365)) &&
+        (h.opening === undefined || (w.economy && h.opening)) &&
         (h.holdTicks === undefined || int(h.holdTicks)) &&
         (h.reachedObjectives === undefined ||
           (Array.isArray(h.reachedObjectives) &&
@@ -335,6 +344,17 @@ function validate(w: World) {
       "兵员分组无效",
     );
     for (const c of a.cohorts) {
+      if (c.returnees !== undefined)
+        ensure(
+          w.economy?.recruitment === "routed" &&
+            a.status === "routed" &&
+            a.food > 0 &&
+            a.cohorts.every((g) => !g.count) &&
+            int(c.returnees, 1, 50000) &&
+            int(c.battleStartCount) &&
+            c.returnees <= Math.ceil(c.battleStartCount! / 2),
+          "溃兵记录无效",
+        );
       ensure(
         c.origin === undefined ||
           [
@@ -385,6 +405,16 @@ function validate(w: World) {
           ].includes(o.kind) &&
           (o.runupUntil === undefined ||
             (o.kind === "attack" && !!o.targetArmyId && int(o.runupUntil))) &&
+          (o.attackVia === undefined ||
+            (o.kind === "attack" &&
+              !!o.targetArmyId &&
+              o.source !== "auto" &&
+              o.runupUntil === undefined &&
+              o.id !== a.ambush?.orderId &&
+              Array.isArray(o.attackVia) &&
+              o.attackVia.length > 0 &&
+              o.attackVia.length <= MAX_WAYPOINTS &&
+              o.attackVia.every((p) => point(p) && passable(w.map, p)))) &&
           (o.garrisonId === undefined ||
             (o.kind === "move" &&
               !o.targetArmyId &&

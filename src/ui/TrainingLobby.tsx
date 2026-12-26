@@ -16,6 +16,8 @@ import "./trainingSetup.css";
 import { MapPreview, MapStudio } from "./MapStudio";
 import { makeMap } from "../systems/map";
 import { loadMaps, storeMaps } from "../systems/customMaps";
+import type { Recruitment } from "../systems/economy";
+import { RecruitmentRules } from "./TrainingFunds";
 const boards = scenarios.map((s) => makeMap(s.id));
 const features = ["淝水 · 争渡淮南", "井陉 · 背水出奇", "官渡 · 迂回袭粮"];
 
@@ -32,6 +34,7 @@ export function TrainingLobby({
   const [difficulty, setDifficulty] = useState<World["difficulty"]>("normal");
   const [mapSize, setMapSize] = useState(256);
   const [victory, setVictory] = useState<Victory>("capture");
+  const [recruitment, setRecruitment] = useState<Recruitment>("standard");
   const [limits, setLimits] = useState<Record<Victory, string>>({
     capture: String(defaultDays.capture),
     defend: String(defaultDays.defend),
@@ -80,7 +83,7 @@ export function TrainingLobby({
       ) : (
         <>
           <header>
-            <h2>选择剧本</h2>
+            <h2>{multiplayer ? "创建房间" : "选择剧本"}</h2>
             <p>
               {multiplayer
                 ? "选择剧本与战场后生成六位房间码。双方同兵力、同军费，分别部署。"
@@ -151,6 +154,9 @@ export function TrainingLobby({
               </label>
             )}
           </div>
+          {multiplayer && (
+            <RecruitmentRules mode={recruitment} onChange={setRecruitment} />
+          )}
           <div className="training-maps">
             {scenarios.map((s, i) => {
               return (
@@ -167,11 +173,14 @@ export function TrainingLobby({
                         difficulty,
                         undefined,
                         days,
+                        recruitment,
                       ),
                     )
                   }
                 >
-                  <MapPreview map={boards[i]} />
+                  <div className={"terrain-art " + s.id}>
+                    <MapPreview map={boards[i]} />
+                  </div>
                   <h3>{s.name}</h3>
                   <span>
                     {features[i]}
@@ -199,6 +208,7 @@ export function TrainingLobby({
                         difficulty,
                         map,
                         days,
+                        recruitment,
                       ),
                     )
                   }

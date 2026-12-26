@@ -7,12 +7,13 @@ import { Camp } from "./Camp";
 import { SaveManager } from "./SaveManager";
 import { useUI } from "../store/ui";
 import { TrainingLobby } from "./TrainingLobby";
-import { initEconomy } from "../systems/economy";
-import { createTraining } from "../systems/training";
+import type { WarEconomy } from "../systems/economy";
+import { createTraining, inheritTrainingOpening } from "../systems/training";
 import { LongMarchLobby } from "../history/LongMarch";
 import { BattleReport } from "./BattleReport";
 import { SoundSettings } from "./SoundSettings";
 interface Props {
+  onTheater: () => void;
   deployRef?: React.Ref<HTMLButtonElement>;
   modal: string;
   world: World;
@@ -20,8 +21,10 @@ interface Props {
   onReplace: (w: World) => void;
   onUpdate: () => void;
   onMessage: (s: string) => void;
+  onPreview?: (account: WarEconomy["accounts"]["sheng"]) => void;
 }
 export function Dialogs({
+  onTheater,
   modal,
   world: w,
   deployRef,
@@ -29,16 +32,11 @@ export function Dialogs({
   onReplace,
   onUpdate,
   onMessage,
+  onPreview,
 }: Props) {
   const ui = useUI();
   const enter = (n: World) => {
-    if (w.training && n.training) {
-      n.identity = w.identity;
-      if (w.training.opening && w.economy) {
-        n.training.opening = structuredClone(w.training.opening);
-        initEconomy(n, n.training.opening, w.economy.rations);
-      }
-    }
+    inheritTrainingOpening(w, n);
     onReplace(n);
     onModal(n.longMarch ? "" : "camp");
   };
@@ -68,7 +66,10 @@ export function Dialogs({
       <Camp
         deployRef={deployRef}
         world={w}
-        onChoose={w.training ? () => onModal("scenarios") : undefined}
+        onPreview={onPreview}
+        onChoose={
+          w.training && !w.theater ? () => onModal("scenarios") : undefined
+        }
         onUpdate={onUpdate}
         onMessage={onMessage}
         onStart={() => {
@@ -91,7 +92,8 @@ export function Dialogs({
         world={w}
         onMessage={onMessage}
         onLoad={(n) => {
-          if (w.training && n.training) n.identity = w.identity;
+          if (w.training && n.training && !w.theater && !n.theater)
+            n.identity = w.identity;
           onReplace(n);
           onModal(
             n.phase === "camp" ? "camp" : n.phase === "report" ? "report" : "",
@@ -105,12 +107,22 @@ export function Dialogs({
     return (
       <LongMarchLobby
         onEnter={enter}
+        previous={w}
         initialStage={w.longMarch!.stage}
         initialDifficulty={w.difficulty}
       />
     );
   if (modal === "report") {
     settleBattle(w);
+    if (w.theater)
+      return (
+        <BattleReport w={w}>
+          <button className="primary-button" onClick={onTheater}>
+            结算战果，返回天下图
+          </button>
+          <button onClick={() => onModal("save")}>保存战果</button>
+        </BattleReport>
+      );
     return (
       <BattleReport w={w}>
         {!w.training &&

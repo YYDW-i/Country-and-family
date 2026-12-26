@@ -46,6 +46,8 @@ export interface Camera {
   zoom: number;
 }
 export interface SoldierCohort {
+  /** Survivors awaiting paid regrouping. Never included in the field count. */
+  returnees?: number;
   /** Career roster key, retained through detachments but never assigned to levies. */
   careerGroup?: string;
   origin?: string;
@@ -66,6 +68,8 @@ export interface ArmyOrder {
   source?: "manual" | "auto";
   destination?: Point;
   targetArmyId?: string;
+  /** Unvisited player waypoints on a locked attack, in travel order. */
+  attackVia?: Point[];
   id: string;
   kind: OrderKind;
   target: Point;
@@ -246,6 +250,7 @@ export interface Resources {
   recruits: number;
 }
 export interface World {
+  theater?: import("../kingdoms/realm").Theater;
   duel?: boolean;
   identity?: import("./identity").Identity;
   review?: import("../systems/review").ReviewPoint[];
@@ -257,6 +262,8 @@ export interface World {
   };
   economy?: import("../systems/economy").WarEconomy;
   longMarch?: {
+    opening?: import("../systems/economy").WarEconomy["accounts"];
+    limit?: number;
     stage: number;
     completed: string[];
     initialStrength: number;

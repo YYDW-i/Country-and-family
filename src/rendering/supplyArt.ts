@@ -16,6 +16,7 @@ export interface SupplyView {
     cap: number;
     name: string;
     friendly: boolean;
+    returnees?: number;
   }[];
   placement?: {
     center: Point;

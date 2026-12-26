@@ -44,6 +44,7 @@ import units from "../../data/units.json";
 import { observe } from "../systems/intelligence";
 import { Dialogs } from "./Dialogs";
 import { playDrum } from "./audio";
+import { setMusicScene } from "./music";
 import { settleBattle } from "../systems/growth";
 import { specialty, inFormation, isCavalry } from "../systems/tactics";
 import { allScenarios as scenarios } from "../history/catalog";
@@ -51,15 +52,21 @@ import { SaveManager } from "./SaveManager";
 import { Reorganization } from "./Reorganization";
 import { mergeEntryProblem } from "../systems/reorganization";
 import { WarManual } from "./WarManual";
-import { armyInitialStrength, routStrengthLine } from "../systems/rally";
+import {
+  armyInitialStrength,
+  returneeCount,
+  routStrengthLine,
+} from "../systems/rally";
 import { ambushTerrain, isConcealed } from "../systems/ambush";
 import { distance } from "../systems/map";
 import { marching } from "../systems/engagement";
+import { campaignName, seasonName } from "../kingdoms/realm";
 import { marchStage } from "../history/catalog";
 import { MarchBriefing, MarchMission } from "../history/LongMarch";
 import { MiniMap } from "./MiniMap";
 import { BattleFeed, EnemyIntel } from "./BattleIntel";
 import { useFieldOrders } from "./FieldOrders";
+import { useAttackRoute } from "./AttackRouteEditor";
 import { trainingMission } from "../systems/training";
 import balance from "../../data/balance.json";
 const statusNames = {
@@ -98,19 +105,19 @@ interface CampaignSession {
 
 export function TrainingApp(props: {
   initialWorld: World;
-  onExit: () => void;
+  onExit: (current: World) => void;
 }) {
   return <BattleDesk {...props} />;
 }
 
 export function BattleDesk({
   initialWorld,
-  onExit,
+  onExit: leave,
   session,
   online,
 }: {
   initialWorld: World;
-  onExit: () => void;
+  onExit: (current: World) => void;
   session?: CampaignSession;
   online?: OnlineGame;
 }) {
@@ -118,12 +125,21 @@ export function BattleDesk({
   currentSession.current = session;
   const worldRef = useRef(initialWorld),
     world = online?.world ?? worldRef.current;
+  const onExit = () => leave(world);
+  useEffect(() => {
+    setMusicScene(world.phase === "battle" ? "battle" : "field");
+  }, [world.phase]);
+  useEffect(() => () => setMusicScene("field"), []);
   const send: Submit =
     online?.submit ?? ((a) => executeAction(world, "sheng", a));
   const returnPause = useRef(true);
   const reorgPause = useRef(true);
   const manualPause = useRef(true);
   const deployRef = useRef<HTMLButtonElement>(null);
+  const [fundsPreview, setFundsPreview] = useState<{
+    money: number;
+    income: number;
+  }>();
   const dialogRef = useRef<HTMLDivElement>(null);
   const localUI = useUI();
   const ui = online
@@ -261,11 +277,11 @@ export function BattleDesk({
       )
         return;
       if (e.key === "Escape") {
-        if (!modal && field.cancel()) return;
+        if (!modal && (attackRoute.cancel() || field.cancel())) return;
         closeModal();
         return;
       }
-      if (modal || field.editing) return;
+      if (modal || field.editing || attackRoute.editing) return;
       if (e.code === "Space") {
         e.preventDefault();
         if (!online && (!session || world.phase === "battle"))
@@ -287,6 +303,7 @@ export function BattleDesk({
     return () => window.removeEventListener("keydown", fn);
   });
   const command = (kind: OrderMode) => {
+    attackRoute.cancel();
     if (online && world.phase === "deployment" && kind !== "move") {
       setToast("部署期间请右键选择本方区域，开战后可下达其他军令");
       return;
@@ -357,6 +374,7 @@ export function BattleDesk({
     setRevision((n) => n + 1);
   };
   const targetEnemy = (id: string, append = false) => {
+    attackRoute.cancel();
     if (!selected.length) {
       setToast("请先选择我方军团，再点击敌军指定攻击目标");
       return;
@@ -498,6 +516,7 @@ export function BattleDesk({
   };
   const field = useFieldOrders({
     world,
+    fundsPreview: modal === "camp" && world.training ? fundsPreview : undefined,
     send,
     army,
     selected,
@@ -521,6 +540,17 @@ export function BattleDesk({
     },
     notify: setToast,
     refresh: () => setRevision((n) => n + 1),
+  });
+  const attackRoute = useAttackRoute({
+    world,
+    army:
+      !modal && !field.editing && selected.length === 1 && mode === "attack"
+        ? army
+        : undefined,
+    send,
+    notify: setToast,
+    closeField: field.cancel,
+    context: field.onContext,
   });
   const mergeReason = mergeEntryProblem(world, ui.selected);
   return (
@@ -547,12 +577,23 @@ export function BattleDesk({
           </span>
           <div>
             <h1>
-              {session?.mission.name ?? world.map.customName ?? scenario.name}{" "}
+              {campaignName(world) ??
+                session?.mission.name ??
+                world.map.customName ??
+                scenario.name}{" "}
               <ChevronDown size={13} />
             </h1>
             <span>
-              {session?.date ?? (historic ? historic.date : "景和三年 · 秋")} ·{" "}
-              {world.map.customName ? "自绘战场" : scenario.region}
+              {world.theater
+                ? seasonName(world.theater.realm.season)
+                : (session?.date ??
+                  (historic ? historic.date : "景和三年 · 秋"))}{" "}
+              ·{" "}
+              {world.theater
+                ? "三国"
+                : world.map.customName
+                  ? "自绘战场"
+                  : scenario.region}
             </span>
           </div>
         </div>
@@ -612,7 +653,9 @@ export function BattleDesk({
             </>
           ) : (
             <>
-              <button onClick={requestExit}>返回主菜单</button>
+              <button onClick={requestExit}>
+                {world.theater ? "返回天下图" : "返回主菜单"}
+              </button>
               <button
                 onClick={() => {
                   if (world.longMarch) {
@@ -681,7 +724,11 @@ export function BattleDesk({
           </div>
           <div className="roster-section">
             <span>军团序列</span>
-            <button onClick={() => ui.select(s.armies.map((a) => a.id))}>
+            <button
+              onClick={() =>
+                ui.select(s.armies.filter((a) => strength(a)).map((a) => a.id))
+              }
+            >
               全选 <ChevronRight size={12} />
             </button>
           </div>
@@ -777,7 +824,9 @@ export function BattleDesk({
                     {a.name}
                     <small className={a.status === "fighting" ? "danger" : ""}>
                       {!strength(a)
-                        ? "覆没"
+                        ? returneeCount(a)
+                          ? "待收拢 " + returneeCount(a)
+                          : "覆没"
                         : world.economy && !a.food
                           ? "断粮"
                           : a.ambush?.phase === "hidden"
@@ -880,7 +929,11 @@ export function BattleDesk({
                         : "暂停战役"
                   }
                   className="play-button"
-                  disabled={field.editing || !!(session && world.result)}
+                  disabled={
+                    field.editing ||
+                    attackRoute.editing ||
+                    !!(session && world.result)
+                  }
                   onClick={() => {
                     if (world.phase === "deployment" && session) {
                       session.begin();
@@ -928,7 +981,9 @@ export function BattleDesk({
               }
               supply={field.supply}
               onContext={field.onContext}
-              onPoint={field.onPoint}
+              onPoint={attackRoute.onPoint ?? field.onPoint}
+              onAttackPoint={attackRoute.start}
+              attackRoute={attackRoute.view}
               onEnemyTarget={targetEnemy}
               onSiteTarget={
                 world.economy && mode === "attack"
@@ -939,6 +994,7 @@ export function BattleDesk({
               onSelect={ui.select}
             />
             {field.mapTools}
+            {attackRoute.panel}
             <BattleFeed s={s} />
             {s.phase === "deployment" && (
               <div className="deployment-note">
@@ -947,7 +1003,9 @@ export function BattleDesk({
                     ? "已确认部署，等待开战"
                     : (online.east ? "右键部署于东侧" : "右键部署于西侧") +
                       " · 双方就绪或倒计时结束即开战"
-                  : "右键部署于西侧 · 完成后点击上方开始战役"}
+                  : historic
+                    ? "在本军集结圈内右键部署 · 完成后点击开始战役"
+                    : "右键部署于西侧 · 完成后点击上方开始战役"}
               </div>
             )}
 
@@ -1012,19 +1070,25 @@ export function BattleDesk({
             <div className="intel-heading">
               <Crosshair size={18} />
               <h2>{mission?.name ?? "战役目标"}</h2>
-              {!historic && (
-                <span>
-                  剩余{" "}
-                  {Math.ceil(
-                    Math.max(0, (mission?.limit ?? scenario.limit) - s.tick) /
-                      60,
-                  )}{" "}
-                  时
-                </span>
-              )}
+              <span>
+                剩余{" "}
+                {Math.ceil(
+                  Math.max(
+                    0,
+                    (mission?.limit ??
+                      world.longMarch?.limit ??
+                      scenario.limit) - s.tick,
+                  ) / 60,
+                )}{" "}
+                时
+              </span>
             </div>
             {historic ? (
-              <MarchMission world={world} />
+              <MarchMission
+                world={world}
+                selected={!!selected.length}
+                attackSite={field.attackSite}
+              />
             ) : (
               <div className="mission-title">
                 <p>{mission?.description ?? scenario.objective}</p>
@@ -1130,7 +1194,10 @@ export function BattleDesk({
             {activeOrder?.targetArmyId
               ? ` → ${activeTarget?.name ?? "最后已知敌军"}`
               : ""}
+            {activeOrder?.attackVia &&
+              " · 途经 " + activeOrder.attackVia.length + " 点"}
           </b>
+          {attackRoute.entry}
           {activeOrder?.targetArmyId && !activeTarget?.current && (
             <em>目标脱离视野，仅搜索旧报位置</em>
           )}
@@ -1459,7 +1526,7 @@ export function BattleDesk({
             ) : modal === "exit" ? (
               <>
                 <span className="eyebrow">LEAVE THE TRAINING FIELD</span>
-                <h2>返回游戏主菜单</h2>
+                <h2>{world.theater ? "返回天下图" : "返回游戏主菜单"}</h2>
                 <p>战局已暂停。请保存当前训练进度，或放弃本次未保存的变化。</p>
                 <div className="inline-actions exit-actions">
                   <button
@@ -1501,10 +1568,14 @@ export function BattleDesk({
               <>
                 <nav className="training-breadcrumb">
                   <span>战场训练营</span>
-                  <button onClick={requestExit}>返回游戏主菜单</button>
+                  <button onClick={requestExit}>
+                    {world.theater ? "返回天下图" : "返回游戏主菜单"}
+                  </button>
                 </nav>
                 <Dialogs
                   deployRef={deployRef}
+                  onTheater={onExit}
+                  onPreview={setFundsPreview}
                   modal={modal}
                   world={world}
                   onModal={(kind) =>
@@ -1513,6 +1584,7 @@ export function BattleDesk({
                   onUpdate={() => setRevision((n) => n + 1)}
                   onMessage={setToast}
                   onReplace={(n) => {
+                    setFundsPreview(undefined);
                     worldRef.current = n;
                     setBoard((i) => i + 1);
                     ui.resetOrders();

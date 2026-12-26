@@ -1,0 +1,37 @@
+.war-desk .attack-route-entry {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #fbe1a5;
+  font-size: 13px;
+  padding: 3px 7px;
+  border: 1px solid #c9ac704d;
+  border-radius: 3px;
+  background: #8b653441;
+}
+.war-desk .attack-route-entry:hover {
+  border-color: #e4be7a;
+}
+.attack-route-editor {
+  gap: 7px;
+}
+.attack-route-editor header {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.attack-route-editor header b {
+  color: #f6dc9d;
+}
+.attack-route-editor header span {
+  margin-left: auto;
+}
+.attack-route-editor .attack-route-stops button {
+  min-width: 28px;
+  padding: 4px 7px;
+}
+.attack-route-editor .attack-route-stops [aria-pressed="true"] {
+  background: #9e522f;
+  border-color: #f9ca83;
+}

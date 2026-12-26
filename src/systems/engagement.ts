@@ -4,7 +4,7 @@ import { issueOrder } from "../core/commands";
 import balance from "../../data/balance.json";
 import { distance } from "./map";
 import { updateIntelligence } from "./intelligence";
-import { attackRange, isArcher } from "./tactics";
+import { attackRange, isRangedInfantry } from "./tactics";
 
 function closestEnemy(w: World, a: Army, radius = balance.vision.radius) {
   return Object.values(w.intelligence[a.factionId])
@@ -98,7 +98,7 @@ export function autoEngage(w: World) {
     if (order?.targetArmyId && order.source !== "auto") continue;
     if (
       locked?.current &&
-      (!isArcher(a) ||
+      (!isRangedInfantry(a) ||
         distance(a.position, locked.position) <= attackRange(w, a))
     )
       continue;

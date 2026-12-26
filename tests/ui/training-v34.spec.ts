@@ -4,10 +4,13 @@ import { createFixture } from "./fixtures";
 test("资源未就绪时显示启动动画，主菜单出现后让出操作", async ({ page }) => {
   let release!: () => void;
   const wait = new Promise<void>((resolve) => (release = resolve));
-  await page.route("**/src/main.tsx*", async (route) => {
-    await wait;
-    await route.continue();
-  });
+  await page.route(
+    /\/(src\/main\.tsx|assets\/index-[\w-]+\.js)(\?.*)?$/,
+    async (route) => {
+      await wait;
+      await route.continue();
+    },
+  );
   await page.goto("/", { waitUntil: "commit" });
   const progress = page.getByRole("progressbar");
   try {

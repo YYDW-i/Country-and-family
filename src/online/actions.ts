@@ -3,12 +3,14 @@ import type { Faction, World } from "../core/types";
 import {
   issueOrder,
   issueAttack,
+  setAttackRoute,
   issueAmbushAttack,
   issueSiteAttack,
   issueGarrison,
 } from "../core/commands";
 import { activateSkill } from "../systems/tactics";
 import { breakMarch } from "../systems/engagement";
+import { MAX_WAYPOINTS } from "../systems/supplyRoutes";
 import {
   toggleSupply,
   dispatchConvoy,
@@ -17,6 +19,7 @@ import {
   reorganize,
   shareFood,
   raiseArmy,
+  regroup,
   RECRUIT_TYPES,
 } from "../systems/economy";
 import {
@@ -77,10 +80,21 @@ const schema = z.discriminatedUnion("op", [
     site: id.optional(),
   }),
   z.object({ op: z.literal("cart"), id }),
+  z.object({ op: z.literal("regroup"), id, count: z.int().min(1).max(100000) }),
   z.object({ op: z.literal("supply"), id }),
   z.object({ op: z.literal("rally"), id }),
   z.object({ op: z.literal("share"), id, to: id }),
-  z.object({ op: z.literal("route"), id, via: z.array(point).max(8) }),
+  z.object({
+    op: z.literal("route"),
+    id,
+    via: z.array(point).max(MAX_WAYPOINTS),
+  }),
+  z.object({
+    op: z.literal("attackRoute"),
+    id,
+    orderId: id,
+    via: z.array(point).max(MAX_WAYPOINTS),
+  }),
   z.object({
     op: z.literal("split"),
     id,
@@ -189,6 +203,8 @@ export function executeAction(w: World, side: Faction, a: Action): Reply {
       );
     case "cart":
       return dispatchConvoy(w, side, a.id);
+    case "regroup":
+      return regroup(w, side, a.id, a.count);
     case "supply":
       return toggleSupply(w, side, a.id);
     case "rally":
@@ -197,6 +213,8 @@ export function executeAction(w: World, side: Faction, a: Action): Reply {
       return shareFood(w, side, a.id, a.to);
     case "route":
       return setSupplyRoute(w, side, a.id, a.via);
+    case "attackRoute":
+      return setAttackRoute(w, side, a.id, a.orderId, a.via);
     case "split":
       splitBattleArmy(w, a.id, a.options, side);
       return { ok: true, message: "军团已分离" };

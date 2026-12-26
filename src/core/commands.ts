@@ -1,9 +1,11 @@
 import { fortified } from "../systems/structures";
+import { canDeployMarch } from "../history/cartography";
 import { orderLabels, recordReview } from "../systems/review";
 import type { Faction, OrderKind, Point, World } from "./types";
 import { passable } from "../systems/map";
 import { strength } from "./world";
 import { updateIntelligence } from "../systems/intelligence";
+import { attackRoutePreview, editableAttack } from "../systems/attackRoutes";
 import { attackRange, isCavalry } from "../systems/tactics";
 import balance from "../../data/balance.json";
 
@@ -111,21 +113,23 @@ export function issueOrder(
   if (w.phase === "deployment") {
     const scale = w.map.size / 128;
     const east = w.duel && faction === "shuo";
-    const outside = (x: number) => (east ? x < 80 * scale : x > 48 * scale);
+    const outside = (x: number) =>
+      !w.longMarch && (east ? x < 80 * scale : x > 48 * scale);
     const offset = east ? -4.5 : 4.5;
     if (
       kind !== "move" ||
       !target ||
       outside(target.x) ||
-      target.y < 12 * scale ||
-      target.y > 116 * scale ||
+      (!w.longMarch && (target.y < 12 * scale || target.y > 116 * scale)) ||
       !passable(w.map, target)
     )
       return {
         ok: false,
-        message: east
-          ? "仅可部署于东侧划定区域的可通行地形"
-          : "仅可部署于西侧划定区域的可通行地形",
+        message: w.longMarch
+          ? "仅可在本军集结区内右键部署，不能越过桥渡"
+          : east
+            ? "仅可部署于东侧划定区域的可通行地形"
+            : "仅可部署于西侧划定区域的可通行地形",
       };
     const deploying = new Set(ids),
       occupied: Point[] = [];
@@ -134,9 +138,14 @@ export function issueOrder(
         x: target.x + (i % 3) * offset,
         y: target.y + Math.floor(i / 3) * 4.5,
       };
+      if (w.longMarch && !canDeployMarch(w.map, armies[i]!, p))
+        return {
+          ok: false,
+          message: "请在各军集结区以内、同岸可通行的地面分别部署",
+        };
       if (
         outside(p.x) ||
-        p.y > 116 * scale ||
+        (!w.longMarch && p.y > 116 * scale) ||
         !canStand(w, armies[i]!, p, deploying, occupied)
       )
         return { ok: false, message: "编队部署空间不足" };
@@ -149,6 +158,7 @@ export function issueOrder(
       };
       a!.orders = [];
     });
+    if (w.longMarch) updateIntelligence(w);
     return { ok: true, message: "军团部署完成，点击开始战役出征" };
   }
   for (const a of armies) {
@@ -483,6 +493,54 @@ export function issueAmbushAttack(
     message: `伏击 → ${c.name}：现身绕侧，接敌后3秒突袭×1.30、至少侧击×1.12`,
   };
 }
+export function setAttackRoute(
+  w: World,
+  faction: Faction,
+  id: string,
+  orderId: string,
+  via: Point[],
+) {
+  const a = w.armies.find((u) => u.id === id && u.factionId === faction);
+  const order = a?.orders.find((o) => o.id === orderId);
+  if (
+    w.phase !== "battle" ||
+    w.result ||
+    !a ||
+    !order ||
+    !editableAttack(a, order)
+  )
+    return { ok: false, message: "军令已改变，请重新锁定要进攻的敌军" };
+  const contact = w.intelligence[faction][order.targetArmyId!];
+  if (!contact?.current || contact.destroyed)
+    return { ok: false, message: "目标已脱离视野，保留原军令" };
+  const route = attackRoutePreview(w, a, order, via);
+  if (!route)
+    return { ok: false, message: "攻击路线不通，请检查途经点和接敌位置" };
+
+  Object.assign(order, route);
+  order.source = "manual";
+  if (via.length) {
+    order.attackVia = via.map(({ x, y }) => ({ x, y }));
+    order.kind = "attack";
+    if (a.orders[0] === order) {
+      a.status = "marching";
+      if (a.charge?.orderId === order.id) {
+        a.charge.phase = "cooldown";
+        a.charge.impactUntil = 0;
+      }
+    }
+  } else delete order.attackVia;
+  delete order.runupUntil;
+  const message =
+    a.name +
+    (via.length
+      ? " · 攻击路线经 " + via.length + " 点绕向"
+      : " · 清空攻击路线，直接进攻") +
+    contact.name;
+  if (faction === "sheng") recordReview(w, message);
+  return { ok: true, message };
+}
+
 export function issueAttack(
   w: World,
   faction: Faction,

@@ -3,7 +3,31 @@ import { strength, clamp } from "../core/world";
 import { allScenarios } from "../history/catalog";
 import { HQ_HP, baseSite } from "./structures";
 import { distance } from "./map";
+import { armyLosses, returneeCount } from "./rally";
+import {
+  captureFrame,
+  validFootage,
+  type BattleFootage,
+} from "./battleHighlights";
 import units from "../../data/units.json";
+
+export function lossRatio(own: number, enemy: number) {
+  if (!own && !enemy) return "双方无损";
+  if (!own) return "0 ∶ 1";
+  if (!enemy) return "1 ∶ 0";
+  // Normalize against the smaller loss so rounding never turns a loss into zero.
+  const small = Math.min(own, enemy);
+  const big = Math.max(own, enemy);
+  const ratio = Math.round((100 * big) / small) / 100;
+  const prefix = (big * 100) % small ? "≈" : "";
+  return prefix + (own <= enemy ? "1 ∶ " + ratio : ratio + " ∶ 1");
+}
+
+export function finalReview(w: World) {
+  // Reinforcing or splitting in camp must not rewrite a completed battle.
+  const last = w.review?.at(-1);
+  return last?.kind === "end" ? last : snapshot(w, "终局", "end");
+}
 
 export const orderLabels: Record<OrderKind, string> = {
   move: "行军",
@@ -18,6 +42,7 @@ export const orderLabels: Record<OrderKind, string> = {
 function measure(w: World, side: Faction) {
   let men = 0,
     losses = 0,
+    reserve = 0,
     org = 0,
     morale = 0,
     food = 0,
@@ -28,7 +53,9 @@ function measure(w: World, side: Faction) {
     if (a.factionId !== side) continue;
     const n = strength(a);
     men += n;
-    losses += Math.max(0, a.initialStrength - n);
+    const waiting = returneeCount(a);
+    reserve += waiting;
+    losses += armyLosses(a, n, waiting);
     org += a.organization * n;
     morale += a.morale * n;
     food += a.food * n;
@@ -49,6 +76,7 @@ function measure(w: World, side: Faction) {
   return {
     men,
     losses,
+    reserve,
     org: avg(org),
     morale: avg(morale),
     food: avg(food),
@@ -61,6 +89,8 @@ function measure(w: World, side: Faction) {
   };
 }
 export type ReviewPoint = {
+  /** First point only. Unlike periodic samples it survives review compression. */
+  footage?: BattleFootage;
   tick: number;
   label: string;
   kind: "order" | "event" | "sample" | "end";
@@ -140,6 +170,7 @@ export function recordReview(
     points.splice(i > 0 ? i : 1, 1);
   }
   points.push(snapshot(w, label, kind));
+  if (kind === "end") captureFrame(w, label);
 }
 export function validateReview(w: World) {
   if (w.review === undefined) return;
@@ -151,6 +182,7 @@ export function validateReview(w: World) {
     !w.review.every(
       (p, i) =>
         p &&
+        (p.footage === undefined || (i === 0 && validFootage(p.footage, w))) &&
         typeof p.label === "string" &&
         p.label.length <= 180 &&
         ["order", "event", "sample", "end"].includes(p.kind) &&
@@ -163,6 +195,7 @@ export function validateReview(w: World) {
         [p.own, p.enemy].every(
           (s) =>
             s &&
+            (s.reserve === undefined || valid(s.reserve)) &&
             [
               s.men,
               s.losses,

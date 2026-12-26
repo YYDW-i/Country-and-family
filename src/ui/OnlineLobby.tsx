@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, type ReactNode } from "react";
+import { useState, useRef, useEffect } from "react";
 import {
   ArrowLeft,
   Copy,
@@ -8,7 +8,6 @@ import {
   Hourglass,
   Swords,
 } from "lucide-react";
-import { version } from "../../package.json";
 import { TrainingLobby } from "./TrainingLobby";
 import { BattleDesk } from "./App";
 import { MapPreview } from "./MapStudio";
@@ -17,13 +16,7 @@ import type { World } from "../core/types";
 import { Match, validRoom, type OnlineGame } from "../online/match";
 import scenarios from "../../data/scenarios.json";
 import "./online.css";
-export function OnlineLobby({
-  back,
-  landscape,
-}: {
-  back: () => void;
-  landscape: ReactNode;
-}) {
+export function OnlineLobby({ back }: { back: () => void }) {
   const [picking, pick] = useState(false);
   const [code, edit] = useState("");
   const [copied, copy] = useState("");
@@ -93,13 +86,6 @@ export function OnlineLobby({
         "game-frame frame-online " + (picking ? "frame-scenarios" : "")
       }
     >
-      {landscape}
-      <div className="frame-grain" />
-      <header className="frame-header">
-        <span className="frame-emblem">山河</span>
-        <span>战场训练营 · 联机模式</span>
-        <span>V{version}</span>
-      </header>
       {picking ? (
         <section className="frame-panel selection-panel">
           <TrainingLobby
@@ -114,7 +100,6 @@ export function OnlineLobby({
             <ArrowLeft size={18} />
             {room.status ? "返回联机大厅" : "返回训练营"}
           </button>
-          <span className="eyebrow">SHANHE · ONLINE DUEL</span>
           <h1>{room.status ? "会师令" : "联机模式"}</h1>
           {room.status ? (
             <div className="duel-wait">
@@ -133,6 +118,7 @@ export function OnlineLobby({
                         w.training!.victory
                       ]
                     }
+                    {w.economy?.recruitment === "routed" && " · 招募溃兵"}
                   </span>
                 </div>
               )}
@@ -173,7 +159,7 @@ export function OnlineLobby({
                 <div>
                   <Castle size={29} />
                   <h2>主持战局</h2>
-                  <p>选择剧本与地图，生成六位房间码。你将指挥西军。</p>
+                  <p>选图生成六位房间码，执掌西军。</p>
                   <button className="primary-button" onClick={() => pick(true)}>
                     创建房间
                   </button>

@@ -9,6 +9,7 @@ import { updateIntelligence } from "../systems/intelligence";
 import {
   canAwaitFood,
   initEconomy,
+  recoverableReturnees,
   updateFoodStatus,
 } from "../systems/economy";
 import { compactHistoricalGroups } from "./reorganization";
@@ -23,6 +24,21 @@ import {
 
 export function marchMap(s: MarchStage): GameMap {
   return buildHistoricalMap(s.id);
+}
+
+export function prepareMarch(w: World, days: number) {
+  if (
+    !w.longMarch ||
+    !w.map.battlefield ||
+    w.tick ||
+    w.result ||
+    w.longMarch.completed.length
+  )
+    throw new Error("只能在长征新开局时设置时限");
+  if (!Number.isInteger(days) || days < 1 || days > 365)
+    throw new Error("每章时限须为1至365整日");
+  w.longMarch.limit = days * 1440;
+  w.phase = "deployment";
 }
 
 const definitions = [
@@ -220,7 +236,11 @@ export function marchOutcome(
     );
   const noCore =
     s.id === "snow" && !own.some((a) => a.status !== "routed" && northbound(a));
-  if (noCore && !own.some((a) => northbound(a) && canAwaitFood(w, "sheng", a)))
+  if (
+    noCore &&
+    !own.some((a) => northbound(a) && canAwaitFood(w, "sheng", a)) &&
+    !recoverableReturnees(w, "sheng", ["red1", "red3", "column1", "column2"])
+  )
     return {
       winner: "shuo",
       reason:
@@ -235,13 +255,13 @@ export function marchOutcome(
       (origin) =>
         !own.some((a) =>
           a.cohorts.some((c) => c.origin === origin && c.count > 0),
-        ),
+        ) && !recoverableReturnees(w, "sheng", [origin]),
     );
   const belowMinimum = remaining < p.baseline * 0.4;
   const recoverable = belowMinimum
     ? own
         .filter((a) => canAwaitFood(w, "sheng", a))
-        .reduce((n, a) => n + strength(a), 0)
+        .reduce((n, a) => n + strength(a), 0) + recoverableReturnees(w, "sheng")
     : 0;
   if (lostColumn || remaining + recoverable < p.baseline * 0.4)
     return {
@@ -274,7 +294,7 @@ export function marchOutcome(
           ? "抵达吴起镇：中央红军长征结束（1935年）。本局保存的骨干将留在战史中。"
           : `${s.name}任务完成。${p.text}；请确认后继续下一阶段。`,
     };
-  if (w.tick >= 43200)
+  if (w.tick >= (w.longMarch?.limit ?? 43200))
     return {
       winner: "shuo",
       reason: "未能在本章战术时限内打开前路。历史日期不随本局模拟时钟改变。",
@@ -495,11 +515,18 @@ export function nextLongMarch(w: World): World {
     }
   }
   if (w.economy) {
-    initEconomy(next, w.economy.accounts, w.economy.rations);
+    initEconomy(
+      next,
+      w.economy.accounts,
+      w.economy.rations,
+      w.economy.recruitment,
+    );
     for (const a of own) updateFoodStatus(next, a);
   }
   next.armies = [...own, ...next.armies.filter((a) => a.factionId === "shuo")];
   next.longMarch = {
+    limit: w.longMarch!.limit,
+    opening: structuredClone(w.longMarch!.opening),
     stage: stage + 1,
     completed: [...new Set([...w.longMarch!.completed, w.scenarioId])],
     initialStrength: own.reduce((n, a) => n + strength(a), 0),
@@ -513,6 +540,7 @@ export function nextLongMarch(w: World): World {
     deployMarchEnemies(next, historicalBattlefields[nextStage.id].enemySites);
     updateIntelligence(next);
   }
+  if (next.longMarch.limit !== undefined) next.phase = "deployment";
 
   next.events.push({
     tick: 0,

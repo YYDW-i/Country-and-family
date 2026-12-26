@@ -108,9 +108,12 @@ const fs = require("node:fs");
     await page.getByRole("button", { name: "继续战役", exact: true }).click();
     await expect(
       page.locator(".army-card").filter({ hasText: "红三军团" }),
-    ).toContainText("待命", { timeout: 20000 });
+    ).toContainText("休整", { timeout: 20000 });
     await page.getByRole("button", { name: "合并军团", exact: true }).click();
     await page.getByLabel("合并后番号", { exact: true }).fill("长征会合合军");
+    await expect(
+      page.getByRole("button", { name: "确认合并", exact: true }),
+    ).toBeEnabled();
     await page.getByRole("button", { name: "确认合并", exact: true }).click();
     await expect(
       page.locator(".army-card").filter({ hasText: "长征会合合军" }),
