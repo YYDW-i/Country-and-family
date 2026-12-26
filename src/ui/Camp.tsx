@@ -15,7 +15,7 @@ import {
   trainingTroopTypes,
   type ArmySetup,
 } from "../systems/setup";
-import { initEconomy } from "../systems/economy";
+import { configureOpening, type WarEconomy } from "../systems/economy";
 import { trainingMission } from "../systems/training";
 import {
   fundsDraft,
@@ -39,6 +39,7 @@ export function Camp({
   onStart,
   onMessage,
   onChoose,
+  onPreview,
   deployRef,
 }: {
   world: World;
@@ -46,6 +47,7 @@ export function Camp({
   onStart: () => void;
   onMessage: (s: string) => void;
   onChoose?: () => void;
+  onPreview?: (account: WarEconomy["accounts"]["sheng"]) => void;
   deployRef?: React.Ref<HTMLButtonElement>;
 }) {
   const [side, setSide] = useState<Faction>("sheng");
@@ -55,6 +57,15 @@ export function Camp({
     Object.fromEntries(world.armies.map((a) => [a.id, a.name]));
   const [names, rename] = useState(armyNames);
   const accounts = readFunds(funds);
+  const preview = (draft: ReturnType<typeof fundsDraft>) => {
+    setFunds(draft);
+    const account = readFunds(draft)?.sheng;
+    if (account) onPreview?.(account);
+  };
+  const applyFunds = () => {
+    if (world.training && accounts)
+      configureOpening(world, accounts, readRations(funds)!, funds.recruitment);
+  };
   const armies = world.armies.filter(
     (a) => world.training || a.factionId === "sheng",
   );
@@ -153,8 +164,7 @@ export function Camp({
       setIdentity(next);
       for (const a of world.armies) a.name = names[a.id].trim();
       rename(armyNames());
-      initEconomy(world, accounts, readRations(funds)!);
-      world.training.opening = structuredClone(accounts);
+      applyFunds();
     }
     onMessage(world.training ? "双方军团与军费配置已应用" : result.message);
     onUpdate();
@@ -167,7 +177,13 @@ export function Camp({
         <h2>战前军营</h2>
         {world.map.customName && <strong>{world.map.customName}</strong>}
         {onChoose && (
-          <button onClick={onChoose}>
+          <button
+            onClick={() => {
+              if (world.training && !accounts) return onMessage(fundsError);
+              applyFunds();
+              onChoose();
+            }}
+          >
             <ArrowLeft size={16} />
             重选剧本
           </button>
@@ -199,7 +215,7 @@ export function Camp({
             ))}
             <small>军旗取国号末字</small>
           </div>
-          <TrainingFunds draft={funds} onChange={setFunds} />
+          <TrainingFunds draft={funds} onChange={preview} />
           {!accounts && <p role="alert">{fundsError}</p>}
         </>
       )}
@@ -311,13 +327,13 @@ export function Camp({
       <p className="camp-hint">
         每军 1–100000 人，老兵比例与训练度 0–100。普通兵经验 18，老兵经验 55。
         {world.training &&
-          "每 60 战场分钟结算收入。关闭军营也会应用配置并进入部署。"}
+          "每个战场小时结算一次收入。关闭军营也会应用配置并进入部署。"}
       </p>
       <div className="setup-actions">
         <button
           onClick={() => {
             setDrafts(initial());
-            setFunds(fundsDraft(world));
+            preview(fundsDraft(world));
             rename(armyNames());
             setIdentity(world.identity ?? defaultIdentity);
           }}

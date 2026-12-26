@@ -13,12 +13,13 @@ import units from "../../data/units.json";
 
 // One short step leaves the attack order and any Shift queue intact. Never
 // trade distance from the target for a closer encounter with another enemy.
-export function archerStep(w: World, a: Army, target: Point, stride: number) {
+export function rangedStep(w: World, a: Army, target: Point, stride: number) {
   const gap = distance(a.position, target);
-  const safe = units.archers.range * 0.75;
+  const range = units[a.cohorts[0].troopType].range;
+  const safe = range * 0.75;
   if (gap >= safe || !stride) return;
   // Drawing and firing slows the retreat. Close pressure disrupts it further.
-  const speed = stride * (gap < 4 ? 0.2 : 0.5);
+  const speed = stride * (gap < range * 0.25 ? 0.2 : 0.5);
   const away = Math.atan2(a.position.y - target.y, a.position.x - target.x);
   const enemies = Object.values(w.intelligence[a.factionId]).filter(
     (c) =>
@@ -127,6 +128,7 @@ export function autoTactics(w: World) {
     if (
       !o ||
       !["attack", "defend"].includes(o.kind) ||
+      o.attackVia ||
       a.ambush ||
       (a.marchUntil ?? -1) >= w.tick ||
       a.status === "routed" ||

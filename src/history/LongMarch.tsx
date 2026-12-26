@@ -3,9 +3,11 @@ import { ArrowRight, Flag, Map, BookOpen } from "lucide-react";
 import type { World } from "../core/types";
 import { createWorld } from "../core/world";
 import { longMarchStages, marchScenarioId, marchStage } from "./catalog";
-import { marchProgress } from "./campaign";
+import { marchProgress, prepareMarch } from "./campaign";
 import { marchEnemyBriefing } from "./enemyDeployment";
-import { initEconomy } from "../systems/economy";
+import { configureOpening } from "../systems/economy";
+import { trainingMission } from "../systems/training";
+import { fortified } from "../systems/structures";
 import {
   fundsDraft,
   fundsError,
@@ -17,16 +19,23 @@ export function LongMarchLobby({
   onEnter,
   initialStage = 0,
   initialDifficulty = "normal",
+  previous,
 }: {
   onEnter: (w: World) => void;
   initialStage?: number;
   initialDifficulty?: World["difficulty"];
+  previous?: World;
 }) {
   const [index, setIndex] = useState(initialStage),
     [difficulty, setDifficulty] =
       useState<World["difficulty"]>(initialDifficulty);
   const s = longMarchStages[index];
-  const [funds, setFunds] = useState(() => fundsDraft());
+  const [funds, setFunds] = useState(() => fundsDraft(previous));
+  const [limit, setLimit] = useState(
+    String((previous?.longMarch?.limit ?? 43200) / 1440),
+  );
+  const days = Number(limit);
+  const valid = Number.isInteger(days) && days >= 1 && days <= 365;
   const accounts = readFunds(funds);
   const point = (lon: number, lat: number) =>
     `${60 + (lon - 101) * 39},${430 - (lat - 25) * 29}`;
@@ -101,40 +110,66 @@ export function LongMarchLobby({
           <a href={s.source} target="_blank" rel="noreferrer">
             核对史实来源 ↗
           </a>
-          <label>
-            战役难度
-            <select
-              aria-label="长征难度"
-              value={difficulty}
-              onChange={(e) =>
-                setDifficulty(e.target.value as World["difficulty"])
-              }
-            >
-              <option value="easy">从容推演</option>
-              <option value="normal">标准挑战</option>
-              <option value="hard">艰难转移</option>
-            </select>
-          </label>
+          <div className="march-settings">
+            <label>
+              战役难度
+              <select
+                aria-label="长征难度"
+                value={difficulty}
+                onChange={(e) =>
+                  setDifficulty(e.target.value as World["difficulty"])
+                }
+              >
+                <option value="easy">从容推演</option>
+                <option value="normal">标准挑战</option>
+                <option value="hard">艰难转移</option>
+              </select>
+            </label>
+            <label>
+              每章时限
+              <input
+                aria-label="每章时限"
+                type="number"
+                min={1}
+                max={365}
+                step={1}
+                value={limit}
+                aria-invalid={!valid}
+                onChange={(ev) => setLimit(ev.target.value)}
+              />
+              天
+            </label>
+          </div>
         </article>
       </div>
-      <TrainingFunds draft={funds} onChange={setFunds} />
+      <TrainingFunds draft={funds} onChange={setFunds} historical />
       <div className="march-launch">
-        {accounts ? (
+        {!valid ? (
+          <p role="alert">每章时限须为 1 至 365 整日。</p>
+        ) : accounts ? (
           <p>
-            每 60
-            战场分钟结算收入。双方余额与收入随剧情继承，兵员按史实建制开局。
+            按史实建制进入部署。每章 {days} 天，每时我方 +
+            {accounts.sheng.income} 钱、敌方 +{accounts.shuo.income}{" "}
+            钱。军费与粮制随章继承。
+            {funds.recruitment === "routed" && "未收拢的溃兵留在本章。"}
           </p>
         ) : (
           <p role="alert">{fundsError}</p>
         )}
         <button
           className="primary-button"
-          disabled={!accounts}
+          disabled={!accounts || !valid}
           onClick={() => {
-            if (!accounts) return;
+            if (!accounts || !valid) return;
             const w = createWorld(marchScenarioId(s));
             w.difficulty = difficulty;
-            initEconomy(w, accounts, readRations(funds)!);
+            configureOpening(
+              w,
+              accounts,
+              readRations(funds)!,
+              funds.recruitment,
+            );
+            prepareMarch(w, days);
             onEnter(w);
           }}
         >
@@ -182,6 +217,13 @@ export function MarchBriefing({
       <blockquote>{s.lesson}</blockquote>
       <h3>本章作战目标</h3>
       <p>{p.text}</p>
+      <p>
+        本章时限 {trainingMission(w).limit / 1440} 天。
+        {w.economy && "每时收入 " + w.economy.accounts.sheng.income + " 钱。"}
+        {w.economy?.recruitment === "routed"
+          ? "军费只用于买粮和收拢溃兵，未收拢者留在本章。"
+          : w.economy && "在大本营 8 格内可以给原部队补员。"}
+      </p>
       {w.map.battlefield ? (
         <>
           <h3>{w.map.battlefield.title}</h3>
@@ -238,9 +280,18 @@ export function MarchBriefing({
     </div>
   );
 }
-export function MarchMission({ world }: { world: World }) {
+export function MarchMission({
+  world,
+  selected,
+  attackSite,
+}: {
+  world: World;
+  selected: boolean;
+  attackSite?: (id: string) => void;
+}) {
   const s = marchStage(world.scenarioId)!;
   const meta = world.map.battlefield;
+  const progress = marchProgress(world);
   const next = meta?.checkpoints.find(
     (z) => !world.longMarch?.reachedObjectives?.includes(z.id),
   );
@@ -257,7 +308,7 @@ export function MarchMission({ world }: { world: World }) {
   return (
     <div className="march-mission">
       <Map size={15} />
-      <b>{marchProgress(world).text}</b>
+      <b>{progress.text}</b>
       <small>
         {meta
           ? next
@@ -269,6 +320,14 @@ export function MarchMission({ world }: { world: World }) {
         · 史实框架/模拟战果
       </small>
       {meta && <button onClick={focus}>定位目标</button>}
+      {world.phase === "battle" && fortified(world, progress.target) && (
+        <button
+          disabled={!selected}
+          onClick={() => attackSite?.(progress.target.id)}
+        >
+          {progress.target.owner === "sheng" ? "进驻目标" : "攻打目标"}
+        </button>
+      )}
       <button
         onClick={() => window.dispatchEvent(new CustomEvent("march-briefing"))}
       >

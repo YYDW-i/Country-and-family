@@ -9,7 +9,7 @@ import { marchOutcome } from "../history/campaign";
 import balance from "../../data/balance.json";
 import { isConcealed } from "./ambush";
 import { fortified, besiege, SIEGE_RADIUS } from "./structures";
-import { canAwaitFood } from "./economy";
+import { canAwaitFood, recoverableReturnees } from "./economy";
 export function finishBattle(w: World, winner: Faction, reason: string) {
   if (w.result) return;
   recordReview(w, reason, "end");
@@ -91,7 +91,7 @@ export function checkOutcome(w: World) {
       w.armies.reduce(
         (n, a) => n + (a.factionId === side ? strength(a) : 0),
         0,
-      );
+      ) || recoverableReturnees(w, side);
     const west = remaining("sheng"),
       east = remaining("shuo");
     const decide = (winner: Faction | null, reason: string) => {
@@ -126,12 +126,14 @@ export function checkOutcome(w: World) {
       (a) =>
         a.factionId === "sheng" && strength(a) > 0 && a.status !== "routed",
     ) &&
-    !canAwaitFood(w, "sheng")
+    !canAwaitFood(w, "sheng") &&
+    !recoverableReturnees(w, "sheng")
   )
     finishBattle(w, "shuo", "主力军团失去战斗能力。");
   else if (
     kind === "annihilate" &&
-    !w.armies.some((a) => a.factionId === "shuo" && strength(a) > 0)
+    !w.armies.some((a) => a.factionId === "shuo" && strength(a) > 0) &&
+    !recoverableReturnees(w, "shuo")
   )
     finishBattle(w, "sheng", "敌军已被全歼，诸军告捷！");
   else if (w.tick >= (w.training?.limit ?? scenario.limit))

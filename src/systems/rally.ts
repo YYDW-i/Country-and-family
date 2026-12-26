@@ -3,11 +3,61 @@ import { strength } from "../core/world";
 import { distance, findPath } from "./map";
 import balance from "../../data/balance.json";
 import { isConcealed } from "./ambush";
+import { baseSite } from "./structures";
+import { updateIntelligence } from "./intelligence";
 
 export const armyInitialStrength = (a: Army) =>
   a.formationStrength ?? a.initialStrength;
 export const routStrengthLine = (a: Army) =>
   armyInitialStrength(a) * balance.combat.routStrengthRatio;
+export const returneeCount = (a: Army) =>
+  a.cohorts.reduce((n, c) => n + (c.returnees ?? 0), 0);
+// Escaped troops awaiting regrouping are alive, but not on the field.
+export const armyLosses = (
+  a: Army,
+  field = strength(a),
+  reserve = returneeCount(a),
+) => Math.max(0, a.initialStrength - field - reserve);
+
+// Combat removes casualties first. Only a morale/organization collapse
+// dissolves the remaining formation. Nobody left on the field enters the pool.
+function disperse(w: World, a: Army) {
+  const e = w.economy!;
+  const home = baseSite(w, a.factionId)?.owner === a.factionId;
+  const survivors = strength(a);
+  let odd = 0;
+  for (const c of a.cohorts) {
+    const half = Math.floor((c.count + odd) / 2);
+    odd = (c.count + odd) % 2;
+    c.battleStartCount ??= c.count;
+    if (home && half) c.returnees = half;
+    c.count = 0;
+  }
+  a.orders = [];
+  a.autoResting = a.guardResting = false;
+  delete a.ambush;
+  delete a.combat;
+  delete a.charge;
+  delete a.skill;
+  delete a.marchUntil;
+  delete a.encircled;
+  delete a.supplyPaused;
+  delete a.rallyBlockedSupportIds;
+  delete e.routes[a.id];
+  e.convoys = e.convoys.filter((c) => c.armyId !== a.id);
+  w.events.push({
+    tick: w.tick,
+    factionId: a.factionId,
+    text:
+      a.name +
+      "崩溃，余部" +
+      survivors +
+      "人离散。" +
+      (home
+        ? returneeCount(a) + "人逃回大本营，可花军费收拢。"
+        : "大本营已失守，无人归营。"),
+  });
+}
 function shortConnection(w: World, from: Army, to: Army) {
   const path = findPath(w.map, from.position, to.position);
   if (!path.length) return false;
@@ -41,6 +91,20 @@ function restore(w: World, a: Army, supporter?: Army) {
 }
 export function updateRally(w: World) {
   if (w.phase !== "battle" || w.result) return;
+  if (w.economy?.recruitment === "routed") {
+    let changed = false;
+    for (const a of w.armies) {
+      if (a.status !== "routed" || !a.food || !strength(a)) continue;
+      if (
+        a.morale < balance.combat.routMorale ||
+        a.organization < balance.combat.routOrganization
+      ) {
+        disperse(w, a);
+        changed = true;
+      }
+    }
+    if (changed) updateIntelligence(w);
+  }
   // Snapshot excludes initially routed armies; a newly restored army cannot chain-rally this tick.
   const available = w.armies.filter(
     (a) =>

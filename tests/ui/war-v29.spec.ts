@@ -81,11 +81,13 @@ test("开启战鼓、试听与音量持久化，实际音频输出和静音", as
     page.evaluate(() => Number(document.body.dataset.peak ?? 0));
   await toggle.check();
   await expect.poll(peak, { intervals: [50] }).toBeGreaterThan(0.2);
-  await page.getByRole("slider").press("ArrowLeft");
+  await page.getByRole("slider", { name: "鼓声音量" }).press("ArrowLeft");
   await page.reload();
   await b("设置").click();
   await expect(toggle).toBeChecked();
-  await expect(page.getByRole("slider")).toHaveValue("74");
+  await expect(page.getByRole("slider", { name: "鼓声音量" })).toHaveValue(
+    "74",
+  );
   await b("试听战鼓").click();
   await expect.poll(peak, { intervals: [50] }).toBeGreaterThan(0.2);
   await toggle.uncheck();

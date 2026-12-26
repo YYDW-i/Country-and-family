@@ -122,6 +122,7 @@ export function viewFor(w: World, side: Faction): World {
     economy: {
       ...visible,
       bases,
+      recruitment: economy.recruitment,
       rations: { ...economy.rations },
       accounts: {
         sheng: { ...economy.accounts[side] },

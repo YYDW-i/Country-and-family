@@ -2,7 +2,12 @@ import { scaleMap } from "./map";
 import { startingPositions } from "./customMaps";
 import type { GameMap, World } from "../core/types";
 import { createWorld } from "../core/world";
-import { initEconomy } from "./economy";
+import {
+  configureOpening,
+  initEconomy,
+  openingAccounts,
+  type Recruitment,
+} from "./economy";
 import { allScenarios } from "../history/catalog";
 import scenarios from "../../data/scenarios.json";
 
@@ -43,6 +48,7 @@ export function createTraining(
   difficulty: World["difficulty"] = "normal",
   custom?: GameMap,
   days?: number,
+  recruitment: Recruitment = "standard",
 ) {
   const rules = trainingRules(scenarioId, victory, days);
   const w = createWorld(scenarioId, 1948, mapSize);
@@ -69,11 +75,19 @@ export function createTraining(
   w.training = rules;
   w.phase = "camp";
   w.difficulty = difficulty;
-  initEconomy(w, {
-    sheng: { money: 1000, income: 60 },
-    shuo: { money: 1000, income: 60 },
-  });
+  initEconomy(w, undefined, undefined, recruitment);
   return w;
+}
+
+export function inheritTrainingOpening(previous: World, next: World) {
+  if (!previous.training || !next.training || !previous.economy) return;
+  next.identity = previous.identity;
+  configureOpening(
+    next,
+    openingAccounts(previous),
+    previous.economy.rations,
+    previous.economy.recruitment ?? "standard",
+  );
 }
 
 export function trainingMission(w: World) {
@@ -83,7 +97,7 @@ export function trainingMission(w: World) {
       name: scenario.name,
       description: scenario.objective,
       target: scenario.target,
-      limit: scenario.limit,
+      limit: w.longMarch?.limit ?? scenario.limit,
     };
   }
   const { victory, target, limit } = w.training;

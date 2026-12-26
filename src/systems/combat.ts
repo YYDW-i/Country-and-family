@@ -69,6 +69,7 @@ export function canStrike(w: World, a: Army, b: Army) {
   return (
     (a.marchUntil ?? -1) < w.tick &&
     !a.orders[0]?.runupUntil &&
+    !a.orders[0]?.attackVia &&
     a.factionId !== b.factionId &&
     Math.abs(a.position.x - b.position.x) <= range &&
     Math.abs(a.position.y - b.position.y) <= range &&

@@ -1,4 +1,5 @@
 import { findFreePosition } from "./spacing";
+import { armyLosses } from "./rally";
 import type { Army, World, TroopType } from "../core/types";
 import units from "../../data/units.json";
 import { average, clamp, createWorld, strength, veterans } from "../core/world";
@@ -194,15 +195,18 @@ export function settleBattle(w: World) {
       groups: a.cohorts.map((c, i) => ({
         id: c.id,
         troopType: c.troopType,
-        survivors: c.count,
-        losses: Math.max(0, (c.battleStartCount ?? c.count) - c.count),
+        survivors: c.count + (c.returnees ?? 0),
+        losses: Math.max(
+          0,
+          (c.battleStartCount ?? c.count) - c.count - (c.returnees ?? 0),
+        ),
         experienceBefore: before[i],
         experienceAfter: c.experience,
         training: c.training,
       })),
       scenarioId: w.scenarioId,
       won: w.result.winner === a.factionId,
-      losses: Math.max(0, a.initialStrength - strength(a)),
+      losses: armyLosses(a),
       recruits: 0,
       training: average(a, "training"),
     });

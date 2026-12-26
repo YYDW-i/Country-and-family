@@ -376,3 +376,48 @@
 .army-identity small {
   color: #b7c6ae;
 }
+
+.training-funds > .recruitment-rules,
+.training-lobby > .recruitment-rules {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: 8px 20px;
+  align-items: center;
+  flex-wrap: wrap;
+  color: #e7c78a;
+}
+.recruitment-rules label,
+.march-settings label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  white-space: nowrap;
+  font-size: 15px;
+}
+.recruitment-rules select,
+.march-settings input {
+  padding: 7px 10px;
+  background: #102a24;
+  border: 1px solid #839e8090;
+  border-radius: 3px;
+  color: #efe5c6;
+  font: inherit;
+}
+.recruitment-rules small {
+  flex: 1 1 340px;
+  color: #c5d4c5;
+  font-size: 14px;
+  line-height: 1.6;
+}
+.march-settings {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: center;
+}
+.march-settings input {
+  width: 84px;
+}
+.march-settings input[aria-invalid="true"] {
+  border-color: #ee916b;
+}

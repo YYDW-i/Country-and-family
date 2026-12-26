@@ -1,17 +1,21 @@
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import {
   ChartNoAxesCombined,
   ChevronLeft,
   ChevronRight,
+  Play,
   Flag,
   Swords,
   Shield,
 } from "lucide-react";
 import type { World } from "../core/types";
 import { strength, veterans } from "../core/world";
-import { snapshot, type ReviewPoint } from "../systems/review";
+import { finalReview, lossRatio, type ReviewPoint } from "../systems/review";
+import { HighlightPlayer } from "./HighlightPlayer";
 import { allScenarios } from "../history/catalog";
+import { campaignName } from "../kingdoms/realm";
 import { trainingMission } from "../systems/training";
+import { armyLosses, returneeCount } from "../systems/rally";
 import units from "../../data/units.json";
 import "./report.css";
 
@@ -32,6 +36,14 @@ function analysis(w: World, last: ReviewPoint) {
         " 人。",
     );
   const operational = a.men - a.routed - (b.men - b.routed);
+  if (a.reserve || b.reserve)
+    notes.push(
+      "归营待收拢的兵员中，我军 " +
+        num(a.reserve) +
+        " 人、敌军 " +
+        num(b.reserve) +
+        " 人，均计入幸存。",
+    );
   notes.push(
     operational
       ? "扣除溃兵后，我军可战兵力" +
@@ -77,7 +89,17 @@ function analysis(w: World, last: ReviewPoint) {
   return notes.join("");
 }
 
-function Review({ w, last }: { w: World; last: ReviewPoint }) {
+function Review({
+  w,
+  last,
+  title,
+  autoplay,
+}: {
+  w: World;
+  last: ReviewPoint;
+  title: string;
+  autoplay: boolean;
+}) {
   const points = w.review?.length ? w.review : [last],
     end = points.length - 1;
   const orders = points.flatMap((p, i) => (p.kind === "order" ? [i] : []));
@@ -91,11 +113,12 @@ function Review({ w, last }: { w: World; last: ReviewPoint }) {
     0,
   );
   const [index, pick] = useState(orders[0] ?? impact);
+  const chart = useRef<HTMLDivElement>(null);
   const p = points[index],
     next =
       points.find((q, i) => i > index && q.tick >= p.tick + 60) ?? points[end];
   const rows: [keyof ReviewPoint["own"], string][] = [
-    ["men", "存活兵力"],
+    ["men", w.economy?.recruitment === "routed" ? "在场兵力" : "存活兵力"],
     ["losses", "累计战损"],
     ["routed", "溃散人数"],
     ["org", "平均组织"],
@@ -104,6 +127,8 @@ function Review({ w, last }: { w: World; last: ReviewPoint }) {
     ["starving", "断粮人数"],
     ["sites", "控制据点"],
   ];
+  if (w.economy?.recruitment === "routed")
+    rows.splice(3, 0, ["reserve", "归营待收拢"]);
   if (w.economy) rows.push(["hq", "本营耐久"], ["money", "军费余额"]);
   const x = (i: number) => (end ? (100 * i) / end : 50);
   const coords = points.map((q, i) => x(i) + "," + (100 - q.chance)).join(" ");
@@ -127,6 +152,30 @@ function Review({ w, last }: { w: World; last: ReviewPoint }) {
 
   return (
     <div className="replay">
+      {!!points[0].footage?.clips.length && (
+        <HighlightPlayer
+          map={w.map}
+          title={title}
+          clips={points[0].footage.clips}
+          autoplay={autoplay}
+          locate={
+            end
+              ? (tick) => {
+                  const nearest = points.reduce(
+                    (best, q, i) =>
+                      Math.abs(q.tick - tick) <=
+                      Math.abs(points[best].tick - tick)
+                        ? i
+                        : best,
+                    0,
+                  );
+                  pick(nearest);
+                  chart.current?.scrollIntoView({ block: "center" });
+                }
+              : undefined
+          }
+        />
+      )}
       <section className="review-verdict">
         <b>胜负分析</b>
         {w.result?.reason} {analysis(w, last)}
@@ -146,6 +195,7 @@ function Review({ w, last }: { w: World; last: ReviewPoint }) {
               </div>
               <div
                 className="odds-chart"
+                ref={chart}
                 onClick={(e) => {
                   const rect = e.currentTarget.getBoundingClientRect();
                   pick(
@@ -276,11 +326,15 @@ function Review({ w, last }: { w: World; last: ReviewPoint }) {
             </tr>
           </thead>
           <tbody>
+            <tr className="ratio-row">
+              <td>战损比（我∶敌）</td>
+              <td colSpan={2}>{lossRatio(p.own.losses, p.enemy.losses)}</td>
+            </tr>
             {rows.map(([key, label]) => (
               <tr key={key}>
                 <td>{label}</td>
-                <td>{num(p.own[key])}</td>
-                <td>{num(p.enemy[key])}</td>
+                <td>{num(p.own[key] ?? 0)}</td>
+                <td>{num(p.enemy[key] ?? 0)}</td>
               </tr>
             ))}
           </tbody>
@@ -297,11 +351,17 @@ export function BattleReport({
   w: World;
   children: ReactNode;
 }) {
-  const [detail, show] = useState(false);
-  const last = snapshot(w, "终局", "end"),
+  const [view, show] = useState<"result" | "review" | "play">("result");
+  const detail = view !== "result";
+  const clips = w.review?.[0]?.footage?.clips;
+  const last = finalReview(w),
     won = w.result?.winner === "sheng";
+  const ratio = lossRatio(last.own.losses, last.enemy.losses);
   const title =
-    w.map.customName ?? allScenarios.find((s) => s.id === w.scenarioId)?.name;
+    campaignName(w) ??
+    w.map.customName ??
+    allScenarios.find((s) => s.id === w.scenarioId)?.name ??
+    w.scenarioId;
   const armies = w.armies.filter((a) => a.factionId === "sheng");
   return (
     <section className={"battle-report " + (won ? "won" : "lost")}>
@@ -309,33 +369,52 @@ export function BattleReport({
         <div>{won ? <Flag size={32} /> : <Shield size={32} />}</div>
         <div>
           <span>
-            {title} · {w.training ? trainingMission(w).name : "战役"}　
+            {title} · {w.training ? trainingMission(w).name : "战役"} ·{" "}
             {time(w.tick)}
           </span>
           <h2>{detail ? "战役报告" : won ? "山河告捷" : "整军再战"}</h2>
           {!detail && <p>{w.result?.reason}</p>}
         </div>
+        {detail && (
+          <div className="final-ratio">
+            终局战损比（我∶敌）<strong>{ratio}</strong>
+          </div>
+        )}
       </header>
       <div className="report-scroll" key={String(detail)}>
         {detail ? (
-          <Review w={w} last={last} />
+          <Review w={w} last={last} title={title} autoplay={view === "play"} />
         ) : (
           <>
             <div className="battle-totals">
               {[
-                ["幸存兵员", last.own.men],
+                ["幸存兵员", last.own.men + (last.own.reserve ?? 0)],
                 ["我军战损", last.own.losses],
                 ["敌军战损", last.enemy.losses],
-                ["保存军团", armies.filter((a) => strength(a)).length],
               ].map(([label, n]) => (
                 <div key={label}>
                   {label}
                   <strong>{num(+n)}</strong>
                 </div>
               ))}
+              <div
+                className="loss-ratio"
+                title="累计战损按参战总人数（含战中补员）减幸存人数计算，溃兵和归营待收拢者计入幸存。"
+              >
+                战损比（我∶敌）<strong>{ratio}</strong>
+              </div>
+              <div>
+                保存军团
+                <strong>{armies.filter((a) => strength(a)).length}</strong>
+              </div>
             </div>
             <h3>
               <Swords size={18} /> 军团战绩
+              {!!clips?.length && (
+                <button className="watch-film" onClick={() => show("play")}>
+                  <Play size={16} /> 战役高光 · {clips.length} 段
+                </button>
+              )}
             </h3>
             <table>
               <thead>
@@ -351,8 +430,11 @@ export function BattleReport({
                 {armies.map((a) => (
                   <tr key={a.id}>
                     <td>{a.name}</td>
-                    <td>{num(strength(a))}</td>
-                    <td>{num(Math.max(0, a.initialStrength - strength(a)))}</td>
+                    <td>
+                      {num(strength(a) + returneeCount(a))}
+                      {returneeCount(a) > 0 && <small>（归营待收拢）</small>}
+                    </td>
+                    <td>{num(armyLosses(a))}</td>
                     <td>
                       {Math.round(
                         (veterans(a) / Math.max(1, strength(a))) * 100,
@@ -388,7 +470,10 @@ export function BattleReport({
         )}
       </div>
       <footer>
-        <button className="toggle-review" onClick={() => show(!detail)}>
+        <button
+          className="toggle-review"
+          onClick={() => show(detail ? "result" : "review")}
+        >
           {detail ? (
             <ChevronLeft size={18} />
           ) : (

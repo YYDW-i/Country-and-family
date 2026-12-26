@@ -8,7 +8,7 @@ import type {
   Facility,
 } from "../core/types";
 import { historicalBattlefields } from "./battlefields";
-import { passable, distance } from "../systems/map";
+import { passable, distance, findPath, terrainAt } from "../systems/map";
 import { FRIENDLY_SEPARATION } from "../systems/spacing";
 export function inRegion(p: Point, poly: Point[]): boolean {
   let inside = false;
@@ -228,17 +228,39 @@ function entrySlots(map: GameMap, entry: Point): Point[] {
     (a, b) => distance(a, entry) - distance(b, entry) || a.y - b.y || a.x - b.x,
   );
 }
+export const ASSEMBLY_RADIUS = 30;
+export function marchAssembly(map: GameMap, army: Army) {
+  const entries = historicalBattlefields[map.id.slice(3)]?.originEntries;
+  const special = Object.entries(entries ?? {}).find(([o]) =>
+    army.cohorts.some((c) => c.origin === o && c.count > 0),
+  );
+  return special?.[1] ?? map.battlefield!.entry;
+}
+
+// Use a fixed start on the original bank. Repeated deployment orders must
+// never let a column hop over a crossing or move straight onto a checkpoint.
+export function canDeployMarch(map: GameMap, army: Army, p: Point) {
+  if (!map.battlefield || army.factionId !== "sheng") return false;
+  const origin = marchAssembly(map, army);
+  const outside = (q: Point) =>
+    distance(origin, q) > ASSEMBLY_RADIUS || terrainAt(map, q) === "bridge";
+  if (
+    outside(p) ||
+    [...map.battlefield.checkpoints, ...map.battlefield.objectives].some(
+      (zone) => inRegion(p, zone.polygon),
+    )
+  )
+    return false;
+  return findPath(map, origin, p, outside).length > 0;
+}
+
 export function deployHistoricalFriends(w: World) {
-  const plan = historicalBattlefields[w.scenarioId.slice(3)],
-    cache = new Map<string, Point[]>(),
+  const cache = new Map<string, Point[]>(),
     reserved: Point[] = [];
   for (const a of w.armies.filter(
     (a) => a.factionId === "sheng" && a.cohorts.some((c) => c.count > 0),
   )) {
-    const special = Object.entries(plan.originEntries ?? {}).find(([o]) =>
-      a.cohorts.some((c) => c.origin === o && c.count > 0),
-    );
-    const preferred = special?.[1] ?? w.map.battlefield!.entry,
+    const preferred = marchAssembly(w.map, a),
       key = `${preferred.x},${preferred.y}`;
     if (!cache.has(key)) cache.set(key, entrySlots(w.map, preferred));
     const slots = cache.get(key)!;

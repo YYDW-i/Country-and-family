@@ -30,6 +30,8 @@ import {
   deliveryInterval,
   headquarters,
   recruit,
+  returningArmies,
+  returneeCount,
   routePreview,
   visibleEconomy,
 } from "../systems/economy";
@@ -50,6 +52,7 @@ type Result = { ok: boolean; message: string; id?: string };
 type FieldOptions = {
   send: Submit;
   world: World;
+  fundsPreview?: { money: number; income: number };
   selected: Army[];
   army?: Army;
   mode: OrderMode;
@@ -71,6 +74,7 @@ const position = (p: Point) => Math.floor(p.x) + "，" + Math.floor(p.y);
 
 export function useFieldOrders({
   world: w,
+  fundsPreview,
   send,
   army,
   selected,
@@ -91,9 +95,16 @@ export function useFieldOrders({
   const one =
     selected.length === 1 && army && strength(army) > 0 ? army : undefined;
   const [chosen, choose] = useState("");
+  const [returningId, chooseReturning] = useState("");
+  const routed = e?.recruitment === "routed";
+  const pool = returningArmies(w, "sheng");
+  const returning = pool.find((a) => a.id === returningId) ?? pool[0];
+  const total = pool.reduce((n, a) => n + returneeCount(a), 0);
   const camps = e ? recruitingBases(w, "sheng") : [];
   const source = e && headquarters(w, "sheng");
-  const base = camps.find((f) => f.id === chosen) ?? source ?? camps[0];
+  const base = routed
+    ? source
+    : (camps.find((f) => f.id === chosen) ?? source ?? camps[0]);
   const hp = base ? siteState(w, base).hp : 0;
   const home = baseSite(w, "sheng");
   const inBattle = !!e && w.phase === "battle" && !w.result;
@@ -137,16 +148,22 @@ export function useFieldOrders({
     return true;
   };
   if (!e) return { cancel, editing: false };
-  const account = e.accounts.sheng;
-  const capacity = w.longMarch
-    ? one && one.cohorts.length < 255
-      ? Math.max(0, 100000 - strength(one))
+  const account = fundsPreview ?? e.accounts.sheng;
+  const capacity = routed
+    ? returning
+      ? returneeCount(returning)
       : 0
-    : 100000;
-  const limit = base ? maxRecruitCount(account.money, capacity) : 0;
+    : w.longMarch
+      ? one && one.cohorts.length < 255
+        ? Math.max(0, 100000 - strength(one))
+        : 0
+      : 100000;
+  const limit = base
+    ? maxRecruitCount(account.money, capacity, e.recruitment)
+    : 0;
   const count = Number(quantity);
   const valid = Number.isInteger(count) && count > 0 && count <= limit;
-  const cost = recruitCost(count);
+  const cost = recruitCost(count, e.recruitment);
   const visible = visibleEconomy(w, "sheng");
   const nearbyFort =
     menu && visible.forts.find((f) => distanceToFort(f, menu.target) <= 2);
@@ -169,6 +186,7 @@ export function useFieldOrders({
         cap: siteLimit(w, site),
         name: site.name,
         friendly: site.owner === "sheng",
+        returnees: routed && site === source ? total : undefined,
       },
     ];
   });
@@ -250,7 +268,17 @@ export function useFieldOrders({
     place(null);
     edit(null);
     if (!w.duel) ui.setPaused(true);
-    setQuantity(String(Math.min(RECRUIT_COUNT, limit)));
+    if (routed && one === undefined && army && returneeCount(army)) {
+      chooseReturning(army.id);
+      setQuantity(
+        String(
+          Math.min(
+            RECRUIT_COUNT,
+            maxRecruitCount(account.money, returneeCount(army), "routed"),
+          ),
+        ),
+      );
+    } else setQuantity(String(Math.min(RECRUIT_COUNT, limit)));
     setModal("headquarters");
   }
   const onContext =
@@ -282,9 +310,14 @@ export function useFieldOrders({
         <b>{account.money.toLocaleString()} 钱</b>
         <small>每时 +{account.income.toLocaleString()}</small>
       </span>
-      <button className="hq-entry" onClick={openHQ} disabled={!inBattle}>
+      <button
+        className="hq-entry"
+        aria-label="大本营"
+        onClick={openHQ}
+        disabled={!inBattle}
+      >
         <Castle size={17} />
-        大本营
+        大本营{routed && total > 0 && " · 溃兵 " + total}
       </button>
     </>
   );
@@ -342,7 +375,11 @@ export function useFieldOrders({
           {one?.supplyPaused ? "停运中" : "发车 " + (quote?.cost ?? "")}
         </button>
       </div>
-      <button onClick={openHQ}>招募 · 重整 · 友军送粮</button>
+      <button onClick={openHQ}>
+        {routed
+          ? "收拢溃兵 " + total + " · 友军送粮"
+          : "招募 · 重整 · 友军送粮"}
+      </button>
     </section>
   );
   const mapTools =
@@ -434,21 +471,23 @@ export function useFieldOrders({
                 ? "急行军至此"
                 : "行军至此"}
           </button>
-          <button
-            disabled={!validCenter(w, menu.target)}
-            onClick={() => {
-              if (account.money < COST.fort) {
-                notify("军费不足，需" + COST.fort + "钱");
-                return;
-              }
-              if (!w.duel) ui.setPaused(true);
-              place(menu.target);
-              show(null);
-            }}
-          >
-            <Hammer size={16} />
-            修筑工事 · {COST.fort} 钱
-          </button>
+          {!routed && (
+            <button
+              disabled={!validCenter(w, menu.target)}
+              onClick={() => {
+                if (account.money < COST.fort) {
+                  notify("军费不足，需" + COST.fort + "钱");
+                  return;
+                }
+                if (!w.duel) ui.setPaused(true);
+                place(menu.target);
+                show(null);
+              }}
+            >
+              <Hammer size={16} />
+              修筑工事 · {COST.fort} 钱
+            </button>
+          )}
           <button
             disabled={!one}
             onClick={() => {
@@ -462,7 +501,7 @@ export function useFieldOrders({
           {pauseSupply}
           <button onClick={openHQ}>
             <Tent size={16} />
-            大本营招募
+            {routed ? "大本营收拢溃兵" : "大本营招募"}
           </button>
           <small>
             {nearbyBase
@@ -483,7 +522,9 @@ export function useFieldOrders({
                   nearbyFort.hp +
                   "/" +
                   FORT_HP
-                : "全图可筑垒 · 左键拖动定向"}
+                : routed
+                  ? "军费仅可购粮和收拢溃兵"
+                  : "全图可筑垒 · 左键拖动定向"}
           </small>
         </div>
       )
@@ -492,7 +533,7 @@ export function useFieldOrders({
     <section className="hq-panel">
       <span className="eyebrow">军需与兵员</span>
       <h2>大本营 · {account.money.toLocaleString()} 钱</h2>
-      {camps.length > 1 && !w.longMarch && (
+      {camps.length > 1 && !routed && !w.longMarch && (
         <label>
           招募营寨{" "}
           <select
@@ -532,9 +573,47 @@ export function useFieldOrders({
           定位大本营 〔{position(home.position)}〕
         </button>
       )}
-      <h3>{w.longMarch ? "原建制补员" : "大本营募兵"}</h3>
+      <h3>
+        {routed
+          ? "归营溃兵 " + total + " 人"
+          : w.longMarch
+            ? "原建制补员"
+            : "大本营募兵"}
+      </h3>
+      {routed && (
+        <p>
+          组织或士气崩溃时，幸存者的 50%
+          逃回主营。只能按原兵种收拢，阵亡者无法归队。
+          {w.longMarch && "未收拢者留在本章。"}
+        </p>
+      )}
       <div className="levy-form">
-        {w.longMarch ? (
+        {routed ? (
+          <select
+            aria-label="收拢部队"
+            disabled={!returning || !base}
+            value={returning?.id ?? ""}
+            onChange={(ev) => {
+              const a = pool.find((item) => item.id === ev.target.value)!;
+              chooseReturning(a.id);
+              setQuantity(
+                String(
+                  Math.min(
+                    RECRUIT_COUNT,
+                    maxRecruitCount(account.money, returneeCount(a), "routed"),
+                  ),
+                ),
+              );
+            }}
+          >
+            {!returning && <option value="">暂无归营溃兵</option>}
+            {pool.map((a) => (
+              <option value={a.id} key={a.id}>
+                {a.name} · {returneeCount(a)} 人
+              </option>
+            ))}
+          </select>
+        ) : w.longMarch ? (
           <p>保留历史番号。单选大本营 8 格内的原部队补员。</p>
         ) : (
           <select
@@ -557,7 +636,8 @@ export function useFieldOrders({
             min="1"
             max={limit}
             value={quantity}
-            aria-label="招募人数"
+            aria-label={routed ? "收拢人数" : "招募人数"}
+            disabled={routed && !limit}
             onChange={(ev) => setQuantity(ev.target.value)}
           />
         </label>
@@ -568,31 +648,37 @@ export function useFieldOrders({
       <p className="levy-price">
         {!base
           ? "请先收复大本营"
-          : w.longMarch && !one
-            ? "请先单选一支部队"
-            : !capacity
-              ? "编制已满"
-              : !limit
-                ? "军费不足"
-                : !valid
-                  ? "请输入 1 至 " + limit + " 的整数"
-                  : "每 10 人 3 钱，费用向上取整 · 募后余 " +
-                    (account.money - cost).toLocaleString() +
-                    " 钱"}
+          : routed && !capacity
+            ? "暂无归营溃兵"
+            : !routed && w.longMarch && !one
+              ? "请先单选一支部队"
+              : !capacity
+                ? "编制已满"
+                : !limit
+                  ? "军费不足"
+                  : !valid
+                    ? "请输入 1 至 " + limit + " 的整数"
+                    : (routed
+                        ? "按原招募费的 5 倍收拢 · 余 "
+                        : "每 10 人 3 钱，费用向上取整 · 募后余 ") +
+                      (account.money - cost).toLocaleString() +
+                      " 钱"}
       </p>
       <button
         className="levy-confirm"
         disabled={!valid}
         onClick={() =>
           apply(
-            w.longMarch
-              ? recruit(w, "sheng", one!.id, count)
-              : send({ op: "raise", type, count, site: base?.id }),
+            routed
+              ? send({ op: "regroup", id: returning!.id, count })
+              : w.longMarch
+                ? recruit(w, "sheng", one!.id, count)
+                : send({ op: "raise", type, count, site: base?.id }),
           )
         }
       >
-        {w.longMarch ? "补员" : "招募"} {valid ? count : 0} 人 ·{" "}
-        {valid ? cost : 0} 钱
+        {routed ? "收拢" : w.longMarch ? "补员" : "招募"} {valid ? count : 0} 人
+        · {valid ? cost : 0} 钱
       </button>
       <h3>{one?.name ?? "单选我军可调度"} · 后勤支援</h3>
       {one && (
@@ -602,9 +688,11 @@ export function useFieldOrders({
             {Math.floor(one.organization)} · 士气 {Math.floor(one.morale)} ·
             体力 {Math.ceil(one.stamina)}
           </p>
-          <button onClick={() => apply(send({ op: "rally", id: one.id }))}>
-            军团重整 · {COST.reorganize} 钱
-          </button>
+          {!routed && (
+            <button onClick={() => apply(send({ op: "rally", id: one.id }))}>
+              军团重整 · {COST.reorganize} 钱
+            </button>
+          )}
           <button
             onClick={() => {
               focusMap(one.position);
@@ -621,7 +709,7 @@ export function useFieldOrders({
             ).toLocaleString()} 人装载 {quote?.cargo} 人日，需 {quote?.cost}{" "}
             钱。
           </p>
-          <p>重整需有粮且脱战，友军送粮须在 6 格内可达。</p>
+          <p>{!routed && "重整需有粮且脱战，"}友军送粮须在 6 格内可达。</p>
           {donors.length ? (
             donors.map((a) => (
               <button
@@ -639,7 +727,8 @@ export function useFieldOrders({
         </>
       )}
       <p>
-        右键地图任意位置筑垒，拖动定向。攻取敌营可接收军费和收入。粮车只从己方主营发出。
+        {!routed && "右键地图任意位置筑垒，拖动定向。"}
+        攻取敌营可接收军费和收入。粮车只从己方主营发出。
       </p>
     </section>
   );
