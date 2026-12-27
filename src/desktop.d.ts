@@ -1,8 +1,9 @@
-import type { Login } from "../electron/access.mjs";
+import type { Account } from "../electron/cloud.mjs";
 declare global {
   interface Window {
     shanheDesktop?: {
-      login: Login;
+      account: Account;
+      beforeClose: (flush: () => Promise<boolean>) => void;
       exportSave: (data: string) => Promise<boolean>;
       importSave: () => Promise<string | null>;
     };

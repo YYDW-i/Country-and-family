@@ -1,24 +1,25 @@
 import { createRoot } from "react-dom/client";
 import "./ui/styles.css";
 import { LoginScreen } from "./ui/LoginScreen";
-import { createLogin } from "../electron/access.mjs";
-import { publicKey } from "../electron/issuer.json";
+import { createAccountClient } from "../electron/cloud.mjs";
+import { currentPlayer, openPlayer } from "./persistence/player";
 
 const root = createRoot(document.getElementById("root")!);
-const login =
+const account =
   location.protocol === "shanhe:"
-    ? window.shanheDesktop!.login
-    : createLogin(publicKey, fetch, (revision) => {
-        const key = "shanhe-registry-revision";
-        if (Number(localStorage.getItem(key)) > revision) return false;
-        localStorage.setItem(key, String(revision));
-        return true;
-      });
+    ? window.shanheDesktop!.account
+    : createAccountClient();
 
+window.shanheDesktop?.beforeClose(async () => {
+  const player = currentPlayer();
+  if (!player) return true;
+  return (await player.flush()) || !player.getSnapshot().localError;
+});
 root.render(
   <LoginScreen
-    login={login}
-    enter={async () => {
+    account={account}
+    enter={async (data) => {
+      await openPlayer(data, account);
       const { startGame } = await import("./game");
       root.render(startGame());
     }}

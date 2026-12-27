@@ -1,3 +1,5 @@
+import { PlayerCenter } from "./PlayerCenter";
+import { currentPlayer, logout } from "../persistence/player";
 import { WorldLobby } from "../kingdoms/WorldLobby";
 import { storeRealm } from "../kingdoms/archives";
 import { finishCampaignBattle, type Realm } from "../kingdoms/realm";
@@ -185,6 +187,9 @@ export function App() {
   const title = screen === "home" || screen === "training";
   return (
     <main className={`game-frame frame-${screen}`}>
+      {screen === "home" && currentPlayer() && (
+        <PlayerCenter store={currentPlayer()!} />
+      )}
       {title ? (
         <TitleMenu training={screen === "training"} navigate={setScreen} />
       ) : (
@@ -221,9 +226,7 @@ export function App() {
                   设置<span>音律</span>
                 </h1>
                 <SoundSettings />
-                <p>
-                  选择「随场景切换」，开战时从《荷塘》转入《龙舞》。
-                </p>
+                <p>选择「随场景切换」，开战时从《荷塘》转入《龙舞》。</p>
               </>
             ) : (
               <>
@@ -252,7 +255,7 @@ export function App() {
             <Settings size={17} /> 设置
           </button>
           {screen === "home" && (
-            <button onClick={() => location.reload()}>
+            <button onClick={() => void logout()}>
               <LogOut size={17} /> 退出登录
             </button>
           )}

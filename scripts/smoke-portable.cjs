@@ -175,8 +175,13 @@ async function progressSamples(pid) {
       await button("便携演武图").waitFor();
       await page.reload();
       await require("./smoke-login.cjs")(page);
+      console.log(
+        "自绘地图重登状态",
+        await page.locator(".player-sync").innerText(),
+      );
       await button("战场训练营").click();
       await button("单机模式").click();
+      console.log("自绘地图数量", await page.locator(".user-board").count());
       await button("便携演武图").click();
       await page
         .locator(".training-camp")

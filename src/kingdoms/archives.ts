@@ -1,3 +1,4 @@
+import { gameStorage } from "../persistence/player";
 import { checkRealm, realmKey, type Realm } from "./realm";
 
 type Directory = Pick<Storage, "getItem" | "setItem" | "removeItem">;
@@ -19,7 +20,7 @@ function slotKey(id: number) {
 // Validating before writing preserves the previous slot on failure.
 export function loadRealm(storage?: Directory) {
   try {
-    const text = (storage ?? localStorage).getItem(realmKey);
+    const text = (storage ?? gameStorage()).getItem(realmKey);
     if (text === null) return null;
     const data = JSON.parse(text);
     checkRealm(data);
@@ -31,7 +32,7 @@ export function loadRealm(storage?: Directory) {
 export function storeRealm(r: Realm, storage?: Directory) {
   try {
     checkRealm(r);
-    (storage ?? localStorage).setItem(realmKey, JSON.stringify(r));
+    (storage ?? gameStorage()).setItem(realmKey, JSON.stringify(r));
     return true;
   } catch {
     return false;
@@ -71,7 +72,7 @@ export function decodeRealm(text: string): RealmRecord {
   }
 }
 
-export function readRealmSlot(id: number, storage: Directory = localStorage) {
+export function readRealmSlot(id: number, storage: Directory = gameStorage()) {
   const value = storage.getItem(slotKey(id));
   return value === null ? null : decodeRealm(value);
 }
@@ -79,11 +80,14 @@ export function readRealmSlot(id: number, storage: Directory = localStorage) {
 export function saveRealmSlot(
   id: number,
   realm: Realm,
-  storage: Directory = localStorage,
+  storage: Directory = gameStorage(),
 ) {
   storage.setItem(slotKey(id), encodeRealm(realm));
 }
 
-export function deleteRealmSlot(id: number, storage: Directory = localStorage) {
+export function deleteRealmSlot(
+  id: number,
+  storage: Directory = gameStorage(),
+) {
   storage.removeItem(slotKey(id));
 }

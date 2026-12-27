@@ -1,3 +1,4 @@
+import { gameStorage } from "../persistence/player";
 import { campName, ranks, rankOf } from "./frontier";
 import type { CareerState, CareerUI } from "./types";
 import { BACKGROUNDS, FOCUSES, POSITIONS, RANKS } from "./catalog";
@@ -518,7 +519,7 @@ function storageOrDefault(storage?: CareerStorage): CareerStorage {
   if (storage) return storage;
   if (typeof localStorage === "undefined")
     throw new Error("当前存储不可用，请导出卷宗");
-  return localStorage;
+  return gameStorage();
 }
 function slotKey(id: string) {
   ensure(SLOT_IDS.includes(id), "存档槽无效");

@@ -1,3 +1,4 @@
+import { gameStorage } from "../persistence/player";
 import type { World } from "../core/types";
 import { serialize, deserialize } from "./save";
 export interface SaveSlot {
@@ -9,7 +10,7 @@ export interface SaveSlot {
 const key = "shanhe-save-slots-v1";
 export function listSlots(): SaveSlot[] {
   try {
-    const value: unknown = JSON.parse(localStorage.getItem(key) ?? "[]");
+    const value: unknown = JSON.parse(gameStorage().getItem(key) ?? "[]");
     if (
       !Array.isArray(value) ||
       value.length > 3 ||
@@ -39,7 +40,7 @@ export function saveSlot(id: number, w: World) {
     date: new Date().toLocaleString("zh-CN"),
     data: serialize(w),
   });
-  localStorage.setItem(key, JSON.stringify(slots.sort((a, b) => a.id - b.id)));
+  gameStorage().setItem(key, JSON.stringify(slots.sort((a, b) => a.id - b.id)));
 }
 export function loadSlot(id: number) {
   const s = listSlots().find((s) => s.id === id);
@@ -47,7 +48,7 @@ export function loadSlot(id: number) {
   return deserialize(s.data);
 }
 export function deleteSlot(id: number) {
-  localStorage.setItem(
+  gameStorage().setItem(
     key,
     JSON.stringify(listSlots().filter((s) => s.id !== id)),
   );

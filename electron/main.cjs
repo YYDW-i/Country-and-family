@@ -20,7 +20,6 @@ const {
   validateExport,
   maxBytes,
 } = require("./policy.cjs");
-const { publicKey } = require("./issuer.json");
 
 protocol.registerSchemesAsPrivileged([
   {
@@ -34,23 +33,9 @@ protocol.registerSchemesAsPrivileged([
   },
 ]);
 
-// This is only a high-water mark, never an offline login or a credential.
-async function acceptRevision(revision) {
-  const file = path.join(app.getPath("userData"), "access-revision");
-  let previous = 0;
-  try {
-    previous = Number(await fs.readFile(file, "utf8"));
-  } catch (error) {
-    if (error.code !== "ENOENT") throw error;
-  }
-  if (!Number.isSafeInteger(previous) || revision < previous) return false;
-  if (revision > previous) await fs.writeFile(file, String(revision), "utf8");
-  return true;
-}
-
 app.whenReady().then(async () => {
-  const { createLogin } = await import("./access.mjs");
-  const login = createLogin(publicKey, fetch, acceptRevision);
+  const { createAccountClient } = await import("./cloud.mjs");
+  let account = createAccountClient();
   let unlocked = false,
     generation = 0;
   const dist = path.resolve(__dirname, "../dist");
@@ -101,6 +86,7 @@ app.whenReady().then(async () => {
   contents.on("did-start-navigation", (event) => {
     if (event.isMainFrame && !event.isSameDocument) {
       generation++;
+      account = createAccountClient();
       unlocked = false;
     }
   });
@@ -115,16 +101,72 @@ app.whenReady().then(async () => {
     )
       throw Error("无效调用来源");
   }
-  ipcMain.handle("account-login", async (event, name, password) => {
+  ipcMain.handle("player-account", async (event, action, fields) => {
     trusted(event);
     const attempt = generation;
-    const result = await login(name, password);
-    if (attempt !== generation || contents.isDestroyed()) return "invalid";
+    const signIn = action === "login" || action === "register";
+    if (signIn === unlocked) return { error: "invalid" };
+    if (action === "logout") {
+      unlocked = false;
+      // Renderer-initiated navigation is denied. Only the main process may
+      // reload the trusted login page. Revocation can finish after the reload.
+      void account("logout");
+      setImmediate(() => {
+        if (generation === attempt && !contents.isDestroyed())
+          contents.reload();
+      });
+      return { ok: true };
+    }
+    const result = await account(action, fields);
+    if (attempt !== generation || contents.isDestroyed())
+      return { error: "expired" };
     trusted(event);
-    unlocked = result === "ok";
+    if (signIn && result.player) unlocked = true;
     return result;
   });
 
+  // Closing immediately after a save should also flush the debounce queue.
+  // If the service cannot be reached, the journal survives the next startup.
+  let closing,
+    readyToClose = false;
+  function finishClose() {
+    clearTimeout(closing);
+    readyToClose = true;
+    if (!window.isDestroyed()) window.close();
+  }
+  window.on("close", (event) => {
+    if (
+      readyToClose ||
+      !unlocked ||
+      contents.isDestroyed() ||
+      contents.isCrashed()
+    )
+      return;
+    event.preventDefault();
+    if (closing) return;
+    closing = setTimeout(finishClose, 8000);
+    contents.send("flush-progress");
+  });
+  ipcMain.on("progress-flushed", (event, safe) => {
+    trusted(event);
+    if (!closing) return;
+    clearTimeout(closing);
+    if (
+      !safe &&
+      dialog.showMessageBoxSync(window, {
+        type: "warning",
+        title: "进度未能保存",
+        message: "本机与云端都未能保存最新进度。仍要退出吗？",
+        buttons: ["返回游戏", "仍要退出"],
+        defaultId: 0,
+        cancelId: 0,
+      }) === 0
+    ) {
+      closing = undefined;
+      return;
+    }
+    finishClose();
+  });
   let dialogOpen = false;
   function fileAction(channel, action) {
     ipcMain.handle(channel, async (event, data) => {

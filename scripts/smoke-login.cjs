@@ -1,14 +1,12 @@
 // Real accounts only. The password is never an argument, output or fixture.
-// Use the owner's local first-login record, or supply a dedicated test account.
+// Never upload test saves to the owner's account.
 module.exports = async function login(page) {
-  const { readPrivate, initialFile } = await import("./admin-store.mjs");
-  const { name, password } =
-    process.env.SHANHE_TEST_ACCOUNT && process.env.SHANHE_TEST_PASSWORD
-      ? {
-          name: process.env.SHANHE_TEST_ACCOUNT,
-          password: process.env.SHANHE_TEST_PASSWORD,
-        }
-      : readPrivate(initialFile);
+  const name = process.env.SHANHE_TEST_ACCOUNT,
+    password = process.env.SHANHE_TEST_PASSWORD;
+  if (!name || !password || name === "主公")
+    throw Error(
+      "请使用 scripts/smoke-cloud.mjs 运行桌面测试，或提供专用测试账号。",
+    );
   if (page.url() !== "shanhe://game/index.html")
     await page.waitForURL("shanhe://game/index.html");
   const form = page.getByRole("form", { name: "账号登录" });

@@ -1,22 +1,8 @@
-import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync, writeFileSync, unlinkSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { createInterface } from "node:readline/promises";
-import {
-  branch,
-  repo,
-  resource,
-  grantFor,
-  accountName,
-} from "../electron/access.mjs";
-import {
-  edit,
-  newOwner,
-  openRoster,
-  publicKey,
-  seal,
-  backup,
-  restore,
-} from "./roster.mjs";
+import { edit, backup, restore } from "./roster.mjs";
+import { normalizeName } from "../electron/cloud.mjs";
+import { issuer, loadOwner, manageAccount } from "./cloud-admin.mjs";
 import { dirname, join } from "node:path";
 import {
   initialFile,
@@ -25,9 +11,6 @@ import {
   savePrivate,
 } from "./admin-store.mjs";
 
-const issuer = new URL("../electron/issuer.json", import.meta.url);
-const root = "repos/" + repo;
-const firstName = "主公";
 const actions = {
   1: "add",
   2: "reset",
@@ -43,96 +26,6 @@ const labels = {
   delete: "删除账号",
 };
 
-function github(path, data, method = "POST") {
-  const args = ["api", "--hostname", "github.com", path];
-  if (data) args.push("--method", method, "--input", "-");
-  try {
-    return JSON.parse(
-      execFileSync("gh", args, {
-        encoding: "utf8",
-        input: data ? JSON.stringify(data) : undefined,
-        windowsHide: true,
-        timeout: 30000,
-        maxBuffer: 2 * 1024 * 1024,
-        stdio: ["pipe", "pipe", "ignore"],
-      }),
-    );
-  } catch (error) {
-    let status;
-    try {
-      status = JSON.parse(error.stdout).status;
-    } catch {}
-    throw Error(
-      status === "409" || status === "422"
-        ? "云端已有变更。请刷新名单后再操作。"
-        : "GitHub 请求未完成。请检查网络和 gh auth status，重新查看名单再操作。",
-    );
-  }
-}
-function checkOwner() {
-  if (github("user").login !== repo.split("/")[0])
-    throw Error("请用仓库所有者的 GitHub 账户登录 gh。");
-}
-
-// Create a separate, history-independent registry branch. Creating a ref is
-// atomic and cannot replace an existing registry, even on a repeated init.
-async function init() {
-  if (existsSync(issuer) && !existsSync(initialFile))
-    throw Error("发行公钥已经存在。请在原机管理或从备份恢复。");
-  checkOwner();
-  if (!existsSync(ownerFile)) {
-    if (existsSync(issuer))
-      throw Error("已有发行公钥，拒绝覆盖。请使用原管理员电脑。");
-    savePrivate(ownerFile, newOwner());
-  }
-  const owner = loadOwner();
-  if (!existsSync(issuer))
-    writeFileSync(
-      issuer,
-      JSON.stringify({ publicKey: publicKey(owner) }, null, 2) + "\n",
-      { flag: "wx" },
-    );
-  const accounts = [];
-  if (!existsSync(initialFile))
-    savePrivate(initialFile, await edit(accounts, "add", firstName));
-  else {
-    const { name, password } = readPrivate(initialFile);
-    accounts.push({
-      name,
-      grant: await grantFor(name, password),
-      enabled: true,
-    });
-  }
-  const content = seal(owner, accounts, 1);
-  await openRoster(owner, content);
-  const tree = github(root + "/git/trees", {
-    tree: [{ path: "access.json", mode: "100644", type: "blob", content }],
-  });
-  const commit = github(root + "/git/commits", {
-    message: "初始化山河兵略签名授权名单",
-    tree: tree.sha,
-    parents: [],
-  });
-  github(root + "/git/refs", { ref: "refs/heads/" + branch, sha: commit.sha });
-  console.log("授权分支已建立。请用账号管理工具查看本机初始密码。");
-}
-function loadOwner() {
-  const owner = readPrivate(ownerFile);
-  if (
-    existsSync(issuer) &&
-    publicKey(owner) !== JSON.parse(readFileSync(issuer, "utf8")).publicKey
-  )
-    throw Error("本机密钥与发行公钥不匹配。");
-  return owner;
-}
-async function readCloud(owner) {
-  const file = github(resource + "?ref=" + branch);
-  const state = await openRoster(
-    owner,
-    Buffer.from(file.content, "base64").toString("utf8"),
-  );
-  return { ...state, sha: file.sha };
-}
 function showLogin({ name, password }) {
   console.log(
     "\n游戏账号　" +
@@ -145,7 +38,7 @@ function showLogin({ name, password }) {
 
 async function recover() {
   if (existsSync(ownerFile)) throw Error("本机已有管理密钥，拒绝覆盖。");
-  checkOwner();
+
   const rl = createInterface({ input: process.stdin, output: process.stdout });
   try {
     const file = (await rl.question("请输入 .recovery 备份文件的完整路径 > "))
@@ -159,7 +52,7 @@ async function recover() {
       code,
       JSON.parse(readFileSync(issuer, "utf8")).publicKey,
     );
-    await readCloud(owner);
+    await manageAccount(owner, "list");
     savePrivate(ownerFile, owner);
     console.log("管理密钥已恢复，并已验证云端名单。");
   } finally {
@@ -169,12 +62,12 @@ async function recover() {
 
 async function manage(listOnly) {
   const owner = loadOwner();
-  checkOwner();
+
   const rl = createInterface({ input: process.stdin, output: process.stdout });
   try {
     for (;;) {
-      const { accounts, revision, sha } = await readCloud(owner);
-      console.log("\n山河兵略　·　账号管理　　第 " + revision + " 版\n");
+      const { accounts } = await manageAccount(owner, "list");
+      console.log("\n山河兵略　·　账号管理　　共 " + accounts.length + " 人\n");
       for (const a of accounts)
         console.log(a.enabled ? "　可用　" : "　停用　", a.name);
       if (listOnly) return;
@@ -202,8 +95,8 @@ async function manage(listOnly) {
       }
       if (choice === "7" && existsSync(initialFile)) {
         const first = readPrivate(initialFile);
-        const grant = await grantFor(first.name, first.password);
-        if (accounts.some((a) => a.grant === grant)) showLogin(first);
+        if (accounts.some((a) => a.name === first.name && a.initial))
+          showLogin(first);
         else console.log("初始密码已失效。");
         await rl.question("按回车清屏 > ");
         console.clear();
@@ -211,9 +104,18 @@ async function manage(listOnly) {
       }
       const action = actions[choice];
       if (!Object.hasOwn(actions, choice)) continue;
-      const name = accountName(
+      const name = normalizeName(
         await rl.question(labels[action] + "，输入游戏账号 > "),
       );
+      const id = accounts.find((a) => a.name === name)?.id;
+      if (name === "主公" && action === "delete") {
+        console.log("「主公」保留用于认领旧档，可停用。");
+        continue;
+      }
+      if (!name) {
+        console.log("请输入有效游戏账号。");
+        continue;
+      }
       let login;
       try {
         login = await edit(accounts, action, name);
@@ -225,32 +127,22 @@ async function manage(listOnly) {
         action !== "add" &&
         (
           await rl.question(
-            "确认" + labels[action] + "「" + name + "」？输入 Y 确认 > ",
+            (action === "delete"
+              ? "将永久删除此账号的头像和全部云存档。"
+              : "") +
+              "确认" +
+              labels[action] +
+              "「" +
+              name +
+              "」？输入 Y 确认 > ",
           )
         )
           .trim()
           .toUpperCase() !== "Y"
       )
         continue;
-      const text = seal(owner, accounts, revision + 1);
-      await openRoster(owner, text);
-      github(
-        resource,
-        {
-          branch,
-          sha,
-          message: "管理山河兵略授权名单 · " + labels[action],
-          content: Buffer.from(text).toString("base64"),
-        },
-        "PUT",
-      );
-      console.log("已发布到 GitHub。下一次登录时生效。");
-      if (
-        name === firstName &&
-        ["reset", "delete"].includes(action) &&
-        existsSync(initialFile)
-      )
-        unlinkSync(initialFile);
+      await manageAccount(owner, action, name, login?.password, id);
+      console.log("Supabase 已更新。");
       if (login) {
         showLogin(login);
         await rl.question("密码仅显示这一次，妥善保存后按回车清屏 > ");
@@ -263,8 +155,7 @@ async function manage(listOnly) {
 }
 
 try {
-  if (process.argv[2] === "init") await init();
-  else if (process.argv[2] === "restore") await recover();
+  if (process.argv[2] === "restore") await recover();
   else await manage(process.argv[2] === "list");
 } catch (e) {
   console.error("账号管理未完成。" + e.message);
