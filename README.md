@@ -1,14 +1,37 @@
 # <img src="electron/icon.png" width="42" alt="山河城楼"> 山河兵略
 
-**V3.6.0 · 合军筑垒，天下存卷**。出兵长安之前先存一卷。在战场把两支残军合成一军，沿隘口拉起一道工事。想试试另一种打法，回到世界模式就能读回出兵前的天下图。
+**V3.7.0 · 账号登录与安全更新**。领到账号后，登录即可继续之前的战役、生涯或三国天下图。本次更新保留原有剧本、数值、操作和存档格式。
 
-![山河兵略主菜单，战场训练营、自由模式和历史模式](docs/war-v34/home.png)
+![山河兵略登录页，山水题字下方可填写游戏账号和密码](docs/war-v37/login.png)
 
 ## 直接游玩
 
-双击 `release/Shanhe-Binglue-3.6.0-Windows.exe`。便携版无需安装，单机和世界模式均可离线游玩。启动进度条按已解压的字节更新，达到 100% 后会等游戏窗口就绪再交接。GitHub 源码包不含 EXE，可按下方[开发与验证](#开发与验证)步骤自行构建。
+1. 向管理员领取自己的**游戏账号和密码**。玩家无需注册 GitHub，也不要输入 GitHub 密码。
+2. 双击 `release/Shanhe-Binglue-3.7.0-Windows.exe`，等待解压完成。在封面输入账号、粘贴密码，按回车或点「登录游戏」。
+3. 每次启动、刷新或退出登录后都要联网验证。登录成功后，单机、自由模式和世界模式可继续离线游玩，双人对战需保持联网。换人时先保存进度，回主菜单点「退出登录」。
 
-**分享给朋友时，使用 Windows x64 单文件便携版即可。** 也可以运行 `release/win-unpacked/山河兵略.exe`，省去启动解包时间，但必须保留整个 `win-unpacked` 目录。建议分辨率 1440×900 及以上，最低窗口 1120×760。地图使用 WebGL，需要显卡或系统软件渲染支持。
+**存档仍在本机。** 同一个 Windows 用户下的不同游戏账号沿用原有本地卷宗。换电脑前请导出要带走的存档，登录不会自动同步或隔离进度。
+
+Windows x64 便携版无需安装。若运行 `release/win-unpacked/山河兵略.exe`，需保留整个 `win-unpacked` 目录。建议分辨率 1440×900 及以上，最低窗口 1120×760。地图使用 WebGL。GitHub 源码包不含 EXE，构建步骤见[开发与验证](#开发与验证)。
+
+## 管理账号与分享游戏
+
+在管理员电脑双击项目根目录的 [管理游戏账号.cmd](管理游戏账号.cmd)，也可运行 `npm run accounts`。只有持有本机管理密钥、且已用仓库所有者身份登录 GitHub CLI 的人才能发布名单。
+
+| 需要做什么 | 管理工具里的操作 |
+| --- | --- |
+| 第一次自己登录 | 选 **7** 查看「主公」的初始密码。这个游戏账号没有管理权限 |
+| 邀请朋友 | 选 **1** 新建账号，记下只显示一次的随机密码。只分享正式 EXE，另行私下发送对应账号和密码 |
+| 忘记密码或怀疑泄露 | 选 **2** 重置，旧密码随即从新名单中失效。重置不会自动恢复已停用的账号 |
+| 暂停或恢复使用 | 选 **3** 停用，选 **4** 恢复。改动在下一次登录时生效，已经开始的战局不被打断 |
+| 删除或查询 | 选 **5** 删除，选 **6** 刷新。删除账号不删除朋友电脑上的存档 |
+| 备份管理权限 | 选 **8** 导出加密备份。请把备份文件和恢复码分开保存，尤其是在重装系统之前 |
+
+所有已分发的 V3.7 正式版都读取同一份 [GitHub 签名名单](https://github.com/YYDW-i/Country-and-family/tree/game-access)，增删账号无需重新发包。验证只下载名单，在本机核对凭据。游戏不会上传账号、密码、战局或存档。网络不可用、超限或签名异常时无法登录。
+
+管理名单使用 [GitHub 免费公开仓库](https://docs.github.com/en/get-started/learning-about-github/githubs-plans)。[匿名 API 请求](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api)通常每个公网 IP 每小时共用 60 次额度，适合小范围分享。旧版 EXE 不受新登录限制，本地客户端也无法杜绝人为改包。[查看备份恢复、故障排查、验证范围和 EXE 校验值](docs/V3.7更新说明.md)。
+
+## 选择玩法
 
 | 想玩什么 | 从哪里进入 | 如何续玩 |
 | --- | --- | --- |
@@ -470,34 +493,38 @@ V1.2：双方在观察范围内遭遇敌军会自动进攻与追击；骑兵冲�
 
 ## 开发与验证
 
-已实际使用 Node.js 22.18 与 npm 验证，依赖由 `package-lock.json` 锁定。
+已使用 Node.js 22.18 与 npm 验证，依赖由 `package-lock.json` 锁定。管理账号另需 Windows PowerShell 和 [GitHub CLI](https://cli.github.com/)。
 
 ```powershell
 npm ci
 npm run dev
 ```
 
-访问 `http://127.0.0.1:5173`。安装依赖需要联网。构建后单机游玩无需网络或账号，双人约战需联网。
+访问 `http://127.0.0.1:5173`。开发入口和正式版都需要游戏账号。首次运行桌面版或打包时，需要下载 Electron。仅运行自动化规则与浏览器测试无需领取游戏账号。
 
 ```powershell
 npm test              # 规则、守恒、存档、重放、AI完整战役
+npm audit             # 检查当前锁定依赖的已知安全公告
 npm run typecheck     # TypeScript严格检查
 npm run build         # 生产网页到dist
 npm run test:ui       # Chrome真实浏览器玩家流程
 npm run desktop       # 先build，再运行Electron
 node scripts/create-icon.cjs # 可选，重新绘制城楼图标并生成 PNG 和 ICO
 npm run package:win   # Windows x64便携EXE到release
-npm run test:desktop  # 打包后桌面启动/存档/隔离检查
+npm run test:desktop  # 用开发运行时加载打包后的 app.asar，检查登录、存档和隔离
+npm run test:launcher # 另编译支持自动化的单文件启动器，仅写入 test-results
 node scripts/smoke-online.cjs # 可选，打包后启动两端访问真实 PeerJS Cloud，等待一分钟自动开战
 node scripts/smoke-career.cjs # 自由模式离线素材、卷宗导出和隔离
 node scripts/smoke-full-career.cjs # 九类政务、六类游戏和战役断点的桌面检查
-node scripts/smoke-career-portable.cjs # 直接启动完整生涯单文件EXE并存读
+node scripts/smoke-career-portable.cjs # 单文件验收版的生涯存读
 node scripts/smoke-portable.cjs --battlefields # 实测便携版天下图存读、筑垒、分营、断粮、攻城和复盘
 node scripts/smoke-v22.cjs # 已生成UI夹具并打包后，十三章/旧档/真实会合专项
-node scripts/smoke-v22.cjs --portable # 同一专项直接启动最终单文件EXE
+node scripts/smoke-v22.cjs --portable # 同一专项用单文件验收版
 ```
 
-Windows 打包先由 electron-builder 生成目录版，再由 `scripts/package-win.ps1` 调用 Windows PowerShell 和 .NET Framework 的 64 位 C# 编译器，构建带解压进度的单文件程序。启动器使用系统的 .NET Framework 4.5 及以上版本。解包目录按次创建，关闭游戏后自动清理。
+Windows 打包先由 electron-builder 生成目录版，再由 `scripts/package-win.ps1` 调用 Windows PowerShell 和 .NET Framework 的 64 位 C# 编译器，构建带解压进度的单文件程序。启动器使用系统的 .NET Framework 4.5 及以上版本。解包目录按次创建，关闭游戏后自动清理。正式启动器不转发调试参数，请只分发 `release` 下的正式版。
+
+桌面验收脚本会实际联网登录。默认读取管理员电脑的初始登录凭据，也可通过本机临时环境变量 `SHANHE_TEST_ACCOUNT` 和 `SHANHE_TEST_PASSWORD` 提供专用测试账号。请勿将密码写进源码或提交记录。浏览器测试使用独立的本机测试服务，登录用例使用临时签名名单，玩法用例从菜单开始。
 
 联机界面测试默认在本机转发信令，两个客户端用真实 WebRTC 数据通道对战。单独运行 `node scripts/smoke-online.cjs` 可检查实际云端连接。
 
@@ -518,7 +545,7 @@ npm run package:win
 
 每步推进一分钟游戏时间。单机 1× 每秒走 10 步，联机锁定 2× 每秒走 20 步。同种子、同命令和同游戏时长结果一致。AI 读取阵营观察并走统一军令接口，隐藏位置不进入玩家快照。
 
-集成主分支为 `main`，发行标签为 `v3.6.0`。`src/kingdoms` 负责天下图、手动卷宗、城镇、盟约与战场结算。开发记录和验收说明在 `docs`，本地运行和验证日志集中放在 `logs/`，不随源码提交。
+集成主分支为 `main`，发行标签为 `v3.7.0`。独立的 `game-access` 分支只发布签名授权数据，请勿合并进游戏源码或删除。`src/kingdoms` 负责天下图、手动卷宗、城镇、盟约与战场结算。开发记录和验收说明在 `docs`，本地运行和验证日志集中放在 `logs/`，不随源码提交。
 
 ## 已知边界
 
