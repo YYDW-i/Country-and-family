@@ -21,8 +21,32 @@ import {
 import { serialize, deserialize } from "../src/persistence/save";
 import { finishBattle } from "../src/systems/campaign";
 import { step } from "../src/core/engine";
+import { buildFort, raiseArmy, reorganize } from "../src/systems/economy";
 
 describe("景元三年舆图", () => {
+  it.each(["standard", "routed"] as const)(
+    "世界攻守双方在 %s 下均可修筑战场工事并存读",
+    (mode) => {
+      const realm = createRealm("shu");
+      const w = beginBattle(realm, "汉中", "长安");
+      w.economy!.recruitment = mode;
+      w.phase = "battle";
+      const p = { x: 41, y: 66 };
+      expect(buildFort(w, "sheng", p, 0.8).ok).toBe(true);
+      expect(w.economy!.accounts.sheng.money).toBe(730);
+      expect(buildFort(w, "sheng", p).ok).toBe(false);
+      expect(buildFort(w, "shuo", { x: 182, y: 128 }).ok).toBe(true);
+      const copy = deserialize(serialize(w));
+      expect(copy.economy!.forts).toHaveLength(2);
+      expect(copy.economy!.forts[0].angle).toBeCloseTo(0.8);
+      expect(copy.economy!.accounts.sheng.money).toBe(730);
+      expect(copy.theater?.realm.gold.shu).toBe(1100);
+      if (mode === "routed") {
+        expect(raiseArmy(copy, "sheng", "archers", 100).ok).toBe(false);
+        expect(reorganize(copy, "sheng", copy.armies[0].id).ok).toBe(false);
+      }
+    },
+  );
   it("三都、边镇与对外通道按 262 年设定，每座城有可达军道", () => {
     const game = createRealm("shu");
     for (const [name, id] of Object.entries({

@@ -7,6 +7,7 @@ import {
   Swords,
   Landmark,
   BookOpen,
+  Save,
   X,
 } from "lucide-react";
 import type { World } from "../core/types";
@@ -18,7 +19,6 @@ import {
   attackOptions,
   autoDefend,
   beginBattle,
-  checkRealm,
   createRealm,
   dissolve,
   ended,
@@ -29,13 +29,14 @@ import {
   income,
   offerGift,
   propose,
-  realmKey,
   seasonName,
   strengthAt,
   terms,
   type Realm,
 } from "./realm";
 import "./world.css";
+import { loadRealm, storeRealm } from "./archives";
+import { RealmArchives } from "./RealmArchives";
 
 const label = (k: State) => states[k].title;
 const maps = {
@@ -43,26 +44,6 @@ const maps = {
   river: "水网 · 临川",
   pass: "山道 · 苍岭",
 };
-function loadRealm() {
-  try {
-    const text = localStorage.getItem(realmKey);
-    if (!text) return null;
-    const data = JSON.parse(text);
-    checkRealm(data);
-    return data as Realm;
-  } catch {
-    return "error" as const;
-  }
-}
-export function storeRealm(r: Realm) {
-  try {
-    checkRealm(r);
-    localStorage.setItem(realmKey, JSON.stringify(r));
-    return true;
-  } catch {
-    return false;
-  }
-}
 type Tab = "army" | "talk" | "history" | "about";
 export function WorldLobby({
   back,
@@ -76,6 +57,7 @@ export function WorldLobby({
   saveFailed: boolean;
 }) {
   const [saved, setSaved] = useState(loadRealm);
+  const [archives, showArchives] = useState(false);
   const [r, setRealm] = useState<Realm | null>(initial);
   const [pick, setPick] = useState<State>("shu");
   const [town, select] = useState(initial?.threat?.to ?? "长安");
@@ -138,10 +120,24 @@ export function WorldLobby({
         </button>
         <h1>三国争霸</h1>
         <span>{seasonName(g.season)}</span>
+        <button onClick={() => showArchives(true)}>
+          <Save size={17} /> 存档管理
+        </button>
         <button aria-label="玩法与史据" onClick={() => switchTo("about")}>
           <BookOpen size={17} /> 图志
         </button>
       </header>
+      {archives && (
+        <RealmArchives
+          current={r}
+          enter={enter}
+          onLoad={(n) => {
+            open(n);
+            showArchives(false);
+          }}
+          onClose={() => showArchives(false)}
+        />
+      )}
       <div className="world-desk">
         <AtlasMap
           realm={g}
@@ -182,7 +178,11 @@ export function WorldLobby({
               </p>
               <p>
                 各国每季获 100 金，另每城 12 金。城防每级增加守军开局 200
-                钱。世界金库和战场军费分开结算。守城可亲征或按城防、邻城与援军推演。每次行动自动保存天下图。
+                钱。世界金库和战场军费分开结算。守城可亲征或按城防、邻城与援军推演。两种兵源都可在战场点击「筑垒」，每处花费
+                120 钱。
+              </p>
+              <p>
+                天下图自动保留最近进度。点「存档管理」可另存三卷天下图、导入或导出文件。出征中请在战场另存，回到这里切换「战场卷宗」即可续战。
               </p>
               <p>
                 使节赠礼提高意愿，声望每五点加一点意愿。三国中只可有一对盟国。合兵双方进攻第三国时得援金。只余两国时旧盟失效。
@@ -494,7 +494,7 @@ export function WorldLobby({
               <small className="saved">
                 {failed
                   ? "天下图保存失败，请检查本地空间"
-                  : "天下图自动保存 · 战场另存卷宗"}
+                  : "天下图自动保存 · 存档管理可另存三卷"}
               </small>
             </>
           )}

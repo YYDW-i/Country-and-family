@@ -18,6 +18,26 @@ function pair() {
   w.difficulty = "easy";
   return { w, a, b };
 }
+it("六格内湿地可直接通行时，不因快速道路绕远而拒绝合并", () => {
+  const { w, a, b } = pair();
+  w.map.cells.fill("marsh");
+  a.position = { x: 30.5, y: 60.5 };
+  b.position = { x: 36.5, y: 60.5 };
+  for (let y = 56; y <= 60; y++) {
+    w.map.cells[y * 128 + 30] = "road";
+    w.map.cells[y * 128 + 36] = "road";
+  }
+  for (let x = 30; x <= 36; x++) w.map.cells[56 * 128 + x] = "road";
+  const ids = [a.id, b.id];
+  expect(merge.mergeProblem(w, ids)).toBe("");
+  merge.mergeBattleArmies(w, ids, a.name);
+  expect(w.armies).toHaveLength(1);
+});
+it("刚超过六格的两军不会一面显示距离6.0格一面拒绝合并", () => {
+  const { w, a, b } = pair();
+  b.position = { x: 36.02, y: 60 };
+  expect(merge.mergeProblem(w, [a.id, b.id])).toContain("6.02格");
+});
 it("单选合并入口与实际合并资格分开，不再用两军距离禁用入口", () => {
   const { w, a, b } = pair();
   expect(typeof merge.mergeEntryProblem).toBe("function");

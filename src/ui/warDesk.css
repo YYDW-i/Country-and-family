@@ -599,6 +599,11 @@
 .war-desk .hq-entry {
   align-self: center;
 }
+.war-desk .fort-entry[aria-pressed="true"] {
+  color: #fff1cc;
+  background: #704422;
+  border-color: #ffd88c;
+}
 .supply-dock {
   padding: 10px 12px;
   background: #172d28;

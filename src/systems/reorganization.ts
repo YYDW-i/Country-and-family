@@ -297,24 +297,50 @@ export function splitBattleArmy(
   );
   return rearId;
 }
+// Movement prefers fast roads. Merging only needs a short passable route,
+// even when a unit would normally detour around slow terrain.
+function withinMergeReach(w: World, from: Point, to: Point) {
+  const path = findPath(w.map, from, to, undefined, "distance");
+  return path.length > 0 && pathLength(from, path) <= MERGE_DISTANCE * 2 + 1e-7;
+}
+export function mergeDistanceText(gap: number) {
+  if (
+    gap > MERGE_DISTANCE + 1e-7 &&
+    gap.toFixed(1) === MERGE_DISTANCE.toFixed(1)
+  )
+    return gap.toFixed(2) === MERGE_DISTANCE.toFixed(2)
+      ? `略超 ${MERGE_DISTANCE} `
+      : gap.toFixed(2);
+  return gap.toFixed(1);
+}
+export function assessMerge(w: World, ids: string[], side: Faction = "sheng") {
+  try {
+    const [a, b] = mergePair(w, ids, side);
+    const gap = distance(a.position, b.position);
+    if (gap > MERGE_DISTANCE + 1e-7)
+      return {
+        needsMeeting: true,
+        problem: `两军距离${mergeDistanceText(gap)}格，须靠近至${MERGE_DISTANCE}格以内`,
+      };
+    if (!withinMergeReach(w, a.position, b.position))
+      return {
+        needsMeeting: true,
+        problem: "两军之间地形不连通或需绕行超过 12 格，请先会合后合并",
+      };
+    return { needsMeeting: false, problem: "" };
+  } catch (e) {
+    return {
+      needsMeeting: false,
+      problem: e instanceof Error ? e.message : "无法合并",
+    };
+  }
+}
 export function mergeProblem(
   w: World,
   ids: string[],
   side: Faction = "sheng",
 ): string {
-  try {
-    const [a, b] = mergePair(w, ids, side);
-    if (distance(a.position, b.position) > MERGE_DISTANCE + 1e-7)
-      throw new Error(
-        `两军距离${distance(a.position, b.position).toFixed(1)}格，须靠近至${MERGE_DISTANCE}格以内`,
-      );
-    const path = findPath(w.map, a.position, b.position);
-    if (!path.length || pathLength(a.position, path) > MERGE_DISTANCE * 2)
-      throw new Error("两军之间地形不连通，请先会合后合并");
-    return "";
-  } catch (e) {
-    return e instanceof Error ? e.message : "无法合并";
-  }
+  return assessMerge(w, ids, side).problem;
 }
 // Opening the planner is distinct from satisfying the final merge conditions.
 // A single selection can choose a partner; distant pairs can arrange a meeting.
@@ -392,12 +418,7 @@ export function planMergeRendezvous(
         a.y - b.y,
     );
     for (const destination of candidates) {
-      const near = findPath(w.map, anchor.position, destination);
-      if (
-        !near.length ||
-        pathLength(anchor.position, near) > MERGE_DISTANCE * 2
-      )
-        continue;
+      if (!withinMergeReach(w, anchor.position, destination)) continue;
       const path = pathForArmy(w, moving, moving.position, destination);
       if (path.length) return { ok: true, destination, path };
     }

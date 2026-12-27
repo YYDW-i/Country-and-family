@@ -18,6 +18,7 @@ import type { Army, Point, TroopType, World } from "../core/types";
 import { strength } from "../core/world";
 import { useUI, type OrderMode } from "../store/ui";
 import {
+  allowsForts,
   COST,
   CONVOY_SPEED,
   RECRUIT_TYPES,
@@ -88,7 +89,7 @@ export function useFieldOrders({
   const [menu, show] = useState<{ target: Point; screen: Point } | null>(null);
   const [draft, edit] = useState<{ id: string; via: Point[] } | null>(null);
   const [type, pick] = useState<TroopType>("lightInfantry");
-  const [center, place] = useState<Point | null>(null);
+  const [center, place] = useState<Point | "pick" | null>(null);
   const [quantity, setQuantity] = useState(String(RECRUIT_COUNT));
   const ui = useUI();
   const e = w.economy;
@@ -149,6 +150,18 @@ export function useFieldOrders({
   };
   if (!e) return { cancel, editing: false };
   const account = fundsPreview ?? e.accounts.sheng;
+  const engineering = allowsForts(w);
+  const beginFort = (point: Point | "pick") => {
+    if (!inBattle || !engineering) return;
+    if (account.money < COST.fort) {
+      notify("军费不足，需" + COST.fort + "钱");
+      return;
+    }
+    if (!w.duel) ui.setPaused(true);
+    show(null);
+    edit(null);
+    place(point);
+  };
   const capacity = routed
     ? returning
       ? returneeCount(returning)
@@ -292,10 +305,10 @@ export function useFieldOrders({
     placement:
       center && inBattle
         ? {
-            center,
+            center: center === "pick" ? undefined : center,
             cancel,
-            confirm: (angle: number) =>
-              apply(send({ op: "fort", point: center, angle })),
+            confirm: (point: Point, angle: number) =>
+              apply(send({ op: "fort", point, angle })),
           }
         : undefined,
     base: source?.position,
@@ -319,6 +332,21 @@ export function useFieldOrders({
         <Castle size={17} />
         大本营{routed && total > 0 && " · 溃兵 " + total}
       </button>
+      {w.theater && engineering && (
+        <button
+          className="hq-entry fort-entry"
+          title={
+            inBattle ? "按住左键选址，拖动定向，松开施工" : "开战后可修筑工事"
+          }
+          aria-label="筑垒"
+          aria-pressed={!!center}
+          disabled={!inBattle}
+          onClick={() => (center ? cancel() : beginFort("pick"))}
+        >
+          <Hammer size={16} />
+          筑垒 · {COST.fort}
+        </button>
+      )}
     </>
   );
   const donors = one
@@ -386,7 +414,11 @@ export function useFieldOrders({
     center && inBattle ? (
       <div className="route-editor fort-editor">
         <b>修筑工事 · {COST.fort} 钱</b>
-        <span>以旗标为中心，按住左键拖动定向，松开施工。</span>
+        <span>
+          {center === "pick"
+            ? "按住左键选址，拖动定向，松开施工。"
+            : "以旗标为中心，按住左键拖动定向，松开施工。"}
+        </span>
         <div>
           工期 {FORT_BUILD_TICKS} 分钟 · 耐久 {FORT_HP}
           <button onClick={cancel}>取消筑垒</button>
@@ -471,18 +503,10 @@ export function useFieldOrders({
                 ? "急行军至此"
                 : "行军至此"}
           </button>
-          {!routed && (
+          {engineering && (
             <button
               disabled={!validCenter(w, menu.target)}
-              onClick={() => {
-                if (account.money < COST.fort) {
-                  notify("军费不足，需" + COST.fort + "钱");
-                  return;
-                }
-                if (!w.duel) ui.setPaused(true);
-                place(menu.target);
-                show(null);
-              }}
+              onClick={() => beginFort(menu.target)}
             >
               <Hammer size={16} />
               修筑工事 · {COST.fort} 钱
@@ -522,7 +546,7 @@ export function useFieldOrders({
                   nearbyFort.hp +
                   "/" +
                   FORT_HP
-                : routed
+                : !engineering
                   ? "军费仅可购粮和收拢溃兵"
                   : "全图可筑垒 · 左键拖动定向"}
           </small>
@@ -727,7 +751,7 @@ export function useFieldOrders({
         </>
       )}
       <p>
-        {!routed && "右键地图任意位置筑垒，拖动定向。"}
+        {engineering && "右键地图任意位置筑垒，拖动定向。"}
         攻取敌营可接收军费和收入。粮车只从己方主营发出。
       </p>
     </section>

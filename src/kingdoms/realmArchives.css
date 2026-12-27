@@ -1,0 +1,80 @@
+.realm-archives {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(1060px, 94vw);
+  max-width: 96vw;
+  max-height: 96dvh;
+  padding: 0;
+  border: 0;
+  color: #ffedcc;
+  background: transparent;
+  overflow-y: auto;
+}
+.realm-archives::backdrop {
+  background: #0a1919ce;
+  backdrop-filter: blur(7px);
+}
+.realm-archives > div > nav {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.realm-archives nav button {
+  font: 21px var(--kaishu);
+  padding: 11px 24px;
+  color: #f5d8a8;
+  background: #162b26;
+  border: 1px solid #c4a16880;
+  border-bottom: 0;
+  letter-spacing: 2px;
+}
+.realm-archives nav button[aria-pressed="true"] {
+  color: #442917;
+  border-color: #dbc494;
+  background: #ebd9b5;
+}
+.realm-archives nav button:last-child {
+  display: grid;
+  margin-left: auto;
+  padding: 8px;
+  background: none;
+  border: none;
+}
+.realm-archives nav button:not([aria-pressed="true"]):hover {
+  color: white;
+}
+.realm-archives .current-battle {
+  text-shadow:
+    0 1px 4px #070b08,
+    0 0 12px #070b08;
+}
+.realm-archives .current-battle p {
+  font-size: 15px;
+  margin-top: 10px;
+}
+.realm-archives .realm-notice {
+  padding: 12px 18px;
+  background: #132b27;
+  border: 1px solid #ad8e57;
+  border-top: 0;
+  font-size: 15px;
+}
+.realm-notice [role="alert"] {
+  color: #ffb198;
+}
+.realm-archives .battle-folios input:focus-visible {
+  outline: 0;
+}
+.realm-archives .volume-title b {
+  letter-spacing: 0;
+}
+@media (max-height: 780px) {
+  .realm-archives .battle-folios {
+    padding: 20px 29px;
+    gap: 12px;
+  }
+  .realm-archives .current-battle h3 {
+    font-size: 26px;
+  }
+}

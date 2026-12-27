@@ -50,6 +50,7 @@ export function findPath(
   from: Point,
   to: Point,
   blocked?: (p: Point) => boolean,
+  metric: "time" | "distance" = "time",
 ): Point[] {
   if (!passable(map, from) || !passable(map, to)) return [];
   const n = map.size,
@@ -126,7 +127,7 @@ export function findPath(
         (blocked && next !== goal && blocked({ x: nx + 0.5, y: ny + 0.5 }))
       )
         continue;
-      const g = costs[id] + 1 / sp;
+      const g = costs[id] + (metric === "distance" ? 1 : 1 / sp);
       if (seen[next] !== stamp || g < costs[next]) {
         seen[next] = stamp;
         parent[next] = id;
