@@ -9,7 +9,8 @@ import {
   attributeRange,
   currentCommand,
   mergeBattleArmies,
-  mergeProblem,
+  assessMerge,
+  mergeDistanceText,
   planMergeRendezvous,
   issueMergeRendezvous,
   mergeCommandSource,
@@ -17,6 +18,7 @@ import {
   type AttributeKey,
 } from "../systems/reorganization";
 import units from "../../data/units.json";
+import "./merge.css";
 
 const attributeNames: Record<AttributeKey, string> = {
   morale: "士气",
@@ -261,220 +263,212 @@ function SplitPanel({ submit, world, ids, onCancel, onComplete }: Props) {
 }
 function MergePanel(props: Props) {
   const { world, ids, onCancel } = props;
-  const [partnerId, setPartnerId] = useState(ids[1] ?? "");
   const anchor = world.armies.find(
     (a) => a.id === ids[0] && a.factionId === "sheng" && strength(a) > 0,
   );
-  const candidates = world.armies.filter(
-    (a) => a.factionId === "sheng" && strength(a) > 0 && a.id !== anchor?.id,
+  const choices = anchor
+    ? world.armies
+        .filter(
+          (a) => a.factionId === "sheng" && strength(a) > 0 && a !== anchor,
+        )
+        .map((army) => {
+          const { problem, needsMeeting } = assessMerge(world, [
+            anchor.id,
+            army.id,
+          ]);
+          const rank = !problem ? 0 : needsMeeting ? 1 : 2;
+          return { army, rank, gap: distance(anchor.position, army.position) };
+        })
+        .sort((a, b) => a.rank - b.rank || a.gap - b.gap)
+    : [];
+  // Keep the chosen pair stable in a live match even as nearby armies move.
+  const [partnerId, setPartnerId] = useState(
+    () => ids[1] ?? choices[0]?.army.id ?? "",
   );
-  const partner = candidates.find((a) => a.id === partnerId);
+  const partner = choices.find((c) => c.army.id === partnerId)?.army;
   return (
-    <>
-      <span className="eyebrow">
-        UNITE THE BANNERS · {world.duel ? "LIVE" : "SIMULATION PAUSED"}
-      </span>
-      <h2>
-        <Merge size={24} />
-        合并军团
-      </h2>
-      <p className="reorg-intro">
-        {world.duel ? "战局继续。" : "战局已暂停。"}
-        先选择合并对象；同兵种、6格内且有短地面通路时可命名合并。距离较远可下令会合，到位后再次打开确认。任一部队交战，合军继续交战。
-      </p>
-      {anchor ? (
-        <>
-          <p className="reorg-intro">
-            锚定军团：<b>{anchor.name}</b>
-            。下令会合将使锚定军团原地防御，伙伴沿真实路线靠近；两军暂不合并。
-          </p>
-          <label className="field">
-            合并对象
-            <select
-              aria-label="合并对象"
-              value={partnerId}
-              onChange={(e) => setPartnerId(e.target.value)}
-            >
-              <option value="">请选择友军军团</option>
-              {candidates.map((a) => {
-                const reason = mergeProblem(world, [anchor.id, a.id]);
-                const status = !reason
-                  ? "可直接合并"
-                  : reason.includes("须靠近") || reason.includes("地形不连通")
-                    ? "选择后规划会合"
-                    : "不能合并";
-                return (
-                  <option key={a.id} value={a.id}>
-                    {a.name} ·{" "}
-                    {units[a.cohorts.find((c) => c.count)!.troopType].name} ·{" "}
-                    {distance(anchor.position, a.position).toFixed(1)}格 ·{" "}
-                    {status}
-                  </option>
-                );
-              })}
-            </select>
-          </label>
-          {partner ? (
-            <MergeDetails
-              key={`${anchor.id}:${partner.id}`}
-              {...props}
-              ids={[anchor.id, partner.id]}
-            />
-          ) : (
-            <>
-              <p className="reorg-intro">
-                {candidates.length
-                  ? "选择伙伴后，可查看可直接合并、需会合或无法会合的原因。"
-                  : "没有其他存活友军，无法合并。"}
-              </p>
-              <button onClick={onCancel}>取消合并</button>
-            </>
-          )}
-        </>
+    <section className="merge-board">
+      <header>
+        <div>
+          <span>兵部</span>
+          <h2>合并军团</h2>
+        </div>
+        <p>
+          {world.duel ? "联机 · 战局继续" : "战局已暂停"}　同兵种相距不超过 6
+          格，地面通路不超过 12 格即可合军。
+        </p>
+      </header>
+      {anchor && choices.length > 0 && (
+        <label className="merge-pick">
+          合并对象
+          <select
+            aria-label="合并对象"
+            value={partnerId}
+            onChange={(e) => setPartnerId(e.target.value)}
+          >
+            {!partner && <option value="">请重新选择友军</option>}
+            {choices.map(({ army, rank, gap }) => (
+              <option key={army.id} value={army.id}>
+                {army.name}　{unitName(army)} · {mergeDistanceText(gap)}格 ·{" "}
+                {["可直接合并", "需会合", "不可合并"][rank]}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      {anchor && partner ? (
+        <MergeDetails
+          key={anchor.id + ":" + partner.id}
+          {...props}
+          ids={[anchor.id, partner.id]}
+          a={anchor}
+          b={partner}
+        />
       ) : (
-        <>
-          <p role="alert" className="reorg-error">
-            当前没有可用的锚定军团，请重新选择存活友军。
+        <footer>
+          <p role="alert">
+            {!anchor
+              ? "请重新选择存活的主军。"
+              : choices.length
+                ? "请在上方选择另一支友军。"
+                : "暂无其他存活的友军可合并。"}
           </p>
           <button onClick={onCancel}>取消合并</button>
-        </>
+        </footer>
       )}
-    </>
+    </section>
   );
 }
+
+function unitName(a: Army) {
+  const live = a.cohorts.filter((c) => c.count > 0);
+  return live.some((c) => c.troopType !== live[0].troopType)
+    ? "混编"
+    : units[live[0].troopType].name;
+}
+
 function MergeDetails({
   world,
   ids,
+  a,
+  b,
   onCancel,
   onComplete,
   submit,
   onRendezvous,
-}: Props) {
-  const [name, setName] = useState(""),
-    [error, setError] = useState("");
-  const armies = ids.map((id) => world.armies.find((a) => a.id === id)!),
-    [a, b] = armies,
-    total = strength(a) + strength(b),
-    problem = mergeProblem(world, ids);
-  const fighting = armies.some((a) => a.status === "fighting"),
-    donor = mergeCommandSource(a, b);
+}: Props & { a: Army; b: Army }) {
+  const [name, setName] = useState(a.name.slice(0, 24));
+  const [error, setError] = useState("");
+  const na = strength(a),
+    nb = strength(b),
+    total = na + nb;
+  const { problem, needsMeeting } = assessMerge(world, ids);
+  const gap = distance(a.position, b.position);
+  const fighting = a.status === "fighting" || b.status === "fighting";
+  const donor = mergeCommandSource(a, b);
   const plan = useMemo(
-    () =>
-      problem
-        ? planMergeRendezvous(world, ids)
-        : ({ ok: false, message: "两军已可直接合并" } as const),
-    [world, ids[0], ids[1], problem],
+    () => (needsMeeting ? planMergeRendezvous(world, ids) : null),
+    [world, a.id, b.id, needsMeeting, problem],
   );
+  const finalName = name.trim() || a.name.slice(0, 24);
+  const confirm = () => {
+    try {
+      if (submit) {
+        const r = submit({ op: "merge", ids, name: finalName });
+        if (!r.ok) throw Error(r.message);
+      } else mergeBattleArmies(world, ids, finalName);
+      onComplete(a.id, b.id);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "合并失败");
+    }
+  };
   return (
     <>
-      <p className="reorg-intro">
-        <b>{!problem ? "可直接合并" : plan.ok ? "需会合" : "无法会合"}</b> ·{" "}
-        {distance(a.position, b.position).toFixed(1)}格 / 6格
-      </p>
-      <div className="merge-sources">
-        {armies.map((a) => (
-          <article key={a.id}>
-            <Shield size={24} />
+      <div className="merge-pair">
+        {[a, b].map((army, i) => (
+          <article key={army.id}>
+            <span>{i ? "并入" : "主军"}</span>
             <div>
-              <b>{a.name}</b>
+              <b title={army.name}>{army.name}</b>
               <small>
-                {units[a.cohorts.find((c) => c.count)!.troopType].name} ·{" "}
-                {currentCommand(a)}
-                {a.status === "fighting" ? " · 交战中" : ""}
+                {unitName(army)} · {currentCommand(army)}
+                {army.status === "fighting" && " · 交战中"}
               </small>
             </div>
-            <strong>{strength(a).toLocaleString()} 人</strong>
+            <strong>
+              {strength(army).toLocaleString()} <small>人</small>
+            </strong>
           </article>
         ))}
+        <div className="merge-gap">
+          <Merge size={20} />
+          {mergeDistanceText(gap)}格
+        </div>
       </div>
-      <div className="reorg-summary merge-result">
-        <article>
-          <span>
-            合军 · {fighting ? "继续交战" : `保持${currentCommand(donor)}`}
-          </span>
-          <strong>
-            {total.toLocaleString()}
-            <small> 人</small>
-          </strong>
-          <label>
-            合并后番号
-            <input
-              aria-label="合并后番号"
-              value={name}
-              placeholder="请为合军命名"
-              maxLength={24}
-              onChange={(e) => setName(e.target.value)}
-            />
-          </label>
-        </article>
-        <article>
-          <span>会合距离</span>
-          <strong>
-            {distance(a.position, b.position).toFixed(1)}
-            <small> / 6 格</small>
-          </strong>
-          <p>
-            保留全部兵员组、训练、经验、装备与荣誉。合并会中止冲锋，冷却不会清零。
-          </p>
-        </article>
+      <div className="reorg-summary merge-roll">
+        <div>
+          <span>合军兵力</span>
+          <strong>{total.toLocaleString()}</strong> 人
+          <small>
+            {fighting ? "继续交战" : "保持" + currentCommand(donor)}
+          </small>
+        </div>
+        <label>
+          合并后番号
+          <input
+            aria-label="合并后番号"
+            value={name}
+            placeholder={"沿用" + a.name}
+            maxLength={24}
+            onChange={(e) => {
+              setName(e.target.value);
+              setError("");
+            }}
+          />
+        </label>
       </div>
-      <h3 className="reorg-section-title">
-        合并状态 <small>按两队当前人数加权平均</small>
-      </h3>
-      <div className="merge-attributes">
-        {attributeKeys.map((k) => (
-          <div key={k}>
-            <span>
-              {attributeNames[k]}
-              {world.economy && k === "food" ? "（天）" : ""}
-            </span>
-            <small>
-              {a[k].toFixed(1)} + {b[k].toFixed(1)}
-            </small>
-            <b>
-              {((a[k] * strength(a) + b[k] * strength(b)) / total).toFixed(1)}
-            </b>
-          </div>
-        ))}
+      <div className="merge-ledger">
+        {attributeKeys.map((k) => {
+          const value = (a[k] * na + b[k] * nb) / total;
+          return (
+            <div key={k}>
+              <span>
+                {attributeNames[k]}
+                {world.economy && k === "food" ? "（天）" : ""}
+              </span>
+              <b>{value.toFixed(1)}</b>
+              <small>
+                {a[k].toFixed(1)}　/　{b[k].toFixed(1)}
+              </small>
+            </div>
+          );
+        })}
       </div>
-      {(error || problem) && (
-        <p role="alert" className="reorg-error">
-          {error || problem}
-          {problem && !plan.ok ? `。${plan.message}` : ""}
-        </p>
-      )}
-      <div className="inline-actions reorg-confirm">
-        <button
-          className="primary-button"
-          disabled={!!problem || !name.trim()}
-          onClick={() => {
-            try {
-              if (submit) {
-                const r = submit({ op: "merge", ids, name });
-                if (!r.ok) throw Error(r.message);
-                onComplete(a.id, b.id);
-                return;
-              }
-              const id = mergeBattleArmies(world, ids, name);
-              onComplete(id, b.id);
-            } catch (e) {
-              setError(e instanceof Error ? e.message : "合并失败");
-            }
-          }}
-        >
-          确认合并
-        </button>
-        {!!problem && (
+      <p className="merge-note">
+        合军状态按人数加权。小字依次为主军和并入部队的原值。保留兵员经历和装备，冲锋中止，冷却延续。
+      </p>
+      <footer>
+        <div className={problem || error ? "merge-blocked" : ""}>
+          <b>{!problem ? "可直接合并" : plan?.ok ? "需会合" : "暂不能合并"}</b>
+          {error || problem ? (
+            <p role="alert">
+              {error || (plan && !plan.ok ? plan.message : problem)}
+              {!error && plan?.ok && "。主军原地防御，友军靠近后再确认。"}
+            </p>
+          ) : (
+            <p>可直接沿用主军番号，也可改名。</p>
+          )}
+        </div>
+        <button onClick={onCancel}>取消合并</button>
+        {plan && (
           <button
             disabled={!plan.ok}
+            className="merge-action"
             onClick={() => {
               const result = submit
                 ? submit({ op: "meet", ids })
                 : issueMergeRendezvous(world, ids);
-              if (!result.ok) {
-                setError(result.message);
-                return;
-              }
+              if (!result.ok) return setError(result.message);
               if (onRendezvous) onRendezvous(a.id, b.id);
               else onCancel();
             }}
@@ -482,8 +476,10 @@ function MergeDetails({
             下令会合
           </button>
         )}
-        <button onClick={onCancel}>取消合并</button>
-      </div>
+        <button className="merge-action" disabled={!!problem} onClick={confirm}>
+          确认合并
+        </button>
+      </footer>
     </>
   );
 }

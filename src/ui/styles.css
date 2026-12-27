@@ -375,67 +375,6 @@
   border-top: 1px solid #83946744;
   padding-top: 20px;
 }
-.merge-sources {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 16px;
-}
-.merge-sources article {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 16px;
-  background: #10272877;
-}
-.merge-sources article > svg {
-  color: #adad79;
-}
-.merge-sources small {
-  display: block;
-  color: #8fa789;
-  margin-top: 7px;
-}
-.merge-sources strong {
-  margin-left: auto;
-  color: #cfbf8c;
-  font-size: 13px;
-  font-weight: 400;
-}
-.merge-result p {
-  color: #9cae94;
-  line-height: 1.8;
-  font-size: 11px;
-}
-.merge-attributes {
-  display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  gap: 10px;
-}
-.merge-attributes > div {
-  padding: 12px 14px;
-  background: #0e242533;
-  border-left: 1px solid #86976244;
-}
-.merge-attributes span,
-.merge-attributes small,
-.merge-attributes b {
-  display: block;
-}
-.merge-attributes span {
-  color: #bac3a6;
-  font-size: 11px;
-}
-.merge-attributes small {
-  color: #8ca182;
-  margin: 9px 0 6px;
-  font-size: 9px;
-}
-.merge-attributes b {
-  font-size: 24px;
-  font-weight: 400;
-  font-family: Georgia, serif;
-  color: #e2cb91;
-}
 @media (max-width: 800px) {
   .game-frame {
     overflow: auto;

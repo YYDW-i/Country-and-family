@@ -552,10 +552,15 @@ export function shareFood(
   );
 }
 
+// World battles always permit field works. The recruitment restriction
+// remains in force for levies and paid reorganization in every theater.
+export const allowsForts = (w: World) =>
+  !!w.economy && (w.economy.recruitment !== "routed" || !!w.theater);
+
 export function buildFort(w: World, faction: Faction, p: Point, angle = 0) {
   const e = w.economy;
   if (!e || w.result || w.phase !== "battle") return fail("仅战斗中可以筑垒");
-  if (e.recruitment === "routed") return fail("本局军费仅可购粮或收拢溃兵");
+  if (!allowsForts(w)) return fail("本局军费仅可购粮或收拢溃兵");
   if (
     !validCenter(w, p) ||
     !Number.isFinite(angle) ||
@@ -584,7 +589,9 @@ export function buildFort(w: World, faction: Faction, p: Point, angle = 0) {
 
 export function reorganize(w: World, faction: Faction, armyId: string) {
   if (w.economy?.recruitment === "routed")
-    return fail("本局军费仅可购粮或收拢溃兵");
+    return fail(
+      w.theater ? "本局不能花费军费重整" : "本局军费仅可购粮或收拢溃兵",
+    );
   const a = activeArmy(w, faction, armyId);
   if (!a) return noArmy();
   if (!a.food) return fail("断粮须先由押粮车或友军送粮");
@@ -987,9 +994,8 @@ function spendForAI(w: World) {
       );
       if (count && regroup(w, faction, a.id, count).ok) break;
     }
-    return;
-  }
-  if (!w.longMarch && own.length < 20 && w.tick % 120 === 0) {
+    if (!allowsForts(w)) return;
+  } else if (!w.longMarch && own.length < 20 && w.tick % 120 === 0) {
     // A damaged camp may send its own alarm even if the field army has no line of sight.
     const siege = recruitingBases(w, faction).find((site) => site.besieged);
     if (siege && e.accounts[faction].money >= COST.recruit) {
@@ -1013,6 +1019,7 @@ function spendForAI(w: World) {
     account = e.accounts[faction];
   for (const a of own) {
     if (
+      e.recruitment !== "routed" &&
       a.food > 0 &&
       (a.status === "routed" ||
         a.morale < 30 ||
@@ -1044,6 +1051,7 @@ function spendForAI(w: World) {
     );
   }
   if (
+    e.recruitment !== "routed" &&
     w.tick % (CONVOY_INTERVAL * 2) === 0 &&
     account.money >=
       reserve + COST.recruit + convoyQuote(RECRUIT_COUNT, e.rations).cost

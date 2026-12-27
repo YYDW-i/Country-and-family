@@ -107,6 +107,11 @@ async function progressSamples(pid) {
       await button("战场训练营").click();
       await button("世界模式").click();
       await button("执掌蜀汉，开创新局").click();
+      await button("存档管理").click();
+      const volume = page.locator(".realm-slots > div").first();
+      await volume.getByRole("button", { name: "保存", exact: true }).click();
+      await volume.filter({ hasText: "1100 金" }).waitFor();
+      await button("关闭存档管理").click();
       await button("会盟").click();
       await button("合兵共伐 · 240 金").last().click();
       await button("魏 · 长安").click();
@@ -117,13 +122,36 @@ async function progressSamples(pid) {
       await page.getByLabel("军费用途").selectOption("routed");
       await button("完成配置，进入部署").click();
       await button("开始战役").click();
+      await button("暂停战役").click();
       await page.locator('body[data-track="69"]').waitFor();
       await page.locator(".funds").filter({ hasText: "每时 +20" }).waitFor();
+      const funds = () =>
+        page
+          .locator(".funds b")
+          .evaluate((el) => Number(el.textContent.replace(/\D/g, "")));
+      const before = await funds();
+      await button("筑垒").click();
+      const battleMap = page.getByRole("application", { name: /战场地图/ });
+      const bounds = await battleMap.boundingBox();
+      await battleMap.click({
+        position: { x: bounds.width * 0.38, y: bounds.height * 0.49 },
+      });
+      await page.locator(".fort-editor").waitFor({ state: "detached" });
+      if (before - (await funds()) !== 120)
+        throw new Error("便携版三国筑垒军费异常");
       await button("大本营").click();
       await page
         .locator(".hq-panel")
         .filter({ hasText: "归营溃兵 0 人" })
         .waitFor();
+      await page.reload();
+      await button("战场训练营").click();
+      await button("世界模式").click();
+      await button("存档管理").click();
+      await volume.getByRole("button", { name: "读取", exact: true }).click();
+      await button("确认读取").click();
+      await page.locator(".treasury").filter({ hasText: "1100" }).waitFor();
+      console.log("便携版三国筑垒与跨局读取天下图通过");
       await page.reload();
       await button("设置").click();
       await page.getByLabel("开启背景音乐").uncheck();

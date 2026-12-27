@@ -19,8 +19,8 @@ export interface SupplyView {
     returnees?: number;
   }[];
   placement?: {
-    center: Point;
-    confirm: (angle: number) => void;
+    center?: Point;
+    confirm: (center: Point, angle: number) => void;
     cancel: () => void;
   };
   route: Point[];

@@ -76,6 +76,7 @@ export function Battlefield(props: Props) {
       cy: number;
       pan: boolean;
       placing: boolean;
+      fortCenter?: Point;
     } | null = null;
     const init = async () => {
       await app.init({
@@ -357,13 +358,14 @@ export function Battlefield(props: Props) {
           .sort((a, b) => a.score - b.score)[0];
       };
       let previewAngle = 0;
-      const aim = (p: Point) => {
+      const aim = (p: Point, fixed = down?.fortCenter) => {
         const placement = latest.current.supply?.placement;
         if (!placement) return;
         const pos = screenToWorld(p, camera),
-          center = placement.center;
+          center = placement.center ?? fixed ?? pos;
         if (distance(pos, center) > 0.1)
           previewAngle = Math.atan2(pos.y - center.y, pos.x - center.x);
+        else if (!placement.center) previewAngle = 0;
         drawFort(preview.clear(), center, previewAngle, camera.zoom);
       };
       const pointerDown = (e: PointerEvent) => {
@@ -374,6 +376,11 @@ export function Battlefield(props: Props) {
           ...p,
           button: e.button,
           placing: !!latest.current.supply?.placement && e.button !== 1,
+          fortCenter:
+            latest.current.supply?.placement && e.button === 0
+              ? (latest.current.supply.placement.center ??
+                screenToWorld(p, camera))
+              : undefined,
           cx: camera.x,
           cy: camera.y,
           pan: e.button !== 0 || (!e.shiftKey && (!hit || hit.enemy)),
@@ -418,9 +425,9 @@ export function Battlefield(props: Props) {
         if (start.placing) {
           const placement = latest.current.supply?.placement;
           if (start.button === 2) placement?.cancel();
-          else if (start.button === 0 && placement) {
-            aim(p);
-            placement.confirm(previewAngle);
+          else if (start.button === 0 && placement && start.fortCenter) {
+            aim(p, start.fortCenter);
+            placement.confirm(start.fortCenter, previewAngle);
           }
           return;
         }
@@ -548,8 +555,10 @@ export function Battlefield(props: Props) {
           previousHeight = app.screen.height;
           preview.clear();
           const placement = latest.current.supply?.placement;
-          if (placement)
-            drawFort(preview, placement.center, previewAngle, camera.zoom);
+          const fortCenter =
+            placement && (placement.center ?? down?.fortCenter);
+          if (fortCenter)
+            drawFort(preview, fortCenter, previewAngle, camera.zoom);
           const visible = [
             ...s.armies.filter((a) => strength(a)),
             ...s.contacts.filter((c) => c.current),

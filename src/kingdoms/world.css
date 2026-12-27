@@ -31,7 +31,7 @@
 .world-hall > header button:hover {
   color: #ffc587;
 }
-.world-hall > header button:last-child {
+.world-hall > header button:nth-last-child(2) {
   margin-left: auto;
 }
 .world-hall h1 {

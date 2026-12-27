@@ -215,7 +215,11 @@ export function Camp({
             ))}
             <small>军旗取国号末字</small>
           </div>
-          <TrainingFunds draft={funds} onChange={preview} />
+          <TrainingFunds
+            draft={funds}
+            onChange={preview}
+            theater={!!world.theater}
+          />
           {!accounts && <p role="alert">{fundsError}</p>}
         </>
       )}

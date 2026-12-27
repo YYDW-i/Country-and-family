@@ -73,10 +73,12 @@ export function RecruitmentRules({
   mode,
   onChange,
   historical = false,
+  theater = false,
 }: {
   mode: Recruitment;
   onChange: (mode: Recruitment) => void;
   historical?: boolean;
+  theater?: boolean;
 }) {
   return (
     <div className="recruitment-rules">
@@ -93,7 +95,10 @@ export function RecruitmentRules({
       </label>
       <small>
         {mode === "routed"
-          ? "双方只能购粮和收拢溃兵。士气或组织崩溃时，幸存者的一半逃回主营，按原价 5 倍收拢。阵亡者不归队，主营失守时无法收拢。"
+          ? (theater
+              ? "三国战役可购粮、筑垒和收拢溃兵。"
+              : "双方只能购粮和收拢溃兵。") +
+            "士气或组织崩溃时，幸存者的一半逃回主营，按原价 5 倍收拢。阵亡者不归队，主营失守时无法收拢。"
           : historical
             ? "双方可购粮、筑垒、重整，在大本营 8 格内给原建制补员。"
             : "双方可购粮、筑垒、重整，在己方营寨选择兵种招募新兵。"}
@@ -106,10 +111,12 @@ export function TrainingFunds({
   draft,
   onChange,
   historical,
+  theater,
 }: {
   draft: Draft;
   onChange: (draft: Draft) => void;
   historical?: boolean;
+  theater?: boolean;
 }) {
   const r = readRations(draft);
   return (
@@ -186,6 +193,7 @@ export function TrainingFunds({
       </div>
       <RecruitmentRules
         mode={draft.recruitment}
+        theater={theater}
         historical={historical}
         onChange={(recruitment) => onChange({ ...draft, recruitment })}
       />

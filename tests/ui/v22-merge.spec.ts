@@ -25,6 +25,27 @@ async function load(page: Page, distance = 13, wall = false) {
   await page.locator(".army-card").first().click();
 }
 
+test("六格内同兵种默认沿用主军番号，小窗口无需滚动即可合军", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1120, height: 720 });
+  await load(page, 6);
+  const btn = (name: string) => page.getByRole("button", { name, exact: true });
+  await btn("合并军团").click();
+  await page.getByLabel("合并对象", { exact: true }).selectOption("s1");
+  const confirm = btn("确认合并");
+  await expect(confirm).toBeEnabled({ timeout: 2000 });
+  await expect(confirm).toBeInViewport({ ratio: 1 });
+  const name = page.getByLabel("合并后番号", { exact: true });
+  await expect(name).toHaveValue("玄甲军");
+  await page.screenshot({ path: "test-results/v36-merge.png" });
+  await name.fill("  ");
+  await confirm.click();
+  await expect(page.locator(".army-card")).toHaveCount(1);
+  await expect(page.locator(".army-card.selected")).toContainText("玄甲军");
+  await expect(page.locator(".army-card.selected")).toContainText("4,000");
+});
+
 test("单选即可选择合并对象，远距有会合入口，到位后可命名合并", async ({
   page,
 }) => {
