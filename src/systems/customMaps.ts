@@ -1,3 +1,4 @@
+import { gameStorage } from "../persistence/player";
 import type { GameMap, Point, Terrain } from "../core/types";
 import { distance, makeMap, passable } from "./map";
 
@@ -133,7 +134,7 @@ export function startingPositions(map: GameMap) {
 
 export function loadMaps(): GameMap[] {
   try {
-    const raw: unknown = JSON.parse(localStorage.getItem(key) ?? "[]");
+    const raw: unknown = JSON.parse(gameStorage().getItem(key) ?? "[]");
     if (!Array.isArray(raw)) return [];
     return raw.flatMap((r) => {
       try {
@@ -193,7 +194,7 @@ export function loadMaps(): GameMap[] {
   }
 }
 export function storeMaps(maps: GameMap[]) {
-  localStorage.setItem(
+  gameStorage().setItem(
     key,
     JSON.stringify(
       maps.map((m) => ({

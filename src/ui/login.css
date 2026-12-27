@@ -161,3 +161,35 @@
     overflow: auto;
   }
 }
+.login-screen h2 button {
+  font: inherit;
+  letter-spacing: 0.08em;
+  color: #67422d;
+  padding: 0.28em 0.06em;
+  border-bottom: 2px solid transparent;
+}
+.login-screen h2 button[aria-pressed="true"] {
+  color: #922914;
+  border-bottom-color: currentColor;
+}
+.login-screen h2 button:hover {
+  color: #af391e;
+}
+.login-screen h2 button:focus-visible {
+  outline-color: #93361e;
+}
+.login-screen form p[role="alert"] {
+  text-align: center;
+  letter-spacing: 0;
+  font-size: 14px;
+}
+@media (max-height: 780px) {
+  .login-screen .title-heading {
+    width: min(100%, 47vh);
+    margin-inline: auto;
+    margin-bottom: 1.6vh;
+  }
+  .login-screen form {
+    gap: 1.2vh;
+  }
+}

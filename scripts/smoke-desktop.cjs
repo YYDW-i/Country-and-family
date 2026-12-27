@@ -17,7 +17,7 @@ const fs = require("node:fs");
     page.on("pageerror", (e) => errors.push(e.message));
     await page.getByRole("form", { name: "账号登录" }).waitFor();
     await page.screenshot({
-      path: path.join(root, "test-results/V3.7-登录.png"),
+      path: path.join(root, "test-results/V3.8-登录.png"),
     });
     const blocked = await page.evaluate(async () => {
       try {
@@ -359,6 +359,29 @@ const fs = require("node:fs");
     await page.screenshot({
       path: path.join(root, "test-results/桌面版预览.png"),
     });
+    const button = (name) => page.getByRole("button", { name, exact: true });
+    await button("返回主菜单").click();
+    // A deployed army hasn't entered the battle phase and exits directly.
+    await page.locator(".player-badge").waitFor();
+    await page.locator(".player-sync").filter({ hasText: "已同步" }).waitFor();
+    await page.locator(".player-badge").click();
+    await button("云存档").click();
+    await page
+      .locator(".player-cloud")
+      .filter({ hasText: /第 [1-9]/ })
+      .waitFor();
+    await button("关闭个人中心").click();
+    await button("退出登录").click();
+    await page.getByRole("form", { name: "账号登录" }).waitFor();
+    await require("./smoke-login.cjs")(page);
+    await button("战场训练营").click();
+    await button("读取存档").click();
+    await page
+      .locator(".save-slots>div")
+      .first()
+      .getByRole("button", { name: "读取", exact: true })
+      .click();
+    await page.locator(".mini-map").filter({ hasText: "384 × 384" }).waitFor();
     if (
       errors.length ||
       !prefs.contextIsolation ||
@@ -381,6 +404,7 @@ const fs = require("node:fs");
         handbook: "PASS",
         ambush: "PASS",
         longMarch: "PASS",
+        cloudRelogin: "PASS",
       }),
     );
   } finally {

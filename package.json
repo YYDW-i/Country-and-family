@@ -1,7 +1,7 @@
 {
   "name": "shanhe-binglue",
   "private": true,
-  "version": "3.7.0",
+  "version": "3.8.0",
   "description": "山河兵略：军团战争、长征战役与历史生涯",
   "author": "Country-and-family",
   "type": "module",
@@ -15,7 +15,8 @@
     "accounts": "node scripts/accounts.mjs",
     "preview": "vite preview --host 127.0.0.1",
     "desktop": "electron .",
-    "test:desktop": "node scripts/smoke-desktop.cjs",
+    "test:desktop": "node scripts/smoke-cloud.mjs smoke-desktop.cjs",
+    "test:cloud": "node scripts/smoke-cloud.mjs",
     "test:launcher": "powershell.exe -NoProfile -NonInteractive -File scripts/package-win.ps1 -Automation",
     "format": "prettier --write src tests electron scripts *.ts *.html",
     "package:win": "npm run build && install-electron && electron-builder --win dir --x64 --config.electronDist=node_modules/electron/dist && powershell.exe -NoProfile -NonInteractive -File scripts/package-win.ps1"

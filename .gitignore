@@ -11,3 +11,4 @@ logs/
 *.dpapi
 *.private.pem
 *.recovery
+supabase/.temp/
