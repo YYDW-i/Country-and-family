@@ -1,8 +1,8 @@
 {
   "name": "shanhe-binglue",
   "private": true,
-  "version": "3.6.0",
-  "description": "山河兵略：离线军团战争、长征战役与历史生涯",
+  "version": "3.7.0",
+  "description": "山河兵略：军团战争、长征战役与历史生涯",
   "author": "Country-and-family",
   "type": "module",
   "main": "electron/main.cjs",
@@ -11,12 +11,14 @@
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:ui": "vite-node scripts/create-full-fixtures.ts && vite-node scripts/create-v21-fixtures.ts && vite-node scripts/create-v22-fixtures.ts && vite-node scripts/create-v27-fixture.ts && playwright test",
+    "test:ui": "tsx scripts/create-full-fixtures.ts && tsx scripts/create-v21-fixtures.ts && tsx scripts/create-v22-fixtures.ts && tsx scripts/create-v27-fixture.ts && playwright test",
+    "accounts": "node scripts/accounts.mjs",
     "preview": "vite preview --host 127.0.0.1",
     "desktop": "electron .",
     "test:desktop": "node scripts/smoke-desktop.cjs",
+    "test:launcher": "powershell.exe -NoProfile -NonInteractive -File scripts/package-win.ps1 -Automation",
     "format": "prettier --write src tests electron scripts *.ts *.html",
-    "package:win": "npm run build && electron-builder --win dir --x64 --config.electronDist=node_modules/electron/dist && powershell.exe -NoProfile -NonInteractive -File scripts/package-win.ps1"
+    "package:win": "npm run build && install-electron && electron-builder --win dir --x64 --config.electronDist=node_modules/electron/dist && powershell.exe -NoProfile -NonInteractive -File scripts/package-win.ps1"
   },
   "dependencies": {
     "lucide-react": "^0.468.0",
@@ -31,16 +33,31 @@
     "@playwright/test": "^1.56.1",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
-    "electron": "^39.2.0",
+    "electron": "^45.8.2",
     "electron-builder": "^26.0.12",
     "prettier": "3.10.2",
     "typescript": "~5.9.3",
     "vite": "^7.2.2",
-    "vitest": "^3.2.4"
+    "tsx": "^4.23.16",
+    "vitest": "^5.1.2"
+  },
+  "overrides": {
+    "semver@>=7.0.0 <7.8.6": "^7.8.6",
+    "tar@<8.0.2": "^8.0.2",
+    "minimatch@^9.0.3": "^11.0.8",
+    "minimatch@^10.2.5": "^11.0.8"
   },
   "build": {
     "appId": "com.shanhe.binglue",
     "productName": "山河兵略",
+    "electronFuses": {
+      "runAsNode": false,
+      "enableNodeOptionsEnvironmentVariable": false,
+      "enableNodeCliInspectArguments": false,
+      "grantFileProtocolExtraPrivileges": false,
+      "enableEmbeddedAsarIntegrityValidation": true,
+      "onlyLoadAppFromAsar": true
+    },
     "directories": {
       "output": "release"
     },

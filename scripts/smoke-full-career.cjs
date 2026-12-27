@@ -5,8 +5,8 @@ const path = require("node:path");
 (async () => {
   const root = path.resolve(__dirname, "..");
   const app = await electron.launch({
-    executablePath: path.join(root, "release/win-unpacked/山河兵略.exe"),
     args: [
+      path.join(root, "release/win-unpacked/resources/app.asar"),
       `--user-data-dir=${path.join(root, `test-results/full-desktop-${process.pid}`)}`,
     ],
     timeout: 60000,
@@ -23,6 +23,7 @@ const path = require("node:path");
     await page.context().setOffline(true);
     async function load(name) {
       await page.reload();
+      await require("./smoke-login.cjs")(page);
       await page.getByRole("button", { name: "自由模式", exact: true }).click();
       await page
         .getByRole("button", { name: "读取生涯卷宗", exact: true })
@@ -74,6 +75,7 @@ const path = require("node:path");
         .filter({ hasText: "已保存" })
         .waitFor();
       await page.reload();
+      await require("./smoke-login.cjs")(page);
       await page.getByRole("button", { name: "自由模式", exact: true }).click();
       await page
         .getByRole("button", { name: "读取生涯卷宗", exact: true })
@@ -108,6 +110,7 @@ const path = require("node:path");
       .click();
     await page.locator(".career-toast").filter({ hasText: "已保存" }).waitFor();
     await page.reload();
+    await require("./smoke-login.cjs")(page);
     await page.getByRole("button", { name: "自由模式", exact: true }).click();
     await page
       .getByRole("button", { name: "读取生涯卷宗", exact: true })
