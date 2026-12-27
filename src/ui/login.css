@@ -1,0 +1,163 @@
+.login-screen .title-heading {
+  margin-bottom: clamp(14px, 3.6vh, 48px);
+}
+.login-screen form {
+  display: grid;
+  gap: clamp(9px, 1.6vh, 20px);
+}
+.login-screen h2 {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75em;
+  margin: 0 6% 0.3em;
+  color: #672d19;
+  font:
+    600 clamp(21px, 2.8vh, 32px) "STKaiti",
+    "KaiTi",
+    serif;
+  letter-spacing: 0.2em;
+}
+.login-screen h2::before,
+.login-screen h2::after {
+  content: "";
+  flex: 1;
+  height: 8px;
+  background:
+    linear-gradient(90deg, transparent, #955632) left center / calc(100% - 4px)
+      1px no-repeat,
+    linear-gradient(#90432a, #90432a) right center / 8px 8px no-repeat;
+  clip-path: polygon(
+    0 0,
+    calc(100% - 8px) 0,
+    calc(100% - 8px) 50%,
+    calc(100% - 4px) 0,
+    100% 50%,
+    calc(100% - 4px) 100%,
+    calc(100% - 8px) 50%,
+    calc(100% - 8px) 100%,
+    0 100%
+  );
+}
+.login-screen h2::after {
+  transform: scaleX(-1);
+}
+.login-field {
+  display: flex;
+  position: relative;
+  isolation: isolate;
+  align-items: center;
+  height: clamp(60px, 8vh, 92px);
+  padding: 0 8% 0 9%;
+}
+.login-field::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(90deg, #fae6c3cd, #fff6e5fa 49%, #ffefd6de);
+  mask: url("./brush.svg") center / 100% 100%;
+}
+.login-field:focus-within::before {
+  background: linear-gradient(95deg, #fff3d7e8, #fff9eb 60%, #ffeacbd9);
+}
+.login-field label {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 0.5em;
+  padding-right: 0.65em;
+  color: #532918;
+  font:
+    600 clamp(18px, 2.4vh, 26px) "STKaiti",
+    "KaiTi",
+    serif;
+  letter-spacing: 0.09em;
+  border-right: 1px solid #9e603378;
+}
+.login-field svg {
+  width: 1em;
+  height: 1em;
+  color: #93361e;
+  stroke-width: 1.6;
+}
+.login-field input {
+  width: 100%;
+  min-width: 0;
+  padding: 0.55em 0.15em;
+  margin-left: 5%;
+  background: none;
+  color: #31241c;
+  font:
+    clamp(15px, 1.85vh, 20px) "Microsoft YaHei",
+    sans-serif;
+  outline: none;
+  border: 0;
+  border-bottom: 1px solid transparent;
+  caret-color: #8f2813;
+}
+.login-field input::placeholder {
+  color: #78624e;
+}
+.login-field input:focus {
+  border-color: #a45033;
+}
+.login-field button {
+  display: grid;
+  place-items: center;
+  padding: 0.35em;
+  font-size: 21px;
+}
+.login-field button:focus-visible {
+  outline-color: #93361e;
+}
+.login-field button:hover svg {
+  color: #4d2116;
+}
+.login-screen .title-menu .login-submit {
+  color: #fff2d4;
+  padding-inline: 11%;
+  text-align: center;
+  margin-top: 1vh;
+  height: clamp(72px, 9.6vh, 108px);
+}
+.login-submit::after {
+  opacity: 1;
+}
+.login-submit:hover::after {
+  filter: brightness(1.18);
+}
+.login-screen .title-menu .login-submit > svg {
+  color: #f8d39c;
+}
+.login-screen form p {
+  display: flex;
+  align-items: center;
+  min-height: 1.75em;
+  justify-content: center;
+  font-size: clamp(14px, 1.65vh, 18px);
+  letter-spacing: 0.06em;
+  gap: 0.45em;
+  color: #48311e;
+  text-shadow:
+    0 1px 3px #fff2ce,
+    0 0 7px #fff1d2;
+}
+.login-screen form p[role="alert"] {
+  color: #881f11;
+  font-weight: 600;
+}
+.login-screen .title-menu + .frame-footer > span:last-child {
+  margin: 0;
+  border: 0;
+  padding: 0;
+}
+@media (max-height: 660px) {
+  .login-screen .title-heading {
+    width: min(85%, 36vh);
+  }
+  .login-screen.game-frame {
+    padding-block: 2vh;
+    overflow: auto;
+  }
+}

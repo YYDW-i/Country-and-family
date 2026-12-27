@@ -6,3 +6,8 @@ playwright-report/
 .superpowers/
 *.log
 logs/
+.env
+.env.*
+*.dpapi
+*.private.pem
+*.recovery

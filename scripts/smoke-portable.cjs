@@ -37,7 +37,7 @@ async function progressSamples(pid) {
   const port = server.address().port;
   await new Promise((resolve) => server.close(resolve));
   const child = spawn(
-    path.join(root, `release/Shanhe-Binglue-${version}-Windows.exe`),
+    path.join(root, `test-results/Shanhe-Binglue-${version}-Automation.exe`),
     [
       `--remote-debugging-port=${port}`,
       `--user-data-dir=${path.join(root, `test-results/portable-profile-${process.pid}`)}`,
@@ -65,6 +65,7 @@ async function progressSamples(pid) {
     const context = browser.contexts()[0];
     const page = context.pages()[0] ?? (await context.waitForEvent("page"));
     const errors = [];
+    await require("./smoke-login.cjs")(page);
     page.on("pageerror", (e) => errors.push(e.message));
     await page
       .getByRole("heading", { name: "山河兵略", exact: true })
@@ -145,6 +146,7 @@ async function progressSamples(pid) {
         .filter({ hasText: "归营溃兵 0 人" })
         .waitFor();
       await page.reload();
+      await require("./smoke-login.cjs")(page);
       await button("战场训练营").click();
       await button("世界模式").click();
       await button("存档管理").click();
@@ -153,6 +155,7 @@ async function progressSamples(pid) {
       await page.locator(".treasury").filter({ hasText: "1100" }).waitFor();
       console.log("便携版三国筑垒与跨局读取天下图通过");
       await page.reload();
+      await require("./smoke-login.cjs")(page);
       await button("设置").click();
       await page.getByLabel("开启背景音乐").uncheck();
       await button("返回主菜单").click();
@@ -171,6 +174,7 @@ async function progressSamples(pid) {
       await button("保存地图").click();
       await button("便携演武图").waitFor();
       await page.reload();
+      await require("./smoke-login.cjs")(page);
       await button("战场训练营").click();
       await button("单机模式").click();
       await button("便携演武图").click();
@@ -179,6 +183,7 @@ async function progressSamples(pid) {
         .filter({ hasText: "便携演武图" })
         .waitFor();
       await page.reload();
+      await require("./smoke-login.cjs")(page);
       await button("战场训练营").click();
       await button("读取存档").click();
       await page
@@ -203,6 +208,7 @@ async function progressSamples(pid) {
         path: path.join(root, "test-results/V3-单文件复盘.png"),
       });
       await page.reload();
+      await require("./smoke-login.cjs")(page);
     }
     await page.getByRole("button", { name: "战场训练营", exact: true }).click();
     await page.getByRole("button", { name: "读取存档", exact: true }).click();

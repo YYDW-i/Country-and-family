@@ -124,12 +124,14 @@ internal sealed class Portable : Form
         percent = 100;
     }
 
-    // Windows doubles backslashes before quotes and at the end of a quoted argument.
+#if AUTOMATION
+    // Only the test launcher passes Playwright's debugging arguments through.
     static string Quote(string arg)
     {
         return "\"" + Regex.Replace(arg, @"(\\*)(""|$)", m =>
             m.Groups[1].Value + (m.Groups[2].Length == 0 ? "" : "\\") + m.Value) + "\"";
     }
+#endif
 
     protected override async void OnShown(EventArgs args)
     {
@@ -141,7 +143,9 @@ internal sealed class Portable : Form
             var start = new ProcessStartInfo(Path.Combine(directory, Application.ProductName + ".exe")) {
                 UseShellExecute = false,
                 WorkingDirectory = directory,
+#if AUTOMATION
                 Arguments = string.Join(" ", Environment.GetCommandLineArgs().Skip(1).Select(Quote))
+#endif
             };
             start.EnvironmentVariables["PORTABLE_EXECUTABLE_FILE"] = Application.ExecutablePath;
             start.EnvironmentVariables["PORTABLE_EXECUTABLE_DIR"] = Application.StartupPath;
@@ -177,11 +181,12 @@ internal sealed class Portable : Form
                     app.result = app.game.ExitCode;
                 }
             }
-            // Only this launcher's own randomly allocated directory is removed.
-            for (int i = 0; i < 5 && Directory.Exists(app.directory); ++i) {
+            // Chromium's GPU helpers can still hold DLLs after the main window
+            // closes. Retry only this launcher's own random directory.
+            for (int i = 0; i < 21 && Directory.Exists(app.directory); ++i) {
                 try { Directory.Delete(app.directory, true); }
-                catch (IOException) { System.Threading.Thread.Sleep(250); }
-                catch (UnauthorizedAccessException) { System.Threading.Thread.Sleep(250); }
+                catch (IOException) { System.Threading.Thread.Sleep(500); }
+                catch (UnauthorizedAccessException) { System.Threading.Thread.Sleep(500); }
             }
             return app.result;
         }

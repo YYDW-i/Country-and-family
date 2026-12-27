@@ -9,8 +9,8 @@ const button = (p, name) => p.getByRole("button", { name, exact: true });
 let signals = 0;
 async function launch(side) {
   const app = await electron.launch({
-    executablePath: path.join(root, "release/win-unpacked/山河兵略.exe"),
     args: [
+      path.join(root, "release/win-unpacked/resources/app.asar"),
       "--user-data-dir=" +
         path.join(root, "test-results/online-" + side + "-" + process.pid),
     ],
@@ -18,6 +18,7 @@ async function launch(side) {
   });
   apps.push(app);
   const p = await app.firstWindow();
+  await require("./smoke-login.cjs")(p);
   p.on("pageerror", (e) => errors.push(e.message));
   p.on("websocket", (ws) => {
     if (new URL(ws.url()).hostname === "0.peerjs.com") signals++;

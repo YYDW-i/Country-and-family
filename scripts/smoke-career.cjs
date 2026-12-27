@@ -5,8 +5,8 @@ const fs = require("node:fs");
 (async () => {
   const root = path.resolve(__dirname, "..");
   const app = await electron.launch({
-    executablePath: path.join(root, "release/win-unpacked/山河兵略.exe"),
     args: [
+      path.join(root, "release/win-unpacked/resources/app.asar"),
       "--user-data-dir=" +
         path.join(root, `test-results/career-desktop-profile-${process.pid}`),
     ],
@@ -16,6 +16,7 @@ const fs = require("node:fs");
     const page = await app.firstWindow(),
       errors = [],
       external = [];
+    await require("./smoke-login.cjs")(page);
     page.on("pageerror", (e) => errors.push(e.message));
     page.on("request", (request) => {
       if (/^https?:/.test(request.url())) external.push(request.url());
@@ -62,6 +63,7 @@ const fs = require("node:fs");
     )
       throw new Error("导出丢失模式或草稿");
     await page.reload();
+    await require("./smoke-login.cjs")(page);
     await page.getByRole("button", { name: "自由模式", exact: true }).click();
     await page
       .getByRole("button", { name: "读取生涯卷宗", exact: true })

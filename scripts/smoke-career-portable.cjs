@@ -11,7 +11,7 @@ const path = require("node:path");
   const port = server.address().port;
   await new Promise((resolve) => server.close(resolve));
   const child = spawn(
-    path.join(root, `release/Shanhe-Binglue-${version}-Windows.exe`),
+    path.join(root, `test-results/Shanhe-Binglue-${version}-Automation.exe`),
     [
       `--remote-debugging-port=${port}`,
       `--user-data-dir=${path.join(root, `test-results/career-portable-profile-${process.pid}`)}`,
@@ -38,6 +38,7 @@ const path = require("node:path");
     const context = browser.contexts()[0],
       page = context.pages()[0] ?? (await context.waitForEvent("page")),
       errors = [];
+    await require("./smoke-login.cjs")(page);
     page.on("pageerror", (error) => errors.push(error.message));
     await context.setOffline(true);
     await page.getByRole("button", { name: "自由模式", exact: true }).click();
@@ -50,6 +51,7 @@ const path = require("node:path");
       .click();
     await page.getByRole("status").filter({ hasText: "已保存" }).waitFor();
     await page.reload();
+    await require("./smoke-login.cjs")(page);
     await page.getByRole("button", { name: "自由模式", exact: true }).click();
     await page
       .getByRole("button", { name: "读取生涯卷宗", exact: true })

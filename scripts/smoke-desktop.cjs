@@ -4,8 +4,8 @@ const fs = require("node:fs");
 (async () => {
   const root = path.resolve(__dirname, "..");
   const app = await electron.launch({
-    executablePath: path.join(root, "release/win-unpacked/山河兵略.exe"),
     args: [
+      path.join(root, "release/win-unpacked/resources/app.asar"),
       "--user-data-dir=" +
         path.join(root, "test-results/desktop-profile-" + process.pid),
     ],
@@ -15,6 +15,21 @@ const fs = require("node:fs");
     const page = await app.firstWindow();
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
+    await page.getByRole("form", { name: "账号登录" }).waitFor();
+    await page.screenshot({
+      path: path.join(root, "test-results/V3.7-登录.png"),
+    });
+    const blocked = await page.evaluate(async () => {
+      try {
+        await window.shanheDesktop.importSave();
+      } catch (e) {
+        return String(e).includes("请先登录");
+      }
+      return false;
+    });
+    if (!blocked || (await page.locator(".title-menu nav").count()))
+      throw Error("登录前权限检查失败");
+    await require("./smoke-login.cjs")(page);
     await page
       .getByRole("heading", { name: "山河兵略", exact: true })
       .waitFor();

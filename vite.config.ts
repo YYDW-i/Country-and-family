@@ -1,6 +1,19 @@
-import { defineConfig } from "vite";
+import { defineConfig } from "vitest/config";
 export default defineConfig({
   base: "./",
+  plugins: [
+    {
+      name: "local-dev-websocket",
+      apply: "serve",
+      transformIndexHtml(html) {
+        return html.replace(
+          "connect-src 'self'",
+          "connect-src 'self' ws://127.0.0.1:*",
+        );
+      },
+    },
+  ],
+  server: { host: "127.0.0.1" },
   build: {
     rollupOptions: {
       output: {
@@ -12,5 +25,8 @@ export default defineConfig({
       },
     },
   },
-  test: { include: ["tests/**/*.test.ts"], maxWorkers:2 },
-} as Parameters<typeof defineConfig>[0]);
+  test: {
+    include: ["tests/**/*.test.ts", "tests/**/*.test.mjs"],
+    maxWorkers: 2,
+  },
+});

@@ -15,6 +15,7 @@ import {
   BookOpen,
   LockKeyhole,
   Settings,
+  LogOut,
   ArrowLeft,
 } from "lucide-react";
 import titleArt from "../../assets/shanhe-title.png";
@@ -250,6 +251,11 @@ export function App() {
           <button onClick={() => setScreen("settings")}>
             <Settings size={17} /> 设置
           </button>
+          {screen === "home" && (
+            <button onClick={() => location.reload()}>
+              <LogOut size={17} /> 退出登录
+            </button>
+          )}
           <span>V{version}</span>
         </footer>
       )}

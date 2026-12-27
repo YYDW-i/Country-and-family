@@ -17,7 +17,7 @@ const fs = require("node:fs");
       const port = server.address().port;
       await new Promise((r) => server.close(r));
       child = spawn(
-        path.join(root, `release/Shanhe-Binglue-${version}-Windows.exe`),
+        path.join(root, `test-results/Shanhe-Binglue-${version}-Automation.exe`),
         [
           `--remote-debugging-port=${port}`,
           `--user-data-dir=${path.join(root, `test-results/v22-portable-${process.pid}`)}`,
@@ -38,8 +38,8 @@ const fs = require("node:fs");
       page = browser.contexts()[0].pages()[0];
     } else {
       app = await electron.launch({
-        executablePath: path.join(root, "release/win-unpacked/山河兵略.exe"),
         args: [
+          path.join(root, "release/win-unpacked/resources/app.asar"),
           `--user-data-dir=${path.join(root, `test-results/v22-desktop-${process.pid}`)}`,
         ],
         timeout: 60000,
@@ -70,6 +70,7 @@ const fs = require("node:fs");
     ];
     async function load(file) {
       await page.goto("shanhe://game/index.html");
+      await require("./smoke-login.cjs")(page);
       await page
         .getByRole("button", { name: "战场训练营", exact: true })
         .click();
