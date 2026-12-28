@@ -117,6 +117,24 @@ export function recruitingBases(w: World, side: Faction) {
   );
 }
 export const GUARD_RADIUS = 3;
+export function postGuard(w: World, guard: Army, site: Facility) {
+  guard.orders = [
+    {
+      id: "order-" + ++w.nextOrder,
+      kind: "defend",
+      garrisonId: site.id,
+      target: { ...guard.position },
+      destination: { ...guard.position },
+      issuedAt: w.tick,
+      path: [],
+      state: "active",
+      source: "auto",
+    },
+  ];
+  guard.status = "defending";
+  delete guard.marchUntil;
+  guard.autoResting = false;
+}
 export function isGuard(w: World, f: Facility, a: Army) {
   return (
     f.owner === a.factionId &&

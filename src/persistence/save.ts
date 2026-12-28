@@ -165,6 +165,13 @@ function validate(w: World) {
       "自绘战场无效",
     );
   validateHistoricalMap(w.map.battlefield, w.map.size);
+  if (w.map.seat !== undefined)
+    ensure(
+      w.map.size === 256 &&
+        typeof w.map.seat === "string" &&
+        w.theater?.to === w.map.seat,
+      "城邑地形与战场不符",
+    );
   ensure(
     !w.map.battlefield || !!marchStage(w.scenarioId),
     "历史地图与战役不符",
@@ -416,7 +423,8 @@ function validate(w: World) {
               o.attackVia.length <= MAX_WAYPOINTS &&
               o.attackVia.every((p) => point(p) && passable(w.map, p)))) &&
           (o.garrisonId === undefined ||
-            (o.kind === "move" &&
+            ((o.kind === "move" ||
+              (o.kind === "defend" && o.path.length === 0)) &&
               !o.targetArmyId &&
               w.map.facilities.some(
                 (f) => f.id === o.garrisonId && f.type !== "bridge",

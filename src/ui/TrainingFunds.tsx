@@ -101,7 +101,9 @@ export function RecruitmentRules({
             "士气或组织崩溃时，幸存者的一半逃回主营，按原价 5 倍收拢。阵亡者不归队，主营失守时无法收拢。"
           : historical
             ? "双方可购粮、筑垒、重整，在大本营 8 格内给原建制补员。"
-            : "双方可购粮、筑垒、重整，在己方营寨选择兵种招募新兵。"}
+            : theater
+              ? "可购粮、筑垒、重整。战中募兵只能调入尚未出战的机动军或本城守军。"
+              : "双方可购粮、筑垒、重整，在己方营寨选择兵种招募新兵。"}
       </small>
     </div>
   );
@@ -132,6 +134,7 @@ export function TrainingFunds({
                 {field === "income" && " / 时"}
                 <input
                   aria-label={label + labels[field]}
+                  readOnly={!!theater && side === "shuo"}
                   type="number"
                   min={0}
                   max={999999}

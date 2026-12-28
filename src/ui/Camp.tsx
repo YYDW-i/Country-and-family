@@ -1,4 +1,6 @@
 import { defaultIdentity, validIdentity } from "../core/identity";
+import { battlePool, headcount, battleBudget } from "../kingdoms/register";
+import { terrainBook } from "../kingdoms/seatMap";
 import { useState } from "react";
 import {
   ChevronRight,
@@ -57,6 +59,15 @@ export function Camp({
     Object.fromEntries(world.armies.map((a) => [a.id, a.name]));
   const [names, rename] = useState(armyNames);
   const accounts = readFunds(funds);
+  const limit =
+    world.theater && !world.theater.legacy
+      ? battleBudget(world.theater, "sheng")
+      : null;
+  const overBudget =
+    limit &&
+    accounts &&
+    (accounts.sheng.money > limit.money ||
+      accounts.sheng.income > limit.income);
   const preview = (draft: ReturnType<typeof fundsDraft>) => {
     setFunds(draft);
     const account = readFunds(draft)?.sheng;
@@ -86,12 +97,22 @@ export function Camp({
       ]),
     );
   const [drafts, setDrafts] = useState<Record<string, Draft>>(initial);
-  const edit = (id: string, field: keyof Omit<Draft, "dirty">, value: string) =>
+  const edit = (
+    id: string,
+    field: keyof Omit<Draft, "dirty">,
+    value: string,
+  ) => {
+    onMessage("");
     setDrafts((d) => ({
       ...d,
       [id]: { ...d[id], [field]: value, dirty: true },
     }));
+  };
   const current = shown.map((a) => drafts[a.id]);
+  const cap = world.theater
+    ? headcount(battlePool(world.theater, side))
+    : Infinity;
+  const readOnly = !!world.theater && side === "shuo";
   const total = current.reduce((n, d) => n + (Number(d.count) || 0), 0),
     veteranTotal = current.reduce(
       (n, d) =>
@@ -102,6 +123,10 @@ export function Camp({
       0,
     );
   const apply = () => {
+    if (overBudget) {
+      onMessage("本次军费超过国家预算");
+      return false;
+    }
     if (world.training && !accounts) {
       onMessage(fundsError);
       return false;
@@ -175,6 +200,7 @@ export function Camp({
     <section className="training-camp">
       <header>
         <h2>战前军营</h2>
+        {world.theater && <strong>{terrainBook[world.theater.to][0]}</strong>}
         {world.map.customName && <strong>{world.map.customName}</strong>}
         {onChoose && (
           <button
@@ -221,6 +247,11 @@ export function Camp({
             theater={!!world.theater}
           />
           {!accounts && <p role="alert">{fundsError}</p>}
+          {overBudget && (
+            <p role="alert">
+              超出预算，初始至多 {limit.money} 钱，每时至多 {limit.income} 钱。
+            </p>
+          )}
         </>
       )}
       <div className="setup-summary">
@@ -244,7 +275,14 @@ export function Camp({
         </span>
         <span>
           <Users size={17} />
-          <b>{total.toLocaleString()}</b> 总兵力
+          <b>{total.toLocaleString()}</b>{" "}
+          {world.theater
+            ? " / " +
+              cap.toLocaleString() +
+              ((side === "sheng") === world.theater.defending
+                ? " 守军"
+                : " 机动军")
+            : "总兵力"}
         </span>
         <span>
           老兵 <b>{veteranTotal.toLocaleString()}</b> 人
@@ -269,6 +307,7 @@ export function Camp({
                 {world.training ? (
                   <input
                     aria-label={a.name + "番号"}
+                    readOnly={readOnly}
                     value={names[a.id]}
                     maxLength={12}
                     onChange={(e) =>
@@ -288,6 +327,7 @@ export function Camp({
               </span>
               <select
                 aria-label={a.name + "兵种"}
+                disabled={readOnly}
                 value={d.troopType}
                 onChange={(e) => edit(a.id, "troopType", e.target.value)}
               >
@@ -299,6 +339,7 @@ export function Camp({
               </select>
               <input
                 aria-label={a.name + "人数"}
+                readOnly={readOnly}
                 type="number"
                 min="1"
                 max="100000"
@@ -308,6 +349,7 @@ export function Camp({
               />
               <input
                 aria-label={a.name + "老兵比例"}
+                readOnly={!!world.theater}
                 type="number"
                 min="0"
                 max="100"
@@ -317,6 +359,7 @@ export function Camp({
               />
               <input
                 aria-label={a.name + "训练度"}
+                readOnly={!!world.theater}
                 type="number"
                 min="0"
                 max="100"
@@ -329,8 +372,24 @@ export function Camp({
         })}
       </div>
       <p className="camp-hint">
-        每军 1–100000 人，老兵比例与训练度 0–100。普通兵经验 18，老兵经验 55。
+        {world.theater ? (
+          total > cap ? (
+            <strong role="alert">
+              超过兵籍上限 {(total - cap).toLocaleString()} 人，请调减。
+            </strong>
+          ) : (
+            "训练度和老兵比例按兵龄计算。" +
+            (readOnly
+              ? "敌方编制仅供查阅。"
+              : "可调兵种与人数，尚余 " +
+                (cap - total).toLocaleString() +
+                " 人。")
+          )
+        ) : (
+          "每军 1–100000 人，老兵比例与训练度 0–100。普通兵经验 18，老兵经验 55。"
+        )}
         {world.training &&
+          !world.theater &&
           "每个战场小时结算一次收入。关闭军营也会应用配置并进入部署。"}
       </p>
       <div className="setup-actions">

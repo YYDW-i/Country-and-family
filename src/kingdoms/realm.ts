@@ -1,4 +1,28 @@
 import type { World } from "../core/types";
+import { strength } from "../core/world";
+import { returneeCount } from "../systems/rally";
+import { applyArmySetup } from "../systems/setup";
+import { updateIntelligence } from "../systems/intelligence";
+import { postGuard } from "../systems/structures";
+import { seatMap, stationForces } from "./seatMap";
+import {
+  openRolls,
+  checkRolls,
+  type Rolls,
+  fieldSize,
+  losses,
+  changeGarrison,
+  headcount,
+  battlePool,
+  battleBudget,
+  national,
+  service,
+  grow,
+  enlist,
+  transferTroops,
+  availableLevy,
+  committed,
+} from "./register";
 import { createTraining } from "../systems/training";
 import { initEconomy } from "../systems/economy";
 import {
@@ -22,7 +46,8 @@ interface Pact {
   expires: number;
 }
 export interface Realm {
-  version: 1;
+  version: 1 | 2;
+  rolls: Rolls;
   season: number;
   player: State;
   owner: Record<string, State>;
@@ -38,6 +63,7 @@ export interface Realm {
 export interface Theater extends Front {
   realm: Realm;
   defending: boolean;
+  legacy?: boolean;
 }
 export const realmKey = "shanhe-three-kingdoms-262-v1";
 export const seasonName = (s: number) =>
@@ -48,13 +74,15 @@ export const holdings = (r: Realm, k: State) =>
 export const ended = (r: Realm) =>
   !active(r, r.player) || codes.filter((k) => active(r, k)).length === 1;
 export const income = (r: Realm, k: State) =>
-  active(r, k) ? 100 + holdings(r, k).length * 12 : 0;
+  active(r, k) ? national(r, k).income : 0;
 export function createRealm(player: State): Realm {
+  const owner = Object.fromEntries(cities.map((c) => [c.name, c.nation]));
   return {
-    version: 1,
+    version: 2,
+    rolls: openRolls(owner),
     player,
     season: 0,
-    owner: Object.fromEntries(cities.map((c) => [c.name, c.nation])),
+    owner,
     walls: Object.fromEntries(
       cities.map((c) => [
         c.name,
@@ -156,13 +184,15 @@ export function fortify(r: Realm, name: string) {
 export function strengthAt(r: Realm, name: string) {
   return (
     3 +
+    Math.round(headcount(r.rolls.towns[name].guard) / 4000) +
     r.walls[name] +
     neighbors(name).filter((c) => r.owner[c] === r.owner[name]).length
   );
 }
-function capture(r: Realm, from: string, to: string) {
+function capture(r: Realm, from: string, to: string, survivors: number) {
   const winner = r.owner[from],
     loser = r.owner[to];
+  changeGarrison(r, from, to, survivors);
   r.owner[to] = winner;
   r.walls[to] = 1;
   if (winner === r.player) r.prestige = Math.min(100, r.prestige + 9);
@@ -172,6 +202,7 @@ function capture(r: Realm, from: string, to: string) {
     for (const c of holdings(r, loser)) r.owner[c.name] = winner;
     r.gold[winner] += Math.floor(r.gold[loser] / 2);
     r.gold[loser] = 0;
+    r.rolls.field[loser].fill(0);
     delete r.pact;
     news(
       r,
@@ -183,9 +214,15 @@ function capture(r: Realm, from: string, to: string) {
   }
 }
 function aiPower(r: Realm, f: Front) {
+  const field = r.rolls.field[r.owner[f.from]],
+    guard = r.rolls.towns[f.to].guard;
+  const power = (n: number, a: number[]) =>
+    n * (0.48 + service(a).training / 100 + service(a).veteranPercent / 250);
+  const ratio =
+    power(fieldSize(r, f.from, f.to), field) /
+    Math.max(1, power(headcount(guard), guard) * (1 + 0.14 * r.walls[f.to]));
   return (
-    strengthAt(r, f.from) -
-    strengthAt(r, f.to) +
+    Math.min(6, Math.floor(4 * (ratio - 1))) +
     (r.pact?.kind === "joint" && ally(r, r.owner[f.from]) ? 2 : 0)
   );
 }
@@ -196,7 +233,18 @@ function resolveAI(r: Realm, f: Front) {
       cities.findIndex((c) => c.name === f.to) * 3 +
       codes.indexOf(who)) %
     7;
-  if (aiPower(r, f) + roll >= 5) capture(r, f.from, f.to);
+  const attacking = fieldSize(r, f.from, f.to),
+    guard = headcount(r.rolls.towns[f.to].guard);
+  if (!attacking) return;
+  const won = !guard || aiPower(r, f) + roll >= 5;
+  const dead = Math.min(
+    attacking - 1,
+    Math.ceil(attacking * (won ? 0.09 : 0.21)),
+  );
+  const fallen = Math.min(guard, Math.ceil(guard * (won ? 0.28 : 0.08)));
+  losses(r, f.from, f.to, dead, fallen);
+  news(r, f.to + "交战，攻方损失" + dead + "人，守方损失" + fallen + "人。");
+  if (won || fallen === guard) capture(r, f.from, f.to, attacking - dead);
   else {
     r.walls[f.to] = Math.max(0, r.walls[f.to] - 1);
     news(r, states[who].name + "军攻" + f.to + "未克，守军折损城防。");
@@ -211,6 +259,30 @@ export function endSeason(r: Realm, protectedTown?: string) {
     delete r.threat;
     if (ended(r)) return;
   }
+  // Each AI pays the same levy, population and service costs as the player.
+  for (const k of codes) {
+    if (k === r.player || !active(r, k)) continue;
+    const towns = holdings(r, k).sort(
+      (a, b) => availableLevy(r, b.name) - availableLevy(r, a.name),
+    );
+    const name = towns[0].name;
+    const n = Math.min(
+      availableLevy(r, name),
+      Math.floor(r.gold[k] * 1.4),
+      1600,
+    );
+    if (enlist(r, name, n, k))
+      transferTroops(r, name, Math.ceil(n * 0.7), "out", k);
+    const border = attackOptions(r, k)
+      .map((x) => x.from)
+      .sort((a, b) => strengthAt(r, a) - strengthAt(r, b))[0];
+    if (
+      border &&
+      headcount(r.rolls.towns[border].guard) < 4500 &&
+      headcount(r.rolls.field[k]) > 5000
+    )
+      transferTroops(r, border, 1200, "in", k);
+  }
   for (const k of codes) {
     if (k === r.player || !active(r, k) || ended(r)) continue;
     const choices = attackOptions(r, k).filter(
@@ -221,8 +293,12 @@ export function endSeason(r: Realm, protectedTown?: string) {
             f.to !== r.threat.from &&
             f.to !== states[r.owner[r.threat.from]].capital)),
     );
-    const pick = choices.sort((a, b) => aiPower(r, b) - aiPower(r, a))[0];
-    if (!pick || r.gold[k] < 150) {
+    // In the opening year Wu and Shu usually look north before attacking one another.
+    const priority = (f: Front) =>
+      aiPower(r, f) +
+      (r.season < 4 && k !== "wei" && r.owner[f.to] === "wei" ? 3 : 0);
+    const pick = choices.sort((a, b) => priority(b) - priority(a))[0];
+    if (!pick || r.gold[k] < 150 || headcount(r.rolls.field[k]) < 1000) {
       const place = holdings(r, k).sort(
         (a, b) => r.walls[a.name] - r.walls[b.name],
       )[0];
@@ -231,7 +307,10 @@ export function endSeason(r: Realm, protectedTown?: string) {
       continue;
     }
     r.gold[k] -= 150;
-    if (r.owner[pick.to] === r.player) {
+    if (
+      r.owner[pick.to] === r.player &&
+      headcount(r.rolls.towns[pick.to].guard) > 0
+    ) {
       r.threat = pick;
       news(
         r,
@@ -240,6 +319,7 @@ export function endSeason(r: Realm, protectedTown?: string) {
     } else resolveAI(r, pick);
   }
   r.season++;
+  grow(r);
   for (const k of codes) r.gold[k] = Math.min(99999, r.gold[k] + income(r, k));
   if (r.pact && r.pact.expires <= r.season) {
     delete r.pact;
@@ -272,6 +352,12 @@ export const campaignName = (w: World) =>
     ? w.theater.to + (w.theater.defending ? "守卫战" : "攻夺战")
     : undefined;
 function legal(r: Realm, from: string, to: string, defending: boolean) {
+  if (
+    !cityIndex.has(from) ||
+    !cityIndex.has(to) ||
+    !headcount(r.rolls.field[r.owner[from]])
+  )
+    return false;
   return defending
     ? r.threat?.from === from &&
         r.threat.to === to &&
@@ -288,47 +374,65 @@ export function beginBattle(
   if (!legal(r, from, to, defending))
     throw Error("此路不可出兵，请核对军资、敌情与盟约");
   const enemy = r.owner[defending ? from : to];
-  const terrain = cityIndex.get(to)!.landscape;
-  const board =
-    terrain === "pass"
-      ? "cangling"
-      : terrain === "river"
-        ? "linchuan"
-        : "dongan";
   const w = createTraining(
-    board,
+    "linchuan",
     defending ? "defend" : "capture",
     256,
     "normal",
     undefined,
     defending ? 3 : 14,
   );
-  w.theater = { realm: structuredClone(r), from, to, defending };
+  w.map = seatMap(to, defending);
+  const theater = { realm: structuredClone(r), from, to, defending };
+  stationForces(w);
+  for (const side of ["sheng", "shuo"] as const) {
+    const pool = battlePool(theater, side);
+    const count =
+      (side === "sheng") === defending
+        ? Math.min(headcount(pool), 80000)
+        : fieldSize(r, from, to);
+    const troops = w.armies.filter((a) => a.factionId === side);
+    const slots = Math.min(troops.length, count);
+    w.armies = w.armies.filter(
+      (a) => a.factionId !== side || troops.indexOf(a) < slots,
+    );
+    const result = applyArmySetup(
+      w,
+      troops.slice(0, slots).map((a, i) => ({
+        armyId: a.id,
+        troopType: a.cohorts[0].troopType,
+        count: Math.floor(count / slots) + (i < count % slots ? 1 : 0),
+        ...service(pool),
+      })),
+    );
+    if (!result.ok) throw Error(result.message);
+  }
+  w.theater = theater;
+  if (!defending) {
+    const defenders = w.armies.filter((a) => a.factionId === "shuo");
+    const gates = w.map.facilities.filter((f) => f.type === "pass");
+    // Leave a field reserve and at least one formation in front of the city.
+    for (const [i, index] of [2, 1, 4].entries()) {
+      if (!defenders[index] || defenders.length < i + 3) continue;
+      const guard = defenders[index];
+      guard.position = { ...gates[i].position };
+      postGuard(w, guard, gates[i]);
+    }
+  }
   w.identity = {
     sheng: states[r.player].title,
     shuo: states[enemy].title,
-    command: from + (defending ? "守备" : "行营"),
+    command: defending ? to + "守备" : from + "行营",
   };
-  const budget = (k: State, defender: boolean) => ({
-    money:
-      850 +
-      (defender ? r.walls[to] * 200 : 0) +
-      (ally(r, k) && r.pact?.kind === "joint" ? 400 : 0),
-    income: 35 + Math.min(35, holdings(r, k).length * 2),
-  });
   initEconomy(w, {
-    sheng: budget(r.player, defending),
-    shuo: budget(enemy, !defending),
+    sheng: battleBudget(theater, "sheng"),
+    shuo: battleBudget(theater, "shuo"),
   });
   w.training!.opening = structuredClone(w.economy!.accounts);
-  const sites: Record<string, string> = {
-    west: defending ? to + "本营" : from + "行营",
-    city: defending ? from + "敌营" : to,
-    pass: defending ? to + "关" : to + "隘口",
-    north: "北粮台",
-    south: "南粮台",
-  };
-  for (const f of w.map.facilities) f.name = sites[f.id] ?? f.name;
+  w.map.facilities.find((f) => f.id === (defending ? "city" : "west"))!.name =
+    from + (defending ? "敌营" : "行营");
+  w.intelligence = { sheng: {}, shuo: {} };
+  updateIntelligence(w);
   w.events = [
     {
       tick: 0,
@@ -345,7 +449,26 @@ export function finishCampaignBattle(w: World) {
   const victory = w.result.winner === "sheng" && !w.result.draw;
   if (defending) delete r.threat;
   else r.gold[r.player] -= 200;
-  if (victory !== defending) capture(r, from, to);
+  const attacker = defending ? "shuo" : "sheng",
+    defender = defending ? "sheng" : "shuo";
+  const alive = (side: "sheng" | "shuo") =>
+    w.armies.reduce(
+      (n, a) => n + (a.factionId === side ? strength(a) + returneeCount(a) : 0),
+      0,
+    );
+  const dead = (side: "sheng" | "shuo") =>
+    Math.max(0, committed(w, side) - alive(side));
+  losses(r, from, to, dead(attacker), dead(defender));
+  news(
+    r,
+    to +
+      "之战，攻方损失" +
+      dead(attacker) +
+      "人，守方损失" +
+      dead(defender) +
+      "人。",
+  );
+  if (victory !== defending) capture(r, from, to, alive(attacker));
   else
     news(
       r,
@@ -362,7 +485,7 @@ export function checkRealm(r: Realm) {
   };
   if (
     !r ||
-    r.version !== 1 ||
+    (r.version !== 1 && r.version !== 2) ||
     !codes.includes(r.player) ||
     !num(r.season) ||
     !num(r.cooldown) ||
@@ -382,6 +505,11 @@ export function checkRealm(r: Realm) {
     )
       bad();
   const p = r.pact;
+  if (r.version === 1) {
+    r.rolls = openRolls(r.owner);
+    r.version = 2;
+  }
+  checkRolls(r.rolls);
   if (
     p !== undefined &&
     (!p ||
@@ -418,7 +546,22 @@ export function checkTheater(w: World) {
     !cityIndex.has(t.to)
   )
     throw Error("世界战役无效");
+  if (t.realm.version === 1) t.legacy = true;
   checkRealm(t.realm);
+  if ((t.legacy && w.map.seat) || (!t.legacy && w.map.seat !== t.to))
+    throw Error("战场与城邑不符");
+  if (!t.legacy) {
+    for (const side of ["sheng", "shuo"] as const) {
+      if (
+        committed(w, side) > headcount(battlePool(t, side)) ||
+        w.armies
+          .filter((a) => a.factionId === side)
+          .reduce((n, a) => n + strength(a) + returneeCount(a), 0) >
+          committed(w, side)
+      )
+        throw Error("出战兵力超过兵籍");
+    }
+  }
   if (
     w.training.victory !== (t.defending ? "defend" : "capture") ||
     !legal(t.realm, t.from, t.to, t.defending)

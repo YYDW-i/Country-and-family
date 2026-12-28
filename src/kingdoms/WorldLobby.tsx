@@ -8,11 +8,12 @@ import {
   Landmark,
   BookOpen,
   Save,
+  Map as MapIcon,
   X,
 } from "lucide-react";
 import type { World } from "../core/types";
 import { AtlasMap } from "./AtlasMap";
-import { cityIndex, states, codes, isCapital, type State } from "./atlas";
+import { states, codes, isCapital, type State } from "./atlas";
 import {
   active,
   ally,
@@ -30,21 +31,19 @@ import {
   offerGift,
   propose,
   seasonName,
-  strengthAt,
   terms,
   type Realm,
 } from "./realm";
 import "./world.css";
 import { loadRealm, storeRealm } from "./archives";
 import { RealmArchives } from "./RealmArchives";
+import { MusterDesk } from "./MusterDesk";
+import { SeatPreview } from "./SeatPreview";
+import { headcount, fieldSize, national, output } from "./register";
+import { terrainBook } from "./seatMap";
 
 const label = (k: State) => states[k].title;
-const maps = {
-  plain: "平原 · 东安",
-  river: "水网 · 临川",
-  pass: "山道 · 苍岭",
-};
-type Tab = "army" | "talk" | "history" | "about";
+type Tab = "army" | "talk" | "history" | "about" | "rolls";
 export function WorldLobby({
   back,
   enter,
@@ -58,6 +57,7 @@ export function WorldLobby({
 }) {
   const [saved, setSaved] = useState(loadRealm);
   const [archives, showArchives] = useState(false);
+  const [preview, showPreview] = useState("");
   const [r, setRealm] = useState<Realm | null>(initial);
   const [pick, setPick] = useState<State>("shu");
   const [town, select] = useState(initial?.threat?.to ?? "长安");
@@ -78,7 +78,11 @@ export function WorldLobby({
   const choose = (name: string) => {
     select(name);
     setFrom("");
-    switchTo("army");
+    switchTo(
+      tab === "rolls" && r && r.owner[name] === r.player && !r.threat
+        ? "rolls"
+        : "army",
+    );
     status("");
     setConfirm(null);
     if (!r) setPick(g.owner[name]);
@@ -102,6 +106,7 @@ export function WorldLobby({
   function open(n: Realm) {
     commit(n);
     choose(n.threat?.to ?? attackOptions(n)[0]?.to ?? states[n.player].capital);
+    switchTo("army");
   }
   const capital = states[nation].capital;
   const end = ended(g);
@@ -120,6 +125,12 @@ export function WorldLobby({
         </button>
         <h1>三国争霸</h1>
         <span>{seasonName(g.season)}</span>
+        {r && (
+          <button onClick={() => showPreview(threat?.to ?? town)}>
+            <MapIcon size={17} />
+            地形预览
+          </button>
+        )}
         <button onClick={() => showArchives(true)}>
           <Save size={17} /> 存档管理
         </button>
@@ -127,6 +138,14 @@ export function WorldLobby({
           <BookOpen size={17} /> 图志
         </button>
       </header>
+      {r && preview && (
+        <SeatPreview
+          r={r}
+          town={preview}
+          select={showPreview}
+          onClose={() => showPreview("")}
+        />
+      )}
       {archives && (
         <RealmArchives
           current={r}
@@ -174,12 +193,17 @@ export function WorldLobby({
               <h3>天下归一</h3>
               <p>
                 点击敌城，从相邻己城发兵。战后支用 200
-                金并推进一季。攻下国都，该国余城归附。若本国失都则败。战场按目标地势选用单机地形，保留军营配置与战场存档。
+                金并推进一季。攻下国都，该国余城归附。若本国失都则败。各城按现代高程采样，古河道、关口及道路为示意。关隘开局归守方，每关限驻一军。
               </p>
               <p>
-                各国每季获 100 金，另每城 12 金。城防每级增加守军开局 200
-                钱。世界金库和战场军费分开结算。守城可亲征或按城防、邻城与援军推演。两种兵源都可在战场点击「筑垒」，每处花费
+                各城按民口和产出征税。兵籍中可征兵、调防，进攻使用机动军，守城使用当地驻军，战损从兵籍扣除。城防每级增加守军开局
+                200
+                钱。世界金库和战场军费分开结算。守城可亲征或按兵力、资历与城防推演。两种兵源都可在战场点击「筑垒」，每处花费
                 120 钱。
+              </p>
+              <p>
+                户口参考《通典》卷七的魏蜀与平吴图籍，年代不同。曹魏总兵力和各地分配为推演值。地形资料来自
+                Mapzen Terrain Tiles、USGS 与 NOAA。
               </p>
               <p>
                 天下图自动保留最近进度。点「存档管理」可另存三卷天下图、导入或导出文件。出征中请在战场另存，回到这里切换「战场卷宗」即可续战。
@@ -206,7 +230,8 @@ export function WorldLobby({
                 >
                   <strong style={{ color: states[k].ink }}>{label(k)}</strong>
                   <span>
-                    {states[k].capital} · {g.gold[k]} 金
+                    {states[k].capital} · 兵{" "}
+                    {national(g, k).total.toLocaleString()} · {g.gold[k]} 金
                     <small>{states[k].brief}</small>
                   </span>
                   <ChevronRight size={19} />
@@ -249,6 +274,7 @@ export function WorldLobby({
                 {(
                   [
                     ["army", "军略", Swords],
+                    ["rolls", "兵籍", Castle],
                     ["talk", "会盟", ScrollText],
                     ["history", "纪事", Landmark],
                   ] as const
@@ -257,6 +283,8 @@ export function WorldLobby({
                     key={id}
                     aria-pressed={tab === id}
                     onClick={() => {
+                      if (id === "rolls" && nation !== g.player)
+                        choose(side.capital);
                       switchTo(id);
                       status("");
                       setConfirm(null);
@@ -288,6 +316,13 @@ export function WorldLobby({
                       另择一国
                     </button>
                   </>
+                ) : tab === "rolls" ? (
+                  <MusterDesk
+                    r={g}
+                    town={nation === g.player ? town : side.capital}
+                    choose={choose}
+                    update={update}
+                  />
                 ) : tab === "talk" ? (
                   <>
                     {pact ? (
@@ -383,6 +418,15 @@ export function WorldLobby({
                   <>
                     <small>边关急报</small>
                     <h2>{threat.to}告急</h2>
+                    <small>
+                      守军{" "}
+                      {headcount(
+                        g.rolls.towns[threat.to].guard,
+                      ).toLocaleString()}
+                      　来敌{" "}
+                      {fieldSize(g, threat.from, threat.to).toLocaleString()}　
+                      {terrainBook[threat.to][0]}
+                    </small>
                     <p>
                       {label(g.owner[threat.from])}自{threat.from}
                       来攻。守住三日，或全歼来敌。守城不消耗出兵名额。
@@ -417,8 +461,13 @@ export function WorldLobby({
                       </span>
                     </div>
                     <p>
-                      {maps[cityIndex.get(town)!.landscape]}　城防{" "}
-                      {g.walls[town]} 级　军势 {strengthAt(g, town)}
+                      {terrainBook[town][0]}　城防 {g.walls[town]} 级<br />
+                      守军{" "}
+                      {headcount(g.rolls.towns[town].guard).toLocaleString()}　
+                      {nation === g.player
+                        ? "季入 " + output(g, town) + " 金"
+                        : "我方机动 " +
+                          national(g, g.player).field.toLocaleString()}
                     </p>
                     {nation === g.player ? (
                       <button
@@ -445,7 +494,10 @@ export function WorldLobby({
                         <button
                           className="world-primary"
                           onClick={() => enter(beginBattle(g, from, town))}
-                          disabled={g.gold[g.player] < 200}
+                          disabled={
+                            g.gold[g.player] < 200 ||
+                            !headcount(g.rolls.field[g.player])
+                          }
                         >
                           出兵{town} · 200 金
                         </button>

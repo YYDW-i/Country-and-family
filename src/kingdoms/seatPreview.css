@@ -1,0 +1,108 @@
+.seat-preview {
+  --board: min(86vh, 62vw, 900px);
+  margin: auto;
+  padding: 0;
+  max-width: 96vw;
+  max-height: 95vh;
+  background: #eadcbb;
+  color: #382918;
+  border: 4px double #947749;
+  box-shadow: 0 16px 90px #081814a6;
+}
+.seat-preview::backdrop {
+  background: #071d19b9;
+  backdrop-filter: blur(5px);
+}
+.seat-preview section {
+  display: grid;
+  grid-template-columns: var(--board) clamp(287px, 25vw, 385px);
+}
+.seat-preview canvas {
+  display: block;
+  width: var(--board);
+  height: var(--board);
+}
+.seat-preview aside {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: clamp(19px, 2.1vw, 42px);
+  gap: clamp(10px, 1.9vh, 21px);
+  height: var(--board);
+  overflow: auto;
+  background:
+    linear-gradient(#fff4d6ee, #ecdeb9e0),
+    url("../../assets/dawn.png") center/cover;
+  border-left: 2px solid #86764c;
+}
+.seat-preview .close-seat {
+  position: absolute;
+  right: 12px;
+  top: 12px;
+  color: #634428;
+  padding: 4px;
+}
+.seat-preview span {
+  color: #842e19;
+  letter-spacing: 2px;
+  display: flex;
+  align-items: center;
+}
+.seat-preview h2 {
+  font: 600 clamp(38px, 6vh, 69px) var(--kaishu);
+  letter-spacing: 0.16em;
+}
+.seat-preview h3 {
+  font: 600 22px var(--kaishu);
+  color: #275147;
+}
+.seat-preview label,
+.seat-preview dl div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.seat-preview select {
+  font-size: 16px;
+  flex: 1;
+  min-width: 0;
+  padding: 7px 11px;
+  color: #482e16;
+  background: #fff6de;
+  border: 1px solid #987442;
+}
+.seat-preview dl {
+  margin: 0;
+  border-block: 3px double #a58354;
+  padding: 6px 0;
+}
+.seat-preview dl div {
+  padding: 5px 2px;
+}
+.seat-preview dd {
+  font-weight: 600;
+  color: #753318;
+}
+.seat-preview p,
+.seat-preview small {
+  line-height: 1.6;
+}
+.seat-preview small {
+  color: #624b31;
+}
+.seat-preview .seat-back {
+  background: #264d42;
+  color: #fff1c9;
+  padding: 11px;
+  font: 600 19px var(--kaishu);
+}
+@media (max-height: 760px) {
+  .seat-preview aside {
+    justify-content: flex-start;
+  }
+  .seat-preview p {
+    margin: 0;
+  }
+}

@@ -143,6 +143,7 @@ export function step(w: World) {
     }
     if (
       march &&
+      !order.garrisonId &&
       order.destination &&
       distance(order.target, order.destination) <= 4 &&
       distance(a.position, order.destination) < 4 &&
@@ -364,9 +365,15 @@ export function step(w: World) {
       ["move", "forcedMarch", "attack", "retreat"].includes(order.kind)
     ) {
       if (order.garrisonId && a.orders.length === 1) {
+        const home = w.map.facilities.find((f) => f.id === order.garrisonId)!;
+        if (!isGuard(w, home, a) && home.type === "pass") {
+          order.path = pathForArmy(w, a, a.position, home.position, true);
+          continue;
+        }
         order.kind = "defend";
         order.target = order.destination = { ...a.position };
-        delete order.garrisonId;
+        order.issuedAt = w.tick;
+        if (!isGuard(w, home, a)) delete order.garrisonId;
         delete a.marchUntil;
         a.status = "defending";
         continue;

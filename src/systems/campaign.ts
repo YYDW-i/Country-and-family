@@ -8,7 +8,13 @@ import { updateHistoricalObjectives } from "../history/cartography";
 import { marchOutcome } from "../history/campaign";
 import balance from "../../data/balance.json";
 import { isConcealed } from "./ambush";
-import { fortified, besiege, SIEGE_RADIUS } from "./structures";
+import {
+  fortified,
+  besiege,
+  occupies,
+  postGuard,
+  SIEGE_RADIUS,
+} from "./structures";
 import { canAwaitFood, recoverableReturnees } from "./economy";
 export function finishBattle(w: World, winner: Faction, reason: string) {
   if (w.result) return;
@@ -48,6 +54,20 @@ export function updateControl(w: World, protectedSites?: ReadonlySet<string>) {
       const former = f.owner;
       f.owner = captor;
       f.capture = 0;
+      if (fortified(w, f)) {
+        const guard = nearby.find(
+          (a) => a.factionId === captor && a.food > 0 && occupies(a, f),
+        );
+        const intent = guard?.orders[0];
+        if (
+          guard &&
+          guard.orders.length <= 1 &&
+          (!intent ||
+            intent.targetSiteId === f.id ||
+            (!intent.path.length && !intent.targetArmyId))
+        )
+          postGuard(w, guard, f);
+      }
       recordReview(
         w,
         (captor === "sheng" ? "我军占领" : "敌军占领") + f.name,

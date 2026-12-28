@@ -1,5 +1,6 @@
 import { defaultIdentity, banner } from "../core/identity";
 import { orderLabels } from "../systems/review";
+import { siteDefense } from "../systems/structures";
 import { days } from "../systems/rations";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -180,6 +181,10 @@ export function BattleDesk({
   const orderNames = orderLabels;
   const activeOrder = army?.orders[0],
     activeTarget = s.contacts.find((c) => c.id === activeOrder?.targetArmyId);
+  const cover =
+    army && activeOrder?.kind === "defend" && activeOrder.garrisonId
+      ? siteDefense(world, army)
+      : 1;
   useEffect(() => {
     if (online) return;
     let last = performance.now();
@@ -432,6 +437,21 @@ export function BattleDesk({
     if (world.result) {
       if (!session && !online) settleBattle(world);
       ui.setPaused(true);
+      const posted = s.armies.find(
+        (a) =>
+          a.orders[0]?.kind === "defend" &&
+          a.orders[0].garrisonId &&
+          a.orders[0].issuedAt === world.tick,
+      );
+      if (posted && !online && world.tick > 0) {
+        window.dispatchEvent(
+          new CustomEvent("battle-camera", {
+            detail: { ...posted.position, capture: true },
+          }),
+        );
+        const timer = window.setTimeout(() => setModal("report"), 1450);
+        return () => window.clearTimeout(timer);
+      }
       setModal("report");
     }
   }, [s.result?.tick, s.scenarioId]);
@@ -1175,7 +1195,7 @@ export function BattleDesk({
           {army?.name ?? "未选军团"} · 当前军令：
           <b>
             {activeOrder?.garrisonId
-              ? "进驻 → " +
+              ? (activeOrder.kind === "defend" ? "驻守 · 防御 → " : "进驻 → ") +
                 s.map.facilities.find((f) => f.id === activeOrder.garrisonId)
                   ?.name
               : activeOrder
@@ -1225,7 +1245,12 @@ export function BattleDesk({
         )}
         <span>
           {army?.encircled && <b className="routed-help">遭夹击 · 防御 −20%</b>}
-          {army?.guardResting && (
+          {cover > 1 && (
+            <b className="formation-badge">
+              {cover === 1.65 ? "关隘" : "营城"}防御×{cover}
+            </b>
+          )}
+          {army?.guardResting && cover === 1 && (
             <b className="formation-badge">驻防休整 · 半速</b>
           )}
           {activeOrder?.runupUntil && (

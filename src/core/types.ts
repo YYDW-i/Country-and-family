@@ -178,6 +178,7 @@ export interface Facility {
   capture: number;
 }
 export interface GameMap {
+  seat?: string;
   customName?: string;
   battlefield?: HistoricalMap;
   id: string;
@@ -229,6 +230,7 @@ export interface IntelContact {
   maxCount?: number;
   destroyed?: boolean;
   intent?: OrderKind;
+  postedAt?: number;
   formation?: boolean;
   chargeProgress?: number;
   kind?: "facility";

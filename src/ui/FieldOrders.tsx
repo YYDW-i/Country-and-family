@@ -15,6 +15,7 @@ import {
   Flag,
 } from "lucide-react";
 import type { Army, Point, TroopType, World } from "../core/types";
+import { reserve } from "../kingdoms/register";
 import { strength } from "../core/world";
 import { useUI, type OrderMode } from "../store/ui";
 import {
@@ -170,7 +171,7 @@ export function useFieldOrders({
       ? one && one.cohorts.length < 255
         ? Math.max(0, 100000 - strength(one))
         : 0
-      : 100000;
+      : Math.min(100000, reserve(w, "sheng"));
   const limit = base
     ? maxRecruitCount(account.money, capacity, e.recruitment)
     : 0;
@@ -609,6 +610,13 @@ export function useFieldOrders({
           组织或士气崩溃时，幸存者的 50%
           逃回主营。只能按原兵种收拢，阵亡者无法归队。
           {w.longMarch && "未收拢者留在本章。"}
+        </p>
+      )}
+      {w.theater && !routed && (
+        <p>
+          尚可调入 {reserve(w, "sheng").toLocaleString()}{" "}
+          人。战时募兵从本次未出战的
+          {w.theater.defending ? "本城守军" : "机动军"}调入，战损无法补回名额。
         </p>
       )}
       <div className="levy-form">

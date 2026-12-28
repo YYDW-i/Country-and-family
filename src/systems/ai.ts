@@ -144,7 +144,8 @@ export function updateAI(
   // Planning uses this observation; actual friendly entities are resolved by own ID only.
   for (let i = 0; i < ownIds.length; i++) {
     const a = w.armies.find((b) => b.id === ownIds[i])!;
-    if (!strength(a) || a.status === "routed") continue;
+    if (!strength(a) || a.status === "routed" || a.orders[0]?.garrisonId)
+      continue;
     if (home && defenders.has(a.id)) {
       const state = stateFor(a, i);
       const nearby = distance(a.position, home.position) < 4.8;
