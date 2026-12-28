@@ -70,6 +70,12 @@ export function updateIntelligence(w: World) {
           observedCount ?? 0,
         ),
         intent: level === "detailed" ? enemy.orders[0]?.kind : undefined,
+        postedAt:
+          level === "detailed" &&
+          enemy.orders[0]?.kind === "defend" &&
+          enemy.orders[0].garrisonId
+            ? enemy.orders[0].issuedAt
+            : undefined,
         formation:
           level === "detailed" ? enemy.orders[0]?.kind === "defend" : undefined,
         chargeProgress:

@@ -63,6 +63,22 @@ export function issueOrder(
       targetArmyId
     )
       return { ok: false, message: "只能进驻己方营寨、城池或关隘" };
+    if (home.type === "pass") {
+      if (ids.length !== 1)
+        return { ok: false, message: "一座关隘只能进驻一支军团，请单选" };
+      const guard = w.armies.find(
+        (a) =>
+          a.factionId === faction &&
+          a.id !== ids[0] &&
+          strength(a) &&
+          a.orders.some((o) => o.garrisonId === home.id),
+      );
+      if (guard)
+        return {
+          ok: false,
+          message: `${home.name}已有${guard.name}驻守或前往，请先调离`,
+        };
+    }
     target = home.position;
   }
   if (w.result) return { ok: false, message: "战役已经结束" };
@@ -240,21 +256,28 @@ export function issueOrder(
         !site &&
         (reserved.length > 0 ||
           pending.some((p) => Math.hypot(p.x - pos.x, p.y - pos.y) < 1));
-      const free = garrisonId
-        ? garrisonPosition(w, army, pos, slots)
-        : site
-          ? siegePosition(w, army, pos, slots)
-          : findFreePosition(
-              w,
-              army,
-              pos,
-              slots,
-              new Set(),
-              spread
-                ? balance.movement.destinationSpacing
-                : balance.movement.friendlySeparation,
-              true,
-            );
+      const gate =
+        garrisonId &&
+        w.map.facilities.some((f) => f.id === garrisonId && f.type === "pass");
+      if (gate && !canStand(w, army, pos, new Set(), slots, true))
+        return { ok: false, message: "关门有部队阻挡，请先清空站位" };
+      const free = gate
+        ? { ...pos }
+        : garrisonId
+          ? garrisonPosition(w, army, pos, slots)
+          : site
+            ? siegePosition(w, army, pos, slots)
+            : findFreePosition(
+                w,
+                army,
+                pos,
+                slots,
+                new Set(),
+                spread
+                  ? balance.movement.destinationSpacing
+                  : balance.movement.friendlySeparation,
+                true,
+              );
       if (!free) return { ok: false, message: "附近没有足够的军团站位空间" };
       destination = free;
       path = pathForArmy(w, army, from, free, moving || !!site);
@@ -287,6 +310,12 @@ export function issueOrder(
     };
     if (append)
       army.orders.push({ ...order, state: queued ? "queued" : "active" });
+    else if (
+      kind === "defend" &&
+      army.orders[0]?.kind === "defend" &&
+      army.orders[0].garrisonId
+    )
+      army.orders = [army.orders[0]];
     else army.orders = [order];
     if (queued) continue;
     if (kind === "move" || kind === "forcedMarch")

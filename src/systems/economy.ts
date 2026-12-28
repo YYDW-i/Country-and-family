@@ -36,6 +36,12 @@ import { distance, findPath, terrainAt } from "./map";
 import { MAX_PLAYER_ARMIES } from "./deployment";
 import { findFreePosition } from "./spacing";
 import { routStrengthLine, returneeCount } from "./rally";
+import {
+  reserve,
+  battlePool,
+  service,
+  battleBudget,
+} from "../kingdoms/register";
 export { returneeCount };
 import {
   MAX_ROUTE_STEPS,
@@ -131,6 +137,15 @@ export function configureOpening(
     (w.training ? w.phase !== "camp" : w.longMarch?.completed.length)
   )
     throw new Error("只能在新战局开始前设置军费");
+  if (w.theater && !w.theater.legacy)
+    for (const side of factions) {
+      const cap = battleBudget(w.theater, side);
+      if (
+        accounts[side].money > cap.money ||
+        accounts[side].income > cap.income
+      )
+        throw Error("军费超出国家预算");
+    }
   initEconomy(w, accounts, rations, recruitment);
   scenario.opening = structuredClone(accounts);
 }
@@ -702,6 +717,8 @@ export function raiseArmy(
   if (w.economy.recruitment === "routed") return fail("本局只能收拢归营溃兵");
   if (w.longMarch || !RECRUIT_TYPES.includes(type))
     return fail("本战局不开放该兵种新编");
+  if (count > reserve(w, faction))
+    return fail("本国可调兵力不足，请先在天下图征兵或调防");
   if (!validCount(count)) return fail("人数须为1至100000之间的整数");
   const cost = recruitCost(count);
   const base = siteId
@@ -758,6 +775,18 @@ export function raiseArmy(
   if (!position || !withinReach(w.map, base.position, position, RECRUIT_RADIUS))
     return fail("大本营附近没有展开空间，请移开驻军");
   a.position = position;
+  if (w.theater) {
+    const profile = service(battlePool(w.theater, faction));
+    const veterans = Math.round((count * profile.veteranPercent) / 100);
+    a.cohorts = [veterans, count - veterans]
+      .map((n, i) => ({
+        ...newGroup(id + "-" + i, type, n),
+        training: profile.training,
+        experience: i ? 18 : 55,
+        battleStartExperience: i ? 18 : 55,
+      }))
+      .filter((c) => c.count > 0);
+  }
   pay(w, faction, cost);
   w.nextOrder = serial;
   w.armies.push(a);

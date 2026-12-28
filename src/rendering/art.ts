@@ -1,6 +1,7 @@
 import { figure, mounted } from "./figures";
 import type { GameMap, TroopType } from "../core/types";
 import { historicalArtwork } from "./historicalArt";
+import { inscriptions, relief } from "./seatArt";
 export function mapArtwork(map: GameMap): HTMLCanvasElement {
   if (map.battlefield) return historicalArtwork(map);
   const canvas = document.createElement("canvas");
@@ -30,6 +31,10 @@ export function mapArtwork(map: GameMap): HTMLCanvasElement {
   c.filter = "blur(16px)";
   c.drawImage(soft, 0, 0);
   c.filter = "none";
+  if (map.seat && ["武威", "敦煌", "张掖"].includes(map.seat)) {
+    c.fillStyle = "#dcb37572";
+    c.fillRect(0, 0, 2560, 2560);
+  }
   // 本地原创程序化舆图：纤维、山脉、林木与等高线。
   let seed = 7429;
   const rand = () => {
@@ -145,6 +150,8 @@ export function mapArtwork(map: GameMap): HTMLCanvasElement {
       c.fillRect((f.position.x - 9) * s, (f.position.y - 2) * s, 18 * s, 4 * s);
     }
   }
+  relief(c, map);
+  inscriptions(c, map);
   // 边缘渐暗，保持沙盘纸张质感。
   const gradient = c.createRadialGradient(1280, 1280, 650, 1280, 1280, 1720);
   gradient.addColorStop(0, "#393e2500");

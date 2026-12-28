@@ -508,7 +508,7 @@ export function Battlefield(props: Props) {
           Number.isFinite(detail.x) &&
           Number.isFinite(detail.y)
         ) {
-          camera.zoom = Math.max(4, camera.zoom);
+          camera.zoom = Math.max(detail.capture ? 19 : 4, camera.zoom);
           camera.x = app.screen.width / 2 - detail.x * camera.zoom;
           camera.y = app.screen.height / 2 - detail.y * camera.zoom;
         } else if (typeof detail === "number") {
@@ -525,6 +525,66 @@ export function Battlefield(props: Props) {
         previousY = NaN,
         previousHeight = 0;
       let terrainReady = false;
+      // Wall time lets the last files ascend even when capture freezes the battle.
+      const entries = new Map<string, { tick: number; start: number }>();
+      let climbing = false;
+      const parapet = (
+        node: Container,
+        id: string,
+        point: Point,
+        friendly: boolean,
+        tick?: number,
+      ) => {
+        if (tick === undefined) {
+          entries.delete(id);
+          return;
+        }
+        const s = latest.current.snapshot;
+        const wall = s.map.facilities.find(
+          (f) =>
+            f.owner === (friendly ? "sheng" : "shuo") &&
+            f.type !== "bridge" &&
+            Math.hypot(f.position.x - point.x, f.position.y - point.y) <= 3.01,
+        );
+        if (!wall) return;
+        const now = performance.now();
+        let entry = entries.get(id);
+        if (entry?.tick !== tick) {
+          entry = { tick, start: s.tick - tick > 12 ? now - 1600 : now };
+          entries.set(id, entry);
+        }
+        const time = now - entry.start;
+        climbing ||= time < 1400;
+        const formation = node.getChildByLabel("soldiers")!;
+        const dx = wall.position.x - point.x,
+          dy = wall.position.y - point.y;
+        const k = Math.min(0.75, formation.scale.x);
+        formation.scale.set(k);
+        const n = formation.children.length;
+        for (let i = 0; i < n; i++) {
+          const soldier = formation.children[i];
+          const progress = Math.max(0, Math.min(1, (time - i * 18) / 960));
+          const enter = Math.min(1, progress * 2.5),
+            spread = Math.max(0, (progress - 0.4) / 0.6);
+          const col = Math.floor(i / 2),
+            side = i % 2 ? 1 : -1;
+          const x = side * (0.4 + (col % 5) * 0.54),
+            y =
+              (wall.type === "pass" ? -0.36 - Math.abs(x) * 0.32 : -0.48) -
+              (col >= 5 ? 0.78 : 0);
+          const gateX =
+            soldier.x * k * (1 - enter) + (dx + side * 0.32) * enter;
+          const gateY =
+            (soldier.y * k + 2.1) * (1 - enter) + (dy + 0.82) * enter;
+          soldier.position.set(
+            (gateX + side * (Math.abs(x) - 0.32) * spread) / k,
+            (gateY +
+              (y - 0.82) * spread +
+              Math.sin(progress * 32) * 0.09 * (1 - progress)) /
+              k,
+          );
+        }
+      };
       app.ticker.add(() => {
         frame++;
         if (
@@ -544,10 +604,12 @@ export function Battlefield(props: Props) {
           previousHeight !== app.screen.height;
         if (
           !changed &&
+          !climbing &&
           (state.paused ||
             (s.armies.length + s.contacts.length > 40 && frame % 2 === 0))
         )
           return;
+        climbing = false;
         if (changed) {
           previous = latest.current;
           previousZoom = camera.zoom;
@@ -784,7 +846,21 @@ export function Battlefield(props: Props) {
               (base.hp < base.cap ? " · " + base.hp + " / " + base.cap : "") +
               (base.returnees !== undefined ? " · 溃兵 " + base.returnees : "");
             label.scale.set(1 / camera.zoom);
-            if (base.returnees !== undefined) {
+            // Keep wall durability clear of the garrison's name and headcount.
+            const occupied =
+              s.armies.some(
+                (a) =>
+                  a.orders[0]?.kind === "defend" &&
+                  a.orders[0].garrisonId &&
+                  distance(a.position, base.position) <= 3.01,
+              ) ||
+              s.contacts.some(
+                (c) =>
+                  c.current &&
+                  c.postedAt !== undefined &&
+                  distance(c.position, base.position) <= 3.01,
+              );
+            if (base.returnees !== undefined || occupied) {
               label.anchor.set(0.5, 0);
               label.position.set(base.position.x, base.position.y + 5.8);
             } else {
@@ -866,7 +942,12 @@ export function Battlefield(props: Props) {
               .fill({ color: "#f8efba", alpha: 0.2 })
               .stroke({ color: "#faf0b9", width: 0.18 });
           (node.getChildByLabel("unit-name") as Text).text =
-            a.name + (isConcealed(a) ? " · 潜" : "");
+            a.name +
+            (isConcealed(a)
+              ? " · 潜"
+              : a.orders[0]?.kind === "defend" && a.orders[0].garrisonId
+                ? " · 驻"
+                : "");
           placeHeader(node, a.id, false);
           (node.children.at(-1) as Text).text = strength(a).toLocaleString();
           const hp = node.getChildByLabel("healthbar") as Graphics;
@@ -951,6 +1032,15 @@ export function Battlefield(props: Props) {
             a.charge?.phase === "charging",
             !!shooting,
             square,
+          );
+          parapet(
+            node,
+            a.id,
+            a.position,
+            true,
+            a.orders[0]?.kind === "defend" && a.orders[0].garrisonId
+              ? a.orders[0].issuedAt
+              : undefined,
           );
           if (shooting)
             arrows(
@@ -1068,6 +1158,13 @@ export function Battlefield(props: Props) {
               contact.name +
               (contact.current && contact.status === "routed" ? " · 溃" : "");
             placeHeader(node, contact.id, true);
+            parapet(
+              node,
+              contact.id,
+              p,
+              false,
+              contact.current ? contact.postedAt : undefined,
+            );
             const hp = node.getChildByLabel("healthbar") as Graphics;
             hp.clear()
               .roundRect(-3.6, -9.2, 7.2, 0.62, 0.15)

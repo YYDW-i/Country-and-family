@@ -1,0 +1,122 @@
+.muster {
+  font-variant-numeric: tabular-nums;
+}
+.muster-total,
+.muster-keys {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+}
+.muster-total b,
+.muster-total strong {
+  display: block;
+  line-height: 1.1;
+  font-family: Georgia, serif;
+}
+.muster-total div + div {
+  text-align: right;
+}
+.muster-total strong {
+  font-size: 21px;
+  color: #644f36;
+}
+.muster-total b {
+  font-size: 31px;
+  color: #852e18;
+}
+.muster-share {
+  background: #ac7346;
+  height: 7px;
+  margin: 9px 0 5px;
+}
+.muster-share i {
+  display: block;
+  background: #285857;
+  height: 100%;
+}
+.muster-keys {
+  color: #8a4822;
+  font-size: 14px;
+  margin-bottom: 15px;
+}
+.muster-keys span:first-child {
+  color: #21534e;
+}
+.muster table {
+  font-size: 14px;
+  width: 100%;
+  border-block: 3px double #98714585;
+  border-collapse: collapse;
+  margin: 10px 0 14px;
+}
+.muster th,
+.muster td {
+  text-align: right;
+  padding: 6px 2px;
+}
+.muster th:first-child {
+  text-align: left;
+}
+.muster tr + tr {
+  color: #23584f;
+}
+.muster thead th {
+  color: #806242;
+  font-weight: 400;
+}
+.muster th svg {
+  vertical-align: -2px;
+  margin-right: 3px;
+}
+.muster label input,
+.muster label select {
+  flex: 1;
+  min-width: 0;
+  border: 1px solid #aa8a58;
+  color: #382e1a;
+  background: #fff3dc;
+  font-size: 16px;
+  padding: 6px 8px;
+}
+.muster label button {
+  color: #875126;
+  text-decoration: underline;
+}
+.muster .world-line {
+  margin-bottom: 8px;
+}
+.muster .world-line button {
+  margin-top: 5px;
+}
+.muster .world-normal.levy {
+  color: #fef2cd;
+  background: #285348;
+  margin-top: 9px;
+}
+.world-edict .muster small {
+  font-size: 13px;
+  line-height: 1.35;
+}
+.world-edict .muster label {
+  margin-bottom: 5px;
+}
+@media (max-height: 820px) {
+  .muster th,
+  .muster td {
+    padding: 3px 1px;
+  }
+  .muster table,
+  .muster-keys {
+    margin-block: 6px;
+  }
+  .muster-total b {
+    font-size: 25px;
+  }
+  .world-edict .muster button {
+    min-height: 30px;
+    padding: 5px;
+  }
+  .world-edict nav button {
+    gap: 3px;
+  }
+}

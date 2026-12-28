@@ -3,6 +3,7 @@ import { average, strength } from "../core/world";
 import { armyInitialStrength } from "./rally";
 import units from "../../data/units.json";
 import { settleFriendlyPositions } from "./spacing";
+import { battlePool, headcount, service } from "../kingdoms/register";
 export const trainingTroopTypes: readonly TroopType[] = [
   "lightInfantry",
   "heavyInfantry",
@@ -32,6 +33,24 @@ export function applyArmySetup(
   if (!["camp", "report"].includes(w.phase))
     return { ok: false, message: "战役中不能修改军营配置" };
   const ids = new Set<string>();
+  if (w.theater) {
+    const own = w.armies.filter((a) => a.factionId === "sheng");
+    if (configs.some((c) => !own.some((a) => a.id === c.armyId)))
+      return { ok: false, message: "敌军由对方兵籍决定，不能手动修改" };
+    const pool = battlePool(w.theater, "sheng");
+    const planned = own.reduce(
+      (n, a) =>
+        n + (configs.find((c) => c.armyId === a.id)?.count ?? strength(a)),
+      0,
+    );
+    if (planned > headcount(pool))
+      return {
+        ok: false,
+        message:
+          "出战人数超过兵籍上限 " + headcount(pool) + " 人，请减少出战人数",
+      };
+    configs = configs.map((c) => ({ ...c, ...service(pool) }));
+  }
   for (const c of configs) {
     if (
       !w.armies.some(

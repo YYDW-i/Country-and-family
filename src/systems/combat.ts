@@ -251,7 +251,9 @@ export function resolveCombat(w: World) {
         a.status = "routed";
         cancelAmbush(a);
         a.orders = [];
-      } else if (a.status !== "retreating" && attackers.has(a.id))
+      } else if (a.orders[0]?.kind === "defend" && a.orders[0].garrisonId)
+        a.status = "defending";
+      else if (a.status !== "retreating" && attackers.has(a.id))
         a.status = "fighting";
       else if (a.status === "fighting")
         a.status = a.orders.length ? "marching" : "idle";
