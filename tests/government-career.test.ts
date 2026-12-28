@@ -1,3 +1,4 @@
+import { petitionFor } from "../src/career/petitions";
 import { expect, it } from "vitest";
 import { POSITIONS } from "../src/career/catalog";
 import { createFullCareer, advanceFullMonth } from "../src/career/fullCareer";
@@ -87,12 +88,14 @@ it("从书办实际办理不同公务、逐年考绩与季度任命，十八级�
     const task = s.tasks.find(
       (t) => t.month === s.month && t.status === "pending",
     )!;
-    s = resolveTask(
-      s,
-      task.id,
-      "verify",
-      task.ledger.recorded - task.ledger.received,
-    );
+    s = petitionFor(task)
+      ? resolveTask(s, task.id, "petition", cycle % 2)
+      : resolveTask(
+          s,
+          task.id,
+          "verify",
+          task.ledger.recorded - task.ledger.received,
+        );
     for (const docket of governmentState(s).dockets.filter(
       (d) => d.month === s.month && d.status === "pending",
     )) {

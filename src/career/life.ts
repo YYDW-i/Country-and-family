@@ -1,3 +1,5 @@
+import { eventInOffice } from "./authority";
+import { heroines, storyWoman, encounterId, hasEncounter } from "./encounters";
 import { validateMiniGameSnapshot } from "./minigames";
 import { POSITIONS, RANKS } from "./catalog";
 import {
@@ -240,6 +242,7 @@ function eventEligible(s: CareerState, t: EventTemplate): boolean {
   const l = getLife(s),
     level = rank(s);
   return (
+    eventInOffice(s, t.id) &&
     level >= t.minRank &&
     level <= t.maxRank &&
     (!t.locations.length || t.locations.includes(lifeLocation(s))) &&
@@ -282,6 +285,7 @@ function isOfficeEvent(s: CareerState, id: string, ap: number) {
       "public-child-study",
       "public-rest",
       "public-camp",
+      "public-frontier",
     ].includes(id)
   );
 }
@@ -360,6 +364,7 @@ function checkedLifeChoice(s: CareerState, eventId: string, choiceId: string) {
     t = event && eventTemplate(event.templateId),
     c = t?.choices.find((c) => c.id === choiceId);
   if (!event || !t || !c) throw new Error("事件或选项不存在");
+  if (!eventInOffice(s, t.id)) throw Error("此事不属现职权限");
   if (event.status !== "open" || event.deadline < s.month)
     throw new Error("事件已截止，不能重复办理");
   if (rank(s) < c.minRank) throw new Error("当前品秩没有此项权限");
@@ -567,6 +572,24 @@ export function dismissPerson(state: CareerState, personId: string) {
   log(s, `解除${p.name}受聘职责，保留原有共事履历。`);
   return s;
 }
+const militaryDuties: Duty[] = [
+  "command",
+  "cavalry",
+  "readiness",
+  "recovery",
+  "training",
+  "morale",
+  "supply",
+];
+export function canAssignDuty(
+  s: CareerState,
+  role: "adviser" | "general",
+  d: Duty,
+) {
+  return militaryDuties.includes(d)
+    ? role === "general" && s.expansion?.military?.office?.role === "command"
+    : role === "adviser" && !!s.player.positionId;
+}
 export function assignDuty(
   state: CareerState,
   personId: string,
@@ -591,20 +614,8 @@ export function assignDuty(
     throw new Error("该人物不具此项特长职责，主副职责不可重复");
   if (personId === "zhuge-liang" && primary && secondary)
     throw new Error("综理政务与军务顾问特长须择一职责");
-  const militaryDuties: Duty[] = [
-    "command",
-    "cavalry",
-    "readiness",
-    "recovery",
-    "training",
-    "morale",
-    "supply",
-  ];
-  if (
-    [primary, secondary].some((d) => d && militaryDuties.includes(d)) &&
-    (!ext(s).military?.office || hire.role !== "general")
-  )
-    throw new Error("军务特长须有合法军职与将领职责");
+  if ([primary, secondary].some((d) => d && !canAssignDuty(s, hire.role, d)))
+    throw Error("须凭当前任书分派职责，军务特长须有合法军职与将领职责");
   hire.primary = primary;
   hire.secondary = secondary;
   log(
@@ -666,20 +677,7 @@ export function specialtyEffects(
       lifeLocation(s) !== "边镇"
     )
       continue;
-    if (h.role === "general" && !ext(s).military?.office) continue;
-    if (
-      [
-        "command",
-        "cavalry",
-        "readiness",
-        "recovery",
-        "training",
-        "morale",
-        "supply",
-      ].includes(duty) &&
-      (h.role !== "general" || !ext(s).military?.office)
-    )
-      continue;
+    if (!canAssignDuty(s, h.role, duty)) continue;
     values.push({
       effect: specialtyKey(h.personId, duty),
       duty,
@@ -757,6 +755,84 @@ export type FamilyAction =
   | "literature"
   | "military"
   | "commerce";
+export function localEncounter(s: CareerState) {
+  if (
+    s.prologue ||
+    getLife(s).ending ||
+    s.history.some((h) => h.month === s.month && h.id.startsWith("encounter-"))
+  )
+    return;
+  const local = heroines.filter(
+    (h) =>
+      s.people.some(
+        (p) =>
+          p.id === h.id &&
+          storyWoman(p) &&
+          p.age >= 18 &&
+          p.location === lifeLocation(s) &&
+          p.availableMonth <= s.month,
+      ) &&
+      !getLife(s).family.some(
+        (r) => r.adultPersonId === h.id && r.relation !== "spouse",
+      ),
+  );
+  // 老卷宗可能已有配偶，优先补上她本人的相逢剧情。
+  const spouse = spouseCharacter(s);
+  if (spouse && !hasEncounter(s, spouse.id))
+    return local.find((h) => h.id === spouse.id);
+  for (let i = 0; i < local.length; i++) {
+    const h = local[(s.month - 1 + i) % local.length];
+    if (!hasEncounter(s, h.id)) return h;
+  }
+}
+export function playEncounter(state: CareerState, id: string, choice: 0 | 1) {
+  live(state);
+  const h = localEncounter(state);
+  if (!h || h.id !== id || ![0, 1].includes(choice))
+    throw Error("此地此月没有这段相逢");
+  const s = copy(state),
+    p = s.people.find((p) => p.id === h.id)!;
+  p.met = true;
+  p.affection = clamp(p.affection + (choice === 1 ? 10 : 4));
+  p.trust = clamp(p.trust + (choice === 0 ? 8 : 3));
+  s.history.push({
+    id: encounterId(p.id),
+    month: s.month,
+    kind: "interaction",
+    text: `【${h.title}】${lifeLocation(s)}遇见${p.name}，${h.choices[choice]}。${choice === 0 ? "她记住了这次援手。" : "两人约好改日再聚。"}`,
+  });
+  return s;
+}
+export function marriageCandidates(s: CareerState) {
+  return s.people.filter(
+    (p) =>
+      storyWoman(p) &&
+      hasEncounter(s, p.id) &&
+      p.met &&
+      p.age >= 18 &&
+      s.player.age >= 18 &&
+      p.availableMonth <= s.month &&
+      p.location === lifeLocation(s) &&
+      !getLife(s).family.some((r) => r.adultPersonId === p.id),
+  );
+}
+function spouseCharacter(s: CareerState) {
+  const r = getLife(s).family.find((r) => r.alive && r.relation === "spouse");
+  const p = s.people.find((p) => p.id === r?.adultPersonId);
+  return r &&
+    p &&
+    p.age >= 18 &&
+    r.age >= 18 &&
+    s.player.age >= 18 &&
+    storyWoman(p) &&
+    p.name === r.name
+    ? p
+    : undefined;
+}
+export function storySpouse(s: CareerState) {
+  const p = spouseCharacter(s);
+  return !!p && hasEncounter(s, p.id);
+}
 export function familyAction(
   state: CareerState,
   kind: FamilyAction,
@@ -796,23 +872,14 @@ export function familyAction(
     return s;
   }
   if (kind === "marry") {
-    const p = s.people.find((p) => p.id === targetId);
+    const p = marriageCandidates(s).find((p) => p.id === targetId);
     if (
       l.marriagePreference === "unmarried" ||
       l.family.some((r) => r.relation === "spouse" && r.alive)
     )
       throw new Error("当前没有双方同意的婚姻安排");
-    if (
-      !p ||
-      p.historical ||
-      !p.met ||
-      p.age < 18 ||
-      p.affection < 65 ||
-      p.trust < 45 ||
-      p.location !== lifeLocation(s) ||
-      l.family.some((r) => r.adultPersonId === p.id)
-    )
-      throw new Error("双方意愿未成，须先本地相识并建立信任与好感");
+    if (!p || p.affection < 65 || p.trust < 45)
+      throw new Error("须先在本地剧情中结识成年女性，建立信任与好感");
     if (l.family.length >= 8) throw new Error("一代亲属最多8名");
     spend(s, 1, 8);
     l.family.push({
@@ -837,6 +904,7 @@ export function familyAction(
     const spouse = l.family.find((r) => r.relation === "spouse" && r.alive);
     if (
       !spouse ||
+      !storySpouse(s) ||
       spouse.affection < 60 ||
       spouse.location !== lifeLocation(s) ||
       spouse.health < 50 ||
@@ -1088,7 +1156,16 @@ export function advanceLifeMonth(state: CareerState): CareerState {
       }
     }
     if (l.pregnancyDue && month >= l.pregnancyDue) {
-      if (l.family.length < 8) {
+      const waitingForStory = !!spouseCharacter(s) && !storySpouse(s);
+      if (waitingForStory) {
+        if (l.pregnancyDue === month)
+          log(
+            s,
+            "旧卷宗中的养育安排暂缓。回到伴侣所在城镇，补看家书中的相逢剧情后，下月便可继续。",
+          );
+      } else if (!storySpouse(s))
+        log(s, "旧卷宗中的养育安排未满足剧情婚配条件，已停止，既有家人保留。");
+      else if (l.family.length < 8) {
         l.childSequence++;
         const name = `${s.player.name.slice(0, 1)}${["知礼", "知微", "知远", "知行", "知和", "知新"][l.childSequence - 1] ?? "知安"}`;
         l.family.push({
@@ -1107,7 +1184,7 @@ export function advanceLifeMonth(state: CareerState): CareerState {
         });
         log(s, `${name}诞生，新增赡养支出；教养方向留待家人商议。`);
       }
-      l.pregnancyDue = null;
+      if (!waitingForStory) l.pregnancyDue = null;
     }
     s.player.stress = clamp(
       s.player.stress + (paid < cost ? 3 : 0) + (rank(s) >= 12 ? 1 : 0),
@@ -1147,6 +1224,10 @@ export function advanceLifeMonth(state: CareerState): CareerState {
   for (const e of l.events) {
     if (e.status === "open" && e.deadline < s.month) {
       e.status = "expired";
+      if (!eventInOffice(s, e.templateId)) {
+        e.result = "职务交接，已交原主管。";
+        continue;
+      }
       if (e.templateId.startsWith("street-")) {
         e.result = "街市散场，下一回再来。";
         continue;

@@ -1,3 +1,4 @@
+import { jointLevel, seniorCivil, jointAppointment } from "./authority";
 import { missions } from "./frontier";
 import type { Army, OrderKind, Point, World } from "../core/types";
 import type { CareerState } from "./types";
@@ -253,7 +254,7 @@ function installOffice(state: CareerState, role: "supply" | "command") {
   const level = levelOf(state);
   const s = structuredClone(state),
     n = getMilitary(s);
-  if (s.player.positionId)
+  if (s.player.positionId && !seniorCivil(s))
     n.formerCivil = {
       positionId: s.player.positionId,
       rankId: s.player.rankId,
@@ -277,6 +278,11 @@ function installOffice(state: CareerState, role: "supply" | "command") {
         : [],
     monthlyBudget: role === "supply" ? 200 : 600 + level * 100,
   };
+  if (seniorCivil(s)) {
+    s.ap--;
+    log(s, "奉诏兼领" + n.office.title + "，保留原任及本月政务，文武分账。");
+    return s;
+  }
   s.player.positionId = null;
   s.player.tenure = 0;
   s.ap--;
@@ -996,7 +1002,7 @@ export function settleCareerBattle(
   ) {
     const o = n.office;
     o.level++;
-    s.player.rankId = RANKS[o.level].id;
+    if (levelOf(s) < o.level) s.player.rankId = RANKS[o.level].id;
     o.id = "mil-office-" + s.month + "-command-" + o.level;
     o.appointedMonth = s.month;
     o.title = titles[o.level];
@@ -1019,12 +1025,40 @@ export function settleCareerBattle(
   );
   return s;
 }
+export function releaseCommand(state: CareerState) {
+  canAct(state);
+  if (!jointAppointment(state)) throw Error("仅兼任可单独交还军职");
+  const s = structuredClone(state);
+  getMilitary(s).office = null;
+  s.player.rankId = POSITIONS.find((p) => p.id === s.player.positionId)!.rankId;
+  s.ap--;
+  log(s, "交还军令，仍守文职。");
+  return s;
+}
+export function jointVacancy(s: CareerState, level: number) {
+  const o = s.expansion?.military.office;
+  return (
+    !s.player.positionId &&
+    level >= jointLevel &&
+    !!o &&
+    level <= o.level &&
+    o.role === "command"
+  );
+}
+export function civilExperience(s: CareerState, level: number) {
+  return (
+    s.player.completedTasks >= POSITIONS[level].minCompleted ||
+    (jointVacancy(s, level) &&
+      s.player.militaryMerit >= promotionMerit(level - 1))
+  );
+}
 export function returnToCivilOffice(
   state: CareerState,
   vacancyId: string,
 ): CareerState {
   office(state);
   canAct(state);
+  if (state.player.positionId) throw Error("兼任期间请通过任用调职或交还军令");
   const offer = state.appointments.find(
     (o) =>
       o.id === vacancyId &&
@@ -1049,19 +1083,24 @@ export function returnToCivilOffice(
     state.player.abilities.administration < target.minAbility ||
     state.player.trust < Math.max(30, target.minTrust) ||
     state.player.discipline >= 3 ||
-    state.player.completedTasks < target.minCompleted
+    !civilExperience(state, targetLevel)
   )
     throw new Error("返文职的政务能力、文职履历或任命资格不足");
   const s = structuredClone(state);
-  getMilitary(s).office = null;
+  const joint = jointVacancy(state, targetLevel);
+  if (!joint) {
+    getMilitary(s).office = null;
+    s.player.rankId = target.rankId;
+  }
   s.player.positionId = target.id;
-  s.player.rankId = target.rankId;
   s.player.tenure = 0;
   s.ap--;
   s.appointments = [];
   log(
     s,
-    `依文职空缺奉任${target.name}，移交全部军团与军权；文武履历并存，同一时刻仅一正式职位`,
+    joint
+      ? "奉诏兼理" + target.name + "，保留原军令。"
+      : `依文职空缺奉任${target.name}，移交全部军团与军权；文武履历并存，同一时刻仅一正式职位`,
   );
   return s.expansion?.government?.version === 1
     ? onGovernmentAppointment(s, vacancy?.id)
@@ -1387,7 +1426,7 @@ export function validateMilitary(value: unknown, state: CareerState): void {
   if (m.office) {
     const o = m.office;
     ensure(
-      state.player.positionId === null &&
+      (state.player.positionId === null || jointAppointment(state)) &&
         int(o.level, 0, levelOf(state)) &&
         ["supply", "command"].includes(o.role) &&
         (o.role !== "command" || o.level >= 2) &&
@@ -1401,7 +1440,7 @@ export function validateMilitary(value: unknown, state: CareerState): void {
         o.authorizedArmyIds.length ===
           (o.role === "supply" ? 0 : limitFor(o.level)) &&
         o.authorizedArmyIds.every((id, i) => id === m.armies[i].id),
-      "军职与唯一职位或授权不符",
+      "军职与文武兼任资格或授权不符",
     );
   }
   if (m.formerCivil)

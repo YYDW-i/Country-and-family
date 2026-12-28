@@ -1,3 +1,4 @@
+import { playEncounter } from "../src/career/life";
 import { describe, expect, it } from "vitest";
 import { createFullCareer } from "../src/career/fullCareer";
 import { onGovernmentAppointment } from "../src/career/government";
@@ -57,7 +58,7 @@ describe("生活专项审查回归", () => {
   );
 
   it("合法携家迁居同步配偶与成年子女的人物名录地点", () => {
-    let s = start();
+    let s = playEncounter(start(), "person-6", 0);
     const p = s.people.find((p) => p.id === "person-6")!;
     p.met = true;
     p.trust = 70;

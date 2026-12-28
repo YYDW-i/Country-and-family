@@ -456,6 +456,47 @@ const MATERIALS: Record<
     ],
   },
 };
+const cases = [
+  [
+    "义仓失钥",
+    "库门未破，粮袋却少了六只。先查何人领过钥匙，别听街头传言。",
+    "交钥簿",
+    "昨日辰时暂交给修仓木匠，归还时有两人签押",
+    "守仓人证词",
+    "辰时搬出六袋，交木匠垫高潮湿的门槛",
+    "木匠交回垫门袋，粮食已过秤归仓",
+  ],
+  [
+    "重收渡资",
+    "渡船收了两回钱，船家说一回是替邻船收的。请核实渡口当天有几艘船。",
+    "码头船簿",
+    "当日封航半天，仅一艘船获准往返",
+    "艄公口供",
+    "隔壁的船整日在岸上补洞",
+    "多收的渡资一一退回，渡口挂出了价目牌",
+  ],
+  [
+    "失名的试卷",
+    "封签掉在考棚外。两家人都说那张卷子是自家孩子的，先查交卷次序。",
+    "收卷底册",
+    "末卷编号乙九，墨迹上盖有收卷印",
+    "巡场人证言",
+    "乙九号交卷最迟，风掀起了案角的封签",
+    "考官对上卷号，考生得以复核成绩",
+  ],
+  [
+    "茶行假秤",
+    "茶农说茶行把秤砣换轻了，掌柜却说新秤昨晚才开封。",
+    "比秤记录",
+    "新秤和官秤同称，差有二钱",
+    "铜匠证言",
+    "旧砣有刻痕，送验的却是无痕新砣",
+    "两副秤都经复验，茶行补齐了短少的货钱",
+  ],
+];
+const evidenceOutcomes: Record<string, string> = Object.fromEntries(
+  cases.map((row) => [row[0], row[6]]),
+);
 export function generateDocket(state: CareerState): CareerState {
   if (!office(state)) return state;
   const s = structuredClone(state),
@@ -475,10 +516,12 @@ export function generateDocket(state: CareerState): CareerState {
     2 - g.records.filter((r) => r.month === s.month).length,
   );
   if (remaining === 0) return state;
-  const offset = ((s.month - 1) * 2) % kinds.length;
+  // 新任书办只有两类卷宗。首月熟悉两样，往后隔月轮值，免去重复作业。
+  const rotating = kinds.length === 2 && s.month > 1;
+  const offset = rotating ? s.month % 2 : ((s.month - 1) * 2) % kinds.length;
   const selected = [
     ...new Set([kinds[offset], kinds[(offset + 1) % kinds.length]]),
-  ].slice(0, remaining);
+  ].slice(0, rotating ? 1 : remaining);
   for (const [index, kind] of selected.entries()) {
     const data = structuredClone(MATERIALS[kind]);
     if (kind === "priority" && s.month > 1) {
@@ -488,7 +531,12 @@ export function generateDocket(state: CareerState): CareerState {
         ["义仓漏雨", "商户入册", "修仓请款"],
         ["驿桥塌陷", "驿户迁入", "车马贴补"],
       ];
-      const labels = variants[(s.month - 2) % variants.length];
+      const labels =
+        variants[
+          g.dockets.filter((d) => d.kind === "priority").length %
+            variants.length
+        ];
+      data.title = labels[0] + " · 三封急报";
       const deadlines = [
         [2, 4, 1],
         [4, 1, 2],
@@ -504,6 +552,54 @@ export function generateDocket(state: CareerState): CareerState {
         m.text =
           "期限" + m.value + "周；" + (i === 2 ? "县令以上签批" : "本署可办");
       });
+    }
+    if (kind === "evidence") {
+      const n =
+        g.dockets.filter((d) => d.month < s.month && d.kind === "evidence")
+          .length %
+        (cases.length + 1);
+      if (n) {
+        const [title, line, label, a, witness, b] = cases[n - 1];
+        data.title = title;
+        data.dialogue = line;
+        data.materials = [
+          { id: "seal", label, text: a },
+          { id: "witness", label: witness, text: b },
+          {
+            id: "copy",
+            label: "匿名手书",
+            text: "纸上只写了一个姓氏，未署日期",
+          },
+          {
+            id: "rumour",
+            label: "邻巷闲谈",
+            text: "隔着墙听见有人争吵，未见当事人",
+          },
+        ];
+        const lead = data.materials.splice(0, n % 4);
+        data.materials.push(...lead);
+      }
+    }
+    if (
+      kind === "patrol" &&
+      g.dockets.filter((d) => d.month < s.month && d.kind === "patrol").length %
+        2
+    ) {
+      data.title = "夜渡涨水 · 调派巡更";
+      data.dialogue =
+        "夜市已经散了，河埠却涨了水。给街口留一班，余下两班得守住渡船。";
+      data.materials[0] = {
+        id: "market",
+        label: "街口",
+        text: "需 1 班，护送归家行人",
+        value: 1,
+      };
+      data.materials[1] = {
+        id: "river",
+        label: "渡船",
+        text: "需 2 班，防止翻船",
+        value: 2,
+      };
     }
     g.dockets.push({
       ...data,
@@ -754,7 +850,9 @@ export function submitDocket(
             : 55;
       result =
         score >= 75
-          ? `${governmentLevel(s) < 3 ? "证据整理上呈县令；" : ""}印鉴与里正证言互证；建议补勘旧河道，未凭抄件定罪`
+          ? d.title !== MATERIALS.evidence.title
+            ? d.title + " · 书证与口供相合，移交复审，暂缓定罪"
+            : `${governmentLevel(s) < 3 ? "证据整理上呈县令；" : ""}印鉴与里正证言互证；建议补勘旧河道，未凭抄件定罪`
           : "证据不足或草率定罪，监察官程守言要求复核";
       if (sound && payload.decision !== "convict") {
         const expert = projectExpertise(s, ["justice"], ["evidenceAccuracy"]);
@@ -773,8 +871,8 @@ export function submitDocket(
         security: score >= 75 ? 3 : -3,
         text:
           score >= 75
-            ? "方守正完成田界补勘，两户接受复核"
-            : "田界争议转入复审，新增民怨",
+            ? (evidenceOutcomes[d.title] ?? "方守正完成田界补勘，两户接受复核")
+            : d.title + "转入复审，新增民怨",
       });
       break;
     }
@@ -791,14 +889,19 @@ export function submitDocket(
       cost = (market + river) * 3;
       spend(s, cost);
       personId = "person-0";
+      const requiredMarket = d.materials[0].value === 1 ? 1 : 2,
+        requiredRiver = 3 - requiredMarket;
       score = Math.round(
-        (Math.min(2, market) / 2 + Math.min(1, river)) * 45 + 10,
+        (Math.min(requiredMarket, market) / requiredMarket +
+          Math.min(requiredRiver, river) / requiredRiver) *
+          45 +
+          10,
       );
-      result = `市集${market}/2班、河岸${river}/1班，实支县库${cost}两；下月据覆盖复查`;
+      result = `${d.materials[0].label}${market}/${requiredMarket}班、${d.materials[1].label}${river}/${requiredRiver}班，实支县库${cost}两；下月据覆盖复查`;
       follow(s, d, {
         kind: "patrol",
-        security: market >= 2 ? 4 : -3,
-        waterworks: river >= 1 ? 2 : -3,
+        security: market >= requiredMarket ? 4 : -3,
+        waterworks: river >= requiredRiver ? 2 : -3,
         personId,
         text: "陆景行呈报巡查覆盖后的治安与河岸结果",
       });
@@ -1280,11 +1383,15 @@ export function eligibleForOffice(
     s.player.completedTasks < p.minCompleted
   )
     return false;
+  return !promotionReportGap(s, target);
+}
+export function promotionReportGap(s: CareerState, target: number) {
+  const g = governmentState(s);
   if (
     target >= 6 &&
     !g.reports.some((r) => r.kind === "annual" && r.grade !== "待改进")
   )
-    return false;
+    return "须有一次合格年度考绩";
   if (
     target >= 9 &&
     !g.reports.some(
@@ -1294,7 +1401,7 @@ export function eligibleForOffice(
         r.grade !== "待改进",
     )
   )
-    return false;
+    return "须有一段满十二个月的合格任期";
   if (
     target >= 15 &&
     !g.reports.some(
@@ -1307,8 +1414,8 @@ export function eligibleForOffice(
         r.grade !== "待改进",
     )
   )
-    return false;
-  return true;
+    return "须在从三品以上完成十二个月合格任期";
+  return "";
 }
 export function travelGovernment(
   state: CareerState,

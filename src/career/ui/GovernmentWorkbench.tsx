@@ -309,7 +309,7 @@ function DocketForm({
                       ")",
                   }}
                 >
-                  <b>{index ? "河岸" : "市集"}</b>
+                  <b>{d.materials[index].label}</b>
                   <span>{d.materials[index].text.replace("；", " · ")}</span>
                   <div>
                     <button
@@ -324,7 +324,7 @@ function DocketForm({
                       type="number"
                       min="0"
                       max="3"
-                      aria-label={index === 0 ? "市集班数" : "河岸班数"}
+                      aria-label={d.materials[index].label + "班数"}
                       value={draft.assignments?.[id] ?? "0"}
                       onChange={(e) => set(Number(e.target.value))}
                     />
@@ -684,19 +684,25 @@ const caseScenes: Record<
 function Witness({ d }: { d: GovernmentDocket }) {
   const [scene, portrait, , words] = caseScenes[d.kind];
   const account =
-    d.kind === "priority" && d.month > 1
-      ? "三封来文一齐送到了。驿马在外头等着，先发哪一件？"
-      : d.draft.selected?.includes("seal")
-        ? "比过底簿了。新契上的县印，比写契那年还晚。"
-        : d.draft.selected?.includes("witness")
-          ? "里正说，旧河道才是田界。要不要派人去河边量量？"
-          : words;
+    (d.kind === "evidence" && d.title !== "田界文契听证") ||
+    (d.kind === "patrol" && d.materials[0]?.value === 1)
+      ? d.dialogue
+      : d.kind === "priority" && d.month > 1
+        ? "三封来文一齐送到了。驿马在外头等着，先发哪一件？"
+        : d.draft.selected?.includes("seal")
+          ? "比过底簿了。新契上的县印，比写契那年还晚。"
+          : d.draft.selected?.includes("witness")
+            ? "里正说，旧河道才是田界。要不要派人去河边量量？"
+            : words;
   return (
     <aside
       className="case-speaker"
       style={{ backgroundImage: "url(" + backgrounds[scene] + ")" }}
     >
-      <img src={portraits[portrait]} alt="" />
+      <img
+        src={portraits[d.speaker === "顾清和" ? "ordinary-scholar" : portrait]}
+        alt=""
+      />
       <div>
         <b>{d.speaker}</b>
         <p>
@@ -728,7 +734,9 @@ export function GovernmentWorkbench({
     group = governmentGroup(s);
   const open = g.dockets.filter(
     (d) =>
-      d.month === s.month || d.status === "pending" || d.status === "overdue",
+      d.officeId === s.player.positionId &&
+      d.status !== "handed-over" &&
+      (d.month === s.month || d.status === "pending" || d.status === "overdue"),
   );
   const d =
     open.find((d) => d.id === s.ui.draft.taskId) ??
@@ -762,30 +770,32 @@ export function GovernmentWorkbench({
     .reduce((n, r) => n + r.cost, 0);
   return (
     <section aria-label="政务工作台">
-      <div className="yamen-roster">
-        {position && (
-          <button
-            className="hearing-entry"
-            onClick={() => patchUI({ panel: "hearing" })}
-          >
-            <Stamp size={18} />
-            {hearingFor(s).filed ? "回看案卷" : "升堂断案"} ·{" "}
-            {caseFor(s.month).title}
-          </button>
-        )}
-        {s.ui.panel !== "travel" && (
-          <button
-            className="route-button"
-            onClick={() => patchUI({ panel: "travel" })}
-          >
-            五地行程与三县实账
-          </button>
-        )}
-        <span>
-          {GOVERNMENT_GROUPS[group]}　·　已支 {spent} /{" "}
-          {position?.budgetLimit ?? 0} 两
-        </span>
-      </div>
+      {position && (
+        <div className="yamen-roster">
+          {position && (
+            <button
+              className="hearing-entry"
+              onClick={() => patchUI({ panel: "hearing" })}
+            >
+              <Stamp size={18} />
+              {hearingFor(s).filed ? "回看案卷" : "升堂断案"} ·{" "}
+              {caseFor(s.month).title}
+            </button>
+          )}
+          {s.ui.panel !== "travel" && (
+            <button
+              className="route-button"
+              onClick={() => patchUI({ panel: "travel" })}
+            >
+              五地行程与三县实账
+            </button>
+          )}
+          <span>
+            {GOVERNMENT_GROUPS[group]}　·　已支 {spent} /{" "}
+            {position?.budgetLimit ?? 0} 两
+          </span>
+        </div>
+      )}
       {s.ui.panel === "travel" && (
         <details open>
           <summary>五地行程与三县实账</summary>
@@ -810,207 +820,212 @@ export function GovernmentWorkbench({
               </button>
             ))}
           </nav>
-          <table className="career-table">
-            <thead>
-              <tr>
-                <th style={line}>地点</th>
-                <th style={line}>粮仓/石</th>
-                <th style={line}>县库/两</th>
-                <th style={line}>民生</th>
-                <th style={line}>治安</th>
-                <th style={line}>河工</th>
-              </tr>
-            </thead>
-            <tbody>
-              {countyIds.map((id) => (
-                <tr key={id}>
-                  <th scope="row" style={line}>
-                    {g.counties[id].name}
-                    {id === g.activeCountyId ? " · 当前账本" : ""}
-                  </th>
-                  <td style={line}>{g.counties[id].grain}</td>
-                  <td style={line}>
-                    {id === g.activeCountyId
-                      ? s.treasury.county
-                      : g.counties[id].treasury}
-                  </td>
-                  <td style={line}>{g.counties[id].indicators.livelihood}</td>
-                  <td style={line}>{g.counties[id].indicators.security}</td>
-                  <td style={line}>{g.counties[id].indicators.waterworks}</td>
+          {position && (
+            <table className="career-table">
+              <thead>
+                <tr>
+                  <th style={line}>地点</th>
+                  <th style={line}>粮仓/石</th>
+                  <th style={line}>县库/两</th>
+                  <th style={line}>民生</th>
+                  <th style={line}>治安</th>
+                  <th style={line}>河工</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-          <p>
-            国库{s.treasury.national}两 · 家财{s.treasury.household}两 · 军费
-            {s.treasury.military}两；各账分别核算。
-          </p>
+              </thead>
+              <tbody>
+                {countyIds.map((id) => (
+                  <tr key={id}>
+                    <th scope="row" style={line}>
+                      {g.counties[id].name}
+                      {id === g.activeCountyId ? " · 当前账本" : ""}
+                    </th>
+                    <td style={line}>{g.counties[id].grain}</td>
+                    <td style={line}>
+                      {id === g.activeCountyId
+                        ? s.treasury.county
+                        : g.counties[id].treasury}
+                    </td>
+                    <td style={line}>{g.counties[id].indicators.livelihood}</td>
+                    <td style={line}>{g.counties[id].indicators.security}</td>
+                    <td style={line}>{g.counties[id].indicators.waterworks}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+          <p>家财 {s.treasury.household} 两 · 差旅从家财支出。</p>
         </details>
       )}
-      <nav className="case-tabs" aria-label="卷宗目录">
-        {open.map((item) => (
-          <button
-            className="ink-tab"
-            key={item.id}
-            aria-pressed={d?.id === item.id}
-            onClick={() => choose(item.id)}
-          >
-            {item.status === "completed" ? (
-              <Stamp size={18} />
-            ) : item.urgent ? (
-              <Flame size={18} />
-            ) : (
-              <ScrollText size={18} />
-            )}{" "}
-            {item.title}
-            <small>{statusText[item.status]}</small>
-          </button>
-        ))}
-      </nav>
-      {d ? (
-        <article key={d.id} className="audience" aria-label={d.title}>
-          <Witness d={d} />
-          <div className="case-desk">
-            <header>
-              <h3>{caseScenes[d.kind][2]}</h3>
-              <span>{dateLabel(d.dueMonth)} 止</span>
-            </header>
-            {["completed", "handed-over"].includes(d.status) ? (
-              <div className="filed-report">
-                <strong>{statusText[d.status]}</strong>
-                <p>{d.result}</p>
-                {d.score !== null && (
-                  <details>
-                    <summary>展开考绩</summary>评定 {d.score} 分
-                  </details>
-                )}
-                {open.some(
-                  (a) => a.status === "pending" || a.status === "overdue",
-                ) && (
-                  <button
-                    className="career-primary"
-                    onClick={() =>
-                      choose(
-                        open.find(
-                          (a) =>
-                            a.status === "pending" || a.status === "overdue",
-                        )!.id,
-                      )
-                    }
-                  >
-                    传下一件 <ArrowRight size={17} />
-                  </button>
+      {position && (
+        <>
+          <nav className="case-tabs" aria-label="卷宗目录">
+            {open.map((item) => (
+              <button
+                className="ink-tab"
+                key={item.id}
+                aria-pressed={d?.id === item.id}
+                onClick={() => choose(item.id)}
+              >
+                {item.status === "completed" ? (
+                  <Stamp size={18} />
+                ) : item.urgent ? (
+                  <Flame size={18} />
+                ) : (
+                  <ScrollText size={18} />
+                )}{" "}
+                {item.title}
+                <small>{statusText[item.status]}</small>
+              </button>
+            ))}
+          </nav>
+          {d ? (
+            <article key={d.id} className="audience" aria-label={d.title}>
+              <Witness d={d} />
+              <div className="case-desk">
+                <header>
+                  <h3>{caseScenes[d.kind][2]}</h3>
+                  <span>{dateLabel(d.dueMonth)} 止</span>
+                </header>
+                {["completed", "handed-over"].includes(d.status) ? (
+                  <div className="filed-report">
+                    <strong>{statusText[d.status]}</strong>
+                    <p>{d.result}</p>
+                    {d.score !== null && (
+                      <details>
+                        <summary>展开考绩</summary>评定 {d.score} 分
+                      </details>
+                    )}
+                    {open.some(
+                      (a) => a.status === "pending" || a.status === "overdue",
+                    ) && (
+                      <button
+                        className="career-primary"
+                        onClick={() =>
+                          choose(
+                            open.find(
+                              (a) =>
+                                a.status === "pending" ||
+                                a.status === "overdue",
+                            )!.id,
+                          )
+                        }
+                      >
+                        传下一件 <ArrowRight size={17} />
+                      </button>
+                    )}
+                  </div>
+                ) : (
+                  <>
+                    <DocketForm docket={d} state={s} change={change} />
+                    <footer>
+                      <span>
+                        {onDuty(s)
+                          ? "本月余件免耗行动"
+                          : "首件用一点，本月余件免费"}
+                      </span>
+                      <button
+                        className="career-primary"
+                        disabled={!onDuty(s) && s.ap === 0}
+                        onClick={submit}
+                      >
+                        <Stamp size={18} />
+                        {onDuty(s) ? "签署处置" : "签署处置 · 1 点"}
+                      </button>
+                    </footer>
+                    {d.result && <p className="career-result">{d.result}</p>}
+                  </>
                 )}
               </div>
-            ) : (
-              <>
-                <DocketForm docket={d} state={s} change={change} />
-                <footer>
-                  <span>
-                    {onDuty(s)
-                      ? "本月余件免耗行动"
-                      : "首件用一点，本月余件免费"}
-                  </span>
-                  <button
-                    className="career-primary"
-                    disabled={!onDuty(s) && s.ap === 0}
-                    onClick={submit}
-                  >
-                    <Stamp size={18} />
-                    {onDuty(s) ? "签署处置" : "签署处置 · 1 点"}
-                  </button>
-                </footer>
-                {d.result && <p className="career-result">{d.result}</p>}
-              </>
-            )}
-          </div>
-        </article>
-      ) : (
-        <p>暂无待办来文。任用新职或推进月份后生成卷宗。</p>
-      )}
-      <details style={{ marginTop: 18 }}>
-        <summary>季度异地空缺与任期交接</summary>
-        <p>
-          平调须任期六月、无重大处分，使用1行动与6两家财。赴任会切换新县独立账本，保留品秩与旧县报告。
-        </p>
-        <table className="career-table">
-          <thead>
-            <tr>
-              <th style={line}>空缺</th>
-              <th style={line}>有效期</th>
-              <th style={line}>赴任</th>
-            </tr>
-          </thead>
-          <tbody>
-            {g.vacancies
-              .filter(
-                (v) =>
-                  v.positionId === s.player.positionId &&
-                  !v.filled &&
-                  v.locationId !== g.officeLocationId &&
-                  v.expiresMonth >= s.month,
-              )
-              .map((v) => (
-                <tr key={v.id}>
-                  <td style={line}>
-                    {
-                      GOVERNMENT_LOCATIONS.find((l) => l.id === v.locationId)
-                        ?.name
-                    }{" "}
-                    · {position?.name}
-                  </td>
-                  <td style={line}>{dateLabel(v.expiresMonth)}</td>
-                  <td style={line}>
-                    <button
-                      type="button"
-                      disabled={
-                        s.player.tenure < 6 ||
-                        s.player.discipline >= 3 ||
-                        s.ap < 1
-                      }
-                      onClick={() =>
-                        update(
-                          (w) => transferGovernmentOffice(w, v.id),
-                          "赴任交接完毕，新县账本已启用",
-                        )
-                      }
-                    >
-                      申请本季平调
-                    </button>
-                  </td>
+            </article>
+          ) : (
+            <p>暂无待办来文。任用新职或推进月份后生成卷宗。</p>
+          )}
+          <details style={{ marginTop: 18 }}>
+            <summary>季度异地空缺与任期交接</summary>
+            <p>
+              平调须任期六月、无重大处分，使用1行动与6两家财。赴任会切换新县独立账本，保留品秩与旧县报告。
+            </p>
+            <table className="career-table">
+              <thead>
+                <tr>
+                  <th style={line}>空缺</th>
+                  <th style={line}>有效期</th>
+                  <th style={line}>赴任</th>
                 </tr>
-              ))}
-          </tbody>
-        </table>
-      </details>
-      <details style={{ marginTop: 14 }}>
-        <summary>年度考绩、完整任期与后续复查</summary>
-        {g.reports.length ? (
-          [...g.reports].reverse().map((r) => <p key={r.id}>{r.text}</p>)
-        ) : (
-          <p>
-            年度考绩于每年第十二月结算后生成；任职满十二月或离任时形成任期报告。中高阶任用核验合格年度与完整任期。
-          </p>
-        )}
-        <table className="career-table">
-          <thead>
-            <tr>
-              <th style={line}>复查月</th>
-              <th style={line}>责任/材料</th>
-              <th style={line}>状态</th>
-            </tr>
-          </thead>
-          <tbody>
-            {g.followups.slice(-20).map((f) => (
-              <tr key={f.id}>
-                <td style={line}>{dateLabel(f.dueMonth)}</td>
-                <td style={line}>{f.text}</td>
-                <td style={line}>{f.settled ? "已回报" : "待回报"}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </details>
+              </thead>
+              <tbody>
+                {g.vacancies
+                  .filter(
+                    (v) =>
+                      v.positionId === s.player.positionId &&
+                      !v.filled &&
+                      v.locationId !== g.officeLocationId &&
+                      v.expiresMonth >= s.month,
+                  )
+                  .map((v) => (
+                    <tr key={v.id}>
+                      <td style={line}>
+                        {
+                          GOVERNMENT_LOCATIONS.find(
+                            (l) => l.id === v.locationId,
+                          )?.name
+                        }{" "}
+                        · {position?.name}
+                      </td>
+                      <td style={line}>{dateLabel(v.expiresMonth)}</td>
+                      <td style={line}>
+                        <button
+                          type="button"
+                          disabled={
+                            s.player.tenure < 6 ||
+                            s.player.discipline >= 3 ||
+                            s.ap < 1
+                          }
+                          onClick={() =>
+                            update(
+                              (w) => transferGovernmentOffice(w, v.id),
+                              "赴任交接完毕，新县账本已启用",
+                            )
+                          }
+                        >
+                          申请本季平调
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+              </tbody>
+            </table>
+          </details>
+          <details style={{ marginTop: 14 }}>
+            <summary>年度考绩、完整任期与后续复查</summary>
+            {g.reports.length ? (
+              [...g.reports].reverse().map((r) => <p key={r.id}>{r.text}</p>)
+            ) : (
+              <p>
+                年度考绩于每年第十二月结算后生成；任职满十二月或离任时形成任期报告。中高阶任用核验合格年度与完整任期。
+              </p>
+            )}
+            <table className="career-table">
+              <thead>
+                <tr>
+                  <th style={line}>复查月</th>
+                  <th style={line}>责任/材料</th>
+                  <th style={line}>状态</th>
+                </tr>
+              </thead>
+              <tbody>
+                {g.followups.slice(-20).map((f) => (
+                  <tr key={f.id}>
+                    <td style={line}>{dateLabel(f.dueMonth)}</td>
+                    <td style={line}>{f.text}</td>
+                    <td style={line}>{f.settled ? "已回报" : "待回报"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </details>
+        </>
+      )}
     </section>
   );
 }

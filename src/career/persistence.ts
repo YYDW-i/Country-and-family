@@ -1,3 +1,4 @@
+import { petitionFor } from "./petitions";
 import { gameStorage } from "../persistence/player";
 import { campName, ranks, rankOf } from "./frontier";
 import type { CareerState, CareerUI } from "./types";
@@ -323,7 +324,9 @@ function validateCareer(value: unknown): asserts value is CareerState {
     );
     if (task.status === "completed")
       ensure(
-        task.answer === task.ledger.recorded - task.ledger.received &&
+        (petitionFor(task)
+          ? task.answer === 0 || task.answer === 1
+          : task.answer === task.ledger.recorded - task.ledger.received) &&
           task.attempts > 0,
         "已核验公务结果不符",
       );

@@ -22,7 +22,7 @@ export function RoutinePanel({
     <>
       <h3>请幕僚打理常务</h3>
       <p>
-        只代办对账、来文、证据补勘、巡查与堤工。人事、调粮和朝议留给你。每月首次办事共用一点行动。
+        幕僚可办对账、来文、听证、巡查和堤工。民间请托会优先改善较低的一项，平分时选第一项。人事、调粮和朝议留给你。每月公务共用一点行动。
       </p>
       <div className="career-segment">
         <button aria-pressed={!months} onClick={() => setMonths(0)}>

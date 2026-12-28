@@ -1,3 +1,4 @@
+import { storyWoman } from "../encounters";
 import office from "../../../assets/career/county-office.png";
 import town from "../../../assets/career/county-town.png";
 import xiao from "../../../assets/career/xiao-he.png";
@@ -23,17 +24,14 @@ for (const [path, url] of Object.entries(artFiles)) {
 export function portraitForPerson(person: {
   id: string;
   historical?: boolean;
+  name?: string;
 }): string {
   if (portraits[person.id]) return portraits[person.id];
-  const index = [...person.id].reduce((n, c) => n + c.charCodeAt(0), 0) % 4;
+  if (storyWoman(person)) return portraits["ordinary-scholar"];
+  const index = [...person.id].reduce((n, c) => n + c.charCodeAt(0), 0) % 3;
   return (
     portraits[
-      [
-        "ordinary-clerk",
-        "ordinary-artisan",
-        "ordinary-scholar",
-        "ordinary-elder",
-      ][index]
+      ["ordinary-clerk", "ordinary-artisan", "ordinary-elder"][index]
     ] ?? xiao
   );
 }

@@ -1,3 +1,4 @@
+import { eventInOffice } from "./authority";
 import type { CareerState } from "./types";
 import type { Cargo, MiniGame, MiniKind } from "./lifeTypes";
 import { getLife, lifeLocation } from "./life";
@@ -163,6 +164,7 @@ export function startMiniGame(
   const l = getLife(state),
     e = l.events.find((e) => e.id === eventInstanceId);
   if (l.ending) throw new Error("生涯已进入终章");
+  if (e && !eventInOffice(state, e.templateId)) throw Error("此事不属现职权限");
   if (!e || e.status !== "open" || e.deadline < state.month)
     throw new Error("需要尚在期限内的事件实例");
   const existing = l.minigames.find(
@@ -184,6 +186,7 @@ function game(s: CareerState, id: string, kind?: MiniKind, active = true) {
     throw new Error("小游戏实例或操作类别无效");
   if (l.ending) throw new Error("生涯已进入终章");
   const e = l.events.find((e) => e.id === g.eventInstanceId);
+  if (e && !eventInOffice(s, e.templateId)) throw Error("此事不属现职权限");
   if (active && (!e || e.status !== "open" || e.deadline < s.month))
     throw new Error("关联事件已经截止或结算");
   if (active && g.status !== "playing")

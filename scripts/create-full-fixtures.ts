@@ -61,6 +61,7 @@ export function battleFixture(): CareerState {
   s.player.trust = 60;
   s.player.discipline = 0;
   s = onGovernmentAppointment(applyMilitaryOffice(s, "command"));
+  write("command", s);
   return beginCareerBattle(s);
 }
 const dir = ".superpowers/free-full/ui";

@@ -95,7 +95,8 @@ describe("人物家庭扩展", () => {
     p.affection = 80;
     p.trust = 70;
     p.met = true;
-    let m = a.familyAction(c, "marry", p.id);
+    expect(() => a.familyAction(c, "marry", p.id)).toThrow(/剧情/);
+    let m = a.familyAction(a.playEncounter(c, p.id, 0), "marry", p.id);
     expect(a.getLife(m).family.some((r: any) => r.relation === "spouse")).toBe(
       true,
     );
