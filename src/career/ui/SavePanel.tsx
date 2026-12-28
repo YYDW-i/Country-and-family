@@ -123,7 +123,7 @@ export function SavePanel({
                         {slot.recovered ? "备份恢复" : ""}
                       </span>
                       <small>
-                        {dateLabel(slot.month)}　/　
+                        {slot.journeyDate ?? dateLabel(slot.month)}　/　
                         {new Date(slot.savedAt).toLocaleString("zh-CN", {
                           hour12: false,
                         })}
@@ -216,7 +216,9 @@ export function SavePanel({
           <h3>{state ? state.player.name : "重启旧卷"}</h3>
           <p>
             {state
-              ? archiveChapter(state).chapter + "　·　" + dateLabel(state.month)
+              ? archiveChapter(state).chapter +
+                "　·　" +
+                (archiveChapter(state).journeyDate ?? dateLabel(state.month))
               : "从右侧选卷，或导入本地存档。"}
           </p>
           {state && (

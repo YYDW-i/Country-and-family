@@ -1,0 +1,346 @@
+/* Hairline inside the existing hit area, including compact command icons. */
+:where(#root button):not(:focus-visible) {
+  outline: 1px solid color-mix(in srgb, currentColor 32%, transparent);
+  outline-offset: -1px;
+}
+#root button:focus-visible,
+.prefecture:focus-visible polygon {
+  outline: 2px solid #efbd64;
+  outline-offset: 2px;
+}
+:is(.frame-footer, .title-menu) button:not(.title-choice),
+.game-frame .frame-back {
+  border: 1px solid currentColor;
+  padding: 7px 13px;
+  border-radius: 3px;
+}
+.mode-passage {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 99995;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  --painting: url("../../assets/career/river-works.png");
+  --veil: #062622ee;
+  color: #fce5ad;
+  background:
+    linear-gradient(90deg, #101313e8, var(--veil), #101313dc),
+    var(--painting) center/cover;
+  animation: passage-reveal 0.94s ease both;
+}
+.mode-passage.world {
+  --painting: url("../../assets/career/imperial-court.png");
+  --veil: #541c15ce;
+}
+.mode-passage.deployment {
+  --painting: url("../../assets/career/watchfire.png");
+  --veil: #421211c7;
+}
+.mode-passage div {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.mode-passage span {
+  height: 1px;
+  background: #e1b978;
+  width: 180px;
+  animation: passage-line 0.68s ease-out both;
+}
+.mode-passage strong {
+  font:
+    600 clamp(50px, 5vw, 82px) KaiTi,
+    serif;
+  text-shadow: 0 4px 22px #120705bb;
+  animation: passage-ink 0.65s ease-out both;
+}
+.mode-passage small {
+  font:
+    17px KaiTi,
+    serif;
+  letter-spacing: 0.42em;
+}
+@keyframes passage-reveal {
+  0% {
+    clip-path: inset(0 50%);
+  }
+  18%,
+  75% {
+    clip-path: inset(0);
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes passage-line {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes passage-ink {
+  from {
+    opacity: 0;
+    letter-spacing: 0;
+    transform: translateY(14px);
+  }
+  to {
+    letter-spacing: 0.25em;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mode-passage {
+    display: none;
+  }
+}
+.war-desk {
+  --rim: #c7874ca6;
+  --ash: #321714;
+  --sun: #ffdfa7;
+  --wine: linear-gradient(155deg, #762c21, #451914);
+}
+.war-desk
+  :is(
+    .layer-bar,
+    .field-menu,
+    .command-menu,
+    .toast,
+    .hq-panel,
+    .orders-panel,
+    .army-details,
+    .battle-status,
+    .roster-title,
+    .army-detail,
+    .battle-intel,
+    .battle-log,
+    .context-menu
+  ) {
+  background: linear-gradient(115deg, #481e1b, #241414);
+  color: #ffe5c3;
+  border-color: var(--rim);
+}
+.war-desk .modal-backdrop {
+  background: #130707b8;
+  backdrop-filter: blur(3px);
+}
+.war-desk .modal {
+  background: linear-gradient(125deg, #461e1bf7, #251313fb);
+  border: 1px solid var(--rim);
+  color: #faebd6;
+  scrollbar-color: #a96140 #241112;
+  box-shadow:
+    inset 0 0 0 4px #340f11,
+    inset 0 0 0 5px #d7975b66,
+    0 18px 70px #10020499;
+}
+.war-desk .modal[data-window="camp"],
+.war-desk .modal[data-window="settings"] {
+  background:
+    linear-gradient(125deg, #351314f5, #271414eb 58%, #431e18d6),
+    url("../../assets/career/military-camp.png") center/cover;
+}
+.war-desk .modal[data-window="settings"] {
+  background:
+    linear-gradient(125deg, #431613f5, #1b0e0de6),
+    url("../../assets/career/watchfire.png") center/cover;
+  width: min(580px, 91vw);
+}
+.war-desk
+  .modal
+  :is(
+    h2,
+    h3,
+    .eyebrow,
+    .audio-toggle,
+    .army-identity label,
+    .setup-army-name b,
+    .setup-summary span
+  ) {
+  color: var(--sun);
+}
+.war-desk
+  .modal
+  :is(
+    .training-breadcrumb,
+    .training-camp p,
+    .training-camp small,
+    .audio-scroll label,
+    .camp-hint
+  ),
+.war-desk .modal > p {
+  color: #ead5bb;
+}
+.war-desk
+  .modal
+  :is(button, input:not([type="range"], [type="checkbox"]), select),
+.war-desk
+  :is(.topbar, .layer-bar, .map-toolbar, .command-panel)
+  button:not(.brand) {
+  border: 1px solid var(--rim);
+  background: linear-gradient(165deg, #73342666, #29110fa8);
+  color: #ffe4bc;
+  border-radius: 3px;
+}
+.war-desk
+  .modal
+  :is(
+    input:not([type="range"], [type="checkbox"]),
+    select,
+    .setup-row input,
+    .setup-row select
+  ) {
+  background: #240f0eeb;
+  border-color: #a36b46;
+  color: #fff0d9;
+}
+.war-desk .modal option {
+  background: #341719;
+  color: #ffedd2;
+}
+.war-desk .modal :is(input, select):focus {
+  border-color: #f7ba5c;
+  outline: 1px solid #d08043;
+}
+.war-desk
+  :is(.modal, .command-panel, .topbar, .map-toolbar, .layer-bar)
+  button:is(:hover, .active, [aria-pressed="true"]):enabled {
+  background: linear-gradient(#9a4129, #702517);
+  color: #ffedc7;
+  border-color: #efbe80;
+  box-shadow: inset 0 0 0 2px #572816;
+}
+.war-desk .modal .primary-button,
+.war-desk .training-camp .setup-actions button.primary-button,
+.war-desk .topbar button.primary-button,
+.war-desk .modal .audio-scroll button {
+  background: linear-gradient(110deg, #882316, #b0442a, #772119);
+  border-color: #f1ad65;
+  color: #fff0c8;
+  box-shadow:
+    inset 0 0 0 3px #7b2d20,
+    inset 0 0 0 4px #eeae6370;
+}
+.war-desk .modal .primary-button:hover:enabled {
+  filter: brightness(1.19);
+}
+.war-desk .training-camp header {
+  border-bottom: 1px solid var(--rim);
+}
+.war-desk .training-camp header h2,
+.war-desk .modal[data-window="settings"] h2 {
+  font:
+    600 clamp(28px, 2.4vw, 42px) KaiTi,
+    serif;
+  letter-spacing: 5px;
+}
+.war-desk
+  .training-camp
+  :is(.army-identity, .setup-table, .setup-summary, .setup-row) {
+  border-color: #b1774c69;
+  background: #290e0d40;
+  color: #ebc699;
+}
+.war-desk .training-camp .setup-table {
+  scrollbar-color: #965333 #210d0e;
+}
+.war-desk .training-camp .setup-header {
+  background: #582016;
+  color: #ffddb2;
+  padding-block: 8px;
+  border-color: #c9945a;
+}
+.war-desk .training-camp .setup-row:is(:hover, .modified) {
+  background: #a85a312b;
+}
+.war-desk .training-camp .setup-actions {
+  background: linear-gradient(90deg, #361718, #261414);
+  border-top: 1px solid var(--rim);
+}
+.war-desk .training-camp .setup-row small {
+  color: #ceaa8a;
+}
+.war-desk .modal .audio-scroll section {
+  border: 1px solid #ab6d4a66;
+  border-left: 3px solid #b2643d;
+  background: #200e0d88;
+  padding: 16px 22px;
+  margin-block: 15px;
+}
+.war-desk .modal .audio-scroll label.audio-toggle,
+.war-desk .modal .audio-scroll output {
+  color: var(--sun);
+}
+.war-desk .modal .audio-scroll input[type="checkbox"] {
+  background: #624837;
+  border-color: #ce9766;
+}
+.war-desk .modal .audio-scroll input[type="checkbox"]:checked {
+  background: #b04423;
+  border-color: #f2aa66;
+}
+.war-desk .modal .audio-scroll input[type="range"] {
+  accent-color: #f5bd75;
+}
+.war-desk .modal .audio-scroll button {
+  padding: 9px 19px;
+}
+.war-desk .modal .audio-scroll select {
+  background: #361717;
+}
+.career .career-window:has(.army-brief),
+.career .career-window:has(.army-brief) .career-window-body,
+.career.camp-scene
+  :is(
+    .career-topbar,
+    .career-nav,
+    .career-agenda,
+    .monthly-strip,
+    .monthly-guide
+  ) {
+  background: linear-gradient(118deg, #441a17f7, #241314fa);
+  border-color: #b47548;
+  color: #f5e0c4;
+}
+.career .career-window:has(.army-brief) > header {
+  background:
+    linear-gradient(105deg, #571912f7, #37110e4f),
+    url("../../assets/career/watchfire.png") center 50% / cover !important;
+}
+.career
+  .career-window:has(.army-brief)
+  .career-window-body
+  :is(
+    .career-offer,
+    .career-meeting-line,
+    .field-plan,
+    .career-balance-banner,
+    .career-hint,
+    .career-table th,
+    .career-table td,
+    .career-page-intro,
+    input,
+    select,
+    option
+  ) {
+  background: #331817 !important;
+  color: #f7dfbf;
+  border-color: #a86644;
+}
+.career .career-window:has(.army-brief) .career-window-body button,
+.career.camp-scene :is(.career-topbar, .career-nav, .career-agenda) button {
+  color: #ffe3be;
+  background: linear-gradient(#5b2720, #371616);
+  border: 1px solid #bd8150aa;
+}
+.career
+  .career-window:has(.army-brief)
+  .career-window-body
+  button:is([aria-selected="true"], .career-primary, :enabled:hover) {
+  background: linear-gradient(#a43922, #72261c);
+  border-color: #e7af69;
+  color: #ffe5b5;
+}

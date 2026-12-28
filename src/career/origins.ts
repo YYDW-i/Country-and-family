@@ -1,3 +1,17 @@
+import {
+  calendar,
+  oldCalendar,
+  area,
+  homeDefault,
+  plan,
+  markDate,
+  checkCalendar,
+  studyDays,
+  lands,
+  dateText,
+} from "./journey";
+import { practical } from "./trials";
+import { enlistment, enlist } from "./campLife";
 import { z } from "zod";
 import { POSITIONS, RANKS } from "./catalog";
 import { generateTasks } from "./engine";
@@ -31,19 +45,19 @@ export const EXAMS = [
   [
     "院试",
     "学宫 · 童试第三关",
-    "学政考校。过关即入学，成为生员，俗称秀才。",
+    "提学官考校。过关即入学，成为生员，俗称秀才。",
     "生员",
   ],
   [
     "科试",
     "学宫 · 乡试资格",
-    "学政考选生员。合格者才可赴省城应秋闱。",
+    "提学官考选生员。合格者才可赴省城应秋闱。",
     "准赴乡试",
   ],
   [
     "乡试 · 首场",
     "省城贡院 · 秋八月",
-    "三年一科，先试经义。三场合评，候考自动快进。",
+    "三年一科，先试经义。三场合评，逢初九、十二、十五入场。",
     "",
   ],
   [
@@ -178,30 +192,26 @@ const lessons = [
     "为鼓舞士气，径销全部缺额",
     "奖功与核账并行，给前线留下供给和凭证。",
   ),
-  choose(
+];
+const syllabus: Partial<Record<number, Puzzle>> = {
+  0: sort("《论语》· 文之谥", "敏而／好学／不耻／下问", "向学不分尊卑。"),
+  4: sort(
+    "《孟子》· 推恩",
+    "老吾老／以及人之老／幼吾幼／以及人之幼",
+    "由家中的长幼推及众人。",
+  ),
+  10: choose(
     "边境旱灾，国库仅够三月。如何让民安、兵足、国用可继？",
     "先赈急户，分段雇民修渠，核实军需再调邻仓",
     "暂免灾区一年赋税，鼓励富户施粥",
     "优先足兵，按户加派同额军粮",
     "上策兼顾眼前救济、恢复生产与军粮来源。",
   ),
-];
-const syllabus = [
-  books[0],
-  lessons[0],
-  books[2],
-  lessons[1],
-  books[1],
-  affairs[0],
-  lessons[2],
-  books[3],
-  affairs[2],
-  lessons[4],
-  lessons[5],
-];
+};
 export const originSchema = z.discriminatedUnion("path", [
   z.strictObject({
     path: z.literal("civil"),
+    calendar,
     marks: z.array(z.int().min(0).max(100)).max(EXAMS.length),
     study: z.tuple([
       z.int().nonnegative(),
@@ -214,6 +224,7 @@ export const originSchema = z.discriminatedUnion("path", [
   z.strictObject({
     path: z.literal("martial"),
     version: z.literal(2),
+    camp: enlistment,
     stage: z.int().min(0).max(missions.length),
     drills: skills,
     choices: decisions,
@@ -244,6 +255,9 @@ export function validateOrigin(s: CareerState) {
     const b = p.battle,
       chosen = Math.ceil((p.stage + (b ? 1 : 0)) / 3);
     if (
+      p.camp.tales.length > p.stage + 1 ||
+      p.camp.bond !== p.camp.tales.filter((n) => !n).length ||
+      p.camp.day <= p.camp.tales.length ||
       p.traces.some(
         (k, i) => k >= p.stage || (i > 0 && p.traces[i - 1] >= k),
       ) ||
@@ -256,13 +270,25 @@ export function validateOrigin(s: CareerState) {
     if (b) {
       const mission = missions[p.stage],
         spec = mission?.points[b.point],
-        start = patrol(b.stage, p.attempts, p.drills, p.choices, p.hard);
+        start = patrol(
+          b.stage,
+          p.attempts,
+          p.drills,
+          p.choices,
+          p.hard,
+          p.camp,
+        );
       if (
         b.stage !== p.stage ||
         !spec ||
         b.choices.join() !== p.choices.join() ||
         b.drills.join() !== p.drills.join() ||
         b.hard !== p.hard ||
+        (b.party.length === 1 && b.order !== "随行") ||
+        b.party.length !== start.party.length ||
+        b.party.some((v, j) => v.max !== start.party[j].max || v.hp > v.max) ||
+        b.speed !== start.speed ||
+        b.assists > b.kills ||
         b.maxHp !== start.maxHp ||
         b.hp > b.maxHp ||
         b.capacity !== start.capacity ||
@@ -285,13 +311,15 @@ export function validateOrigin(s: CareerState) {
         throw Error("哨战关卡不符");
     }
   }
+  if (p.path === "civil") checkCalendar(p);
   if (p.path === "civil")
     for (const [i, m] of p.marks.entries())
       if (!passed(p.marks.slice(0, i + 1), i) || m < 24)
         throw Error("科名与应试记录不符");
 }
 export function startPath(options: CreateCareerOptions, path: Origin["path"]) {
-  const s = createFullCareer(options);
+  const s = createFullCareer({ ...options, gender: "male" });
+  const home = area.parse(options.home ?? (path === "civil" ? homeDefault : 3));
   s.player.positionId = null;
   s.tasks = [];
   s.appointments = [];
@@ -300,10 +328,18 @@ export function startPath(options: CreateCareerOptions, path: Origin["path"]) {
   g.dockets = [];
   s.prologue =
     path === "civil"
-      ? { path, marks: [], retries: 0, study: [0, 0, 0], feedback: "" }
+      ? {
+          path,
+          calendar: oldCalendar(0, home),
+          marks: [],
+          retries: 0,
+          study: [0, 0, 0],
+          feedback: "",
+        }
       : {
           path,
           version: 2,
+          camp: enlist(home, area.parse(options.post ?? 3)),
           stage: 0,
           attempts: 0,
           battle: null,
@@ -389,15 +425,9 @@ export function honours(m: number[]) {
     office: first ? 6 : 5,
   };
 }
-export function submitPaper(
-  state: CareerState,
-  study: number | null,
-  picks: number[],
-) {
-  const s = structuredClone(state),
-    p = s.prologue;
-  if (p?.path !== "civil" || p.marks.length >= EXAMS.length)
-    throw Error("当前不能交卷");
+function written(p: Scholar, study: number | null, picks: number[]) {
+  if (study !== null && (!Number.isInteger(study) || study < 0 || study > 2))
+    throw Error("没有这门课业");
   const q = paper(p, study);
   if (
     picks.length !== (q.order ? q.options.length : 1) ||
@@ -408,24 +438,53 @@ export function submitPaper(
   const quality = q.order
     ? picks.filter((v, i) => v === i).length / 4
     : [1, 0.55, 0][picks[0]];
-  const note =
-    quality === 1
-      ? q.note
-      : "可取之解为「" +
-        (q.order ? q.options.join(" → ") : q.options[0]) +
-        "」。" +
-        q.note;
+  return {
+    quality,
+    note:
+      quality === 1
+        ? q.note
+        : "可取之解为「" +
+          (q.order ? q.options.join(" → ") : q.options[0]) +
+          "」。" +
+          q.note,
+  };
+}
+export function submitPaper(
+  state: CareerState,
+  study: number | null,
+  picks: number[],
+) {
+  const s = structuredClone(state),
+    p = s.prologue;
+  if (p?.path !== "civil" || p.marks.length >= EXAMS.length)
+    throw Error("当前不能交卷");
+  const info = plan(s);
+  if (study === null && !info.ok)
+    throw Error("考期、地点或课业尚不符合入场要求");
+  const { quality, note } =
+    study !== null || [0, 4, 10].includes(info.i)
+      ? written(p, study, picks)
+      : practical(s, picks);
   if (study !== null) {
+    const missed = studyDays(s, p);
     const [, , key] = STUDIES[study],
       old = s.player.abilities[key];
     boost(s, key, quality === 1 ? 7 : 3);
     p.study[study]++;
     p.feedback =
-      STUDIES[study][1] + " +" + (s.player.abilities[key] - old) + " · " + note;
+      STUDIES[study][1] +
+      " +" +
+      (s.player.abilities[key] - old) +
+      " · " +
+      note +
+      (missed ? " 此期已过，请查下科考期。" : "");
     return s;
   }
   const i = p.marks.length,
-    score = foundation(s) + Math.round(60 * quality);
+    score = Math.min(
+      100,
+      Math.max(24, foundation(s)) + Math.round(60 * quality),
+    );
   p.marks.push(score);
   boost(
     s,
@@ -439,11 +498,13 @@ export function submitPaper(
     score +
     " 分" +
     (group ? " · 三场均分 " + mean(p.marks, i + 1) : "");
-  if (!passed(p.marks, i)) {
+  const pass = passed(p.marks, i);
+  if (!pass) {
     p.marks.splice(group ? i - 2 : i);
     p.retries++;
-    p.feedback = result + " · 未取，已快进至下科。保留功名与所学。" + note;
+    p.feedback = result + " · 未取，保留功名与所学，请查下科考期。" + note;
   } else p.feedback = result + " · " + (EXAMS[i][3] || "已封卷") + "。" + note;
+  markDate(p, i, pass);
   return s;
 }
 export type Soldier = Extract<Origin, { path: "martial" }>;
@@ -471,7 +532,7 @@ export function prepare(
   } else if (action === "hard") p.hard = !p.hard;
   else {
     if (p.choices.length !== chapter + 1) throw Error("请先与同袍商议");
-    p.battle = patrol(p.stage, p.attempts, p.drills, p.choices, p.hard);
+    p.battle = patrol(p.stage, p.attempts, p.drills, p.choices, p.hard, p.camp);
   }
   return s;
 }
@@ -502,6 +563,8 @@ export function concludePatrol(state: CareerState) {
       Math.min(p.attempts * 10, 30) +
       "，保留已得战功。";
   }
+  p.camp.day++;
+  p.camp.kit = [false, false, false];
   p.battle = null;
   return s;
 }
@@ -529,6 +592,10 @@ export function appoint(state: CareerState) {
     month: 1,
     kind: "appointment",
     text:
+      lands[p.calendar.home][0] +
+      "籍，" +
+      dateText(p.calendar.day) +
+      "题名 · " +
       degrees(p.marks) +
       " · " +
       h.title +

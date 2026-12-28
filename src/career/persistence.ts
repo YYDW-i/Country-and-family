@@ -1,3 +1,6 @@
+import { dateText, oldCalendar } from "./journey";
+import { enlist } from "./campLife";
+import { patrol } from "./skirmish";
 import { petitionFor } from "./petitions";
 import { gameStorage } from "../persistence/player";
 import { campName, ranks, rankOf } from "./frontier";
@@ -18,6 +21,7 @@ export interface CareerSlot {
   playerName: string;
   scene: CareerUI["scene"];
   chapter?: string;
+  journeyDate?: string;
   art?: string;
   recovered?: boolean;
   corrupt?: boolean;
@@ -494,6 +498,7 @@ export function deserializeCareer(text: string): CareerState {
       career.prologue = {
         ...p,
         stage,
+        camp: enlist(),
         version: 2,
         drills: [0, 0, 0, 0],
         choices: Array(stage / 3).fill(0),
@@ -505,6 +510,27 @@ export function deserializeCareer(text: string): CareerState {
           "旧卷续篇 · 保留军衔与战功，已过章节按首项选择结算。" +
           (p.battle ? "旧战场已改建，回营重新出战。" : ""),
       };
+    }
+    if (p?.path === "civil" && p.calendar === undefined)
+      p.calendar = oldCalendar(p.marks.length);
+    if (p?.path === "martial" && p.version === 2 && p.camp === undefined) {
+      p.camp = enlist();
+      p.camp.day += p.stage;
+      if (p.battle) {
+        const b = p.battle;
+        const fresh = patrol(
+          b.stage,
+          p.attempts,
+          p.drills,
+          p.choices,
+          p.hard,
+          p.camp,
+        );
+        b.party = fresh.party;
+        b.speed = fresh.speed;
+        b.assists = 0;
+        b.order = "随行";
+      }
     }
     validateCareer(state);
     return state;
@@ -580,6 +606,7 @@ export function archiveChapter(s: CareerState) {
     m = s.expansion?.military;
   if (p?.path === "civil")
     return {
+      journeyDate: dateText(p.calendar.day),
       chapter: EXAMS[p.marks.length]?.[0] ?? "金榜题名",
       art:
         p.marks.length === EXAMS.length
@@ -588,6 +615,7 @@ export function archiveChapter(s: CareerState) {
     };
   if (p?.path === "martial")
     return {
+      journeyDate: "从军第 " + p.camp.day + " 日",
       chapter:
         ranks[rankOf(p.stage)] +
         " · " +

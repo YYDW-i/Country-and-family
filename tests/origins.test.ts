@@ -1,3 +1,4 @@
+import { answer } from "./studyPath";
 import { march } from "./frontierPlay";
 import { prepare } from "../src/career/origins";
 import { describe, it, expect } from "vitest";
@@ -9,7 +10,6 @@ import {
   honours,
   EXAMS,
   foundation,
-  paper,
 } from "../src/career/origins";
 import { ended, patrol, fight } from "../src/career/skirmish";
 import { previewRoutine } from "../src/career/routine";
@@ -45,15 +45,6 @@ const opts = {
   gender: "female",
 } as const;
 const reload = (s: CareerState) => deserializeCareer(serializeCareer(s));
-function answer(s: CareerState, quality = 0, study: number | null = null) {
-  if (s.prologue?.path !== "civil") throw Error();
-  const q = paper(s.prologue, study);
-  return submitPaper(
-    s,
-    study,
-    q.order ? (quality ? [3, 2, 1, 0] : [0, 1, 2, 3]) : [quality],
-  );
-}
 function graduate(final = 0) {
   let s = answer(startPath(opts, "civil"), 0, 0);
   for (let i = 0; i < EXAMS.length; i++) s = answer(s, i === 10 ? final : 0);
@@ -78,7 +69,7 @@ describe("自由生涯的两种起点", () => {
     for (let i = 0; i < 3; i++) s = answer(s, 2);
     expect(reload(s).prologue).toMatchObject({
       retries: 1,
-      marks: Array(4).fill(expect.any(Number)),
+      marks: Array(3).fill(expect.any(Number)),
     });
     expect(() => submitPaper(s, null, [0, 0, 1, 2])).toThrow();
   });

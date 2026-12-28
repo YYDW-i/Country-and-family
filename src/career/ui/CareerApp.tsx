@@ -58,6 +58,8 @@ import "./court.css";
 import "./origins.css";
 import "./scenes.css";
 import "./dynasty.css";
+import "./journeys.css";
+import "./enlistment.css";
 
 const panelNames: Record<string, string> = {
   routine: "常务代办",

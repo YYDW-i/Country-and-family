@@ -1,13 +1,10 @@
 import { useState } from "react";
 import { ArrowLeft, ArrowRight, BookOpen } from "lucide-react";
 import { BACKGROUNDS, FOCUSES } from "../catalog";
-import type {
-  Ability,
-  Background,
-  CreateCareerOptions,
-  Gender,
-} from "../types";
-import { backgrounds, portraits } from "./assets";
+import type { Ability, Background, CreateCareerOptions } from "../types";
+import { lands, homeDefault } from "../journey";
+import { MingAtlas } from "./MingAtlas";
+import { backgrounds } from "./assets";
 import type { Origin } from "../origins";
 
 export function CharacterCreation({
@@ -21,7 +18,9 @@ export function CharacterCreation({
 }) {
   const [name, setName] = useState("沈知行"),
     [path, setPath] = useState<Origin["path"]>("civil"),
-    [gender, setGender] = useState<Gender>("male"),
+    [home, setHome] = useState(homeDefault),
+    [post, setPost] = useState(3),
+    [pickingPost, setPickingPost] = useState(false),
     [background, setBackground] = useState<Background>("scholar"),
     [focus, setFocus] = useState<Ability>("administration");
   return (
@@ -34,40 +33,20 @@ export function CharacterCreation({
       <button className="career-return" onClick={onExit}>
         <ArrowLeft size={17} /> 返回主菜单
       </button>
-      <div className="career-creation-intro">
-        <small>山河兵略 / 自由模式</small>
-        <h1>
-          {path === "civil" ? "十年寒窗" : "一骑出关"}
-          <br />
-          <em>半生山河</em>
-        </h1>
-        <p>
-          {path === "civil" ? (
-            <>
-              布衣赴试，执笔答天下。
-              <br />
-              进士授正七品，一甲授从六品。
-            </>
-          ) : (
-            <>
-              从军为卒，亲身破敌。
-              <br />
-              雁门十二战，立功拜将掌兵符。
-            </>
-          )}
-        </p>
-        <span>架空王朝 · 大晟 / 单代人生 / 离线游玩</span>
-      </div>
-      <img
-        className="career-creation-portrait"
-        src={portraits[path === "civil" ? "xiao-he" : "huo-qubing"]}
-        alt=""
+      <MingAtlas
+        index={pickingPost ? post : home}
+        pick={pickingPost ? setPost : setHome}
+        home={home}
+        military={pickingPost}
       />
       <form
         className="career-create-form"
         onSubmit={(e) => {
           e.preventDefault();
-          onCreate({ name, gender, background, focus }, path);
+          onCreate(
+            { name, gender: "male", background, focus, home, post },
+            path,
+          );
         }}
       >
         <small>生涯第一卷</small>
@@ -81,6 +60,7 @@ export function CharacterCreation({
               onClick={() => {
                 if (k !== path) {
                   setPath(k);
+                  setPickingPost(k === "martial");
                   setFocus(k === "martial" ? "leadership" : "administration");
                   setBackground(k === "martial" ? "soldier" : "scholar");
                 }
@@ -93,7 +73,7 @@ export function CharacterCreation({
               }}
             >
               {k === "civil" ? "科举" : "从军"}
-              <small>{k === "civil" ? "读书 · 策问" : "护粮 · 突阵"}</small>
+              <small>{k === "civil" ? "游学 · 赶考" : "护粮 · 突阵"}</small>
             </button>
           ))}
         </div>
@@ -107,21 +87,24 @@ export function CharacterCreation({
             maxLength={12}
           />
         </label>
-        <fieldset>
-          <legend>性别</legend>
-          <div className="career-segment">
-            {(["male", "female"] as const).map((v) => (
-              <button
-                key={v}
-                type="button"
-                aria-pressed={gender === v}
-                onClick={() => setGender(v)}
-              >
-                {v === "male" ? "男" : "女"}
-              </button>
-            ))}
-          </div>
-        </fieldset>
+        <div className="atlas-tabs">
+          <button
+            type="button"
+            aria-pressed={!pickingPost}
+            onClick={() => setPickingPost(false)}
+          >
+            籍贯　{lands[home][0]}
+          </button>
+          {path === "martial" && (
+            <button
+              type="button"
+              aria-pressed={pickingPost}
+              onClick={() => setPickingPost(true)}
+            >
+              投军　{lands[post][4]}营
+            </button>
+          )}
+        </div>
         <label>
           出身
           <select
@@ -158,8 +141,8 @@ export function CharacterCreation({
         </button>
         <small className="career-form-note">
           {path === "civil"
-            ? "不限时 · 候考快进 · 保留功名"
-            : "键鼠皆可 · 随时暂停 · 败后可重试"}
+            ? "点击舆图选籍贯 · 依期赶考 · 保留功名"
+            : "点击舆图选营地 · 各营奉调驰援雁门"}
         </small>
       </form>
     </main>

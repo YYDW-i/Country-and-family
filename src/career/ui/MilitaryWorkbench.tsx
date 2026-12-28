@@ -79,7 +79,7 @@ export function MilitaryWorkbench({
   });
   return (
     <>
-      <div className="career-page-intro">
+      <div className="career-page-intro army-brief">
         <h3>边军军务 · {m.office?.title ?? "军职申请"}</h3>
         <p>
           官品 {RANKS.find((r) => r.id === s.player.rankId)?.name} · 统率{" "}

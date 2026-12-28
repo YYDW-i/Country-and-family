@@ -1,3 +1,5 @@
+import { startPath, prepare, concludePatrol } from "../src/career/origins";
+import { play } from "../tests/frontierPlay";
 import fs from "node:fs";
 import { createFullCareer, advanceFullMonth } from "../src/career/fullCareer";
 import { POSITIONS } from "../src/career/catalog";
@@ -94,6 +96,25 @@ for (const kind of [
 ] as const)
   write(`game-${kind}`, gameFixture(kind));
 write("battle", battleFixture());
+{
+  let s = startPath(
+    {
+      name: "沈知行",
+      gender: "male",
+      background: "soldier",
+      focus: "leadership",
+    },
+    "martial",
+  );
+  s = prepare(s, "choice", 0);
+  for (let j = 0; j < 3; j++) {
+    s = prepare(s, "start");
+    if (s.prologue?.path !== "martial" || !s.prologue.battle) throw Error();
+    play(s.prologue.battle);
+    s = concludePatrol(s);
+  }
+  write("patrol", prepare(prepare(s, "choice", 1), "start"));
+}
 write(
   "report",
   checkpointCareerBattle(

@@ -10,6 +10,8 @@ export interface CreateCareerOptions {
   background: Background;
   focus: Ability;
   seed?: number;
+  home?: number;
+  post?: number;
 }
 export interface Rank {
   id: string;
