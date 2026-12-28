@@ -1,3 +1,5 @@
+import { petitionFor } from "../src/career/petitions";
+import { playEncounter } from "../src/career/life";
 import { describe, expect, it } from "vitest";
 import { resolveTask } from "../src/career/engine";
 import { createFullCareer, advanceFullMonth } from "../src/career/fullCareer";
@@ -33,7 +35,9 @@ function free(s: CareerState) {
     ["pending", "review", "overdue"].includes(t.status),
   );
   return t
-    ? resolveTask(s, t.id, "verify", t.ledger.recorded - t.ledger.received)
+    ? petitionFor(t)
+      ? resolveTask(s, t.id, "petition", 0)
+      : resolveTask(s, t.id, "verify", t.ledger.recorded - t.ledger.received)
     : s;
 }
 const roundtrip = (s: CareerState) =>
@@ -77,7 +81,7 @@ describe("生活真实卷宗断点", () => {
     expect(() => serializeCareer(c)).toThrow();
   });
   it("正常探访、成婚、养育、出生、教养可达且各月保持可读卷宗", () => {
-    let s = start();
+    let s = playEncounter(start(), "person-6", 0);
     for (let i = 0; i < 6; i++) {
       s = free(s);
       s = interactLifePerson(s, "person-6", "visit");

@@ -1,15 +1,21 @@
+import { PersonPortrait } from "./PersonPortrait";
+import { eventInOffice } from "../authority";
 import { useState } from "react";
-import type { CareerPerson } from "../types";
 import type { Duty, LifeUIProps, MiniGame } from "../lifeTypes";
 import { FOCUSES, POSITIONS } from "../catalog";
 import { eventTemplate, HISTORICAL_PEOPLE } from "../eventCatalog";
 import {
   assignDuty,
+  canAssignDuty,
   chooseEnding,
   continueCareer,
   dismissPerson,
   endingOptions,
   familyAction,
+  localEncounter,
+  playEncounter,
+  storySpouse,
+  marriageCandidates,
   getLife,
   hireCapacity,
   hirePerson,
@@ -60,10 +66,6 @@ const games = {
   lantern: "九宫点灯",
   pairs: "印花寻双",
 };
-const portrait = (p: CareerPerson) =>
-  (
-    art as unknown as { portraitForPerson?: (p: CareerPerson) => string }
-  ).portraitForPerson?.(p) ?? art.portraits[p.id];
 export function LifeWorkbench(props: LifeUIProps) {
   const panel = props.state.ui.panel;
   if (panel === "person-life" || panel === "person")
@@ -76,14 +78,8 @@ export function LifeWorkbench(props: LifeUIProps) {
 function Family({ state: s, update, patchUI }: LifeUIProps) {
   const l = getLife(s),
     [partner, setPartner] = useState(""),
-    candidates = s.people.filter(
-      (p) =>
-        !p.historical &&
-        p.met &&
-        p.age >= 18 &&
-        p.location === lifeLocation(s) &&
-        !l.family.some((r) => r.adultPersonId === p.id),
-    );
+    candidates = marriageCandidates(s),
+    encounter = localEncounter(s);
   const spouse = l.family.find((r) => r.relation === "spouse" && r.alive);
   return (
     <div>
@@ -96,6 +92,33 @@ function Family({ state: s, update, patchUI }: LifeUIProps) {
           /8，人生止于本代。
         </p>
       </div>
+      {encounter && (
+        <article className="ink-encounter">
+          <PersonPortrait person={encounter} />
+          <div>
+            <small>本月相逢 · {lifeLocation(s)} · 不耗行动</small>
+            <h3>
+              {encounter.title} · {encounter.name}
+            </h3>
+            <p>“{encounter.line}”</p>
+            <div className="career-button-row">
+              {encounter.choices.map((v, i) => (
+                <button
+                  key={v}
+                  onClick={() =>
+                    update(
+                      (w) => playEncounter(w, encounter.id, i === 0 ? 0 : 1),
+                      v + " · 与" + encounter.name + "结缘",
+                    )
+                  }
+                >
+                  {v} · {i === 0 ? "信任 +8　好感 +4" : "好感 +10　信任 +3"}
+                </button>
+              ))}
+            </div>
+          </div>
+        </article>
+      )}
       <div className="career-button-row">
         <button
           onClick={() =>
@@ -221,7 +244,7 @@ function Family({ state: s, update, patchUI }: LifeUIProps) {
             <p>
               当前选择：
               {l.marriagePreference === "unmarried" ? "不婚" : "愿意考虑婚姻"}
-              。成婚需要本地相识、好感≥65、信任≥45，双方成年且愿意；与相识者探访、请教或共事可逐步增进关系。
+              。先在「本月相逢」剧情中结识女性，再在同城商议。需好感≥65、信任≥45，双方成年且愿意；与相识者探访、请教或共事可逐步增进关系。
             </p>
             <label>
               商议对象{" "}
@@ -229,7 +252,7 @@ function Family({ state: s, update, patchUI }: LifeUIProps) {
                 value={partner}
                 onChange={(e) => setPartner(e.target.value)}
               >
-                <option value="">选择已相识的人</option>
+                <option value="">选择剧情中结识的女性</option>
                 {candidates.map((p) => (
                   <option value={p.id} key={p.id}>
                     {p.name} · 好感{Math.round(p.affection)} / 信任
@@ -240,7 +263,12 @@ function Family({ state: s, update, patchUI }: LifeUIProps) {
             </label>
             <div className="career-button-row">
               <button
-                disabled={!partner || l.marriagePreference === "unmarried"}
+                disabled={
+                  !candidates.some(
+                    (p) =>
+                      p.id === partner && p.trust >= 45 && p.affection >= 65,
+                  ) || l.marriagePreference === "unmarried"
+                }
                 onClick={() =>
                   update(
                     (w) => familyAction(w, "marry", partner),
@@ -270,6 +298,11 @@ function Family({ state: s, update, patchUI }: LifeUIProps) {
               </button>
             </div>
           </>
+        ) : !storySpouse(s) ? (
+          <p>
+            旧卷宗保留家人和亲情记录。若伴侣为剧情女性，请前往{spouse.location}
+            补看「本月相逢」。此前的养育安排将保留至剧情完成，其他角色无法商议养育。
+          </p>
         ) : (
           <>
             <p>
@@ -285,7 +318,7 @@ function Family({ state: s, update, patchUI }: LifeUIProps) {
               }
             >
               {l.pregnancyDue
-                ? `预计第${l.pregnancyDue}月添丁`
+                ? `预计第${Math.max(s.month + 1, l.pregnancyDue)}月添丁`
                 : "商议养育 · 1行动 / 6两"}
             </button>
           </>
@@ -313,9 +346,10 @@ function People({ state: s, update }: LifeUIProps) {
       p.availableMonth <= s.month &&
       p.location === lifeLocation(s) &&
       (!p.historical || l.activeHistoricalIds.includes(p.id));
-  const choices =
+  const choices = (
     HISTORICAL_PEOPLE.find((h) => h.id === p.id)?.duties.map((d) => d.duty) ??
-    (["administration", "supervision"] as Duty[]);
+    (["administration", "supervision"] as Duty[])
+  ).filter((d) => hire && canAssignDuty(s, hire.role, d));
   const [primary, setPrimary] = useState<Duty | "">(hire?.primary ?? ""),
     [secondary, setSecondary] = useState<Duty | "">(hire?.secondary ?? "");
   if (!p) return <p>人物名录暂为空。</p>;
@@ -330,7 +364,7 @@ function People({ state: s, update }: LifeUIProps) {
     );
   return (
     <div className="career-person-detail">
-      {portrait(p) && <img src={portrait(p)} alt={`${p.name}半身立绘`} />}
+      <PersonPortrait person={p} />
       <article>
         <small>{p.historical ? "跨时代架空同世 · 历史原型" : "大晟人物"}</small>
         <h3>{p.name}</h3>
@@ -390,36 +424,48 @@ function People({ state: s, update }: LifeUIProps) {
         </div>
         <h4>正式聘任与有限职责</h4>
         <p>
-          文职名额 {l.hires.filter((h) => h.role === "adviser").length}/
-          {hireCapacity(s)}；军职名额{" "}
-          {l.hires.filter((h) => h.role === "general").length}/
-          {hireCapacity(s, "general")}
-          。须对方同意（信任≥55、好感≥40）、现职任期已满、预留三个月聘金，并具备任书授权。
+          {s.player.positionId && (
+            <>
+              幕僚 {l.hires.filter((h) => h.role === "adviser").length}/
+              {hireCapacity(s)}　
+            </>
+          )}
+          {s.expansion?.military.office?.role === "command" && (
+            <>
+              将领 {l.hires.filter((h) => h.role === "general").length}/
+              {hireCapacity(s, "general")}　
+            </>
+          )}
+          须对方同意（信任≥55、好感≥40）、现职任期已满、预留三个月聘金，并具备任书授权。
         </p>
         {!hire ? (
           <div className="career-button-row">
-            <button
-              disabled={!available}
-              onClick={() =>
-                update(
-                  (w) => hirePerson(w, p.id, "adviser", 12),
-                  "聘任达成，待分派职责",
-                )
-              }
-            >
-              聘为幕僚 · 1行动 / 月酬{p.historical ? 6 : 3}两
-            </button>
-            <button
-              disabled={!available}
-              onClick={() =>
-                update(
-                  (w) => hirePerson(w, p.id, "general", 12),
-                  "军职聘任达成，待分派职责",
-                )
-              }
-            >
-              推荐任将 · 1行动 / 月酬{p.historical ? 6 : 3}两
-            </button>
+            {s.player.positionId && (
+              <button
+                disabled={!available || !hireCapacity(s)}
+                onClick={() =>
+                  update(
+                    (w) => hirePerson(w, p.id, "adviser", 12),
+                    "聘任达成，待分派职责",
+                  )
+                }
+              >
+                聘为幕僚 · 1行动 / 月酬{p.historical ? 6 : 3}两
+              </button>
+            )}
+            {s.expansion?.military.office?.role === "command" && (
+              <button
+                disabled={!available}
+                onClick={() =>
+                  update(
+                    (w) => hirePerson(w, p.id, "general", 12),
+                    "军职聘任达成，待分派职责",
+                  )
+                }
+              >
+                推荐任将 · 1行动 / 月酬{p.historical ? 6 : 3}两
+              </button>
+            )}
           </div>
         ) : (
           <>
@@ -476,7 +522,7 @@ function People({ state: s, update }: LifeUIProps) {
               </button>
             </div>
             <p>
-              副职责使用半额特长；同类只取最高，百分比上限20%。诸葛亮的政务与军务特长择一。军务须实际军职授权。
+              副职责使用半额特长，同类只取最高，百分比上限20%。可分派职责由现职和聘书决定。
             </p>
           </>
         )}
@@ -489,7 +535,10 @@ function Events({ state: s, update, patchUI }: LifeUIProps) {
     [archive, setArchive] = useState(false),
     [last, setLast] = useState(""),
     shown = l.events.filter(
-      (e) => archive || e.status === "open" || e.id === last,
+      (e) =>
+        (archive && e.status !== "open") ||
+        (eventInOffice(s, e.templateId) &&
+          (e.status === "open" || e.id === last)),
     ),
     selected =
       shown.find((e) => e.id === s.ui.draft.taskId) ??
@@ -681,7 +730,13 @@ function FestivalPuzzle({
 function MiniGames(props: LifeUIProps) {
   const { state: s, update, patchUI } = props,
     l = getLife(s),
-    g = l.minigames.find((g) => g.id === s.ui.draft.taskId);
+    g = l.minigames.find(
+      (g) =>
+        g.id === s.ui.draft.taskId &&
+        l.events.some(
+          (e) => e.id === g.eventInstanceId && eventInOffice(s, e.templateId),
+        ),
+    );
   if (!g)
     return (
       <div>
@@ -691,7 +746,9 @@ function MiniGames(props: LifeUIProps) {
         </p>
         <div className="festival-list">
           {l.events
-            .filter((e) => e.status === "open")
+            .filter(
+              (e) => e.status === "open" && eventInOffice(s, e.templateId),
+            )
             .map((e) => {
               const current = l.minigames.find(
                 (v) => v.eventInstanceId === e.id,
@@ -986,8 +1043,8 @@ function Water({
             style={{
               fontSize: 36,
               height: 58,
-              color: flow.has(i) ? "#17556b" : "#344e41",
-              background: flow.has(i) ? "#c2dfe0" : "#e0dfc8",
+              color: flow.has(i) ? "#92e8fb" : "#ebce93",
+              background: flow.has(i) ? "#145674" : "#183638",
             }}
           >
             {symbols[[...pipePorts(p)].sort().join(",")]}
@@ -1075,10 +1132,11 @@ function Warehouse({ update, game: g }: LifeUIProps & { game: MiniGame }) {
               style={{
                 height: 52,
                 background: id
-                  ? ["#dac19c", "#afc2a7", "#d2ac9d", "#adc4d2", "#c7b4d0"][
+                  ? ["#854b1d", "#38614b", "#763825", "#2e4d65", "#5b3960"][
                       index
                     ]
-                  : "#dddcc4",
+                  : "#193a38",
+                color: "#ffecbc",
               }}
             >
               {id ? g.cargo[index].label : "·"}

@@ -1,3 +1,4 @@
+import { jointAppointment, seniorCivil } from "../authority";
 import { useState } from "react";
 import { POSITIONS, RANKS } from "../catalog";
 import { average, strength } from "../../core/world";
@@ -6,6 +7,9 @@ import { defaultDays } from "../../systems/training";
 import type { FieldPlan } from "../militaryTypes";
 import {
   applyMilitaryOffice,
+  civilExperience,
+  jointVacancy,
+  releaseCommand,
   beginCareerBattle,
   DEFAULT_PLAN,
   promotionMerit,
@@ -26,7 +30,13 @@ export function MilitaryWorkbench({
   update,
 }: MilitaryWorkbenchProps) {
   const m = getMilitary(s),
-    [tab, setTab] = useState("office"),
+    [tab, setTab] = useState(
+      s.ui.panel === "military-orders" && m.office?.role === "command"
+        ? m.monthlyActions.includes("battle-" + s.month)
+          ? "reports"
+          : "armies"
+        : "office",
+    ),
     [amount, setAmount] = useState(200),
     [food, setFood] = useState(1000),
     [plan, setPlan] = useState<FieldPlan>(DEFAULT_PLAN),
@@ -42,7 +52,7 @@ export function MilitaryWorkbench({
     if (
       !m.office ||
       i > m.office.level ||
-      s.player.completedTasks < pos.minCompleted ||
+      !civilExperience(s, i) ||
       s.player.trust < Math.max(30, pos.minTrust) ||
       s.player.abilities.administration < pos.minAbility ||
       s.player.discipline >= 3
@@ -77,36 +87,44 @@ export function MilitaryWorkbench({
           。军队隶属朝廷，任书决定本次可调军团。
         </p>
       </div>
-      <div className="career-button-row" role="tablist" aria-label="军务卷宗">
-        {[
-          ["office", "任书与军需"],
-          ["armies", "军团整备"],
-          ["reports", "战后军档"],
-        ].map(([id, label]) => (
-          <button
-            key={id}
-            role="tab"
-            aria-selected={tab === id}
-            onClick={() => setTab(id)}
+      {m.office && (
+        <>
+          <div
+            className="career-button-row"
+            role="tablist"
+            aria-label="军务卷宗"
           >
-            {label}
-          </button>
-        ))}
-      </div>
-      <div className="career-balance-banner">
-        <span>
-          军费 <b>{s.treasury.military} 两</b>
-        </span>
-        <span>
-          军粮 <b>{m.stores.food.toFixed(0)} 份</b>
-        </span>
-        <span>
-          后备新兵 <b>{m.stores.recruits} 人</b>
-        </span>
-        <span>
-          国库 <b>{s.treasury.national} 两</b>
-        </span>
-      </div>
+            {[
+              ["office", "任书与军需"],
+              ["armies", "军团整备"],
+              ["reports", "战后军档"],
+            ].map(([id, label]) => (
+              <button
+                key={id}
+                role="tab"
+                aria-selected={tab === id}
+                onClick={() => setTab(id)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <div className="career-balance-banner">
+            <span>
+              军费 <b>{s.treasury.military} 两</b>
+            </span>
+            <span>
+              军粮 <b>{m.stores.food.toFixed(0)} 份</b>
+            </span>
+            <span>
+              后备新兵 <b>{m.stores.recruits} 人</b>
+            </span>
+            <span>
+              国库 <b>{s.treasury.national} 两</b>
+            </span>
+          </div>
+        </>
+      )}
       {tab === "office" && (
         <>
           <p className="career-meeting-line">
@@ -119,8 +137,15 @@ export function MilitaryWorkbench({
                     promotionMerit(m.office.level) +
                     " 时晋升。"}
               </>
+            ) : seniorCivil(s) ? (
+              "正三品以上可奉诏兼任，文职与政务保留。领军须现职满六个月，统率达到 " +
+              (40 +
+                Math.floor(
+                  RANKS.findIndex((r) => r.id === s.player.rankId) / 2,
+                )) +
+              "。"
             ) : (
-              "转任领军须从八品及以上、统率达标、现职满六个月。任命后移交文职，军功与政绩各自入册。"
+              "军需职掌筹饷备粮。升任领军须从八品起、现职满六个月、统率达标。低于从八品可先转回文职积累品级。"
             )}
           </p>
           <div className="career-button-row">
@@ -212,31 +237,49 @@ export function MilitaryWorkbench({
                   采购 · {militaryFoodCost(s, food)}两 · 1行动
                 </button>
               </div>
-              <h4>依法返任文职</h4>
-              <p>
-                需对应品秩、政务能力、文职履历、信任及季度真实空缺；返任后移交全部军权。
-              </p>
-              {vacancies.length ? (
-                <div className="career-button-row">
-                  {vacancies.map((v) => (
-                    <button
-                      key={v.id}
-                      onClick={() =>
-                        update(
-                          (w) => returnToCivilOffice(w, v.id),
-                          "返任文职，军权已移交",
-                        )
-                      }
-                    >
-                      申请返任
-                      {POSITIONS.find((p) => p.id === v.positionId)?.name}
-                    </button>
-                  ))}
-                </div>
+              {jointAppointment(s) ? (
+                <button
+                  onClick={() => update((w) => releaseCommand(w), "已交还军令")}
+                >
+                  交还军令 · 保留文职 · 1 行动
+                </button>
               ) : (
-                <p className="career-hint">
-                  当前没有在期文职空缺。可等待季度任用窗口。
-                </p>
+                <>
+                  <h4>转任与兼任</h4>
+                  <p>
+                    转文职将移交军权。正三品起，领军官可兼任同阶或较低的正三品以上文职，军功可抵履历，仍须政务、信任和在期空缺。
+                  </p>
+                  {vacancies.length ? (
+                    <div className="career-button-row">
+                      {vacancies.map((v) => (
+                        <button
+                          key={v.id}
+                          onClick={() =>
+                            update(
+                              (w) => ({
+                                ...returnToCivilOffice(w, v.id),
+                                ui: { ...w.ui, panel: "", scene: "office" },
+                              }),
+                              "任命已入册",
+                            )
+                          }
+                        >
+                          {jointVacancy(
+                            s,
+                            POSITIONS.findIndex((p) => p.id === v.positionId),
+                          )
+                            ? "申请兼任"
+                            : "申请返任"}
+                          {POSITIONS.find((p) => p.id === v.positionId)?.name}
+                        </button>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="career-hint">
+                      当前没有在期文职空缺。可等待季度任用窗口。
+                    </p>
+                  )}
+                </>
               )}
             </>
           )}

@@ -1,3 +1,6 @@
+import { applyMilitaryOffice } from "../military";
+import { seniorCivil } from "../authority";
+import { petitionFor, benefits } from "../petitions";
 import { useState } from "react";
 import { Stamp, ScrollText, Check, Calculator } from "lucide-react";
 import type { Budget, CareerState } from "../types";
@@ -53,6 +56,7 @@ export function TaskWorkbench({ state: s, update, patchUI }: Props) {
     s.tasks.at(-1);
   if (!selected) return <p>本月案牍已清，等待下月来文。</p>;
   const done = !["pending", "review", "overdue"].includes(selected.status);
+  const story = petitionFor(selected);
   const { ledger } = selected;
   const all = ledger.vouchers.map((_, i) => i),
     gap = String(ledger.recorded - ledger.vouchers.reduce((n, a) => n + a, 0));
@@ -121,166 +125,228 @@ export function TaskWorkbench({ state: s, update, patchUI }: Props) {
             </button>
           ))}
       </nav>
-      <article className="audience" key={selected.id}>
-        <aside
-          className="case-speaker"
-          style={{
-            backgroundImage:
-              "url(" +
-              (selected.kind === "works"
-                ? backgrounds.river
-                : selected.kind === "patrol"
-                  ? backgrounds.town
-                  : backgrounds.office) +
-              ")",
-          }}
-        >
-          <img
-            src={
-              portraits[
-                selected.kind === "works"
-                  ? "ordinary-artisan"
-                  : "ordinary-clerk"
-              ]
-            }
-            alt=""
-          />
-          <div>
-            <b>{selected.kind === "works" ? "工匠" : "当值书吏"}</b>
-            <p>
-              {done
-                ? "这张回执我替您收好。账已经封了，留待月末查考。"
-                : stories[selected.kind]}
-            </p>
-          </div>
-        </aside>
-        <div className="case-desk">
-          <header>
-            <h3>{selected.title}</h3>
-            <span>{statusNames[selected.status]}</span>
-          </header>
-          <div className="tally-total">
+      {story ? (
+        <article className="audience petition" key={selected.id}>
+          <aside
+            className="case-speaker"
+            style={{ backgroundImage: "url(" + backgrounds[story[1]] + ")" }}
+          >
+            <img
+              src={
+                portraits[
+                  story[2] === "渡口船娘"
+                    ? "ordinary-scholar"
+                    : story[1] === "office"
+                      ? "ordinary-clerk"
+                      : story[1] === "home"
+                        ? "ordinary-elder"
+                        : "ordinary-artisan"
+                ]
+              }
+              alt=""
+            />
             <div>
-              账面申报{" "}
-              <strong data-testid="ledger-recorded">{ledger.recorded}</strong>{" "}
-              {unit}
+              <b>{story[2]}</b>
+              <p>{story[3]}</p>
             </div>
-            <div>
-              实核{" "}
-              <strong data-testid="ledger-received">{ledger.received}</strong>{" "}
-              {unit}
-            </div>
-          </div>
-          <div className="slip-head">
-            原始凭证　·　点齐三张自动落数
-            {!done && (
-              <button
-                className="abacus"
-                onClick={() => {
-                  setCrossed({
-                    id: selected.id,
-                    marks: all,
-                  });
-                  fill(gap);
-                }}
-              >
-                <Calculator size={17} />
-                一键勾稽
-              </button>
+          </aside>
+          <div className="petition-body">
+            <small>{dateLabel(selected.month)}　/　民间请托</small>
+            <h2>{story[0]}</h2>
+            {done ? (
+              <p className="career-result">{selected.result}</p>
+            ) : (
+              <>
+                <p>两处都在等回信。今日只能先顾一头。</p>
+                {[story[4], story[5]].map(([label, key], i) => (
+                  <button
+                    key={label}
+                    onClick={() =>
+                      update(
+                        (w) => resolveTask(w, selected.id, "petition", i),
+                        "批文已发，下月听回音",
+                      )
+                    }
+                  >
+                    <b>{label}</b>
+                    <span>
+                      {benefits[key]}　{s.county[key]} →{" "}
+                      {Math.min(100, s.county[key] + 3)}
+                    </span>
+                  </button>
+                ))}
+                <small>
+                  {onDuty(s)
+                    ? "今日已开署，不另扣行动"
+                    : "本月首件耗 1 行动，余下公务共享"}{" "}
+                  · 下月回访
+                </small>
+              </>
             )}
           </div>
-          <div className="receipts">
-            {ledger.vouchers.map((v, i) => (
-              <button
-                className="receipt"
-                key={i}
-                disabled={done}
-                aria-pressed={marks.includes(i) || done}
-                onClick={() => pin(i)}
-              >
-                <ScrollText size={20} />
-                {"甲乙丙"[i]}联 <b>{v}</b> {unit}
-                {(marks.includes(i) || done) && <Check size={20} />}
-              </button>
-            ))}
-          </div>
-          <label className="career-answer">
-            核实差额
-            <input
-              type="text"
-              inputMode="numeric"
-              maxLength={9}
-              aria-label="核实差额"
-              value={s.ui.draft.answer}
-              disabled={done}
-              onChange={(e) =>
-                patchUI({
-                  draft: {
-                    ...s.ui.draft,
-                    taskId: selected.id,
-                    answer: e.target.value,
-                  },
-                })
+        </article>
+      ) : (
+        <article className="audience" key={selected.id}>
+          <aside
+            className="case-speaker"
+            style={{
+              backgroundImage:
+                "url(" +
+                (selected.kind === "works"
+                  ? backgrounds.river
+                  : selected.kind === "patrol"
+                    ? backgrounds.town
+                    : backgrounds.office) +
+                ")",
+            }}
+          >
+            <img
+              src={
+                portraits[
+                  selected.kind === "works"
+                    ? "ordinary-artisan"
+                    : "ordinary-clerk"
+                ]
               }
+              alt=""
             />
-            <span>
-              {unit}　·　{onDuty(s) ? "余件免耗行动" : "首件耗 1 点"}
-            </span>
-          </label>
-          <div className="career-button-row">
-            <button
-              className="career-primary"
-              disabled={done || s.ui.draft.answer === ""}
-              onClick={() =>
-                update(
-                  (w) =>
-                    resolveTask(
-                      w,
-                      selected.id,
-                      "verify",
-                      Number(s.ui.draft.answer),
-                    ),
-                  "核验记录已提交",
-                )
-              }
-            >
-              <Stamp size={18} />
-              提交核验
-            </button>
-            <button
-              disabled={done}
-              onClick={() =>
-                update(
-                  (w) => resolveTask(w, selected.id, "report"),
-                  "已如实呈报上级",
-                )
-              }
-            >
-              呈报上级
-            </button>
-            <button
-              disabled={done}
-              onClick={() =>
-                update(
-                  (w) => resolveTask(w, selected.id, "delegate"),
-                  "公务已委派，请于月末查看结果",
-                )
-              }
-            >
-              委派属员
-            </button>
+            <div>
+              <b>{selected.kind === "works" ? "工匠" : "当值书吏"}</b>
+              <p>
+                {done
+                  ? "这张回执我替您收好。账已经封了，留待月末查考。"
+                  : stories[selected.kind]}
+              </p>
+            </div>
+          </aside>
+          <div className="case-desk">
+            <header>
+              <h3>{selected.title}</h3>
+              <span>{statusNames[selected.status]}</span>
+            </header>
+            <div className="tally-total">
+              <div>
+                账面申报{" "}
+                <strong data-testid="ledger-recorded">{ledger.recorded}</strong>{" "}
+                {unit}
+              </div>
+              <div>
+                实核{" "}
+                <strong data-testid="ledger-received">{ledger.received}</strong>{" "}
+                {unit}
+              </div>
+            </div>
+            <div className="slip-head">
+              原始凭证　·　点齐三张自动落数
+              {!done && (
+                <button
+                  className="abacus"
+                  onClick={() => {
+                    setCrossed({
+                      id: selected.id,
+                      marks: all,
+                    });
+                    fill(gap);
+                  }}
+                >
+                  <Calculator size={17} />
+                  一键勾稽
+                </button>
+              )}
+            </div>
+            <div className="receipts">
+              {ledger.vouchers.map((v, i) => (
+                <button
+                  className="receipt"
+                  key={i}
+                  disabled={done}
+                  aria-pressed={marks.includes(i) || done}
+                  onClick={() => pin(i)}
+                >
+                  <ScrollText size={20} />
+                  {"甲乙丙"[i]}联 <b>{v}</b> {unit}
+                  {(marks.includes(i) || done) && <Check size={20} />}
+                </button>
+              ))}
+            </div>
+            <label className="career-answer">
+              核实差额
+              <input
+                type="text"
+                inputMode="numeric"
+                maxLength={9}
+                aria-label="核实差额"
+                value={s.ui.draft.answer}
+                disabled={done}
+                onChange={(e) =>
+                  patchUI({
+                    draft: {
+                      ...s.ui.draft,
+                      taskId: selected.id,
+                      answer: e.target.value,
+                    },
+                  })
+                }
+              />
+              <span>
+                {unit}　·　{onDuty(s) ? "余件免耗行动" : "首件耗 1 点"}
+              </span>
+            </label>
+            <div className="career-button-row">
+              <button
+                className="career-primary"
+                disabled={done || s.ui.draft.answer === ""}
+                onClick={() =>
+                  update(
+                    (w) =>
+                      resolveTask(
+                        w,
+                        selected.id,
+                        "verify",
+                        Number(s.ui.draft.answer),
+                      ),
+                    "核验记录已提交",
+                  )
+                }
+              >
+                <Stamp size={18} />
+                提交核验
+              </button>
+              <button
+                disabled={done}
+                onClick={() =>
+                  update(
+                    (w) => resolveTask(w, selected.id, "report"),
+                    "已如实呈报上级",
+                  )
+                }
+              >
+                呈报上级
+              </button>
+              <button
+                disabled={done}
+                onClick={() =>
+                  update(
+                    (w) => resolveTask(w, selected.id, "delegate"),
+                    "公务已委派，请于月末查看结果",
+                  )
+                }
+              >
+                委派属员
+              </button>
+            </div>
+            {selected.result && (
+              <p className="career-result">{selected.result}</p>
+            )}
+            {!done && (
+              <details>
+                <summary>呈报与委派有何区别</summary>
+                呈报由上级处置。委派占用官署人力，仍需承担责任。核错会退回复查。
+              </details>
+            )}
           </div>
-          {selected.result && (
-            <p className="career-result">{selected.result}</p>
-          )}
-          {!done && (
-            <details>
-              <summary>呈报与委派有何区别</summary>
-              呈报由上级处置。委派占用官署人力，仍需承担责任。核错会退回复查。
-            </details>
-          )}
-        </div>
-      </article>
+        </article>
+      )}
     </div>
   );
 }
@@ -415,35 +481,41 @@ export function MonthWorkbench({ state: s, onMonth }: Props) {
             <td>生活支出</td>
             <td>−{p.householdCost} 两</td>
           </tr>
-          <tr>
-            <td rowSpan={3}>
-              {s.expansion?.government.counties[
-                s.expansion.government.activeCountyId
-              ].name ?? "临川县"}
-              库
-            </td>
-            <td>税粮折银入账</td>
-            <td>+{p.countyIncome} 两</td>
-            <td rowSpan={3}>{p.countyAfter} 两</td>
-          </tr>
-          <tr>
-            <td>项目拨款</td>
-            <td>−{p.countyExpense} 两</td>
-          </tr>
-          <tr>
-            <td>委派费用</td>
-            <td>−{p.delegationCost} 两</td>
-          </tr>
-          <tr>
-            <td>国库</td>
-            <td>中枢项目拨款</td>
-            <td>−{p.nationalExpense ?? 0} 两</td>
-            <td>{p.next.treasury.national} 两</td>
-          </tr>
+          {s.player.positionId && (
+            <>
+              <tr>
+                <td rowSpan={3}>
+                  {s.expansion?.government.counties[
+                    s.expansion.government.activeCountyId
+                  ].name ?? "临川县"}
+                  库
+                </td>
+                <td>税粮折银入账</td>
+                <td>+{p.countyIncome} 两</td>
+                <td rowSpan={3}>{p.countyAfter} 两</td>
+              </tr>
+              <tr>
+                <td>项目拨款</td>
+                <td>−{p.countyExpense} 两</td>
+              </tr>
+              <tr>
+                <td>委派费用</td>
+                <td>−{p.delegationCost} 两</td>
+              </tr>
+              <tr>
+                <td>国库</td>
+                <td>中枢项目拨款</td>
+                <td>−{p.nationalExpense ?? 0} 两</td>
+                <td>{p.next.treasury.national} 两</td>
+              </tr>
+            </>
+          )}
         </tbody>
       </table>
       <p className="career-hint">
-        未使用行动点不结转；紧急公务逾期将记录提醒与复查，重复确认不会再次发放俸禄。
+        未使用行动点不结转。
+        {s.player.positionId ? "紧急公务逾期将记录提醒与复查。" : ""}
+        重复确认不会再次发放俸禄。
       </p>
       {p.warnings.map((w, i) => (
         <p className="career-notice" key={i}>
@@ -466,9 +538,10 @@ export function AppointmentWorkbench({ state: s, update }: Props) {
   const current = POSITIONS.find((p) => p.id === s.player.positionId),
     rank = RANKS.find((r) => r.id === s.player.rankId),
     candidates = appointmentCandidates(s),
-    next = s.expansion?.military.office
-      ? null
-      : POSITIONS[(current ? POSITIONS.indexOf(current) : -1) + 1];
+    next =
+      !current && s.expansion?.military.office
+        ? null
+        : POSITIONS[(current ? POSITIONS.indexOf(current) : -1) + 1];
   return (
     <>
       <div className="career-page-intro">
@@ -479,7 +552,7 @@ export function AppointmentWorkbench({ state: s, update }: Props) {
             s.expansion?.military.office?.title ??
             "在野待起用"}{" "}
           / 任职{" "}
-          {s.expansion?.military.office
+          {!current && s.expansion?.military.office
             ? s.month - s.expansion.military.office.appointedMonth
             : s.player.tenure}{" "}
           月
@@ -568,9 +641,43 @@ export function AppointmentWorkbench({ state: s, update }: Props) {
           ))}
         </ol>
       </details>
+      {current && !seniorCivil(s) && (
+        <details>
+          <summary>另择仕途 · 转任军职</summary>
+          <p>
+            转任将交回文职、预算及所有待办，消耗 1
+            行动。正三品起可申请兼任。军需须信任
+            30、处分少于三次。领军另需从八品、满六个月、统率达{" "}
+            {40 + Math.floor((rank?.level ?? 0) / 2)}。
+          </p>
+          <div className="career-button-row">
+            {(["supply", "command"] as const).map((role) => (
+              <button
+                key={role}
+                onClick={() => {
+                  if (
+                    window.confirm(
+                      "确认交还文职并转入军营？本月未办政务将交接。",
+                    )
+                  )
+                    update(
+                      (w) => ({
+                        ...applyMilitaryOffice(w, role),
+                        ui: { ...w.ui, panel: "" },
+                      }),
+                      "已转入军营",
+                    );
+                }}
+              >
+                交接后转任{role === "supply" ? "军需" : "领军"}
+              </button>
+            ))}
+          </div>
+        </details>
+      )}
       <div className="career-button-row career-muted-actions">
         <button
-          disabled={!s.player.positionId}
+          disabled={!s.player.positionId || !!s.expansion?.military.office}
           onClick={() => {
             if (
               window.confirm(
@@ -704,7 +811,9 @@ export function RecordWorkbench({ state: s }: Props) {
       <h4>任书职责</h4>
       <p>
         {current?.responsibilities.join("；") ??
-          "暂无正式职位，可在任用窗口申请起用。"}
+          (s.expansion?.military.office
+            ? "军需与整备按军职授权办理。"
+            : "暂无正式职位，可在任用窗口申请起用。")}
       </p>
       <h4>纪年履历</h4>
       <ol className="career-timeline">
@@ -729,15 +838,21 @@ export function LedgerWorkbench({ state: s }: Props) {
         <span>
           家财 <b>{s.treasury.household} 两</b>
         </span>
-        <span>
-          县库 <b>{s.treasury.county} 两</b>
-        </span>
-        <span>
-          国库 <b>{s.treasury.national} 两</b>
-        </span>
-        <span>
-          军费 <b>{s.treasury.military} 两</b>
-        </span>
+        {s.player.positionId && (
+          <>
+            <span>
+              县库 <b>{s.treasury.county} 两</b>
+            </span>
+            <span>
+              国库 <b>{s.treasury.national} 两</b>
+            </span>
+          </>
+        )}
+        {s.expansion?.military.office && (
+          <span>
+            军费 <b>{s.treasury.military} 两</b>
+          </span>
+        )}
       </div>
       <p>四类账本分别核算；任职不会将县库、国库或军费转为私产。</p>
       <table className="career-table">
@@ -746,10 +861,14 @@ export function LedgerWorkbench({ state: s }: Props) {
             <th>月份</th>
             <th>俸禄</th>
             <th>生活</th>
-            <th>县收入</th>
-            <th>项目拨款</th>
-            <th>中枢拨款</th>
-            <th>委派</th>
+            {s.player.positionId && (
+              <>
+                <th>县收入</th>
+                <th>项目拨款</th>
+                <th>中枢拨款</th>
+                <th>委派</th>
+              </>
+            )}
           </tr>
         </thead>
         <tbody>
@@ -758,10 +877,14 @@ export function LedgerWorkbench({ state: s }: Props) {
               <td>{dateLabel(l.month)}</td>
               <td>{signed(l.salary)}</td>
               <td>−{l.householdCost}</td>
-              <td>{signed(l.countyIncome)}</td>
-              <td>−{l.countyExpense}</td>
-              <td>−{l.nationalExpense ?? 0}</td>
-              <td>−{l.delegationCost}</td>
+              {s.player.positionId && (
+                <>
+                  <td>{signed(l.countyIncome)}</td>
+                  <td>−{l.countyExpense}</td>
+                  <td>−{l.nationalExpense ?? 0}</td>
+                  <td>−{l.delegationCost}</td>
+                </>
+              )}
             </tr>
           ))}
         </tbody>

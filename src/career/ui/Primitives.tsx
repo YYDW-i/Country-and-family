@@ -19,13 +19,13 @@ export function WorkWindow({
     ? portraits.archives
     : title.includes("家书")
       ? backgrounds.home
-      : /将|战役/.test(title)
+      : /将|战役|军令/.test(title)
         ? portraits.watchfire
         : /任用|生涯终章|月末/.test(title)
           ? backgrounds.court
           : /预算|行旅/.test(title)
             ? backgrounds.river
-            : /会面|游艺|世事/.test(title)
+            : /会面|游艺|世事|请托/.test(title)
               ? backgrounds.town
               : backgrounds.office;
   const ref = useRef<HTMLDivElement>(null);
@@ -108,7 +108,14 @@ export function WorkWindow({
             <X size={22} />
           </button>
         </header>
-        <div className="career-window-body">{children}</div>
+        <div
+          className="career-window-body"
+          style={
+            { "--painting": "url(" + painting + ")" } as React.CSSProperties
+          }
+        >
+          {children}
+        </div>
       </section>
     </div>
   );

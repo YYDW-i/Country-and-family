@@ -1,3 +1,11 @@
+import { jointLevel } from "./authority";
+import {
+  preparePetition,
+  petitionFor,
+  petitionChoice,
+  benefits,
+  petitionEchoes,
+} from "./petitions";
 import { BACKGROUNDS, FOCUSES, POSITIONS, RANKS } from "./catalog";
 import { clockIn, reserveDutyPoint } from "./workday";
 import { eligibleForOffice, onGovernmentAppointment } from "./government";
@@ -224,6 +232,7 @@ export function generateTasks(s: CareerState) {
       attempts: 0,
       resolvedMonth: null,
     });
+    if (i === 0) preparePetition(s, s.tasks.at(-1)!);
   }
 }
 function refreshAppointments(s: CareerState) {
@@ -334,7 +343,7 @@ export function createCareer(options: CreateCareerOptions): CareerState {
 export function resolveTask(
   state: CareerState,
   taskId: string,
-  choice: "verify" | "report" | "delegate",
+  choice: "verify" | "report" | "delegate" | "petition",
   answer?: number,
 ): CareerState {
   const task = state.tasks.find((t) => t.id === taskId);
@@ -343,7 +352,11 @@ export function resolveTask(
   if (task.status === "review" && choice === "verify" && task.answer === answer)
     return state;
   if (!currentPosition(state)) throw new Error("当前没有处理公务的职务权限");
-  if (!["verify", "report", "delegate"].includes(choice))
+  if (
+    petitionFor(task)
+      ? choice !== "petition"
+      : !["verify", "report", "delegate"].includes(choice)
+  )
     throw new Error("公务选项无效");
   if (
     choice === "verify" &&
@@ -355,7 +368,27 @@ export function resolveTask(
   clockIn(s);
   t.attempts++;
   t.resolvedMonth = s.month;
-  if (choice === "verify") {
+  if (choice === "petition") {
+    const [decision, key] = petitionChoice(t, answer!);
+    t.answer = answer!;
+    t.status = "completed";
+    const before = s.county[key];
+    s.county[key] = clamp(before + 3);
+    t.result =
+      decision +
+      " · " +
+      benefits[key] +
+      " +" +
+      (s.county[key] - before) +
+      "，下月可在指引回看后续。";
+    s.player.merit += 8;
+    s.player.trust = clamp(s.player.trust + 3);
+    s.player.completedTasks++;
+    s.player.abilities.administration = clamp(
+      s.player.abilities.administration + 2,
+    );
+    s.player.abilities.social = clamp(s.player.abilities.social + 1);
+  } else if (choice === "verify") {
     t.answer = answer!;
     if (answer === t.ledger.recorded - t.ledger.received) {
       t.status = "completed";
@@ -520,6 +553,7 @@ export function advanceMonth(
   );
   s.lastSettledMonth = s.month;
   s.month++;
+  for (const text of petitionEchoes(s)) log(s, "month", "民间回音 · " + text);
   s.ap = 3;
   if (s.player.positionId) s.player.tenure++;
   s.player.stress = clamp(s.player.stress - 2);
@@ -567,7 +601,7 @@ function eligible(
 }
 export function appointmentCandidates(state: CareerState): AppointmentOffer[] {
   if (state.expansion?.life.ending) return [];
-  if (state.expansion?.military.office) return [];
+  if (state.expansion?.military.office && !state.player.positionId) return [];
   return state.appointments.filter((o) => {
     const p = POSITIONS.find((p) => p.id === o.positionId);
     return p && eligible(state, o, p);
@@ -582,7 +616,13 @@ export function acceptAppointment(
   const s = clone(state),
     position = POSITIONS.find((p) => p.id === offer.positionId)!;
   s.player.positionId = position.id;
-  s.player.rankId = position.rankId;
+  const army = s.expansion?.military.office;
+  if (army && POSITIONS.indexOf(position) < jointLevel)
+    s.expansion!.military.office = null;
+  s.player.rankId =
+    s.expansion?.military.office && army!.level > POSITIONS.indexOf(position)
+      ? RANKS[army!.level].id
+      : position.rankId;
   s.player.tenure = 0;
   s.appointments = [];
   const samePosition = state.player.positionId === position.id;
@@ -619,6 +659,7 @@ export function declineAppointment(
 }
 export function resign(state: CareerState): CareerState {
   if (!state.player.positionId) return state;
+  if (state.expansion?.military.office) throw Error("请先交还兼领的军职再辞官");
   const s = clone(state);
   s.player.positionId = null;
   s.player.tenure = 0;

@@ -1,3 +1,4 @@
+import { petitionFor, recommend, petitionChoice } from "./petitions";
 import { appointmentCandidates, resolveTask } from "./engine";
 import { advanceFullMonth } from "./fullCareer";
 import { submitDocket } from "./government";
@@ -20,7 +21,12 @@ function instructions(
     case "evidence":
       return { selected: ["seal", "witness"], decision: "rehear" };
     case "patrol":
-      return { assignments: { market: "2", river: "1" } };
+      return {
+        assignments: {
+          market: String(d.materials[0].value),
+          river: String(d.materials[1].value),
+        },
+      };
     case "engineering":
       return { plan: repair ? "staged" : "request" };
     default:
@@ -82,6 +88,12 @@ export function previewRoutine(
           (next.ui.draft.taskId === t.id && next.ui.draft.answer.trim())
         ) {
           stop = "账册已有草稿或待复查";
+          continue;
+        }
+        if (petitionFor(t)) {
+          const pick = recommend(next, t);
+          next = resolveTask(next, t.id, "petition", pick);
+          receipts.push(tag + t.title + " · " + petitionChoice(t, pick)[0]);
           continue;
         }
         next = resolveTask(
