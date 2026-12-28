@@ -1,3 +1,15 @@
+import {
+  campDay,
+  dispatch,
+  roster,
+  unit,
+  orders,
+  regiments,
+  chores,
+  stories,
+} from "../campLife";
+import { lands } from "../journey";
+import { useState } from "react";
 import { useLayoutEffect, useRef } from "react";
 import {
   Crosshair,
@@ -24,6 +36,7 @@ import { fight, ended, blocked, dist, type Skirmish } from "../skirmish";
 import { FieldArt, FieldUnits, Radar, viewport } from "./FieldArt";
 
 export function Barracks({ p, ...props }: Props & { p: Soldier }) {
+  const [daily, showDaily] = useState(true);
   const { state: s, change } = props,
     i = rankOf(p.stage),
     m = missions[p.stage],
@@ -35,10 +48,16 @@ export function Barracks({ p, ...props }: Props & { p: Soldier }) {
     <section className="garrison">
       <div className="camp-letter">
         <div className="proclaim">
-          雁 门 军　·　
+          {lands[p.camp.post][4]}营　／　从军第 {p.camp.day} 日　·　
           {m ? "第" + "一二三四"[i] + "章　" + chapters[i] : "军 功 告 成"}
         </div>
         <h1>{m ? m.name : "拜将受印"}</h1>
+        {m && (
+          <div className="march-seal">
+            <b>{dispatch(p.camp, p.stage)}</b>
+            <p>{orders[p.stage]}</p>
+          </div>
+        )}
         {p.feedback && <p className="camp-news">{p.feedback}</p>}
         {m ? (
           <>
@@ -104,7 +123,7 @@ export function Barracks({ p, ...props }: Props & { p: Soldier }) {
       </div>
       <section className="camp-drills">
         <div>
-          <b>{ranks[i]}</b>　军功 {s.player.militaryMerit}　·　斩敌 {p.kills}
+          <b>{ranks[i]}</b>　军功 {s.player.militaryMerit}　·　合斩 {p.kills}
           　·　统率 {s.player.abilities.leadership}
           <div className="march-path">
             {missions.map((q, j) => (
@@ -128,6 +147,25 @@ export function Barracks({ p, ...props }: Props & { p: Soldier }) {
           )}
         </div>
         {m && (
+          <>
+            <div className="squad-info">
+              {regiments[unit(p.camp.post)].join(" · ")}
+              <br />
+              {i ? "麾下" : "同袍"}　{roster(p.stage).join("、")}　·　情谊{" "}
+              {p.camp.bond}
+            </div>
+            <div className="barrack-tabs">
+              <button aria-pressed={daily} onClick={() => showDaily(true)}>
+                营中一日
+              </button>
+              <button aria-pressed={!daily} onClick={() => showDaily(false)}>
+                习武 {free ? " · " + free + " 点" : ""}
+              </button>
+            </div>
+            {daily && <CampDiary {...props} p={p} />}
+          </>
+        )}
+        {m && !daily && (
           <section>
             <b>习武</b>　
             {free
@@ -157,9 +195,18 @@ export function Barracks({ p, ...props }: Props & { p: Soldier }) {
             </div>
           </section>
         )}
-        {!!p.choices.length && (
+        {(!!p.camp.tales.length || !!p.choices.length) && (
           <details>
-            <summary>军中纪事　·　物证 {p.traces.length} / 12</summary>
+            <summary>
+              军中纪事　·　物证 {p.traces.length} / 12　·　营事{" "}
+              {p.camp.tales.length} / 12
+            </summary>
+            {p.camp.tales.map((choice, k) => (
+              <p key={"t" + k}>
+                {stories[k][0]} · {stories[k][2 + choice]}　
+                {choice ? "补给已领" : stories[k][4]}
+              </p>
+            ))}
             {p.choices.map((c, k) => (
               <p key={k}>
                 {letters[k].options[c]}　·　{letters[k].effect[c]}
@@ -174,6 +221,88 @@ export function Barracks({ p, ...props }: Props & { p: Soldier }) {
         )}
       </section>
     </section>
+  );
+}
+function CampDiary({ p, state: s, change }: Props & { p: Soldier }) {
+  const camp = p.camp,
+    tale = camp.tales.length <= p.stage ? stories[camp.tales.length] : null;
+  const [aim, setAim] = useState(false),
+    [hit, result] = useState("");
+  const arrow = useRef<HTMLDivElement>(null);
+  const act = (i: number) => {
+    change(campDay(s, i), "营中一日");
+    result("");
+    setAim(false);
+  };
+  if (aim)
+    return (
+      <div className="camp-actions archery">
+        <b>辕门试射</b>
+        <p>金针掠过红心时放箭。命中得四支箭，未中可以再试。</p>
+        <div className="bow-range">
+          <div ref={arrow} />
+        </div>
+        <button
+          onClick={() => {
+            const r = arrow.current!.getBoundingClientRect(),
+              parent = arrow.current!.parentElement!.getBoundingClientRect();
+            if (
+              Math.abs(
+                r.left + r.width / 2 - (parent.left + parent.width / 2),
+              ) <
+              parent.width * 0.135
+            )
+              act(0);
+            else result("偏了些，稳住，再来。");
+          }}
+        >
+          放箭
+        </button>{" "}
+        <button onClick={() => setAim(false)}>收弓</button>
+        <p role="status">{hit}</p>
+      </div>
+    );
+  return (
+    <div className="camp-actions">
+      {tale ? (
+        <>
+          <b>{tale[0]}</b>
+          <p>{tale[1]}</p>
+          <div className="story-choice">
+            <button onClick={() => act(3)}>
+              {tale[2]}
+              <small>同袍情谊 +1</small>
+            </button>
+            <button disabled={camp.kit[1]} onClick={() => act(4)}>
+              {tale[3]}
+              <small>{camp.kit[1] ? "已有补给" : "下战体力 +18"}</small>
+            </button>
+          </div>
+        </>
+      ) : (
+        <p>
+          {camp.tales.length === 12
+            ? "十二桩小事已记入军中纪事。"
+            : "营中暂安。待下战回营，再听听同袍的心事。"}
+        </p>
+      )}
+      <div className="chores">
+        {chores.map(([label, desc], j) => (
+          <button
+            key={label}
+            disabled={camp.kit[j]}
+            onClick={() => (j === 0 ? setAim(true) : act(j))}
+          >
+            {label}
+            <small>{camp.kit[j] ? "已备" : desc}</small>
+          </button>
+        ))}
+      </div>
+      <div className="camp-day-end">
+        <small>任选一事度日，随时可出战。</small>
+        <button onClick={() => act(5)}>营中闲逛</button>
+      </div>
+    </div>
   );
 }
 function Arena({
@@ -200,6 +329,7 @@ function Arena({
         e.metaKey ||
         ![
           "KeyJ",
+          "KeyQ",
           "KeyK",
           "KeyL",
           "Space",
@@ -216,6 +346,7 @@ function Arena({
         return;
       e.preventDefault();
       if (e.type === "keydown") {
+        if (e.code === "KeyQ" && e.repeat) return;
         held.add(e.code);
         taps.current.add(e.code);
       } else held.delete(e.code);
@@ -246,6 +377,7 @@ function Arena({
       )
         dest.current = undefined;
       fight(battle, {
+        switchOrder: taps.current.has("KeyQ"),
         target: dest.current,
         shoot: !!has("KeyL"),
         dx: has("KeyD", "ArrowRight") - has("KeyA", "ArrowLeft"),
@@ -321,11 +453,18 @@ function Arena({
           <FieldArt stage={stage} />
           <FieldUnits b={b} target={dest.current} />
         </svg>
+        <div className="patrol-list">
+          {b.party.map((v, j) => (
+            <span key={j}>
+              {roster(p.stage)[j]} <b>{v.hp ? v.hp + " / " + v.max : "负伤"}</b>
+            </span>
+          ))}
+        </div>
         {b.noticeTime > 0 && <div className="hit-text">{b.notice}</div>}
         {done && (
           <div className="field-result">
             <small>
-              {m.name}　·　斩敌 {b.kills}
+              {m.name}　·　亲斩 {b.kills - b.assists}　·　同袍斩敌 {b.assists}
             </small>
             <h2>
               {b.won
@@ -360,7 +499,17 @@ function Arena({
         )}
       </div>
       <div className="field-foot">
-        <span>点地 / WASD 移动　·　青菱为物证与补给</span>
+        <span>点地 / WASD 移动　·　青菱补给</span>
+        {b.party.length > 1 && (
+          <button
+            title="突击扩大接敌距离，护卫优先保护粮车或伤兵"
+            disabled={done}
+            onClick={() => taps.current.add("KeyQ")}
+          >
+            <kbd>Q</kbd>
+            {b.order}
+          </button>
+        )}
         {(
           [
             ["KeyJ", "J", "出刀", b.slash],

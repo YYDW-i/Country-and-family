@@ -6,6 +6,7 @@ for (const viewport of [
   { width: 1080, height: 680 },
 ]) {
   test("从代办到听讼、游艺与事件 " + viewport.width, async ({ page }) => {
+    test.setTimeout(100000);
     await page.setViewportSize(viewport);
     const click = (name: string | RegExp) =>
       page
@@ -25,9 +26,7 @@ for (const viewport of [
     };
     await page.goto("/");
     await click("自由模式");
-    await page
-      .locator(".career-creation-portrait")
-      .evaluate((img: HTMLImageElement) => img.decode());
+    await expect(page.locator(".atlas-land")).toBeVisible();
     await shot("创建");
     await playCivil(page);
     await click("跳过文字");

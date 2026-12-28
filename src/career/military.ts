@@ -1,3 +1,4 @@
+import { lands } from "./journey";
 import { jointLevel, seniorCivil, jointAppointment } from "./authority";
 import { missions } from "./frontier";
 import type { Army, OrderKind, Point, World } from "../core/types";
@@ -233,7 +234,14 @@ export function commissionSoldier(state: CareerState) {
     month: 1,
     kind: "appointment",
     text:
-      "雁门十二战，斩敌 " +
+      lands[p.camp.home][0] +
+      "籍，自" +
+      lands[p.camp.post][4] +
+      "投军" +
+      p.camp.day +
+      "日，同袍情谊" +
+      p.camp.bond +
+      "。雁门十二战，全队斩敌 " +
       p.kills +
       "，寻得物证 " +
       p.traces.length +

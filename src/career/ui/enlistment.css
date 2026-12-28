@@ -1,0 +1,238 @@
+.career .origin-screen.martial > header {
+  background: linear-gradient(95deg, #511614e8, #271414e8);
+}
+.career .martial.origin-screen:before {
+  background: linear-gradient(110deg, #2a090bdd, #2b0e0922 56%, #190a0dc7);
+}
+.career
+  .martial
+  :is(
+    .origin-screen > header button,
+    .camp-actions button,
+    .letter-picks button,
+    .toggle-hard,
+    .drill-bank button,
+    .field-foot button,
+    .barrack-tabs button
+  ),
+.career .martial > header button {
+  border: 1px solid #c89059ac;
+  background: linear-gradient(165deg, #632d24, #301415);
+  color: #ffe9c3;
+  box-shadow: inset 0 0 0 2px #2a120d66;
+  border-radius: 3px;
+}
+.career
+  .martial
+  button:not(.edict-go):enabled:is(:hover, [aria-pressed="true"]) {
+  background: linear-gradient(165deg, #a93f25, #682018);
+  border-color: #efb86d;
+}
+.career .garrison {
+  width: min(1240px, 92vw);
+  margin: auto;
+  gap: 4vw;
+  align-items: center;
+  display: grid;
+  grid-template-columns: minmax(400px, 1.12fr) minmax(410px, 1fr);
+  padding-block: 20px;
+  flex-shrink: 0;
+}
+.career .camp-letter,
+.career .camp-drills {
+  border: 1px solid #bd7d52a8;
+  outline: 1px solid #ce9c6380;
+  outline-offset: 4px;
+  width: 100%;
+  margin: 0;
+}
+.career .camp-letter {
+  padding: clamp(21px, 2vw, 37px);
+  background: linear-gradient(110deg, #351210ee, #221313cc);
+  max-width: none;
+  font-size: 16px;
+}
+.career .camp-letter h1 {
+  margin: 8px 0;
+  font-size: clamp(36px, 3.8vw, 58px);
+}
+.march-seal {
+  padding: 12px 15px;
+  background: linear-gradient(95deg, #8128199c, #621a1122);
+  border-left: 3px solid #e9b575;
+}
+.march-seal b {
+  color: #ffd792;
+}
+.career .camp-letter p {
+  margin: 5px 0;
+  line-height: 1.58;
+}
+.career .camp-letter .camp-quote {
+  padding: 10px 0;
+}
+.career .camp-quote p {
+  font-size: 19px;
+}
+.career .camp-drills {
+  padding: 19px 24px;
+  gap: 13px;
+  background: linear-gradient(115deg, #431a17f7, #200f10ea);
+}
+.career .camp-drills details[open] summary {
+  background: #361615;
+}
+.career .camp-drills details summary {
+  border: 1px solid #bb774970;
+  padding: 7px 12px;
+  color: var(--gold);
+  cursor: pointer;
+}
+.squad-info {
+  font-size: 14px;
+  line-height: 1.8;
+  color: #efd4ae;
+  border-top: 1px solid var(--border);
+  padding-top: 10px;
+}
+.story-choice,
+.barrack-tabs,
+.chores,
+.camp-day-end {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+}
+.career .martial :is(.story-choice, .barrack-tabs, .chores) button {
+  flex: 1;
+  padding: 10px 4px;
+  flex-direction: column;
+  font-size: 15px;
+  gap: 3px;
+}
+.camp-actions p {
+  margin: 6px 0 12px;
+  color: #f0d6b8;
+  font-size: 15px;
+  line-height: 1.6;
+}
+.camp-actions button small,
+.camp-day-end small {
+  color: #e9b775;
+  letter-spacing: 0;
+  font-size: 12px;
+}
+.chores,
+.camp-day-end {
+  margin-top: 10px;
+}
+.career .chores button {
+  background: #371816;
+}
+.camp-day-end {
+  align-items: center;
+  justify-content: space-between;
+}
+.career .camp-day-end button {
+  min-height: 32px;
+  padding: 6px 12px;
+}
+.bow-range {
+  height: 36px;
+  background: linear-gradient(
+    90deg,
+    #886447 36.5%,
+    #b5321b 36.5% 63.5%,
+    #886447 63.5%
+  );
+  border: 2px double #cf8d54;
+  margin: 15px 2px;
+}
+.bow-range > div {
+  width: 6px;
+  height: 100%;
+  background: #fff2aa;
+  box-shadow: 0 0 15px #ffda64;
+  animation: arrow-aim 1.36s ease-in-out infinite alternate;
+}
+@keyframes arrow-aim {
+  to {
+    transform: translateX(0);
+    margin-left: calc(100% - 6px);
+  }
+}
+.career .martial .wilds {
+  background: #301513;
+  box-shadow: 0 14px 70px #0e0406ad;
+}
+.career .martial .field-result {
+  background: radial-gradient(#3b1515f4, #1b0b0ac9);
+}
+.career .martial .field-foot {
+  padding: 8px 12px;
+}
+.career .martial .field-foot button[data-cool="true"] {
+  background: #220f10;
+  border-color: #954a34;
+}
+.career .martial .field-foot span {
+  font-size: 13px;
+}
+.career .patrol-list {
+  position: absolute;
+  left: 10px;
+  top: 10px;
+  display: flex;
+  gap: 6px;
+  pointer-events: none;
+}
+.patrol-list span {
+  background: #321611d9;
+  color: #f8d6ad;
+  padding: 4px 9px;
+  border: 1px solid #e1b16d88;
+  font-size: 13px;
+}
+.patrol-list b {
+  color: #98e1f2;
+  font-weight: 500;
+}
+@media (max-height: 790px) {
+  .career .garrison {
+    padding-block: 12px;
+  }
+  .career .camp-letter {
+    padding: 16px 22px;
+    font-size: 15px;
+  }
+  .career .camp-drills {
+    gap: 9px;
+    padding: 14px 20px;
+  }
+  .career .camp-quote p {
+    font-size: 17px;
+  }
+  .career .camp-letter .camp-quote,
+  .career .march-seal {
+    padding-block: 6px;
+  }
+  .career .camp-letter .march-buttons {
+    margin-top: 8px;
+  }
+  .career .camp-drills b {
+    font-size: 18px;
+  }
+  .career .camp-drills .march-path {
+    margin: 7px 0;
+  }
+  .career .camp-actions p {
+    margin: 3px 0 7px;
+  }
+  .career .martial :is(.story-choice, .chores, .barrack-tabs) button {
+    padding: 6px 3px;
+  }
+  .career .letter-picks button {
+    padding: 9px;
+    font-size: 16px;
+  }
+}

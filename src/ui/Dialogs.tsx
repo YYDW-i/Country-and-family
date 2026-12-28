@@ -208,8 +208,8 @@ export function Dialogs({
     );
   return (
     <>
-      <span className="eyebrow">SETTINGS</span>
-      <h2>设置</h2>
+      <span className="eyebrow">战 场　／　音 律</span>
+      <h2>战场设置</h2>
       <SoundSettings />
       <p>完整规则请打开战场右侧的战争手册。</p>
       <button className="primary-button" onClick={() => onModal("")}>

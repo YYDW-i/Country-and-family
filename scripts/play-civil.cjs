@@ -3,22 +3,62 @@ module.exports = async function playCivil(page, observe = async () => {}) {
   const click = async (name) =>
     page.getByRole("button", { name, exact: typeof name === "string" }).click();
   await click("赴县应试");
-  const answers = [
-    ["学而", "时习之", "不亦", "说乎"],
-    [/在呈文中标明/],
-    ["三人行", "必有我师焉", "择其善者而从之", "其不善者而改之"],
-    [/说明分歧/],
-    ["修身", "齐家", "治国", "平天下"],
-    ["鸣锣示警", "疏散沿岸百姓", "清点安置人数", "按册发给口粮"],
-    [/暂停非急/],
-    ["天时", "不如地利", "地利", "不如人和"],
-    ["勘察水源", "按流量拟草案", "两县会签定稿", "张榜施行"],
-    [/核对军令/],
-    [/先赈急户/],
+  const tiles = [
+    [
+      7, 14, 15, 16, 23, 30, 29, 28, 35, 28, 29, 30, 23, 24, 25, 18, 11, 4, 5,
+      6, 13, 20, 27, 34, 41,
+    ],
+    [
+      7, 14, 15, 16, 23, 30, 29, 28, 29, 30, 23, 16, 9, 2, 3, 4, 11, 18, 19, 20,
+      13, 6, 13, 20, 27, 34, 41,
+    ],
+    [
+      7, 14, 15, 22, 29, 36, 35, 36, 37, 38, 31, 32, 33, 26, 19, 12, 5, 12, 19,
+      26, 33, 40, 41,
+    ],
   ];
-  for (const [i, words] of answers.entries()) {
+  const enabled = async (name) =>
+    page.getByRole("button", { name, exact: true }).isVisible();
+  for (let i = 0; i < 11; i++) {
+    while (await page.locator(".entry-stats [data-short=true]").count()) {
+      const key = await page
+        .locator(".entry-stats [data-short=true]")
+        .first()
+        .innerText();
+      await click("前往书斋");
+      if (key.includes("学识")) {
+        await click(/校勘经书/);
+        for (const name of ["学而", "时习之", "不亦", "说乎"])
+          await click(name);
+      } else {
+        await click(/辨义明理/);
+        await click(/在呈文中标明/);
+      }
+      await click("研习完毕");
+    }
+    if (await enabled("启程赶考")) await click("启程赶考");
+    if (await enabled("候至考日")) await click("候至考日");
+    await click("入场应试");
     await observe(i);
-    for (const name of words) await click(name);
+    if ([1, 6, 8].includes(i)) {
+      for (const n of tiles[[1, 6, 8].indexOf(i)]) await click("地砖" + n);
+    } else if ([2, 5, 9].includes(i)) {
+      for (const n of [
+        [0, 2, 4],
+        [1, 3, 6, 8],
+        [0, 2, 3, 4, 7],
+      ][[2, 5, 9].indexOf(i)])
+        await click("印格" + n);
+    } else if ([3, 7].includes(i)) {
+      await click("逐波推演");
+      for (let j = 0; j < (i === 3 ? 12 : 16); j++)
+        await page.locator('[data-wave="gold"]').click();
+    } else if (i === 10) await click(/先赈急户/);
+    else
+      for (const word of i === 0
+        ? ["敏而", "好学", "不耻", "下问"]
+        : ["老吾老", "以及人之老", "幼吾幼", "以及人之幼"])
+        await click(word);
     await click("交卷");
   }
   await observe(11);

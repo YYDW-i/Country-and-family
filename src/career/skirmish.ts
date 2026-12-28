@@ -1,6 +1,8 @@
+import { enlist, unit, type CampLife } from "./campLife";
 import { z } from "zod";
 import {
   missions,
+  rankOf,
   terrain,
   HEIGHT,
   WIDTH,
@@ -11,7 +13,9 @@ import {
 const ticks = z.int().nonnegative(),
   xy = { x: z.number().min(0).max(WIDTH), y: z.number().min(0).max(HEIGHT) },
   pt = z.strictObject(xy);
+const stride = { walk: ticks.optional(), facing: z.number().optional() };
 const enemy = z.strictObject({
+  ...stride,
   ...xy,
   kind: z.enum(["刀", "枪", "弓", "卫", "将"]),
   hp: ticks,
@@ -30,7 +34,20 @@ export const skills = z.tuple([
   ticks.max(3),
 ]);
 export const decisions = z.array(z.union([z.literal(0), z.literal(1)])).max(4);
+const companion = z.strictObject({
+  ...xy,
+  ...stride,
+  max: ticks,
+  hp: ticks,
+  cool: ticks,
+  hurt: ticks,
+});
 export const skirmishSchema = z.strictObject({
+  ...stride,
+  party: z.array(companion).min(1).max(4),
+  order: z.enum(["随行", "突击", "护卫"]),
+  assists: ticks,
+  speed: z.number(),
   ...xy,
   stage: ticks.max(missions.length - 1),
   drills: skills,
@@ -45,6 +62,7 @@ export const skirmishSchema = z.strictObject({
         vx: z.number(),
         vy: z.number(),
         friendly: z.boolean(),
+        ally: z.boolean().optional(),
         life: ticks,
       }),
     )
@@ -80,6 +98,7 @@ type Input = {
   guard: boolean;
   dash: boolean;
   shoot?: boolean;
+  switchOrder?: boolean;
   target?: Point;
 };
 export const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -171,9 +190,19 @@ export function waypoint(stage: number, a: Point, goal: Point) {
   });
   return via;
 }
-function move(b: Skirmish, a: Point, dx: number, dy: number, speed: number) {
+function move(
+  b: Skirmish,
+  a: Point & { walk?: number; facing?: number },
+  dx: number,
+  dy: number,
+  speed: number,
+) {
   const m = Math.hypot(dx, dy);
   if (!m) return;
+  if (a !== b.ward) {
+    a.walk = b.clock;
+    if (Math.abs(dx) > 0.01) a.facing = Math.sign(dx);
+  }
   const n = Math.ceil(speed / 6),
     step = speed / m / n;
   for (let i = 0; i < n; i++) {
@@ -227,10 +256,13 @@ export function patrol(
   drills: Skirmish["drills"] = [0, 0, 0, 0],
   choices: Skirmish["choices"] = [],
   hard = false,
+  camp: CampLife = enlist(),
 ): Skirmish {
   const m = missions[stage],
     maxHp =
       100 +
+      (camp.kit[1] ? 18 : 0) +
+      (unit(camp.post) === 0 ? 12 : 0) +
       18 * drills[1] +
       (choices[0] === 0 ? 20 : 0) +
       Math.min(attempts, 3) * 10;
@@ -238,7 +270,19 @@ export function patrol(
     ? (m.goal === "rescue" ? 90 : 120) + (choices[1] === 0 ? 70 : 0)
     : 0;
   const [x, y] = m.points[0];
+  const max = 46 + 4 * camp.bond + (camp.kit[2] ? 16 : 0);
   const b: Skirmish = {
+    party: Array.from({ length: 1 + rankOf(stage) }, (_, i) => ({
+      x: 90 - (i % 2) * 42,
+      y: 525 + Math.floor(i / 2) * 94 + (i % 2) * 22,
+      hp: max,
+      max,
+      cool: 14 + i * 4,
+      hurt: 0,
+    })),
+    order: "随行",
+    assists: 0,
+    speed: unit(camp.post) === 2 ? 1.08 : 1,
     stage,
     choices: [...choices],
     drills: [...drills],
@@ -247,7 +291,12 @@ export function patrol(
     y: 575,
     hp: maxHp,
     maxHp,
-    arrows: 6 + 2 * drills[2] + (choices[0] === 1 ? 4 : 0),
+    arrows:
+      6 +
+      (camp.kit[0] ? 4 : 0) +
+      (unit(camp.post) === 1 ? 3 : 0) +
+      2 * drills[2] +
+      (choices[0] === 1 ? 4 : 0),
     point: 0,
     kills: 0,
     enemies: [],
@@ -284,12 +333,13 @@ function say(b: Skirmish, n: string) {
   b.noticeTime = 39;
 }
 export const reach = (b: Skirmish) => 91 + 7 * b.drills[0];
-function damage(b: Skirmish, e: Foe, n: number) {
+function damage(b: Skirmish, e: Foe, n: number, ally = false) {
   if (!e.hp) return;
   e.hp = Math.max(0, e.hp - n);
   e.hurt = 5;
   if (!e.hp) {
     b.kills++;
+    if (ally) b.assists++;
     e.wind = 0;
   }
 }
@@ -318,11 +368,55 @@ function shoot(b: Skirmish, from: Point, to: Point, friendly: boolean) {
     friendly,
   });
 }
+function wound(a: Skirmish["party"][number], n: number) {
+  if (a.hurt) return;
+  a.hp = Math.max(0, a.hp - n);
+  a.hurt = 8;
+}
+function squadTurn(b: Skirmish) {
+  b.party.forEach((a, j) => {
+    if (!a.hp) return;
+    if (a.hurt) a.hurt--;
+    if (a.cool) a.cool--;
+    const anchor = b.order === "护卫" && wardActive(b) ? b.ward : b;
+    const radius = b.order === "突击" ? 450 : b.order === "护卫" ? 132 : 230;
+    const e = b.enemies
+      .filter((e) => e.hp && dist(e, anchor) < radius)
+      .sort((u, v) => dist(a, u) - dist(a, v))[0];
+    const archer = j === 1;
+    if (e && dist(a, e) < (archer ? 295 : 73) && clear(b.stage, a, e, 0)) {
+      a.facing = Math.sign(e.x - a.x);
+      if (!a.cool) {
+        a.cool = archer ? 60 : 41;
+        if (archer) {
+          shoot(b, a, e, true);
+          b.shots[b.shots.length - 1].ally = true;
+        } else damage(b, e, 1, true);
+      }
+      return;
+    }
+    if (e) {
+      approach(b, a, e, 4.6);
+      return;
+    }
+    const point = {
+      x: anchor.x + (j % 2 ? 1 : -1) * (b.order === "护卫" ? 60 : 42),
+      y: anchor.y + (j < 2 ? -1 : 1) * 48,
+    };
+    const dest = blocked(b.stage, point.x, point.y) ? anchor : point;
+    if (dist(a, dest) > 16)
+      approach(b, a, dest, dist(a, dest) > 165 ? 7.7 : 5.5);
+  });
+}
 function enemyTurn(b: Skirmish, e: Foe) {
   if (!e.hp) return;
   const range =
     e.kind === "弓" ? 350 : e.kind === "枪" ? 137 : e.kind === "将" ? 159 : 76;
-  const goal = e.protectTarget && wardActive(b) && dist(b, e) > 94 ? b.ward : b;
+  const near = b.party
+    .filter((a) => a.hp && dist(e, a) + 15 < Math.min(245, dist(b, e)))
+    .sort((a, c) => dist(e, a) - dist(e, c))[0];
+  const goal =
+    e.protectTarget && wardActive(b) && dist(b, e) > 94 ? b.ward : near || b;
   const d = dist(e, goal);
   if (e.hurt) e.hurt--;
   if (e.cool) e.cool--;
@@ -334,7 +428,11 @@ function enemyTurn(b: Skirmish, e: Foe) {
         move(b, e, e.aim.x - e.x, e.aim.y - e.y, Math.min(d, range - 49));
       const touches = (p: Point) =>
         dist(e, p) < 89 && dist(e.aim, p) < 78 && clear(b.stage, e, p, 0);
-      if (touches(b))
+      const victim = b.party.find(
+        (a) => a.hp && touches(a) && dist(a, e.aim) < dist(b, e.aim),
+      );
+      if (victim) wound(victim, b.hard ? 16 : 11);
+      else if (touches(b))
         hit(b, e, e.kind === "将" ? 26 : e.kind === "枪" ? 20 : 15);
       else if (wardActive(b) && touches(b.ward))
         b.durability = Math.max(0, b.durability - 16);
@@ -399,7 +497,13 @@ export function fight(b: Skirmish, input: Input) {
   ] as const)
     if (b[k]) b[k]--;
   const { dx, dy } = input,
-    speed = 5.9 + 0.52 * b.drills[3];
+    speed = (5.9 + 0.52 * b.drills[3]) * b.speed;
+  if (input.switchOrder && b.party.length > 1) {
+    b.order =
+      b.order === "随行" ? "突击" : b.order === "突击" ? "护卫" : "随行";
+    say(b, "传令 · " + b.order);
+  }
+  squadTurn(b);
   if (dx || dy) move(b, b, dx, dy, speed);
   else if (input.target && !blocked(b.stage, input.target.x, input.target.y))
     approach(b, b, input.target, speed);
@@ -467,10 +571,14 @@ export function fight(b: Skirmish, input: Input) {
     if (a.friendly) {
       const e = b.enemies.find((v) => v.hp && dist(v, a) < 29);
       if (e) {
-        damage(b, e, 3 + (b.choices[2] === 1 ? 1 : 0));
+        damage(b, e, a.ally ? 2 : 3 + (b.choices[2] === 1 ? 1 : 0), !!a.ally);
         return false;
       }
-    } else if (dist(a, b) < 24) {
+    } else if (
+      b.party.some((c) => c.hp && dist(a, c) < 20 && (wound(c, 13), true))
+    )
+      return false;
+    else if (dist(a, b) < 24) {
       hit(b, undefined, 16);
       return false;
     } else if (wardActive(b) && dist(b.ward, a) < 34) {

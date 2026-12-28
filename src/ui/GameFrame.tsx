@@ -1,4 +1,5 @@
 import { PlayerCenter } from "./PlayerCenter";
+import { Passage } from "./Passage";
 import { currentPlayer, logout } from "../persistence/player";
 import { WorldLobby } from "../kingdoms/WorldLobby";
 import { storeRealm } from "../kingdoms/archives";
@@ -172,18 +173,27 @@ export function App() {
     return <OnlineLobby back={() => setScreen("training")} />;
   if (screen === "world")
     return (
-      <WorldLobby
-        initial={realm}
-        saveFailed={saveFailed}
-        back={() => {
-          setRealm(null);
-          setSaveFailed(false);
-          setScreen("training");
-        }}
-        enter={enter}
-      />
+      <>
+        <Passage scene="world" />
+        <WorldLobby
+          initial={realm}
+          saveFailed={saveFailed}
+          back={() => {
+            setRealm(null);
+            setSaveFailed(false);
+            setScreen("training");
+          }}
+          enter={enter}
+        />
+      </>
     );
-  if (screen === "free") return <CareerApp onExit={home} />;
+  if (screen === "free")
+    return (
+      <>
+        <Passage scene="free" />
+        <CareerApp onExit={home} />
+      </>
+    );
   const title = screen === "home" || screen === "training";
   return (
     <main className={`game-frame frame-${screen}`}>

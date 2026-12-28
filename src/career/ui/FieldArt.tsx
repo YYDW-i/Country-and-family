@@ -1,3 +1,5 @@
+import { Building, Soldier } from "./PatrolArt";
+import { roster } from "../campLife";
 import { memo } from "react";
 import {
   WIDTH,
@@ -41,19 +43,7 @@ function Cover({ block: a, snow }: { block: Block; snow: boolean }) {
           />
         </>
       ) : a.kind === "tent" ? (
-        <g transform={"scale(" + w / 140 + " " + h / 110 + ")"}>
-          <path d="M-5 98V45L69 -24L143 45V96L70 121Z" fill="#473928" />
-          <path d="M0 38L69 -28L142 38V90L69 103L0 87Z" fill="#bc9661" />
-          <path d="M0 38L69 -28L142 38L70 56Z" fill="#e0c893" />
-          <path d="M0 38L70 56V103L0 87Z" fill="#96714b" />
-          <path d="M49 98L69 54L88 100L69 106Z" fill="#282324" />
-          <path
-            d="M69 -28V-62l35 8-35 9"
-            fill="#ad3221"
-            stroke="#4c3326"
-            strokeWidth="3"
-          />
-        </g>
+        <Building type={2} x={w / 2} y={h} size={w + 16} />
       ) : (
         <g transform={"scale(" + w / 146 + " " + h / 102 + ")"}>
           <path
@@ -229,8 +219,21 @@ export const FieldArt = memo(function FieldArt({ stage }: { stage: number }) {
         ))}
       {terrain[ground].map((a, i) => (
         <g key={i}>
-          <Cover block={a} snow={snow} />
+          {!(a.kind === "rock" && a.w >= 150 && i % 3 === 0) && (
+            <Cover block={a} snow={snow} />
+          )}
+          {a.kind === "wall" && (
+            <Building type={3} size={110} x={a.x + a.w / 2} y={a.y + a.h} />
+          )}
+          {a.kind === "rock" && a.w >= 150 && i % 3 === 0 && (
+            <Building type={0} size={a.w + 8} x={a.x + a.w / 2} y={a.y + a.h} />
+          )}
+          {a.kind === "wall" && a.h > 400 && (
+            <Building type={0} size={136} x={a.x + a.w / 2} y={a.y + 150} />
+          )}
+
           {a.kind === "rock" &&
+            !(a.w >= 150 && i % 3 === 0) &&
             [0, 1, 2].map((n) => (
               <use
                 key={n}
@@ -272,115 +275,6 @@ export const FieldArt = memo(function FieldArt({ stage }: { stage: number }) {
   );
 });
 
-function Soldier({
-  p,
-  kind,
-  hurt,
-  hp,
-  max,
-  face,
-}: {
-  p: Point;
-  kind: string;
-  hurt: boolean;
-  hp: number;
-  max: number;
-  face: number;
-}) {
-  const own = kind === "我",
-    boss = kind === "将",
-    coat = hurt ? "#fff" : own ? "#2f7e8a" : boss ? "#4f1832" : "#aa3f2e",
-    scale = boss ? 1.38 : own ? 1.16 : 1;
-  return (
-    <g transform={"translate(" + p.x + " " + p.y + ") scale(" + scale + ")"}>
-      <ellipse
-        rx="24"
-        ry="11"
-        fill="#29211166"
-        stroke={own ? "#ffed91" : "#452522"}
-        strokeWidth={own ? 3 : 1}
-      />
-      <g
-        transform={"scale(" + (face < 0 ? -1 : 1) + " 1)"}
-        stroke="#302727"
-        strokeWidth="2.3"
-        strokeLinejoin="round"
-      >
-        <path d="M-7 -16L-12 -2H-5L1 -12L8 -1H16L9 -16Z" fill="#483629" />
-        <path d="M-9 -36L-22 -9L-9 -15L9 -10L10 -35Z" fill={coat} />
-        <path
-          d="M-10 -32L-6 -12L10 -11L12 -33Z"
-          fill={own ? "#a7bdb6" : "#64544a"}
-        />
-        <path
-          d="M-11 -29L10 -27M-8 -23L10 -21M-8 -17L10 -15"
-          strokeWidth="2"
-          stroke="#302b2c"
-        />
-        <path d="M-11 -34L-8 -47L9 -47L12 -36L6 -30Z" fill="#f2c38b" />
-        <path
-          d="M-13 -40Q-14 -57 0 -56Q13 -55 14 -43L16 -39L-5 -42L-9 -32H-14Z"
-          fill={own ? "#33454b" : "#5c4641"}
-        />
-        <path
-          d="M1 -54Q-4 -68 -17 -54L-22 -51Q-17 -67 -6 -64Z"
-          fill={own ? "#ffdc69" : "#f53326"}
-        />
-        <path
-          d="M-8 -31L11 -25L17 -31"
-          fill="none"
-          stroke={coat}
-          strokeWidth="6"
-        />
-        {kind === "弓" ? (
-          <path
-            d="M14 -52Q42 -31 20 -9L14 -52"
-            fill="none"
-            stroke="#c79f54"
-            strokeWidth="3"
-          />
-        ) : kind === "卫" ? (
-          <path
-            d="M9 -35L29 -32L26 -13L13 -5L5 -19Z"
-            fill="#ad7d44"
-            stroke="#392624"
-          />
-        ) : kind === "枪" || boss ? (
-          <path
-            d="M-10 -3L48 -60L40 -45L33 -51L48 -60"
-            fill="#f7f5d3"
-            strokeWidth="3"
-          />
-        ) : (
-          <path d="M13 -23L37 -53Q40 -38 18 -20Z" fill="#e4e9e1" />
-        )}
-      </g>
-      {!own && (
-        <>
-          <rect x="-21" width="42" y="-74" height="5" fill="#391f1d" />
-          <rect
-            x="-20"
-            width={(40 * hp) / max}
-            y="-73"
-            height="3"
-            fill="#fc9270"
-          />
-          <text
-            textAnchor="middle"
-            y="-81"
-            fontSize="15"
-            fill="#fff4cc"
-            stroke="#392920"
-            strokeWidth="4"
-            paintOrder="stroke"
-          >
-            {kind}
-          </text>
-        </>
-      )}
-    </g>
-  );
-}
 export function viewport(b: Skirmish) {
   return {
     x: Math.min(WIDTH - 1024, Math.max(0, b.x - 512)),
@@ -424,17 +318,10 @@ export function FieldUnits({ b, target }: { b: Skirmish; target?: Point }) {
       {m.goal === "beacon" &&
         m.points.slice(0, b.point + 1).map(([x, y], i) => (
           <g key={i} transform={"translate(" + (x - 30) + " " + (y + 12) + ")"}>
-            <path
-              d="M-24 0L-16 -44H17L24 0Z"
-              fill="#776456"
-              stroke="#40332e"
-              strokeWidth="4"
-            />
-            <path d="M-20 -16H20M-18 -30H18" stroke="#c1ae8a" strokeWidth="5" />
-            <path d="M-24 -38L-33 -59H33L24 -38Z" fill="#542e1e" />
+            <Building type={1} x={-38} y={-12} size={144} />
             {i !== b.point && (
               <path
-                d="M-20 -55Q-31 -79 -14 -90L-9 -77L0 -120Q38 -85 21 -55Z"
+                d="M-49 -128 Q-61 -154 -40 -167L-36 -154L-28 -182Q-7 -148 -28 -128Z"
                 fill="#ffb636"
                 stroke="#cb4021"
                 strokeWidth="6"
@@ -444,21 +331,7 @@ export function FieldUnits({ b, target }: { b: Skirmish; target?: Point }) {
         ))}
       {m.goal === "raid" && b.point !== m.points.length - 1 && (
         <g transform={"translate(" + (goal.x - 33) + " " + goal.y + ")"}>
-          <rect
-            x="-36"
-            y="-65"
-            width="65"
-            height="65"
-            fill="#a5753a"
-            stroke="#533821"
-            strokeWidth="4"
-          />
-          <path
-            d="M-40 -70L0 -102L35 -70ZM-35 -51H26V-34H-35Z"
-            fill="#71401d"
-            stroke="#ddb064"
-            strokeWidth="4"
-          />
+          <Building type={2} x={-12} y={-10} size={126} />
         </g>
       )}
       <circle
@@ -648,14 +521,40 @@ export function FieldUnits({ b, target }: { b: Skirmish; target?: Point }) {
           key={i}
           p={e}
           kind={e.kind}
+          clock={b.clock}
+          wind={e.wind}
+          strike={Math.max(0, e.cool - (e.kind === "弓" ? 26 : 11))}
           hp={e.hp}
           max={e.max}
           hurt={!!e.hurt}
-          face={b.x - e.x}
+          face={e.wind || e.cool > 11 ? e.aim.x - e.x : b.x - e.x}
         />
       ))}
+      {b.party.map(
+        (a, j) =>
+          a.hp > 0 && (
+            <Soldier
+              key={roster(b.stage)[j]}
+              p={a}
+              kind={roster(b.stage)[j]}
+              friend
+              bow={j === 1}
+              clock={b.clock}
+              strike={Math.max(0, a.cool - (j === 1 ? 48 : 29))}
+              hp={a.hp}
+              max={a.max}
+              hurt={a.hurt > 0}
+              face={a.facing ?? 1}
+            />
+          ),
+      )}
       <Soldier
         p={b}
+        clock={b.clock}
+        strike={Math.min(12, b.slash) || Math.max(0, b.bow - 10)}
+        guard={!!b.guard}
+        bow={b.bow > 9 && !b.slash}
+        dash={!!b.dodge}
         kind="我"
         hp={b.hp}
         max={b.maxHp}
@@ -777,6 +676,12 @@ export function Radar({ b }: { b: Skirmish }) {
           fill={b.point === i ? "#ffdb63" : "#c0b893"}
         />
       ))}
+      {b.party.map(
+        (a, i) =>
+          a.hp > 0 && (
+            <circle key={i} cx={a.x} cy={a.y} r="35" fill="#65d6ff" />
+          ),
+      )}
       {b.enemies.map(
         (e, i) =>
           e.hp > 0 && (

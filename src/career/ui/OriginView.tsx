@@ -1,18 +1,7 @@
-import { useState } from "react";
-import { BookOpen, ChevronRight, Menu, Save, Undo2 } from "lucide-react";
+import { ScholarDesk } from "./ScholarDesk";
+import { ChevronRight, Menu, Save } from "lucide-react";
 import type { CareerState } from "../types";
-import {
-  appoint,
-  degrees,
-  EXAMS,
-  foundation,
-  honours,
-  paper,
-  STUDIES,
-  submitPaper,
-  threshold,
-  type Origin,
-} from "../origins";
+import { appoint, degrees, EXAMS, honours, type Origin } from "../origins";
 import { ranks, rankOf } from "../frontier";
 import { Barracks } from "./FrontierView";
 import { backgrounds, portraits } from "./assets";
@@ -75,10 +64,7 @@ function Academy({
   p,
   change,
 }: Props & { p: Extract<Origin, { path: "civil" }> }) {
-  const [study, setStudy] = useState<number | null>(null),
-    [picks, setPicks] = useState<number[]>([]);
-  const i = p.marks.length,
-    base = foundation(s);
+  const i = p.marks.length;
   if (i === EXAMS.length) {
     const h = honours(p.marks);
     return (
@@ -131,130 +117,5 @@ function Academy({
       </section>
     );
   }
-  const q = paper(p, study),
-    [exam, place, note] = EXAMS[i];
-  function switchTo(n: number | null) {
-    setStudy(n);
-    setPicks([]);
-  }
-  const group = [3, 4, 7, 10].filter((n) => i >= n).length;
-  return (
-    <section className="academy">
-      <aside>
-        <small>功 名 路　/　{String(i + 1).padStart(2, "0")} · 11</small>
-        <h1>{exam}</h1>
-        <p>{place}</p>
-        <ol>
-          {["童试", "科试", "乡试", "会试", "殿试"].map((title, j) => (
-            <li
-              key={title}
-              aria-current={group === j ? "step" : undefined}
-              data-done={j < group}
-            >
-              <span>{j < group ? "✓" : j + 1}</span>
-              {title}
-              <small>
-                {["县 · 府 · 院", "取资格", "举人", "贡士", "进士"][j]}
-              </small>
-            </li>
-          ))}
-        </ol>
-        <p>{note}</p>
-      </aside>
-      <article>
-        <div className="study-row">
-          <button aria-pressed={study === null} onClick={() => switchTo(null)}>
-            <BookOpen size={18} />
-            应试 <small>底分 {base} / 40</small>
-          </button>
-          {STUDIES.map(([title, label, key], j) => (
-            <button
-              key={title}
-              aria-pressed={study === j}
-              onClick={() => switchTo(j)}
-            >
-              {title}
-              <small>
-                {label} {s.player.abilities[key]}
-              </small>
-            </button>
-          ))}
-        </div>
-        <small>
-          {study !== null
-            ? "书斋 · 答对属性 +7，研习 +3，不耗行动"
-            : i === 10
-              ? "御前对策 · 一甲总评 92 分起，榜眼 95 分，状元 98 分"
-              : (i >= 4 ? "三场均分" : "本场") +
-                "须达 " +
-                threshold[i] +
-                " 分　·　答题最高 60 分，可先读书提高底分"}
-        </small>
-        <h3>{q.title}</h3>
-        {q.order ? (
-          <>
-            <p>依次点选下方竹简，排好后交卷。点已选的竹简可撤回。</p>
-            <div className="slip-line">
-              {q.options.map((_, j) => (
-                <span key={j}>{q.options[picks[j]] || "·"}</span>
-              ))}
-            </div>
-          </>
-        ) : (
-          <p>从三策中择其一。留意题中要同时解决的难处。</p>
-        )}
-        <div className={q.order ? "slip-options" : "policy-options"}>
-          {q.choices.map((n) => (
-            <button
-              key={n}
-              aria-pressed={picks.includes(n)}
-              onClick={() =>
-                setPicks(
-                  q.order
-                    ? picks.includes(n)
-                      ? picks.filter((v) => v !== n)
-                      : [...picks, n]
-                    : [n],
-                )
-              }
-            >
-              {q.options[n]}
-            </button>
-          ))}
-        </div>
-        <div className="career-button-row">
-          <button
-            className="career-primary"
-            disabled={picks.length !== (q.order ? 4 : 1)}
-            onClick={() => {
-              change(
-                submitPaper(s, study, picks),
-                study !== null ? "书斋" : exam,
-              );
-              switchTo(null);
-            }}
-          >
-            {study === null ? "交卷" : "研习完毕"}
-          </button>
-          <button onClick={() => switchTo(null)}>
-            <Undo2 size={14} /> {study === null ? "重新作答" : "返回应试"}
-          </button>
-        </div>
-        <div className="academy-note" role="status">
-          {p.feedback ||
-            "先生寄语　读书与做题都能增长才学。三门功课中，学识对底分的影响最大。"}
-        </div>
-        {i > 0 && (
-          <small>
-            封卷成绩　
-            {p.marks.map((v, k) => (
-              <span key={k} title={EXAMS[k][0]}>
-                {v}　
-              </span>
-            ))}
-          </small>
-        )}
-      </article>
-    </section>
-  );
+  return <ScholarDesk state={s} p={p} change={change} />;
 }

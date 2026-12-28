@@ -38,6 +38,7 @@ import { executeAction, type Submit } from "../online/actions";
 import type { OnlineGame } from "../online/match";
 import { duelMission } from "../online/duel";
 import { SoundSettings } from "./SoundSettings";
+import { Passage } from "./Passage";
 import type { OrderKind, Point, World } from "../core/types";
 import { Battlefield } from "../rendering/Battlefield";
 import { useUI, type Layer, type OrderMode } from "../store/ui";
@@ -575,6 +576,7 @@ export function BattleDesk({
   const mergeReason = mergeEntryProblem(world, ui.selected);
   return (
     <div className="game-shell war-desk">
+      {world.phase === "deployment" && <Passage scene="deployment" />}
       <header className="topbar">
         <button className="brand" aria-label="战场菜单" onClick={openMenu}>
           <span className="brand-seal">
@@ -1480,6 +1482,7 @@ export function BattleDesk({
                 : "战场训练营面板"
             }
             tabIndex={-1}
+            data-window={modal}
             className={`modal ${modal === "camp" || modal === "split" || modal === "merge" ? "wide-modal" : ""} ${modal === "menu" ? "menu-modal" : ""} ${modal === "split" || modal === "merge" ? "reorg-modal" : ""} ${modal === "manual" ? "manual-modal" : ""}`}
             onClick={(e) => e.stopPropagation()}
           >

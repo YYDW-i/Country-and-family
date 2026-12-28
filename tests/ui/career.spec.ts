@@ -17,6 +17,7 @@ async function sceneReady(page: import("@playwright/test").Page) {
 }
 
 async function begin(page: import("@playwright/test").Page) {
+  test.setTimeout(100000);
   await page.goto("/");
   await page.getByRole("button", { name: "自由模式", exact: true }).click();
   await page.getByLabel("姓名", { exact: true }).fill("沈知行");
