@@ -118,6 +118,9 @@ export function OnlineLobby({ back }: { back: () => void }) {
                         w.training!.victory
                       ]
                     }
+                    {" · 各 " +
+                      w.armies.filter((a) => a.factionId === "sheng").length +
+                      " 军"}
                     {w.economy?.recruitment === "routed" && " · 招募溃兵"}
                   </span>
                 </div>

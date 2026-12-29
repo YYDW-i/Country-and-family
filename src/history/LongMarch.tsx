@@ -3,7 +3,9 @@ import { ArrowRight, Flag, Map, BookOpen } from "lucide-react";
 import type { World } from "../core/types";
 import { createWorld } from "../core/world";
 import { longMarchStages, marchScenarioId, marchStage } from "./catalog";
-import { marchProgress, prepareMarch } from "./campaign";
+import { FormationPicker } from "../ui/FormationPicker";
+import { arrangeFormations, refreshMuster } from "../systems/formations";
+import { marchProgress, prepareMarch, roster } from "./campaign";
 import { marchEnemyBriefing } from "./enemyDeployment";
 import { configureOpening } from "../systems/economy";
 import { trainingMission } from "../systems/training";
@@ -30,6 +32,9 @@ export function LongMarchLobby({
     [difficulty, setDifficulty] =
       useState<World["difficulty"]>(initialDifficulty);
   const s = longMarchStages[index];
+  const [counts, editCounts] = useState<Record<string, number>>({});
+  const [failure, problem] = useState("");
+  const count = counts[s.id] ?? roster(s).length;
   const [funds, setFunds] = useState(() => fundsDraft(previous));
   const [limit, setLimit] = useState(
     String((previous?.longMarch?.limit ?? 43200) / 1440),
@@ -142,13 +147,26 @@ export function LongMarchLobby({
           </div>
         </article>
       </div>
+      <div className="versus-count">
+        我方出战
+        <FormationPicker
+          min={s.id === "jinsha" ? 2 : 1}
+          count={count}
+          onChange={(v) => {
+            editCounts({ ...counts, [s.id]: v });
+            problem("");
+          }}
+        />
+        <small>保留原部队兵源和护送任务，异地集结的部队分开编组。</small>
+        {failure && <span role="alert">{failure}</span>}
+      </div>
       <TrainingFunds draft={funds} onChange={setFunds} historical />
       <div className="march-launch">
         {!valid ? (
           <p role="alert">每章时限须为 1 至 365 整日。</p>
         ) : accounts ? (
           <p>
-            按史实建制进入部署。每章 {days} 天，每时我方 +
+            按 {count} 支军团进入部署。每章 {days} 天，每时我方 +
             {accounts.sheng.income} 钱、敌方 +{accounts.shuo.income}{" "}
             钱。军费与粮制随章继承。
             {funds.recruitment === "routed" && "未收拢的溃兵留在本章。"}
@@ -170,6 +188,13 @@ export function LongMarchLobby({
               funds.recruitment,
             );
             prepareMarch(w, days);
+            try {
+              arrangeFormations(w, "sheng", count);
+              refreshMuster(w);
+            } catch (error) {
+              problem((error as Error).message);
+              return;
+            }
             onEnter(w);
           }}
         >
@@ -183,7 +208,10 @@ export function LongMarchLobby({
             key={s.id}
             className={index === i ? "active" : ""}
             aria-pressed={index === i}
-            onClick={() => setIndex(i)}
+            onClick={() => {
+              setIndex(i);
+              problem("");
+            }}
           >
             <span>{String(i + 1).padStart(2, "0")}</span>
             <b>{s.name}</b>

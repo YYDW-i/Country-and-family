@@ -62,6 +62,13 @@ import {
 import { ambushTerrain, isConcealed } from "../systems/ambush";
 import { distance } from "../systems/map";
 import { marching } from "../systems/engagement";
+import { FormationPicker } from "./FormationPicker";
+import {
+  arrangeFormations,
+  refreshMuster,
+  formationCount,
+  OPENING_LIMIT,
+} from "../systems/formations";
 import { campaignName, seasonName } from "../kingdoms/realm";
 import { marchStage } from "../history/catalog";
 import { MarchBriefing, MarchMission } from "../history/LongMarch";
@@ -744,6 +751,34 @@ export function BattleDesk({
               </b>
             </span>
           </div>
+          {world.phase === "deployment" &&
+            !online &&
+            ((session && world.training) || world.longMarch) &&
+            formationCount(world) <= OPENING_LIMIT && (
+              <div
+                className="sortie-count"
+                title="增编从大军分兵，缩编合并小队。原部队兵源不变。"
+              >
+                <FormationPicker
+                  count={formationCount(world)}
+                  onChange={(count) => {
+                    try {
+                      arrangeFormations(world, "sheng", count);
+                      refreshMuster(world);
+                      ui.select([
+                        world.armies.find(
+                          (a) => a.factionId === "sheng" && strength(a),
+                        )!.id,
+                      ]);
+                      setRevision((n) => n + 1);
+                      setToast("已整编为 " + count + " 军，保留原有兵源");
+                    } catch (error) {
+                      setToast((error as Error).message);
+                    }
+                  }}
+                />
+              </div>
+            )}
           <div className="roster-section">
             <span>军团序列</span>
             <button

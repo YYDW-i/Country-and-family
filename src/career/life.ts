@@ -757,9 +757,15 @@ export type FamilyAction =
   | "commerce";
 export function localEncounter(s: CareerState) {
   if (
-    s.prologue ||
     getLife(s).ending ||
-    s.history.some((h) => h.month === s.month && h.id.startsWith("encounter-"))
+    (s.prologue
+      ? s.history.filter((h) => h.id.startsWith("encounter-")).length >
+        (s.prologue.path === "civil"
+          ? s.prologue.marks.length
+          : s.prologue.stage)
+      : s.history.some(
+          (h) => h.month === s.month && h.id.startsWith("encounter-"),
+        ))
   )
     return;
   const local = heroines.filter(

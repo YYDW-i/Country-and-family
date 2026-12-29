@@ -50,7 +50,7 @@ const definitions = [
   ["column1", "军委第一野战纵队", 800],
   ["column2", "军委第二野战纵队", 800],
 ] as const;
-function roster(s: MarchStage): (typeof definitions)[number][] {
+export function roster(s: MarchStage): (typeof definitions)[number][] {
   const i = longMarchStages.indexOf(s);
   return definitions.filter(
     (d) =>

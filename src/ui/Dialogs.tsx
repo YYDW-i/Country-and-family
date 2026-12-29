@@ -70,7 +70,20 @@ export function Dialogs({
         onChoose={
           w.training && !w.theater ? () => onModal("scenarios") : undefined
         }
-        onUpdate={onUpdate}
+        onUpdate={() => {
+          const valid = ui.selected.filter((id) =>
+            w.armies.some((a) => a.id === id && a.factionId === "sheng"),
+          );
+          ui.select(
+            valid.length
+              ? valid
+              : w.armies
+                  .filter((a) => a.factionId === "sheng")
+                  .slice(0, 1)
+                  .map((a) => a.id),
+          );
+          onUpdate();
+        }}
         onMessage={onMessage}
         onStart={() => {
           if (w.result) {

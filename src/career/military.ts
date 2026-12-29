@@ -251,6 +251,7 @@ export function commissionSoldier(state: CareerState) {
         : ""),
   });
   delete s.prologue;
+  s.ui.scene = "office";
   s.player.rankId = RANKS[2].id;
   s.player.trust = 45;
   const next = installOffice(s, "command");
@@ -1234,6 +1235,10 @@ function validatePending(
             .every(
               (a) =>
                 r.armyIds.includes(a.id) ||
+                (/^wing-[1-9]\d*$/.test(a.id) &&
+                  a.cohorts.every(
+                    (c) => !!c.careerGroup || w.phase !== "deployment",
+                  )) ||
                 (w.phase !== "deployment" &&
                   /^(levy|detachment)-[1-9]\d*$/.test(a.id)),
             )
@@ -1294,7 +1299,7 @@ function validatePending(
       groups.every((c) =>
         c.careerGroup
           ? known.has(c.careerGroup)
-          : /^(levy|detachment)-/.test(c.id),
+          : w.phase !== "deployment" && /^(levy|detachment)-/.test(c.id),
       ),
       "战时征募编制无效",
     );

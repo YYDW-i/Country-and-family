@@ -33,9 +33,11 @@ import { labyrinth, sealGame, rain, nextTo } from "../trials";
 import type { Props } from "./OriginView";
 import { portraits, backgrounds } from "./assets";
 
-type Desk = Pick<Props, "change" | "state"> & { p: Scholar };
-export function ScholarDesk({ state: s, p, change }: Desk) {
-  const [view, set] = useState<"dates" | "books" | "trial">("dates"),
+type Desk = Pick<Props, "change" | "state"> & { p: Scholar; books: boolean };
+export function ScholarDesk({ state: s, p, change, books }: Desk) {
+  const [view, set] = useState<"dates" | "books" | "trial">(
+      books ? "books" : "dates",
+    ),
     [course, select] = useState<number | null>(null);
   const {
     i,

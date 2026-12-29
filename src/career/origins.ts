@@ -321,6 +321,7 @@ export function startPath(options: CreateCareerOptions, path: Origin["path"]) {
   const s = createFullCareer({ ...options, gender: "male" });
   const home = area.parse(options.home ?? (path === "civil" ? homeDefault : 3));
   s.player.positionId = null;
+  s.ui.scene = "town";
   s.tasks = [];
   s.appointments = [];
   const g = s.expansion!.government;
@@ -572,6 +573,7 @@ export function appoint(state: CareerState) {
   const s = structuredClone(state),
     p = s.prologue;
   if (!p) throw Error("已授官");
+  s.ui.scene = "office";
   if (p.path === "martial") {
     if (p.stage !== missions.length || p.battle)
       throw Error("须历经四章十二战");

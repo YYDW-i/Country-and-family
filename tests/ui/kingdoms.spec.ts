@@ -72,7 +72,8 @@ test("天下图选国、会盟、出兵与战场卷宗回到世界模式", async
   await b("魏 · 长安").click();
   await snap(p, "expedition");
   await b("出兵长安 · 200 金").click();
-  await expect(p.getByLabel("我方国号")).toHaveValue("蜀汉");
+  await expect(p.locator(".realm-muster")).toContainText("蜀汉");
+  await expect(p.getByLabel("敌方国号")).toHaveCount(0);
   await expect(p.getByLabel("我方初始金钱")).toHaveValue("1250");
   await b("完成配置，进入部署").click();
   await b("开始战役").click();

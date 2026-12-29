@@ -13,6 +13,7 @@ import {
   losses,
   changeGarrison,
   headcount,
+  householdQuota,
   battlePool,
   battleBudget,
   national,
@@ -64,6 +65,8 @@ export interface Theater extends Front {
   realm: Realm;
   defending: boolean;
   legacy?: boolean;
+  /** Held on the battlefield copy until the campaign is settled. */
+  levied?: number;
 }
 export const realmKey = "shanhe-three-kingdoms-262-v1";
 export const seasonName = (s: number) =>
@@ -458,7 +461,20 @@ export function finishCampaignBattle(w: World) {
     );
   const dead = (side: "sheng" | "shuo") =>
     Math.max(0, committed(w, side) - alive(side));
-  losses(r, from, to, dead(attacker), dead(defender));
+  // First settle regular casualties against their original service bands.
+  // Only surviving civilians join the youngest band, even if merged in combat.
+  const levies = defensiveLevy(w);
+  losses(
+    r,
+    from,
+    to,
+    dead(attacker),
+    dead(defender) - (levies.total - levies.alive),
+  );
+  const town = r.rolls.towns[to];
+  town.people -= levies.total;
+  town.drafted += levies.total;
+  town.guard[0] += levies.alive;
   news(
     r,
     to +
@@ -468,6 +484,16 @@ export function finishCampaignBattle(w: World) {
       dead(defender) +
       "人。",
   );
+  if (levies.total)
+    news(
+      r,
+      to +
+        "战时征募百姓 " +
+        levies.total +
+        " 人，" +
+        levies.alive +
+        " 人生还归入新兵籍。",
+    );
   if (victory !== defending) capture(r, from, to, alive(attacker));
   else
     news(
@@ -534,6 +560,34 @@ export function checkRealm(r: Realm) {
   )
     bad();
 }
+function defensiveLevy(w: World) {
+  const t = w.theater!;
+  const total = t.levied ?? 0;
+  const groups = w.armies.flatMap((a) =>
+    a.cohorts.filter((c) => c.cityLevy && a.factionId === "sheng"),
+  );
+  const alive = groups.reduce((n, c) => n + c.count, 0);
+  if (
+    !Number.isSafeInteger(total) ||
+    total < 0 ||
+    total > (t.defending ? householdQuota(t.realm, t.to) : 0) ||
+    (total && w.economy?.recruitment === "routed") ||
+    groups.some(
+      (c) =>
+        c.cityLevy !== true ||
+        c.battleStartExperience !== 0 ||
+        c.count > (c.battleStartCount ?? 0),
+    ) ||
+    groups.reduce((n, c) => n + (c.battleStartCount ?? 0), 0) !== total ||
+    w.armies.some(
+      (a) => a.factionId === "shuo" && a.cohorts.some((c) => c.cityLevy),
+    ) ||
+    alive > total
+  )
+    throw Error("守城征募与户籍不符");
+  return { total, alive };
+}
+
 export function checkTheater(w: World) {
   const t = w.theater;
   if (
@@ -550,10 +604,13 @@ export function checkTheater(w: World) {
   checkRealm(t.realm);
   if ((t.legacy && w.map.seat) || (!t.legacy && w.map.seat !== t.to))
     throw Error("战场与城邑不符");
+  const levy = defensiveLevy(w);
   if (!t.legacy) {
     for (const side of ["sheng", "shuo"] as const) {
       if (
-        committed(w, side) > headcount(battlePool(t, side)) ||
+        committed(w, side) >
+          headcount(battlePool(t, side)) +
+            (side === "sheng" ? levy.total : 0) ||
         w.armies
           .filter((a) => a.factionId === side)
           .reduce((n, a) => n + strength(a) + returneeCount(a), 0) >

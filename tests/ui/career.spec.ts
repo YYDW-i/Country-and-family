@@ -203,6 +203,7 @@ test("从军抉择、鏖战与战中存读点", async ({ page }) => {
   await button("自由模式").click();
   await button(/从军/).click();
   await button("投身行伍").click();
+  await button("军营").click();
   await expect(button("披甲出战")).toHaveCount(0);
   await button(/接过老兵的角弓/).click();
   await button(/常规 · 边军/).click();

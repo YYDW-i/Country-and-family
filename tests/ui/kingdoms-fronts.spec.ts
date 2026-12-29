@@ -63,9 +63,19 @@ test("从兵籍征募调防，军营限制超编与自由改兵龄，实战地�
   await b("魏 · 长安").click();
   await b("出兵长安 · 200 金").click();
   await expect(p.getByLabel("玄甲军训练度")).not.toBeEditable();
-  await b("敌方军团").click();
-  await expect(p.getByLabel("铁浮屠人数")).not.toBeEditable();
-  await b("我方军团").click();
+  await expect(b("敌方军团")).toHaveCount(0);
+  for (const label of [
+    "铁浮屠人数",
+    "敌方初始金钱",
+    "敌方收入",
+    "敌方国号",
+    "粮车运量",
+  ])
+    await expect(p.getByLabel(label)).toHaveCount(0);
+  await b("增加军团").click();
+  await expect(p.locator(".setup-row")).toHaveCount(7);
+  await b("恢复当前配置").click();
+  await expect(p.locator(".setup-row")).toHaveCount(6);
   await p.getByLabel("玄甲军人数").fill("36000");
   await b("完成配置，进入部署").click();
   await expect(p.locator(".camp-hint")).toContainText("超过兵籍上限");

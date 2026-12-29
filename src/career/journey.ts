@@ -139,7 +139,7 @@ export function plan(s: CareerState) {
     kind: trialKinds[i],
   };
 }
-function tick(s: CareerState, c: Calendar, n: number) {
+export function tick(s: CareerState, c: Calendar, n: number) {
   if (c.day + n > 72000) throw Error("游历年限已满");
   const age = Math.floor((c.day + n) / 360) - Math.floor(c.day / 360);
   s.player.age += age;

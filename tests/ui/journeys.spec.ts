@@ -59,7 +59,8 @@ test("两京十三省择籍、独立书斋和定期赴试", async ({ page: p }) 
   await btn(p, "福建").click();
   await expect(p.locator(".map-foot")).toContainText("泉州");
   await snap(p, "atlas");
-  await btn(p, "赴县应试").click();
+  await btn(p, "入城游学").click();
+  await btn(p, "考历").click();
   await snap(p, "dates");
   await expect(btn(p, "入场应试")).toHaveCount(0);
   await btn(p, "前往书斋").click();
@@ -94,6 +95,7 @@ test("异乡投军、军中小事与队友作战", async ({ page: p }) => {
   await btn(p, "浙江").click();
   await snap(p, "post");
   await btn(p, "投身行伍").click();
+  await btn(p, "军营").click();
   await expect(p.locator(".march-seal")).toContainText("宁波");
   await snap(p, "barracks");
   await btn(p, /缝两双鞋底/).click();

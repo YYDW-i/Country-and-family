@@ -177,15 +177,15 @@ export function transferTroops(
   return true;
 }
 export const levyCost = (n: number) => Math.ceil(n / 10);
-export function availableLevy(r: Realm, name: string) {
+export function householdQuota(r: Realm, name: string) {
   const t = r.rolls.towns[name];
   const cap = Math.floor(
     ((t.people + t.drafted) * (5 + weights[name][2])) / 1000,
   );
-  return Math.max(
-    0,
-    Math.min(cap - t.drafted, r.gold[r.owner[name]] * 10, t.people),
-  );
+  return Math.max(0, Math.min(cap - t.drafted, t.people));
+}
+export function availableLevy(r: Realm, name: string) {
+  return Math.min(householdQuota(r, name), r.gold[r.owner[name]] * 10);
 }
 export function enlist(r: Realm, name: string, n: number, k = r.player) {
   if (
@@ -232,6 +232,11 @@ export function committed(w: World, side: Faction) {
   );
 }
 export function reserve(w: World, side: Faction) {
+  const t = w.theater;
+  // A defensive levy spends field money. Strategic gold was already used
+  // for any seasonal recruits and must not be charged again.
+  if (t?.defending && side === "sheng")
+    return Math.max(0, householdQuota(t.realm, t.to) - (t.levied ?? 0));
   return w.theater
     ? Math.max(0, headcount(battlePool(w.theater, side)) - committed(w, side))
     : Infinity;

@@ -1,6 +1,13 @@
 import { defaultIdentity, validIdentity } from "../core/identity";
 import { battlePool, headcount, battleBudget } from "../kingdoms/register";
 import { terrainBook } from "../kingdoms/seatMap";
+import {
+  arrangeFormations,
+  refreshMuster,
+  OPENING_LIMIT,
+} from "../systems/formations";
+import { FormationPicker } from "./FormationPicker";
+import { reserve } from "../kingdoms/register";
 import { useState } from "react";
 import {
   ChevronRight,
@@ -55,9 +62,12 @@ export function Camp({
   const [side, setSide] = useState<Faction>("sheng");
   const [funds, setFunds] = useState(() => fundsDraft(world));
   const [identity, setIdentity] = useState(world.identity ?? defaultIdentity);
-  const armyNames = () =>
-    Object.fromEntries(world.armies.map((a) => [a.id, a.name]));
-  const [names, rename] = useState(armyNames);
+  const sandbox = !!world.training && !world.theater;
+  const [roster, setRoster] = useState(world.armies);
+  const [serial, setSerial] = useState(world.nextOrder);
+  const armyNames = (list = world.armies) =>
+    Object.fromEntries(list.map((a) => [a.id, a.name]));
+  const [names, rename] = useState(() => armyNames());
   const accounts = readFunds(funds);
   const limit =
     world.theater && !world.theater.legacy
@@ -77,13 +87,11 @@ export function Camp({
     if (world.training && accounts)
       configureOpening(world, accounts, readRations(funds)!, funds.recruitment);
   };
-  const armies = world.armies.filter(
-    (a) => world.training || a.factionId === "sheng",
-  );
+  const armies = roster.filter((a) => sandbox || a.factionId === "sheng");
   const shown = armies.filter((a) => a.factionId === side);
-  const initial = () =>
+  const initial = (list = world.armies) =>
     Object.fromEntries(
-      armies.map((a) => [
+      list.map((a) => [
         a.id,
         {
           troopType: a.cohorts[0].troopType,
@@ -96,7 +104,7 @@ export function Camp({
         },
       ]),
     );
-  const [drafts, setDrafts] = useState<Record<string, Draft>>(initial);
+  const [drafts, setDrafts] = useState<Record<string, Draft>>(() => initial());
   const edit = (
     id: string,
     field: keyof Omit<Draft, "dirty">,
@@ -112,7 +120,8 @@ export function Camp({
   const cap = world.theater
     ? headcount(battlePool(world.theater, side))
     : Infinity;
-  const readOnly = !!world.theater && side === "shuo";
+  const editable =
+    !world.result && world.tick === 0 && shown.length <= OPENING_LIMIT;
   const total = current.reduce((n, d) => n + (Number(d.count) || 0), 0),
     veteranTotal = current.reduce(
       (n, d) =>
@@ -122,7 +131,7 @@ export function Camp({
         ),
       0,
     );
-  const apply = () => {
+  const apply = (target?: number) => {
     if (overBudget) {
       onMessage("本次军费超过国家预算");
       return false;
@@ -136,7 +145,7 @@ export function Camp({
       shuo: identity.shuo.trim(),
       command: identity.command.trim(),
     };
-    if (world.training && !validIdentity(next)) {
+    if (sandbox && !validIdentity(next)) {
       onMessage("请填写军号及双方国号，双方国号须不同");
       return false;
     }
@@ -144,7 +153,7 @@ export function Camp({
     const changes: ArmySetup[] = [];
     for (const a of armies) {
       const d = drafts[a.id];
-      if (world.training) {
+      if (sandbox) {
         const name = names[a.id].trim();
         if (!name || seen.has(name)) {
           setSide(a.factionId);
@@ -179,21 +188,47 @@ export function Camp({
         training: Number(d.training),
       });
     }
-    const result = applyArmySetup(world, changes);
+    const staged = {
+      ...world,
+      nextOrder: serial,
+      armies: structuredClone(roster),
+    };
+    const result = applyArmySetup(staged, changes);
     if (!result.ok) {
       onMessage(result.message);
       return false;
     }
-    if (world.training && accounts) {
-      world.identity = next;
-      setIdentity(next);
-      for (const a of world.armies) a.name = names[a.id].trim();
-      rename(armyNames());
-      applyFunds();
+    if (sandbox) for (const a of staged.armies) a.name = names[a.id].trim();
+    if (target !== undefined) {
+      try {
+        arrangeFormations(staged, side, target);
+      } catch (error) {
+        onMessage((error as Error).message);
+        return false;
+      }
+      onMessage("");
+    } else {
+      world.armies = staged.armies;
+      world.nextOrder = staged.nextOrder;
+      if (sandbox) {
+        world.identity = next;
+        setIdentity(next);
+      }
+      if (world.training && accounts) applyFunds();
+      if (editable) refreshMuster(world);
+      onMessage(
+        sandbox
+          ? "双方军团与军费配置已应用"
+          : world.theater
+            ? "我方军令已核定"
+            : result.message,
+      );
+      onUpdate();
     }
-    onMessage(world.training ? "双方军团与军费配置已应用" : result.message);
-    onUpdate();
-    setDrafts(initial());
+    setRoster(staged.armies);
+    setSerial(staged.nextOrder);
+    rename(armyNames(staged.armies));
+    setDrafts(initial(staged.armies));
     return true;
   };
   return (
@@ -215,32 +250,66 @@ export function Camp({
           </button>
         )}
         <p>
-          {world.training
-            ? trainingMission(world).description
-            : "选兵种，定人数，配置好便可出征。"}
+          {world.theater
+            ? world.identity?.command + " · 敌军按对方兵籍与国库自动调配"
+            : world.training
+              ? trainingMission(world).description
+              : "选兵种，定人数，配置好便可出征。"}
         </p>
       </header>
       {world.training && (
         <>
-          <div className="army-identity">
-            {(["sheng", "command", "shuo"] as const).map((k) => (
-              <label key={k}>
-                {
-                  { sheng: "我方国号", command: "我方军号", shuo: "敌方国号" }[
-                    k
-                  ]
-                }
-                <input
-                  value={identity[k]}
-                  maxLength={k === "command" ? 10 : 5}
-                  onChange={(e) =>
-                    setIdentity({ ...identity, [k]: e.target.value })
+          {world.theater ? (
+            <div className="realm-muster">
+              <b>
+                {identity.sheng} · {identity.command}
+              </b>
+              <span>
+                {limit &&
+                  "我方预算 " +
+                    limit.money +
+                    " 钱 · 每时最多 " +
+                    limit.income +
+                    " 钱"}
+              </span>
+              {world.theater.defending && (
+                <span>
+                  {world.theater.to}民口{" "}
+                  {world.theater.realm.rolls.towns[
+                    world.theater.to
+                  ].people.toLocaleString()}{" "}
+                  ·{" "}
+                  {funds.recruitment === "routed"
+                    ? "仅收拢溃兵"
+                    : "本季可征新兵 " +
+                      reserve(world, "sheng").toLocaleString() +
+                      " 人"}
+                </span>
+              )}
+            </div>
+          ) : (
+            <div className="army-identity">
+              {(["sheng", "command", "shuo"] as const).map((k) => (
+                <label key={k}>
+                  {
+                    {
+                      sheng: "我方国号",
+                      command: "我方军号",
+                      shuo: "敌方国号",
+                    }[k]
                   }
-                />
-              </label>
-            ))}
-            <small>军旗取国号末字</small>
-          </div>
+                  <input
+                    value={identity[k]}
+                    maxLength={k === "command" ? 10 : 5}
+                    onChange={(e) =>
+                      setIdentity({ ...identity, [k]: e.target.value })
+                    }
+                  />
+                </label>
+              ))}
+              <small>军旗取国号末字</small>
+            </div>
+          )}
           <TrainingFunds
             draft={funds}
             onChange={preview}
@@ -255,7 +324,7 @@ export function Camp({
         </>
       )}
       <div className="setup-summary">
-        {world.training && (
+        {sandbox && (
           <div className="training-sides">
             {sides.map((id) => (
               <button
@@ -269,10 +338,18 @@ export function Camp({
             ))}
           </div>
         )}
-        <span>
-          <Shield size={17} />
-          {shown.length} 支军团
-        </span>
+        {editable ? (
+          <FormationPicker
+            count={shown.length}
+            onChange={(n) => apply(n)}
+            max={Math.min(OPENING_LIMIT, cap)}
+          />
+        ) : (
+          <span>
+            <Shield size={17} />
+            {shown.length} 支军团
+          </span>
+        )}
         <span>
           <Users size={17} />
           <b>{total.toLocaleString()}</b>{" "}
@@ -304,10 +381,10 @@ export function Camp({
               className={"setup-row " + (d.dirty ? "modified" : "")}
             >
               <span className="setup-army-name">
-                {world.training ? (
+                {sandbox ? (
                   <input
                     aria-label={a.name + "番号"}
-                    readOnly={readOnly}
+
                     value={names[a.id]}
                     maxLength={12}
                     onChange={(e) =>
@@ -323,11 +400,15 @@ export function Camp({
                       100,
                   ).toLocaleString()}{" "}
                   老兵
+                  {!d.dirty &&
+                  new Set(a.cohorts.map((c) => c.troopType)).size > 1
+                    ? " · 混编"
+                    : ""}
                 </small>
               </span>
               <select
                 aria-label={a.name + "兵种"}
-                disabled={readOnly}
+
                 value={d.troopType}
                 onChange={(e) => edit(a.id, "troopType", e.target.value)}
               >
@@ -339,7 +420,7 @@ export function Camp({
               </select>
               <input
                 aria-label={a.name + "人数"}
-                readOnly={readOnly}
+
                 type="number"
                 min="1"
                 max="100000"
@@ -372,18 +453,17 @@ export function Camp({
         })}
       </div>
       <p className="camp-hint">
+        {editable &&
+          "增编平分人数最多的一军，缩编将末军并入小队，兵力总数不变。"}
         {world.theater ? (
           total > cap ? (
             <strong role="alert">
               超过兵籍上限 {(total - cap).toLocaleString()} 人，请调减。
             </strong>
           ) : (
-            "训练度和老兵比例按兵龄计算。" +
-            (readOnly
-              ? "敌方编制仅供查阅。"
-              : "可调兵种与人数，尚余 " +
-                (cap - total).toLocaleString() +
-                " 人。")
+            "可调兵种与人数，尚余 " +
+            (cap - total).toLocaleString() +
+            " 人。训练度和老兵比例按兵龄计算。"
           )
         ) : (
           "每军 1–100000 人，老兵比例与训练度 0–100。普通兵经验 18，老兵经验 55。"
@@ -395,7 +475,10 @@ export function Camp({
       <div className="setup-actions">
         <button
           onClick={() => {
+            setRoster(world.armies);
+            setSerial(world.nextOrder);
             setDrafts(initial());
+            onMessage("");
             preview(fundsDraft(world));
             rename(armyNames());
             setIdentity(world.identity ?? defaultIdentity);
@@ -404,7 +487,7 @@ export function Camp({
           <RotateCcw size={14} />
           恢复当前配置
         </button>
-        <button onClick={apply}>
+        <button onClick={() => apply()}>
           <Check size={14} />
           应用配置
         </button>
