@@ -1,3 +1,4 @@
+import { worldMonth } from "../journey";
 import { useLayoutEffect, useRef, useState } from "react";
 import type { CareerBattleViewProps } from "../militaryTypes";
 import { average, strength } from "../../core/world";
@@ -58,7 +59,7 @@ export function CareerBattleView({
       initialWorld={world}
       onExit={settle}
       session={{
-        date: dateLabel(live.month),
+        date: dateLabel(worldMonth(live)),
         food: request.committedFood,
         mission: {
           name: request.plan
@@ -105,8 +106,8 @@ export function CareerBattleView({
               </h2>
               <p>{world.result?.reason ?? request.objective.text}</p>
               <p>
-                {dateLabel(live.month)} · 已过 {world.tick} / {request.maxTicks}{" "}
-                刻 · 调粮 {request.committedFood} 份
+                {dateLabel(worldMonth(live))} · 已过 {world.tick} /{" "}
+                {request.maxTicks} 刻 · 调粮 {request.committedFood} 份
               </p>
               {request.initialArmies.map((a) => {
                 const real = homeArmy(world, a);

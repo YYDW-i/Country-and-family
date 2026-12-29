@@ -1,3 +1,4 @@
+import { worldMonth } from "../journey";
 import { useMemo, useState } from "react";
 import { previewRoutine } from "../routine";
 import type { CareerState } from "../types";
@@ -22,11 +23,11 @@ export function RoutinePanel({
     <>
       <h3>请幕僚打理常务</h3>
       <p>
-        幕僚可办对账、来文、听证、巡查和堤工。民间请托会优先改善较低的一项，平分时选第一项。人事、调粮和朝议留给你。每月公务共用一点行动。
+        幕僚可办对账、来文、听证、巡查和堤工。民间请托会优先改善较低的一项，平分时选第一项。人事、调粮和朝议留给你。每件占一个时段，用尽后可先月结。
       </p>
       <div className="career-segment">
         <button aria-pressed={!months} onClick={() => setMonths(0)}>
-          只办本月 · 留下闲暇
+          只办本月 · 按件用时
         </button>
         <button aria-pressed={!!months} onClick={() => setMonths(3)}>
           安度一季 · 最多三个月
@@ -44,7 +45,7 @@ export function RoutinePanel({
       </p>
       <div className="career-result">
         预计办妥 {receipts.length} 件　·　公款支出 {cost} 两　·　
-        {dateLabel(next.month)} 余 {next.ap} 点行动
+        {dateLabel(worldMonth(next))} 余 {next.ap} 个时段
       </div>
       {elapsed > 0 && (
         <p>

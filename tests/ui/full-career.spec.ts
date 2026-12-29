@@ -13,7 +13,7 @@ test("首月公署是急件分流和证物听证，均有实际不同操作", as
   await expect(page.getByRole("dialog")).toContainText("来文急缓与签批分流");
   await page.getByLabel("拨款责任分流").selectOption("superior");
   await page
-    .getByRole("button", { name: "签署处置 · 1 点", exact: true })
+    .getByRole("button", { name: "签署处置 · 1 时段", exact: true })
     .click();
   await expect(page.getByRole("status")).toContainText("已");
   await page
@@ -23,8 +23,10 @@ test("首月公署是急件分流和证物听证，均有实际不同操作", as
   await page.getByLabel("印鉴底簿").check();
   await page.getByLabel("里正方守正证言").check();
   await page.getByLabel("处置意见").selectOption("rehear");
-  await page.getByRole("button", { name: "签署处置", exact: true }).click();
-  await expect(page.getByTestId("career-ap")).toContainText("2 / 3");
+  await page
+    .getByRole("button", { name: "签署处置 · 1 时段", exact: true })
+    .click();
+  await expect(page.getByTestId("career-ap")).toContainText("2 / 4");
   await expect(page.getByRole("dialog")).toContainText("结案");
 });
 
@@ -32,11 +34,12 @@ test("家庭场景、人物寻访、事件小游戏和保存入口均可操作",
   await loadFull(page, fullFixture());
   await page.getByRole("button", { name: "家庭", exact: true }).click();
   await expect(
-    page.getByRole("heading", { name: "家书与灯火", exact: true }),
+    page.getByRole("heading", { name: "自宅", exact: true }),
   ).toBeVisible();
   await page.getByRole("button", { name: /家书与亲属/ }).click();
   await expect(page.getByRole("dialog")).toContainText("一家灯火");
   await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "回城", exact: true }).click();
   await page.getByRole("button", { name: "事件", exact: true }).click();
   await page
     .getByRole("button", { name: /可选：账册配对/ })
@@ -142,7 +145,9 @@ for (const viewport of [
           [...el.querySelectorAll("img")].map((img) => img.decode()),
         );
       });
-      if (scene !== "people")
+      if (scene === "home")
+        await expect(page.locator(".residence")).toBeVisible();
+      else if (scene !== "people")
         await page
           .getByRole("button", { name: "跳过文字", exact: true })
           .click();

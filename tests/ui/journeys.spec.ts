@@ -85,7 +85,7 @@ test("两京十三省择籍、独立书斋和定期赴试", async ({ page: p }) 
       }
     }
   });
-  await expect(p.getByTestId("career-ap")).toHaveText(/3 \/ 3/);
+  await expect(p.getByTestId("career-ap")).toHaveText(/3 \/ 4/);
 });
 test("异乡投军、军中小事与队友作战", async ({ page: p }) => {
   await p.setViewportSize({ width: 1366, height: 768 });
@@ -96,6 +96,7 @@ test("异乡投军、军中小事与队友作战", async ({ page: p }) => {
   await snap(p, "post");
   await btn(p, "投身行伍").click();
   await btn(p, "军营").click();
+  await btn(p, "议事帐").click();
   await expect(p.locator(".march-seal")).toContainText("宁波");
   await snap(p, "barracks");
   await btn(p, /缝两双鞋底/).click();

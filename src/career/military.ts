@@ -238,8 +238,8 @@ export function commissionSoldier(state: CareerState) {
       "籍，自" +
       lands[p.camp.post][4] +
       "投军" +
-      p.camp.day +
-      "日，同袍情谊" +
+      (p.camp.day - 1) +
+      " 个时段，同袍情谊" +
       p.camp.bond +
       "。雁门十二战，全队斩敌 " +
       p.kills +
@@ -254,12 +254,19 @@ export function commissionSoldier(state: CareerState) {
   s.ui.scene = "office";
   s.player.rankId = RANKS[2].id;
   s.player.trust = 45;
-  const next = installOffice(s, "command");
+  const next = installOffice(s, "command", true);
   next.ui.panel = "military";
-  next.ap = 3;
+  if (next.voyage) {
+    next.voyage.city = next.expansion!.government.locationId;
+    delete next.voyage.to;
+  }
   return next;
 }
-function installOffice(state: CareerState, role: "supply" | "command") {
+function installOffice(
+  state: CareerState,
+  role: "supply" | "command",
+  commissioned = false,
+) {
   const level = levelOf(state);
   const s = structuredClone(state),
     n = getMilitary(s);
@@ -294,7 +301,7 @@ function installOffice(state: CareerState, role: "supply" | "command") {
   }
   s.player.positionId = null;
   s.player.tenure = 0;
-  s.ap--;
+  if (!commissioned) s.ap--;
   s.appointments = [];
   s.budget = { relief: 0, works: 0, security: 0, school: 0, reserve: 0 };
   s.ui.draft.budget = { ...s.budget };

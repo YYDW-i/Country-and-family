@@ -37,8 +37,23 @@ module.exports = async function playCivil(page, observe = async () => {}) {
       }
       await click("研习完毕");
     }
-    if (await enabled("启程赶考")) await click("启程赶考");
-    if (await enabled("候至考日")) await click("候至考日");
+    if (![5, 6, 8, 9].includes(i)) {
+      if (await enabled("地图行程")) {
+        await click("地图行程");
+        await click("添加行程");
+        if (
+          (await page.locator(".next-journey").innerText()).includes("已定行程")
+        ) {
+          await click("返回城镇");
+          await click("进入下月");
+          await click("考历");
+        }
+      }
+      if (await enabled("候至考月")) await click("候至考月");
+      await click("返回城镇");
+      await click(i < 2 ? "衙门" : i < 4 ? "提学试院" : "贡院");
+      await click("验引入场");
+    }
     await click("入场应试");
     await observe(i);
     if ([1, 6, 8].includes(i)) {

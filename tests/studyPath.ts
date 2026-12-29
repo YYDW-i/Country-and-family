@@ -1,5 +1,5 @@
 import { submitPaper } from "../src/career/origins";
-import { journey, plan } from "../src/career/journey";
+import { journey, plan, idle, admit } from "../src/career/journey";
 import { rain } from "../src/career/trials";
 import type { CareerState } from "../src/career/types";
 export const paths = [
@@ -36,7 +36,9 @@ export function answer(
   const skill = plan(s).gap.findIndex((n) => n > 0);
   if (skill !== -1) return answer(answer(s, 0, skill), quality);
   if (plan(s).travel) s = journey(s, "travel");
+  if (s.voyage?.to) s = idle(s, true);
   if (plan(s).remaining) s = journey(s, "wait");
+  s = admit(s, plan(s).dest);
   const { i, kind } = plan(s);
   if (kind === "寻印迷阵")
     return submitPaper(s, null, paths[[1, 6, 8].indexOf(i)][quality ? 0 : 1]);

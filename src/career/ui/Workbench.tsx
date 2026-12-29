@@ -1,3 +1,4 @@
+import { worldMonth } from "../journey";
 import { applyMilitaryOffice } from "../military";
 import { seniorCivil } from "../authority";
 import { petitionFor, benefits } from "../petitions";
@@ -21,7 +22,6 @@ import {
 } from "../fullCareer";
 import { dateLabel, signed } from "./Primitives";
 import { backgrounds, portraits } from "./assets";
-import { onDuty } from "../workday";
 
 type Props = {
   state: CareerState;
@@ -121,7 +121,7 @@ export function TaskWorkbench({ state: s, update, patchUI }: Props) {
                 {t.urgent ? "急件" : "常务"} / {statusNames[t.status]}
               </small>
               <b>{t.title}</b>
-              <span>截止 {dateLabel(t.dueMonth)}</span>
+              <span>截止 {dateLabel(worldMonth(s, t.dueMonth))}</span>
             </button>
           ))}
       </nav>
@@ -151,7 +151,9 @@ export function TaskWorkbench({ state: s, update, patchUI }: Props) {
             </div>
           </aside>
           <div className="petition-body">
-            <small>{dateLabel(selected.month)}　/　民间请托</small>
+            <small>
+              {dateLabel(worldMonth(s, selected.month))}　/　民间请托
+            </small>
             <h2>{story[0]}</h2>
             {done ? (
               <p className="career-result">{selected.result}</p>
@@ -175,12 +177,7 @@ export function TaskWorkbench({ state: s, update, patchUI }: Props) {
                     </span>
                   </button>
                 ))}
-                <small>
-                  {onDuty(s)
-                    ? "今日已开署，不另扣行动"
-                    : "本月首件耗 1 行动，余下公务共享"}{" "}
-                  · 下月回访
-                </small>
+                <small>每件公务占一个时段 · 下月回访</small>
               </>
             )}
           </div>
@@ -288,9 +285,7 @@ export function TaskWorkbench({ state: s, update, patchUI }: Props) {
                   })
                 }
               />
-              <span>
-                {unit}　·　{onDuty(s) ? "余件免耗行动" : "首件耗 1 点"}
-              </span>
+              <span>{unit}　·　1 时段</span>
             </label>
             <div className="career-button-row">
               <button
@@ -427,7 +422,7 @@ export function BudgetWorkbench({ state: s, update, patchUI }: Props) {
             update((w) => setBudget(w, draft), "预算已登记，将在月末拨付")
           }
         >
-          登记本月预算{onDuty(s) ? "" : " · 1 点"}
+          登记本月预算 · 1 时段
         </button>
         <button
           onClick={() =>
@@ -452,7 +447,7 @@ export function MonthWorkbench({ state: s, onMonth }: Props) {
   return (
     <>
       <div className="career-page-intro">
-        <h3>{dateLabel(s.month)} · 月末结算预览</h3>
+        <h3>{dateLabel(worldMonth(s, s.month))} · 月末结算预览</h3>
         <p>
           确认后统一发放俸禄、支付开支并生成下月来文。预览本身不改变任何账目。
         </p>
@@ -575,7 +570,8 @@ export function AppointmentWorkbench({ state: s, update }: Props) {
           return (
             <article className="career-offer" key={offer.id}>
               <small>
-                季度任用窗口 / 有效至 {dateLabel(offer.expiresMonth)}
+                季度任用窗口 / 有效至{" "}
+                {dateLabel(worldMonth(s, offer.expiresMonth))}
               </small>
               <h3>
                 {p.name}{" "}
@@ -822,7 +818,7 @@ export function RecordWorkbench({ state: s }: Props) {
           .slice(0, 80)
           .map((h) => (
             <li key={h.id}>
-              <small>{dateLabel(h.month)}</small>
+              <small>{dateLabel(worldMonth(s, h.month))}</small>
               <p>{h.text}</p>
             </li>
           ))}
@@ -874,7 +870,7 @@ export function LedgerWorkbench({ state: s }: Props) {
         <tbody>
           {s.monthlyLedger.map((l) => (
             <tr key={l.month}>
-              <td>{dateLabel(l.month)}</td>
+              <td>{dateLabel(worldMonth(s, l.month))}</td>
               <td>{signed(l.salary)}</td>
               <td>−{l.householdCost}</td>
               {s.player.positionId && (

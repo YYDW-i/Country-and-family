@@ -157,11 +157,11 @@ describe("自由生涯的两种起点", () => {
   });
 });
 describe("常务代办", () => {
-  it("本月共用一点，季结预览不改原档，够一年有考绩可升任", () => {
+  it("代办每件占一时段，季结预览不改原档，够一年有考绩可升任", () => {
     let s = graduate(2);
     const one = previewRoutine(s, 0);
     expect(s.ap).toBe(3);
-    expect(one.next.ap).toBe(2);
+    expect(one.next.ap).toBe(0);
     expect(one.receipts).toHaveLength(3);
     expect(previewRoutine(one.next, 0).receipts).toHaveLength(0);
     const season = previewRoutine(s, 3, true);

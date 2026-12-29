@@ -117,7 +117,7 @@ describe("婚育只认当地相逢", () => {
     expect(() => playEncounter(s, "person-0", 0)).toThrow();
     const t = round(playEncounter(s, "person-6", 1));
     expect(marriageCandidates(t).map((p) => p.name)).toEqual(["宋明仪"]);
-    expect(t.ap).toBe(s.ap);
+    expect(t.ap).toBe(s.ap - 1);
     expect(localEncounter(t)).toBeUndefined();
     expect(() => playEncounter(t, "person-6", 1)).toThrow();
     expect(() => familyAction(t, "marry", "person-1")).toThrow();

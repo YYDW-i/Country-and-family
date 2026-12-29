@@ -96,7 +96,7 @@ function Family({ state: s, update, patchUI }: LifeUIProps) {
         <article className="ink-encounter">
           <PersonPortrait person={encounter} />
           <div>
-            <small>本月相逢 · {lifeLocation(s)} · 不耗行动</small>
+            <small>本月相逢 · {lifeLocation(s)} · 1 时段</small>
             <h3>
               {encounter.title} · {encounter.name}
             </h3>
@@ -595,11 +595,7 @@ function Events({ state: s, update, patchUI }: LifeUIProps) {
                     <h4>{c.label}</h4>
                     <p>{c.description}</p>
                     <p className="career-consequence">
-                      {p.duty
-                        ? p.apAfter === s.ap
-                          ? "公务 · 不耗点"
-                          : "首件公务 · 1 点"
-                        : c.ap + " 点行动"}{" "}
+                      {p.duty ? "公务 · 1 时段" : "1 时段"}{" "}
                       {c.household > 0 && " · 家财 " + c.household + " 两"}
                       {c.publicCost > 0 && " · 公款 " + c.publicCost + " 两"}
                       {c.minRank ? ` · 至少${c.minRank + 1}级实权` : ""}

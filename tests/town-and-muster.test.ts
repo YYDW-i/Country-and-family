@@ -209,7 +209,7 @@ it("仅收拢模式与进攻方没有守城征民权限", () => {
   expect(a.theater!.levied).toBeUndefined();
 });
 it.each(["martial", "civil"] as const)(
-  "在城里花天数，亲情、相遇和钱财跨卷宗保留 · %s",
+  "在城里按时段行动，亲情、相遇和钱财跨卷宗保留 · %s",
   (path) => {
     const s = start(path),
       initial = street(s);
@@ -226,7 +226,8 @@ it.each(["martial", "civil"] as const)(
     );
     expect(getLife(a).family[0].affection).toBe(75);
     expect(a.treasury.household).toBe(s.treasury.household + 9);
-    expect(street(a).day).toBe(initial.day + 4);
+    expect(street(a).day).toBe(initial.day + (path === "civil" ? 30 : 4));
+    expect(a.voyage?.elapsed).toBe(1);
     expect(a.ap).toBe(s.ap);
     expect(marriageCandidates(a).map((v) => v.id)).toEqual(["person-6"]);
     expect(() => takeDay(a, { kind: "marry", id: "person-0" })).toThrow();
@@ -234,11 +235,12 @@ it.each(["martial", "civil"] as const)(
     expect(a.tasks).toHaveLength(0);
   },
 );
-it("正期、封场和阵中不能出门做日常，朝廷局势按实职开放", () => {
+it("考月可以外出，封场和阵中不能出门做日常，朝廷局势按实职开放", () => {
   const s = start("civil");
   if (s.prologue?.path !== "civil") throw Error();
-  s.prologue.calendar.day = 38;
-  expect(() => takeDay(s, { kind: "work" })).toThrow();
+  s.prologue.calendar.day = 30;
+  s.voyage!.elapsed = 1;
+  expect(takeDay(s, { kind: "work" }).ap).toBe(3);
   s.prologue.marks = [90, 90, 90, 90, 90];
   expect(() => takeDay(s, { kind: "work" })).toThrow();
   const b = prepare(prepare(start("martial"), "choice", 0), "start");

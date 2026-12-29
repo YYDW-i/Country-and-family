@@ -1,3 +1,4 @@
+import { worldMonth } from "../journey";
 import { useEffect, useRef, useState } from "react";
 import {
   Coins,
@@ -165,7 +166,7 @@ function GuideContents({ state: s, patchUI }: Props) {
     >
       <header>
         <small>
-          大 晟　 /　{dateLabel(s.month)}　·　行动 {s.ap} / 3
+          大 晟　 /　{dateLabel(worldMonth(s))}　·　行动 {s.ap} / 4
         </small>
         <h2>
           {life.ending
@@ -308,7 +309,7 @@ function GuideContents({ state: s, patchUI }: Props) {
             事件与相逢　·　自选
           </h4>
           {meet &&
-            action(meet.title + " · " + meet.name, "结缘 · 免行动", "family")}
+            action(meet.title + " · " + meet.name, "结缘 · 1 时段", "family")}
           {events.map((e) =>
             action(
               eventTemplate(e.templateId)?.title ?? "见闻",

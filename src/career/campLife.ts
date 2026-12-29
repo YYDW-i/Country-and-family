@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { missions, rankOf } from "./frontier";
-import { area, lands } from "./journey";
+import { area, lands, finishPhase } from "./journey";
 import type { CareerState } from "./types";
 
 export const enlistment = z.strictObject({
@@ -194,6 +194,6 @@ export function campDay(state: CareerState, index: number) {
       (choice ? "下一场体力 +18。" : story[4] + " 同袍情谊 +1。");
   }
   if (c.day >= 99980) throw Error("军旅时日已满");
-  c.day++;
+  finishPhase(s);
   return s;
 }

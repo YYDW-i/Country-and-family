@@ -17,18 +17,24 @@ const create = () =>
     focus: "learning",
     seed: 73,
   });
-it("主动上班、交往耗尽余点，存读后仍可连办核验、改错、听证和公务事件", () => {
+it("交往、公务、改错、听证和事件逐件扣时，存读不能绕过月限", () => {
   let s = startDuty(create());
   expect(startDuty(s)).toBe(s);
-  expect(s.ap).toBe(2);
+  expect(s.ap).toBe(3);
   for (const act of ["visit", "learn"] as const)
     s = interactLifePerson(s, "xiao-he", act);
-  expect(s.ap).toBe(0);
+  expect(s.ap).toBe(1);
   s = deserializeCareer(serializeCareer(s));
   const t = s.tasks[0],
     event = s.expansion!.life.events[0];
   s = resolveTask(s, t.id, "verify", 999);
+  expect(s.ap).toBe(0);
+  expect(() =>
+    resolveTask(s, t.id, "verify", t.ledger.recorded - t.ledger.received),
+  ).toThrow(/行动/);
+  s = resolveTask(create(), t.id, "verify", 999);
   s = resolveTask(s, t.id, "verify", t.ledger.recorded - t.ledger.received);
+  expect(s.ap).toBe(2);
   const hearing = s.expansion!.government.dockets.find(
     (d) => d.kind === "evidence",
   )!;
@@ -42,7 +48,7 @@ it("主动上班、交往耗尽余点，存读后仍可连办核验、改错、�
   expect(() => interactLifePerson(s, "xiao-he", "learn")).toThrow(/行动/);
   const next = advanceFullMonth(s, 1);
   expect(onDuty(next)).toBe(false);
-  expect(startDuty(next).ap).toBe(2);
+  expect(startDuty(next).ap).toBe(3);
 });
 it("最后一点可用普通件上班，错误草稿不扣点，老档按已办记录认班", () => {
   let s = create();
@@ -57,5 +63,6 @@ it("最后一点可用普通件上班，错误草稿不扣点，老档按已办�
   expect(s.ap).toBe(0);
   delete s.dutyMonth;
   const old = deserializeCareer(serializeCareer(s));
-  expect(resolveTask(old, s.tasks[0].id, "report").ap).toBe(0);
+  expect(onDuty(old)).toBe(true);
+  expect(() => resolveTask(old, s.tasks[0].id, "report")).toThrow(/行动/);
 });

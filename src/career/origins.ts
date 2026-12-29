@@ -6,9 +6,10 @@ import {
   plan,
   markDate,
   checkCalendar,
-  studyDays,
+  finishPhase,
+  resumeJourney,
   lands,
-  dateText,
+  seasonDate,
 } from "./journey";
 import { practical } from "./trials";
 import { enlistment, enlist } from "./campLife";
@@ -311,7 +312,7 @@ export function validateOrigin(s: CareerState) {
         throw Error("哨战关卡不符");
     }
   }
-  if (p.path === "civil") checkCalendar(p);
+  if (p.path === "civil") checkCalendar(p, s);
   if (p.path === "civil")
     for (const [i, m] of p.marks.entries())
       if (!passed(p.marks.slice(0, i + 1), i) || m < 24)
@@ -351,6 +352,7 @@ export function startPath(options: CreateCareerOptions, path: Origin["path"]) {
           kills: 0,
           traces: [],
         };
+  resumeJourney(s);
   return s;
 }
 function boost(s: CareerState, k: Ability, n: number) {
@@ -460,14 +462,15 @@ export function submitPaper(
   if (p?.path !== "civil" || p.marks.length >= EXAMS.length)
     throw Error("当前不能交卷");
   const info = plan(s);
-  if (study === null && !info.ok)
+  if (study === null && (!info.ok || s.voyage?.admitted !== info.i))
     throw Error("考期、地点或课业尚不符合入场要求");
   const { quality, note } =
     study !== null || [0, 4, 10].includes(info.i)
       ? written(p, study, picks)
       : practical(s, picks);
   if (study !== null) {
-    const missed = studyDays(s, p);
+    if (info.locked) throw Error("封场期间不可离席研习");
+    const missed = info.remaining === 0 && s.ap === 1;
     const [, , key] = STUDIES[study],
       old = s.player.abilities[key];
     boost(s, key, quality === 1 ? 7 : 3);
@@ -479,6 +482,7 @@ export function submitPaper(
       " · " +
       note +
       (missed ? " 此期已过，请查下科考期。" : "");
+    finishPhase(s);
     return s;
   }
   const i = p.marks.length,
@@ -506,6 +510,7 @@ export function submitPaper(
     p.feedback = result + " · 未取，保留功名与所学，请查下科考期。" + note;
   } else p.feedback = result + " · " + (EXAMS[i][3] || "已封卷") + "。" + note;
   markDate(p, i, pass);
+  finishPhase(s);
   return s;
 }
 export type Soldier = Extract<Origin, { path: "martial" }>;
@@ -523,6 +528,7 @@ export function prepare(
     if (p.choices.length !== chapter || (index !== 0 && index !== 1))
       throw Error("此事已有定论");
     p.choices.push(index);
+    finishPhase(s);
   } else if (action === "drill") {
     if (
       !(p.drills[index] < 3) ||
@@ -530,6 +536,7 @@ export function prepare(
     )
       throw Error("没有可用的修习点");
     p.drills[index]++;
+    finishPhase(s);
   } else if (action === "hard") p.hard = !p.hard;
   else {
     if (p.choices.length !== chapter + 1) throw Error("请先与同袍商议");
@@ -564,7 +571,7 @@ export function concludePatrol(state: CareerState) {
       Math.min(p.attempts * 10, 30) +
       "，保留已得战功。";
   }
-  p.camp.day++;
+  finishPhase(s);
   p.camp.kit = [false, false, false];
   p.battle = null;
   return s;
@@ -574,6 +581,12 @@ export function appoint(state: CareerState) {
     p = s.prologue;
   if (!p) throw Error("已授官");
   s.ui.scene = "office";
+  if (s.voyage) {
+    s.voyage.city = "linchuan";
+    delete s.voyage.to;
+    delete s.voyage.admitted;
+    delete s.voyage.metThisMonth;
+  }
   if (p.path === "martial") {
     if (p.stage !== missions.length || p.battle)
       throw Error("须历经四章十二战");
@@ -596,7 +609,7 @@ export function appoint(state: CareerState) {
     text:
       lands[p.calendar.home][0] +
       "籍，" +
-      dateText(p.calendar.day) +
+      seasonDate(s) +
       "题名 · " +
       degrees(p.marks) +
       " · " +

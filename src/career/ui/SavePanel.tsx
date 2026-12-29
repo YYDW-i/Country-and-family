@@ -1,3 +1,4 @@
+import { worldMonth } from "../journey";
 import {
   LibraryBig,
   PenTool,
@@ -218,7 +219,8 @@ export function SavePanel({
             {state
               ? archiveChapter(state).chapter +
                 "　·　" +
-                (archiveChapter(state).journeyDate ?? dateLabel(state.month))
+                (archiveChapter(state).journeyDate ??
+                  dateLabel(worldMonth(state)))
               : "从右侧选卷，或导入本地存档。"}
           </p>
           {state && (

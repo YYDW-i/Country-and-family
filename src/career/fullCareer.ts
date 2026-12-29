@@ -54,6 +54,13 @@ export function advanceFullMonth(
   const first = s.tasks.find((t) => t.month === s.month);
   s.tasks = s.tasks.filter((t) => t.month !== s.month || t === first);
   s = settleGovernmentMonth(s);
+  if (s.voyage?.to) {
+    const id = s.voyage.to as typeof s.expansion.government.locationId;
+    s.expansion!.government.locationId = id;
+    s.voyage.city = id;
+    delete s.voyage.to;
+    s.ui.scene = "town";
+  }
   s = advanceLifeMonth(s);
   if (s.expansion?.military.office?.role === "command") {
     const stores = s.expansion.military.stores;

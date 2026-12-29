@@ -76,7 +76,7 @@ export function previewRoutine(
       stop = "已有可接受的升迁任书";
       break;
     }
-    if (!next.ap && !onDuty(next) && (tasks.length || dockets.length)) {
+    if (!next.ap && (tasks.length || dockets.length)) {
       stop = "行动不足，暂不能办理";
       break;
     }

@@ -31,9 +31,7 @@ for (const viewport of [
     await playCivil(page);
     await click("跳过文字");
     await shot("县署");
-    await click("常务代办");
-    await click("照此办理");
-    await expect(page.getByTestId("career-ap")).toContainText("2 / 3");
+    await expect(page.getByTestId("career-ap")).toContainText("3 / 4");
     await click("公署");
     await shot("公署");
     await page
@@ -46,10 +44,10 @@ for (const viewport of [
     await click(/采信 · 留栈簿/);
     await click(/留栈待修/);
     await shot("听讼");
-    await click("呈交案卷");
+    await click("呈交案卷 · 1 时段");
     await expect(page.getByRole("dialog")).toContainText("据实采纳");
     await page.keyboard.press("Escape");
-    await expect(page.getByTestId("career-ap")).toContainText("2 / 3");
+    await expect(page.getByTestId("career-ap")).toContainText("2 / 4");
     await click("游艺阁");
     await click(/九宫点灯/);
     const lamp = page.locator(".festival-board button").first();
@@ -69,5 +67,9 @@ for (const viewport of [
     await click(/印花寻双/);
     await page.locator(".festival-board button").nth(1).click();
     await shot("寻双");
+    await page.keyboard.press("Escape");
+    await click("常务代办");
+    await click("照此办理");
+    await expect(page.getByTestId("career-ap")).toContainText("0 / 4");
   });
 }
