@@ -2,7 +2,8 @@
 module.exports = async function playCivil(page, observe = async () => {}) {
   const click = async (name) =>
     page.getByRole("button", { name, exact: typeof name === "string" }).click();
-  await click("赴县应试");
+  await click("入城游学");
+  await click("考历");
   const tiles = [
     [
       7, 14, 15, 16, 23, 30, 29, 28, 35, 28, 29, 30, 23, 24, 25, 18, 11, 4, 5,

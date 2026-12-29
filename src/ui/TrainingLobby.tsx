@@ -1,3 +1,5 @@
+import { FormationPicker } from "./FormationPicker";
+import { arrangeFormations } from "../systems/formations";
 import { useState } from "react";
 import {
   ArrowLeft,
@@ -30,6 +32,20 @@ export function TrainingLobby({
   onEnter: (w: World) => void;
   onBack?: () => void;
 }) {
+  const [number, chooseCount] = useState<number | null>(null);
+  const [failure, setFailure] = useState("");
+  function enter(w: World) {
+    if (multiplayer && number !== null) {
+      try {
+        for (const side of ["sheng", "shuo"] as const)
+          arrangeFormations(w, side, number);
+      } catch (error) {
+        setFailure((error as Error).message);
+        return;
+      }
+    }
+    onEnter(w);
+  }
   const [march, setMarch] = useState(false);
   const [difficulty, setDifficulty] = useState<World["difficulty"]>("normal");
   const [mapSize, setMapSize] = useState(256);
@@ -155,7 +171,35 @@ export function TrainingLobby({
             )}
           </div>
           {multiplayer && (
-            <RecruitmentRules mode={recruitment} onChange={setRecruitment} />
+            <>
+              <div className="versus-count">
+                双方同额
+                <FormationPicker
+                  label="双方军团数量"
+                  count={number}
+                  onChange={(n) => {
+                    chooseCount(n);
+                    setFailure("");
+                  }}
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    chooseCount(null);
+                    setFailure("");
+                  }}
+                >
+                  按剧本编制
+                </button>
+                <small>
+                  {number === null
+                    ? "沿用各地图原编制"
+                    : "双方同步调整，兵力总数不变"}
+                </small>
+                {failure && <span role="alert">{failure}</span>}
+              </div>
+              <RecruitmentRules mode={recruitment} onChange={setRecruitment} />
+            </>
           )}
           <div className="training-maps">
             {scenarios.map((s, i) => {
@@ -165,7 +209,7 @@ export function TrainingLobby({
                   disabled={!validDays}
                   aria-label={s.name}
                   onClick={() =>
-                    onEnter(
+                    enter(
                       createTraining(
                         s.id,
                         victory,
@@ -185,7 +229,8 @@ export function TrainingLobby({
                   <span>
                     {features[i]}
                     <br />
-                    双方各 {s.armyCount} 支军团
+                    {multiplayer ? "双方各" : "初始各"} {number ?? s.armyCount}{" "}
+                    支军团
                   </span>
                   <b>
                     {multiplayer ? "创建房间" : "进入军营"}{" "}
@@ -200,7 +245,7 @@ export function TrainingLobby({
                   disabled={!validDays}
                   aria-label={map.customName}
                   onClick={() =>
-                    onEnter(
+                    enter(
                       createTraining(
                         "linchuan",
                         victory,
@@ -215,7 +260,10 @@ export function TrainingLobby({
                 >
                   <MapPreview map={map} />
                   <h3>{map.customName}</h3>
-                  <span>自绘战场 · 双方各 6 支军团</span>
+                  <span>
+                    自绘战场 · {multiplayer ? "双方各" : "初始各"} {number ?? 6}{" "}
+                    支军团
+                  </span>
                   <b>
                     {multiplayer ? "创建房间" : "进入军营"}{" "}
                     <ChevronRight size={18} />

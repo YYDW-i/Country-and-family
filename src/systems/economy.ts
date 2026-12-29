@@ -137,6 +137,18 @@ export function configureOpening(
     (w.training ? w.phase !== "camp" : w.longMarch?.completed.length)
   )
     throw new Error("只能在新战局开始前设置军费");
+  if (w.theater) {
+    const locked = openingAccounts(w).shuo;
+    const rules = w.economy?.rations ?? DEFAULT_RATIONS;
+    if (
+      accounts.shuo.money !== locked.money ||
+      accounts.shuo.income !== locked.income ||
+      rations.capacity !== rules.capacity ||
+      rations.load !== rules.load ||
+      rations.price !== rules.price
+    )
+      throw Error("三国战役中敌方军费与通用粮制由天下图决定");
+  }
   if (w.theater && !w.theater.legacy)
     for (const side of factions) {
       const cap = battleBudget(w.theater, side);
@@ -717,8 +729,13 @@ export function raiseArmy(
   if (w.economy.recruitment === "routed") return fail("本局只能收拢归营溃兵");
   if (w.longMarch || !RECRUIT_TYPES.includes(type))
     return fail("本战局不开放该兵种新编");
+  const civilian = faction === "sheng" && w.theater?.defending;
   if (count > reserve(w, faction))
-    return fail("本国可调兵力不足，请先在天下图征兵或调防");
+    return fail(
+      civilian
+        ? "本城本季可征民额不足，战损不返还征额"
+        : "本国可调兵力不足，请先在天下图征兵或调防",
+    );
   if (!validCount(count)) return fail("人数须为1至100000之间的整数");
   const cost = recruitCost(count);
   const base = siteId
@@ -775,7 +792,10 @@ export function raiseArmy(
   if (!position || !withinReach(w.map, base.position, position, RECRUIT_RADIUS))
     return fail("大本营附近没有展开空间，请移开驻军");
   a.position = position;
-  if (w.theater) {
+  if (civilian && w.theater) {
+    a.cohorts[0].cityLevy = true;
+    w.theater.levied = (w.theater.levied ?? 0) + count;
+  } else if (w.theater) {
     const profile = service(battlePool(w.theater, faction));
     const veterans = Math.round((count * profile.veteranPercent) / 100);
     a.cohorts = [veterans, count - veterans]
@@ -794,7 +814,7 @@ export function raiseArmy(
     ...report(
       w,
       faction,
-      `${base.name}新编${a.name}，招募${count}人，支出${cost}钱。`,
+      `${base.name}新编${a.name}，${civilian ? "征入新兵" : "招募"}${count}人，支出${cost}钱。`,
       true,
     ),
     id,

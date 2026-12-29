@@ -134,7 +134,7 @@ export function CharacterCreation({
           </div>
         </fieldset>
         <button className="career-primary" type="submit">
-          {path === "civil" ? "赴县应试" : "投身行伍"} <ArrowRight size={18} />
+          {path === "civil" ? "入城游学" : "投身行伍"} <ArrowRight size={18} />
         </button>
         <button type="button" className="career-load-entry" onClick={onLoad}>
           <BookOpen size={16} /> 读取生涯卷宗

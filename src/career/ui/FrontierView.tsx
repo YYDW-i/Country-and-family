@@ -35,8 +35,12 @@ import {
 import { fight, ended, blocked, dist, type Skirmish } from "../skirmish";
 import { FieldArt, FieldUnits, Radar, viewport } from "./FieldArt";
 
-export function Barracks({ p, ...props }: Props & { p: Soldier }) {
-  const [daily, showDaily] = useState(true);
+export function Barracks({
+  p,
+  practice,
+  ...props
+}: Props & { p: Soldier; practice: boolean }) {
+  const [daily, showDaily] = useState(!practice);
   const { state: s, change } = props,
     i = rankOf(p.stage),
     m = missions[p.stage],

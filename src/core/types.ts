@@ -50,6 +50,8 @@ export interface SoldierCohort {
   returnees?: number;
   /** Career roster key, retained through detachments but never assigned to levies. */
   careerGroup?: string;
+  /** Wartime household levy. Keep its losses separate from the standing guard. */
+  cityLevy?: true;
   origin?: string;
   battleStartCount?: number;
   battleStartExperience?: number;

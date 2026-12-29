@@ -614,9 +614,23 @@ export function useFieldOrders({
       )}
       {w.theater && !routed && (
         <p>
-          尚可调入 {reserve(w, "sheng").toLocaleString()}{" "}
-          人。战时募兵从本次未出战的
-          {w.theater.defending ? "本城守军" : "机动军"}调入，战损无法补回名额。
+          {w.theater.defending ? (
+            <>
+              {w.theater.to}民口{" "}
+              {(
+                w.theater.realm.rolls.towns[w.theater.to].people -
+                (w.theater.levied ?? 0)
+              ).toLocaleString()}{" "}
+              人 · 本战已征 {w.theater.levied ?? 0} 人 · 本季还可征{" "}
+              {reserve(w, "sheng").toLocaleString()} 人。 百姓入伍均为新兵，训练
+              30、经验 0。战后生还者编入驻军。
+            </>
+          ) : (
+            <>
+              尚可调入 {reserve(w, "sheng").toLocaleString()}{" "}
+              人。增援从未出战的机动军调入，战损无法补回名额。
+            </>
+          )}
         </p>
       )}
       <div className="levy-form">

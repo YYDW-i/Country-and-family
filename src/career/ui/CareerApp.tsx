@@ -1,3 +1,4 @@
+import { SceneHeader, PersonalScroll, CourtSituation } from "./PersonalScroll";
 import { PersonPortrait } from "./PersonPortrait";
 import { MonthlyGuide } from "./MonthlyGuide";
 import { eventInOffice, militaryAccess, panelInOffice } from "../authority";
@@ -25,6 +26,7 @@ import {
   Landmark,
   House,
   CalendarDays,
+  Shield,
 } from "lucide-react";
 import type { CareerState } from "../types";
 import { RoutinePanel } from "./RoutinePanel";
@@ -60,8 +62,11 @@ import "./scenes.css";
 import "./dynasty.css";
 import "./journeys.css";
 import "./enlistment.css";
+import "./cityScape.css";
 
 const panelNames: Record<string, string> = {
+  profile: "个人属性",
+  court: "朝廷局势",
   routine: "常务代办",
   hearing: "听讼堂",
   tasks: "案牍核验",
@@ -245,11 +250,14 @@ export function CareerApp({ onExit }: { onExit: () => void }) {
         />
         {state.ui.panel && (
           <WorkWindow
-            title={state.ui.panel === "save" ? "生涯卷宗" : "生涯菜单"}
+            title={panelNames[state.ui.panel] ?? "生涯菜单"}
+            subtitle={state.player.name + " · 自由生涯"}
             onClose={close}
             wide
           >
-            {state.ui.panel === "save" ? (
+            {state.ui.panel === "profile" ? (
+              <PersonalScroll state={state} />
+            ) : state.ui.panel === "save" ? (
               <SavePanel
                 state={{ ...state, ui: { ...state.ui, panel: "" } }}
                 onLoad={load}
@@ -306,17 +314,6 @@ export function CareerApp({ onExit }: { onExit: () => void }) {
   const armyOnly = !!armyOffice && !position;
   const inCamp = !!armyOffice && !position && !town && !people && !record;
   const season = Math.floor(((s.month - 1) % 12) / 3);
-  const actor = town
-    ? "zhuge-liang"
-    : inCamp
-      ? "huo-qubing"
-      : season === 0
-        ? "xiao-he"
-        : season === 1
-          ? "ordinary-clerk"
-          : season === 2
-            ? "ordinary-scholar"
-            : "ordinary-elder";
   const background = inCamp
     ? backgrounds.camp
     : record
@@ -423,59 +420,34 @@ export function CareerApp({ onExit }: { onExit: () => void }) {
     );
   return (
     <main
-      className={`career career-game scene-${s.ui.scene} season-${season}${inCamp ? " camp-scene" : ""}`}
+      className={`career career-game life-frame official-life scene-${s.ui.scene} season-${season}${inCamp ? " camp-scene in-red" : ""}`}
     >
-      <header className="career-topbar" inert={!!s.ui.panel}>
-        <button
-          className="career-brand"
-          onClick={() => open("menu")}
-          aria-label="打开生涯菜单"
-        >
-          <span>
-            山<br />河
-          </span>
-          <div>
-            <b>山河兵略</b>
-            <small>自由模式　·　生涯</small>
-          </div>
-        </button>
-        <div className="career-date" data-testid="career-date">
-          <CalendarDays size={18} />
-          {dateLabel(s.month)}
-          <small>
-            大晟 ·{" "}
-            {GOVERNMENT_LOCATIONS.find((l) => l.id === location)?.name ??
-              "临川县"}
-          </small>
-        </div>
-        <div className="career-top-right">
-          <span data-testid="career-ap">
-            行动{" "}
-            <span className="ap-marks" aria-hidden="true">
-              {[1, 2, 3].map((n) => (
-                <i key={n} className={s.ap >= n ? "full" : ""} />
-              ))}
-            </span>{" "}
-            <b>{s.ap} / 3</b>
-          </span>
-          {position && !s.expansion?.life.ending && (
-            <button
-              className="career-duty"
-              data-working={onDuty(s)}
-              title="预览代办结果，可一次推进至多三个月"
-              onClick={() => open("routine")}
-            >
-              <Stamp size={17} /> 常务代办
-            </button>
-          )}
-          <button onClick={() => open("save")}>
-            <Save size={17} /> 存档 <kbd>Ctrl S</kbd>
+      <SceneHeader
+        state={s}
+        open={open}
+        date={dateLabel(s.month)}
+        place={placeName}
+      >
+        <span data-testid="career-ap">
+          行动{" "}
+          <span className="ap-marks" aria-hidden="true">
+            {[1, 2, 3].map((n) => (
+              <i key={n} className={s.ap >= n ? "full" : ""} />
+            ))}
+          </span>{" "}
+          <b>{s.ap} / 3</b>
+        </span>
+        {position && !s.expansion?.life.ending && (
+          <button
+            className="career-duty"
+            data-working={onDuty(s)}
+            title="预览代办结果，可一次推进至多三个月"
+            onClick={() => open("routine")}
+          >
+            <Stamp size={17} /> 常务代办
           </button>
-          <button onClick={() => open("menu")} aria-label="生涯菜单">
-            <Menu size={21} />
-          </button>
-        </div>
-      </header>
+        )}
+      </SceneHeader>
       {s.expansion && <MonthlyGuide state={s} patchUI={patchUI} />}
       <div
         className="career-stage"
@@ -483,7 +455,7 @@ export function CareerApp({ onExit }: { onExit: () => void }) {
         style={{ backgroundImage: `url(${background})` }}
       >
         <div className="career-scene-shade" />
-        <nav className="career-nav" aria-label="生涯导航">
+        <nav className="career-nav districts" aria-label="生涯导航">
           {(
             [
               { id: "office", text: "县署", icon: Building2 },
@@ -525,10 +497,6 @@ export function CareerApp({ onExit }: { onExit: () => void }) {
           <button onClick={() => open("ledger")}>
             <Coins size={21} strokeWidth={1.4} />
             <span>钱粮</span>
-          </button>
-          <button onClick={() => open("help")}>
-            <CircleHelp size={21} strokeWidth={1.4} />
-            <span>指引</span>
           </button>
         </nav>
         <div className="career-location">
@@ -572,118 +540,143 @@ export function CareerApp({ onExit }: { onExit: () => void }) {
         </div>
         {!people && !record && (
           <>
-            <img
-              key={actor}
-              className="career-scene-person"
-              src={portraits[actor]}
-              alt=""
-            />
-            {town ? (
-              <>
-                <button
-                  className="career-hotspot town-office"
-                  onClick={() => go("office")}
-                >
-                  <Building2 size={18} /> {armyOnly ? "军营" : "县衙"}
-                  <small>{armyOnly ? "返回营帐" : "返回案牍"}</small>
-                </button>
-                {position ? (
-                  <>
-                    <button
-                      className="career-hotspot town-market"
-                      onClick={() => open("budget")}
-                    >
-                      <Coins size={18} /> 街市民情<small>地方治理与预算</small>
+            <nav
+              className={"duty-desk" + (town ? " town-desk" : "")}
+              aria-label={town ? "街巷地点" : "上值案头"}
+            >
+              {town ? (
+                <>
+                  <button
+                    className="career-hotspot town-office"
+                    onClick={() => go("office")}
+                  >
+                    <Building2 size={18} /> {armyOnly ? "军营" : "县衙"}
+                    <small>{armyOnly ? "返回营帐" : "返回案牍"}</small>
+                  </button>
+                  {position ? (
+                    <>
+                      <button
+                        className="career-hotspot town-market"
+                        onClick={() => open("budget")}
+                      >
+                        <Coins size={18} /> 街市民情
+                        <small>地方治理与预算</small>
+                      </button>
+                      <button
+                        className="career-hotspot town-river"
+                        onClick={() =>
+                          s.ui.scene === "river" ? open("budget") : go("river")
+                        }
+                      >
+                        <Map size={18} />{" "}
+                        {s.ui.scene === "river" ? "查看修缮" : "河堤巡看"}
+                        <small>修缮与民生</small>
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <button
+                        className="career-hotspot town-market"
+                        onClick={games}
+                      >
+                        街市游艺<small>逛集散心</small>
+                      </button>
+                      <button
+                        className="career-hotspot town-river"
+                        onClick={() => open("travel")}
+                      >
+                        驿站<small>五地行旅</small>
+                      </button>
+                    </>
+                  )}
+                </>
+              ) : inCamp ? (
+                <>
+                  <button
+                    className="career-hotspot office-ledger"
+                    onClick={() => open("military")}
+                  >
+                    <Flag size={18} />
+                    军令帐<small>军需、整备与出征</small>
+                  </button>
+                  <button
+                    className="career-hotspot office-docs"
+                    onClick={() => open("events")}
+                  >
+                    <BookOpen size={18} />
+                    辕门见闻<small>与军中故友相会</small>
+                  </button>
+                  <button
+                    className="career-hotspot office-register"
+                    onClick={() => open("family")}
+                  >
+                    <House size={18} />
+                    家书<small>问候亲人</small>
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button
+                    className="career-hotspot office-ledger"
+                    aria-label={petition ? frontTask?.title : "核对粮册"}
+                    onClick={() => {
+                      const first = frontTask;
+                      patchUI({
+                        panel: "tasks",
+                        draft: {
+                          ...s.ui.draft,
+                          taskId: first?.id ?? "",
+                          answer: "",
+                        },
+                      });
+                    }}
+                  >
+                    <BookOpen size={18} />{" "}
+                    {petition ? frontTask?.title : "核对粮册"}
+                    <small>
+                      {petition ? "听民声 · 定取舍" : "比较账簿与凭证"}
+                    </small>
+                  </button>
+                  <button
+                    className="career-hotspot office-docs"
+                    onClick={() => open("government")}
+                  >
+                    <ScrollText size={18} /> 来文匣<small>办理当月公务</small>
+                  </button>
+                  <button
+                    className="career-hotspot office-register"
+                    onClick={() => open("appointments")}
+                  >
+                    <Users size={18} /> 任书与考绩<small>查看职权与空缺</small>
+                  </button>
+                </>
+              )}
+              {!town && (
+                <>
+                  {position && (
+                    <button onClick={() => open("budget")}>
+                      <Coins size={19} />
+                      户房<small>地方预算</small>
                     </button>
-                    <button
-                      className="career-hotspot town-river"
-                      onClick={() =>
-                        s.ui.scene === "river" ? open("budget") : go("river")
-                      }
-                    >
-                      <Map size={18} />{" "}
-                      {s.ui.scene === "river" ? "查看修缮" : "河堤巡看"}
-                      <small>修缮与民生</small>
+                  )}
+                  {inCamp && armyOffice.role === "command" && (
+                    <button onClick={() => open("military-orders")}>
+                      <Shield size={19} />
+                      点兵<small>军团整备</small>
                     </button>
-                  </>
-                ) : (
-                  <>
-                    <button
-                      className="career-hotspot town-market"
-                      onClick={games}
-                    >
-                      街市游艺<small>逛集散心</small>
-                    </button>
-                    <button
-                      className="career-hotspot town-river"
-                      onClick={() => open("travel")}
-                    >
-                      驿站<small>五地行旅</small>
-                    </button>
-                  </>
-                )}
-              </>
-            ) : inCamp ? (
-              <>
-                <button
-                  className="career-hotspot office-ledger"
-                  onClick={() => open("military")}
-                >
-                  <Flag size={18} />
-                  军令帐<small>军需、整备与出征</small>
-                </button>
-                <button
-                  className="career-hotspot office-docs"
-                  onClick={() => open("events")}
-                >
-                  <BookOpen size={18} />
-                  辕门见闻<small>与军中故友相会</small>
-                </button>
-                <button
-                  className="career-hotspot office-register"
-                  onClick={() => open("family")}
-                >
-                  <House size={18} />
-                  家书<small>问候亲人</small>
-                </button>
-              </>
-            ) : (
-              <>
-                <button
-                  className="career-hotspot office-ledger"
-                  aria-label={petition ? frontTask?.title : "核对粮册"}
-                  onClick={() => {
-                    const first = frontTask;
-                    patchUI({
-                      panel: "tasks",
-                      draft: {
-                        ...s.ui.draft,
-                        taskId: first?.id ?? "",
-                        answer: "",
-                      },
-                    });
-                  }}
-                >
-                  <BookOpen size={18} />{" "}
-                  {petition ? frontTask?.title : "核对粮册"}
-                  <small>
-                    {petition ? "听民声 · 定取舍" : "比较账簿与凭证"}
-                  </small>
-                </button>
-                <button
-                  className="career-hotspot office-docs"
-                  onClick={() => open("government")}
-                >
-                  <ScrollText size={18} /> 来文匣<small>办理当月公务</small>
-                </button>
-                <button
-                  className="career-hotspot office-register"
-                  onClick={() => open("appointments")}
-                >
-                  <Users size={18} /> 任书与考绩<small>查看职权与空缺</small>
-                </button>
-              </>
-            )}
+                  )}
+                  <button onClick={() => open("ledger")}>
+                    <Scroll size={19} />
+                    账房<small>钱粮收支</small>
+                  </button>
+                  <button onClick={() => go("town")}>
+                    <Map size={19} />
+                    {inCamp ? "离营" : "离署"}
+                    <small>返回城中</small>
+                  </button>
+                </>
+              )}
+            </nav>
             <aside className="career-agenda">
               <small>
                 <Scroll size={17} />
@@ -1121,6 +1114,8 @@ export function CareerApp({ onExit }: { onExit: () => void }) {
           subtitle={`${dateLabel(s.month)} / ${s.player.name} · ${position?.name ?? armyOffice?.title ?? "在野"}`}
           onClose={close}
           wide={[
+            "profile",
+            "court",
             "hearing",
             "tasks",
             "save",
@@ -1136,7 +1131,11 @@ export function CareerApp({ onExit }: { onExit: () => void }) {
             "ending",
           ].includes(s.ui.panel)}
         >
-          {!panelInOffice(s, s.ui.panel) ? (
+          {s.ui.panel === "profile" ? (
+            <PersonalScroll state={s} />
+          ) : s.ui.panel === "court" ? (
+            <CourtSituation state={s} open={open} />
+          ) : !panelInOffice(s, s.ui.panel) ? (
             <div className="career-page-intro">
               <h3>分职理事</h3>
               <p>

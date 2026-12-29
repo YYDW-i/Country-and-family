@@ -1,5 +1,6 @@
-/* Hairline inside the existing hit area, including compact command icons. */
-:where(#root button):not(:focus-visible) {
+/* Keep the illustrated title navigation free of utility button frames. */
+:where(.war-desk, .career, .first-scroll, .training-lobby, .world-lobby)
+  button:where(:not(.title-choice, .brand, .career-brand, :focus-visible)) {
   outline: 1px solid color-mix(in srgb, currentColor 32%, transparent);
   outline-offset: -1px;
 }
@@ -8,7 +9,6 @@
   outline: 2px solid #efbd64;
   outline-offset: 2px;
 }
-:is(.frame-footer, .title-menu) button:not(.title-choice),
 .game-frame .frame-back {
   border: 1px solid currentColor;
   padding: 7px 13px;
@@ -343,4 +343,91 @@
   background: linear-gradient(#a43922, #72261c);
   border-color: #e7af69;
   color: #ffe5b5;
+}
+
+/* Editable formations share a compact, legible stepper across all staging screens. */
+.formation-picker,
+.versus-count,
+.realm-muster,
+.sortie-count {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #f9d9a0;
+}
+.formation-picker {
+  flex: none;
+  white-space: nowrap;
+}
+.formation-picker button,
+.formation-picker select,
+.versus-count > button,
+.war-desk .modal .formation-picker :is(button, select) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #ffe3ae;
+  background: linear-gradient(#68332a, #3a1a16);
+  border: 1px solid #c88755;
+  border-radius: 4px;
+  height: 34px;
+  min-width: 34px;
+  padding: 0 8px;
+  font:
+    600 15px "Microsoft YaHei",
+    sans-serif;
+  cursor: pointer;
+}
+.formation-picker option {
+  background: #391b16;
+  color: #ffe1b3;
+}
+.formation-picker button:enabled:hover,
+.versus-count > button:enabled:hover {
+  filter: brightness(1.3);
+}
+.formation-picker button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.versus-count,
+.realm-muster {
+  flex-wrap: wrap;
+  gap: 9px 18px;
+  padding: 10px 14px;
+  margin: 10px 0;
+  background: linear-gradient(90deg, #572920ed, #2b1614d4);
+  border: 1px solid #935442;
+  box-shadow: inset 3px 0 #d39a57;
+  font-size: 16px;
+}
+.versus-count small,
+.realm-muster span {
+  font-size: 14px;
+  color: #edd9ba;
+}
+.realm-muster + .training-funds {
+  grid-template-columns: 1fr;
+}
+.realm-muster + .training-funds > div.sheng {
+  grid-template-columns: auto 1fr 1fr;
+}
+.sortie-count {
+  padding: 4px 0 6px;
+  justify-content: center;
+}
+.training-camp .setup-summary {
+  flex-wrap: wrap;
+  gap: 10px 18px;
+}
+.training-camp .setup-table {
+  max-height: clamp(254px, 46vh, 570px);
+  overflow: auto;
+  scrollbar-color: #a65d3a #311a16;
+}
+.training-camp .setup-header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: #472119;
 }

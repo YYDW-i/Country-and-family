@@ -1,3 +1,7 @@
+import { useState } from "react";
+import { FirstTown, type FocusRoom } from "./FirstTown";
+import { insideSeries } from "../journey";
+import { missions } from "../frontier";
 import { ScholarDesk } from "./ScholarDesk";
 import { ChevronRight, Menu, Save } from "lucide-react";
 import type { CareerState } from "../types";
@@ -15,6 +19,11 @@ export function OriginView(props: Props) {
   const { state: s, open } = props,
     p = s.prologue!,
     civil = p.path === "civil";
+  const [room, enter] = useState<FocusRoom | null>(null);
+  const required = civil
+    ? insideSeries(p.marks.length) || p.marks.length >= 10
+    : !!p.battle || p.stage >= missions.length;
+  if (!required && !room) return <FirstTown {...props} enter={enter} />;
   const scene = civil
     ? p.marks.length >= 10
       ? backgrounds.court
@@ -46,6 +55,19 @@ export function OriginView(props: Props) {
                 : ranks[rankOf(p.stage)]}
           </b>
         </div>
+        {!required && (
+          <button
+            onClick={() => {
+              enter(null);
+              props.change({ ...s, ui: { ...s.ui, scene: "town" } });
+            }}
+          >
+            返回城镇
+          </button>
+        )}
+        {!(!civil && p.battle) && (
+          <button onClick={() => open("profile")}>个人属性</button>
+        )}
         <button onClick={() => open("save")}>
           <Save size={16} />
           生涯卷宗
@@ -55,7 +77,11 @@ export function OriginView(props: Props) {
           菜单
         </button>
       </header>
-      {civil ? <Academy {...props} p={p} /> : <Barracks {...props} p={p} />}
+      {civil ? (
+        <Academy {...props} p={p} books={room === "books"} />
+      ) : (
+        <Barracks {...props} p={p} practice={room === "practice"} />
+      )}
     </main>
   );
 }
@@ -63,7 +89,8 @@ function Academy({
   state: s,
   p,
   change,
-}: Props & { p: Extract<Origin, { path: "civil" }> }) {
+  books,
+}: Props & { books: boolean; p: Extract<Origin, { path: "civil" }> }) {
   const i = p.marks.length;
   if (i === EXAMS.length) {
     const h = honours(p.marks);
@@ -117,5 +144,5 @@ function Academy({
       </section>
     );
   }
-  return <ScholarDesk state={s} p={p} change={change} />;
+  return <ScholarDesk books={books} state={s} p={p} change={change} />;
 }

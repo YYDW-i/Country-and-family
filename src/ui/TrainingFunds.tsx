@@ -102,7 +102,7 @@ export function RecruitmentRules({
           : historical
             ? "双方可购粮、筑垒、重整，在大本营 8 格内给原建制补员。"
             : theater
-              ? "可购粮、筑垒、重整。战中募兵只能调入尚未出战的机动军或本城守军。"
+              ? "可购粮、筑垒、重整。攻城调机动军，守城按本城民口征新兵，沿用当季剩余征额。"
               : "双方可购粮、筑垒、重整，在己方营寨选择兵种招募新兵。"}
       </small>
     </div>
@@ -123,77 +123,80 @@ export function TrainingFunds({
   const r = readRations(draft);
   return (
     <div className="training-funds">
-      {sides.map((side) => {
-        const label = side === "sheng" ? "我方" : "敌方";
-        return (
-          <div key={side} className={side}>
-            <strong>{label}</strong>
-            {fields.map((field) => (
-              <label key={field}>
-                {labels[field]}
-                {field === "income" && " / 时"}
+      {sides
+        .filter((side) => !theater || side === "sheng")
+        .map((side) => {
+          const label = side === "sheng" ? "我方" : "敌方";
+          return (
+            <div key={side} className={side}>
+              <strong>{label}</strong>
+              {fields.map((field) => (
+                <label key={field}>
+                  {labels[field]}
+                  {field === "income" && " / 时"}
+                  <input
+                    aria-label={label + labels[field]}
+                    type="number"
+                    min={0}
+                    max={999999}
+                    step={1}
+                    value={draft[side][field]}
+                    onChange={(e) =>
+                      onChange({
+                        ...draft,
+                        [side]: { ...draft[side], [field]: e.target.value },
+                      })
+                    }
+                  />
+                </label>
+              ))}
+            </div>
+          );
+        })}
+      {!theater && (
+        <div className="rations-config">
+          <strong>粮草</strong>
+          {(["capacity", "load", "price"] as const).map((k) => {
+            const name = {
+              capacity: "携粮上限",
+              load: "每车补给",
+              price: "粮价",
+            }[k];
+            return (
+              <label key={k}>
+                {name}
                 <input
-                  aria-label={label + labels[field]}
-                  readOnly={!!theater && side === "shuo"}
+                  aria-label={name}
                   type="number"
-                  min={0}
-                  max={999999}
-                  step={1}
-                  value={draft[side][field]}
+                  min={k === "load" ? 0.1 : 1}
+                  step={k === "price" ? 1 : 0.1}
+                  max={
+                    k === "price"
+                      ? 9999
+                      : k === "load"
+                        ? Number(draft.rations.capacity)
+                        : 30
+                  }
+                  value={draft.rations[k]}
                   onChange={(e) =>
                     onChange({
                       ...draft,
-                      [side]: { ...draft[side], [field]: e.target.value },
+                      rations: { ...draft.rations, [k]: e.target.value },
                     })
                   }
                 />
+                {k === "price" ? "钱 / 千人·天" : "天"}
               </label>
-            ))}
-          </div>
-        );
-      })}
-      <div className="rations-config">
-        <strong>粮草</strong>
-        {(["capacity", "load", "price"] as const).map((k) => {
-          const name = {
-            capacity: "携粮上限",
-            load: "每车补给",
-            price: "粮价",
-          }[k];
-          return (
-            <label key={k}>
-              {name}
-              <input
-                aria-label={name}
-                type="number"
-                min={k === "load" ? 0.1 : 1}
-                step={k === "price" ? 1 : 0.1}
-                max={
-                  k === "price"
-                    ? 9999
-                    : k === "load"
-                      ? Number(draft.rations.capacity)
-                      : 30
-                }
-                value={draft.rations[k]}
-                onChange={(e) =>
-                  onChange({
-                    ...draft,
-                    rations: { ...draft.rations, [k]: e.target.value },
-                  })
-                }
-              />
-              {k === "price" ? "钱 / 千人·天" : "天"}
-            </label>
-          );
-        })}
-        {r && (
-          <small>
-            双方通用 · 每 1000 人每天 {r.price} 钱，给 4000 人发一车需{" "}
-            {convoyQuote(4000, r).cost} 钱
-          </small>
-        )}
-      </div>
+            );
+          })}
+          {r && (
+            <small>
+              双方通用 · 每 1000 人每天 {r.price} 钱，给 4000 人发一车需{" "}
+              {convoyQuote(4000, r).cost} 钱
+            </small>
+          )}
+        </div>
+      )}
       <RecruitmentRules
         mode={draft.recruitment}
         theater={theater}

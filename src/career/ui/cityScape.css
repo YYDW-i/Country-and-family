@@ -1,0 +1,956 @@
+/* Common career scene. Keep the painted avenue open between the two rails. */
+.life-frame {
+  --wash: #132e2cf5;
+  --wash2: #203e36ed;
+  --ui-rim: #c39859b3;
+  --ui-ink: #f8e6be;
+  --panel: linear-gradient(120deg, var(--wash2), var(--wash));
+  --muted-ink: #ced9c6;
+  --scene-heading: "STKaiti", "KaiTi", "FangSong", serif;
+  --shadow:
+    0 7px 24px #140d0761, inset 0 0 0 3px #19170d5c, inset 0 0 0 4px #e8bb671c;
+  --town-rail: clamp(134px, 11.6vw, 174px);
+  --sp: clamp(14px, 1.65vw, 32px);
+  background-color: #0f2425;
+  color: var(--ui-ink);
+}
+.life-frame.in-red {
+  --wash: #2d1315f5;
+  --wash2: #602924f2;
+  --muted-ink: #edd7bd;
+  --ui-rim: #e0a454bb;
+}
+.scene-head,
+.scene-tools,
+.player-tablet,
+.tablet-text > div,
+.tablet-text strong,
+.tablet-text small,
+.tablet-text b,
+.scene-tools button,
+.scene-tools > span {
+  display: flex;
+  align-items: center;
+}
+.scene-head {
+  background: linear-gradient(100deg, #0a1818, var(--wash2), var(--wash));
+  height: 83px;
+  padding: 0 var(--sp);
+  gap: 16px;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--ui-rim);
+  z-index: 9;
+}
+.scene-tools {
+  gap: 10px;
+}
+.scene-tools button,
+.scene-tools > span {
+  gap: 7px;
+  justify-content: center;
+  padding: 9px 14px;
+  font-size: 15px;
+  white-space: nowrap;
+}
+.scene-tools button,
+.career .origin-screen > header button {
+  background: linear-gradient(#f4d48616, #150d0a57);
+  box-shadow: inset 0 0 0 2px #110c071f;
+  border: 1px solid var(--ui-rim, #bb9857af);
+  border-radius: 3px;
+  color: var(--ui-ink, #f8e6be);
+}
+.scene-tools button svg {
+  width: 18px;
+  height: 18px;
+  color: #f4ca85;
+}
+.scene-tools .court-access,
+.scene-tools .career-duty {
+  background: linear-gradient(#853e2d, #5c2421);
+  border-color: #e4b474;
+}
+.scene-tools button:hover,
+.career .origin-screen > header button:hover {
+  background-color: #b7773866;
+}
+.scene-tools > span {
+  color: #d7cdb2;
+  padding: 0;
+}
+.scene-tools b {
+  font: 600 17px Georgia;
+  color: #ffe2aa;
+}
+.player-tablet {
+  align-self: stretch;
+  position: relative;
+  gap: 13px;
+  min-width: 0;
+}
+.career button.portrait-seal {
+  flex: none;
+  position: relative;
+  padding: 0;
+  width: 75px;
+  height: 75px;
+  border-radius: 50%;
+  border: 2px solid #dab473;
+  box-shadow:
+    inset 0 0 0 2px #553117,
+    0 1px 12px #020c0ade;
+  background: radial-gradient(#ad855a, #342219);
+  overflow: visible;
+}
+.portrait-seal img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 12%;
+  border-radius: 50%;
+  transform: scale(0.96);
+}
+.portrait-seal svg {
+  position: absolute;
+  bottom: 0;
+  right: -1px;
+  border-radius: 50%;
+  width: 23px;
+  height: 23px;
+  stroke: #ffe5ac;
+  padding: 3px;
+  background: #843627;
+  border: 1px solid #ebbe73;
+}
+.career button.portrait-seal:hover {
+  box-shadow: 0 0 15px #f7cd76a8;
+}
+.tablet-text {
+  min-width: 0;
+}
+.tablet-text small {
+  font-size: 14px;
+  color: #e8ddbf;
+  letter-spacing: 1px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid #dfb86b69;
+  gap: 13px;
+}
+.tablet-text i {
+  height: 6px;
+  width: 6px;
+  transform: rotate(45deg);
+  background: #e1ba72;
+}
+.tablet-text > div {
+  gap: 17px;
+  margin-top: 4px;
+  font-size: 15px;
+  white-space: nowrap;
+}
+.tablet-text strong {
+  font: 600 23px var(--scene-heading);
+  letter-spacing: 2px;
+  max-width: 175px;
+  overflow: hidden;
+  display: block;
+  text-overflow: ellipsis;
+}
+.tablet-text b {
+  color: #f3cf8f;
+  font-size: 15px;
+  gap: 6px;
+  font-weight: 500;
+}
+.in-red .monthly-strip {
+  background: linear-gradient(95deg, #211619, #4b2421, #211619);
+}
+.life-frame .career-stage {
+  background-position: center center;
+}
+.life-frame .career-scene-shade {
+  background:
+    linear-gradient(
+      90deg,
+      #130e095c,
+      transparent 37%,
+      transparent 75%,
+      #17150b40
+    ),
+    linear-gradient(#110f1026, transparent 33%, transparent 56%, #0d120d8f);
+}
+.life-frame .districts {
+  position: absolute;
+  inset: var(--sp) var(--sp) auto auto;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  width: var(--town-rail);
+  gap: 8px;
+  max-height: calc(100% - 2 * var(--sp));
+  overflow: auto;
+  scrollbar-width: thin;
+  padding: 2px;
+}
+.life-frame .districts button {
+  flex: none;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 13px;
+  height: clamp(42px, 6.4vh, 60px);
+  min-height: 0;
+  padding: 0 14px;
+  color: #ffe7ae;
+  letter-spacing: 3px;
+  font: 600 19px var(--scene-heading);
+  white-space: nowrap;
+  background: var(--panel);
+  border: 1px solid var(--ui-rim);
+  border-radius: 2px;
+  box-shadow: var(--shadow);
+}
+.districts button :is(svg:last-child, sup) {
+  margin-left: auto;
+}
+.districts button svg {
+  color: #e2b874;
+}
+.life-frame .districts button:is([aria-pressed="true"], :hover) {
+  background: linear-gradient(100deg, #804229, #8c3022f7);
+  border-color: #ecbd70;
+  color: #fff1cb;
+}
+.life-frame .districts button[aria-pressed="true"] {
+  box-shadow:
+    inset 4px 0 #f0c17c,
+    var(--shadow);
+}
+.town-goals,
+.career button.hearsay,
+.street-room,
+.life-frame .career-agenda {
+  position: absolute;
+  top: var(--sp);
+  left: var(--sp);
+  width: clamp(275px, 23vw, 370px);
+  padding: 18px 20px;
+  border: 1px solid var(--ui-rim);
+  box-shadow: var(--shadow);
+  background: var(--panel);
+  color: var(--ui-ink);
+  z-index: 2;
+  text-align: left;
+  backdrop-filter: blur(6px);
+}
+.town-goals > small,
+.hearsay small,
+.street-room header small,
+.street-room > small,
+.town-person small,
+.relative-row small {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  line-height: 1.55;
+  letter-spacing: 1px;
+  color: #e8c890;
+}
+.town-goals h2,
+.street-room h2 {
+  margin: 11px 0 7px;
+  font: 600 27px var(--scene-heading);
+  letter-spacing: 3px;
+}
+.town-goals p,
+.hearsay span,
+.street-room p {
+  font-size: 15px;
+  line-height: 1.65;
+  color: #f5ead4;
+  margin: 4px 0;
+}
+.town-goals > button,
+.duty-desk button,
+.street-room button,
+.career button.hearsay,
+.place-tiles button {
+  transition:
+    transform 0.16s ease,
+    border-color 0.18s;
+}
+.town-goals > button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  width: 100%;
+  margin-top: 12px;
+  background: linear-gradient(105deg, #ffdda0, #c89550);
+  border: 1px solid #ffe6b4;
+  color: #362717;
+  letter-spacing: 2px;
+  font-weight: bold;
+  font-size: 16px;
+}
+.town-stages {
+  display: flex;
+  gap: 5px;
+  margin: 13px 0 2px;
+}
+.town-stages span {
+  font-size: 13px;
+  text-align: center;
+  padding: 4px 0;
+  color: #dbc9a99c;
+  border-top: 2px solid #d2b98d4d;
+  flex: 1;
+}
+.town-stages .current {
+  border-color: #ffc97b;
+  color: #ffda97;
+}
+.town-stages .passed {
+  border-color: #9cb887;
+  color: #b0cf9b;
+}
+.career button.hearsay {
+  top: auto;
+  bottom: 140px;
+  padding: 14px 18px;
+}
+.hearsay strong {
+  display: block;
+  font: 600 20px var(--scene-heading);
+  margin: 6px 0;
+}
+.hearsay span {
+  display: block;
+  margin: 0;
+}
+.street-title {
+  position: absolute;
+  top: 9%;
+  right: calc(var(--town-rail) + 2 * var(--sp));
+  text-align: right;
+  text-shadow:
+    0 2px 6px #161408,
+    0 1px 18px #261910;
+}
+.street-title h1,
+.life-frame .career-location h1 {
+  font: 600 clamp(32px, 3vw, 52px) var(--scene-heading);
+  color: #fff1d0;
+  letter-spacing: 6px;
+  margin: 4px 0;
+}
+.street-title small {
+  color: #fff0d0;
+  font-weight: bold;
+  font-size: 16px;
+}
+.place-tiles,
+.duty-desk {
+  position: absolute;
+  z-index: 3;
+  left: var(--sp);
+  bottom: var(--sp);
+  display: flex;
+  gap: 12px;
+}
+.career .place-tiles button {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  width: clamp(88px, 7.5vw, 122px);
+  height: clamp(82px, 11.5vh, 108px);
+  padding: 0;
+  background-size: cover;
+  background-position: center;
+  border: 2px solid #daae69;
+  color: #ffe6b1;
+  box-shadow:
+    0 4px 13px #120c08b3,
+    inset 0 0 0 3px #20151091;
+  border-radius: 33px 33px 3px 3px;
+}
+.place-tiles svg {
+  margin: auto;
+  filter: drop-shadow(0 1px 3px black);
+  width: 24px;
+  height: 24px;
+  stroke: #fff2c6;
+}
+.place-tiles span {
+  background: linear-gradient(110deg, #dab274, #ffdf9f, #ca9856);
+  text-shadow: none;
+  color: #2f1b10;
+  letter-spacing: 4px;
+  width: 100%;
+  padding: 5px 0;
+  font: 600 17px var(--scene-heading);
+}
+.life-frame
+  :is(
+    .place-tiles button,
+    .hearsay,
+    .duty-desk button,
+    .town-goals > button,
+    .street-room button
+  ):not(:disabled):hover {
+  border-color: #ffe2a5;
+  transform: translateY(-2px);
+  filter: brightness(1.13);
+}
+.street-room {
+  left: calc(clamp(275px, 23vw, 370px) + 2 * var(--sp));
+  right: calc(var(--town-rail) + 2 * var(--sp));
+  width: auto;
+  top: 6%;
+  max-height: 84%;
+  overflow: auto;
+  padding: clamp(21px, 2.3vw, 40px);
+}
+.street-room header {
+  border-bottom: 1px solid var(--ui-rim);
+  margin-bottom: 17px;
+}
+.street-room .relative-row,
+.town-person {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 0;
+  border-bottom: 1px solid #dfb37144;
+}
+.relative-row > div {
+  margin-right: auto;
+}
+.street-room .day-note {
+  margin-top: 18px;
+  padding: 12px;
+  border-left: 3px solid #d4a562;
+  color: #ebd3aa;
+  background: #100e0b52;
+  font-size: 15px;
+  line-height: 1.65;
+}
+.street-room h3,
+.street-room b {
+  font: 600 20px var(--scene-heading);
+  color: #ffdda3;
+}
+.street-room button {
+  border: 1px solid #bf935d9c;
+  background: #b4904724;
+  padding: 9px 13px;
+  color: #ffdfaa;
+  font-size: 15px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.street-room > button {
+  margin-top: 12px;
+}
+.local-list,
+.place-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.local-list button {
+  padding: 6px 10px;
+}
+.local-list button[aria-pressed="true"] {
+  background: #8e3e26;
+  border-color: #e7bd78;
+}
+.place-actions {
+  margin: 16px 0;
+}
+.town-person > img,
+.town-person > .local-portrait {
+  border: 1px solid #c3a569;
+  width: 96px;
+  height: 96px;
+  object-fit: cover;
+  object-position: top;
+  flex: none;
+}
+.town-person b,
+.relative-row b {
+  display: block;
+  margin-bottom: 6px;
+}
+.life-frame .career-location {
+  position: absolute;
+  left: 50%;
+  top: 16px;
+  transform: translateX(-50%);
+  text-align: center;
+  pointer-events: none;
+  width: auto;
+  white-space: nowrap;
+  padding: 0;
+}
+.life-frame .career-location p {
+  display: none;
+}
+.life-frame .career-location small {
+  color: #ffedc5;
+  font-size: 15px;
+}
+.life-frame .career-agenda {
+  right: auto;
+  bottom: auto;
+  max-height: calc(100% - 185px);
+  overflow: auto;
+}
+.life-frame .career-agenda > button {
+  font-size: 15px;
+}
+
+.life-frame .career-dialogue {
+  left: var(--sp);
+  right: auto;
+  bottom: var(--sp);
+  width: clamp(310px, 28vw, 460px);
+  padding: 18px 15px 10px;
+  min-height: 0;
+  max-height: 150px;
+  overflow: visible;
+}
+.life-frame .career-dialogue .career-speaker {
+  left: 12px;
+  top: -24px;
+  padding: 6px 10px;
+}
+.life-frame .career-dialogue .career-speaker span {
+  font-size: 16px;
+}
+.life-frame .career-dialogue .career-speech {
+  height: 72px;
+  min-height: 0;
+  overflow: auto;
+  align-items: flex-start;
+  padding: 2px 5px;
+  letter-spacing: 0;
+  font: 500 15px/1.46 var(--display) !important;
+}
+.life-frame .career-dialogue-actions {
+  padding-top: 7px;
+  margin-top: 6px;
+  gap: 8px;
+}
+.life-frame .career-dialogue-actions small {
+  display: none;
+}
+.life-frame .career-dialogue-actions button {
+  font-size: 13px;
+  padding: 3px 6px;
+}
+.life-frame .duty-desk {
+  left: auto;
+  right: var(--sp);
+  align-items: stretch;
+  justify-content: flex-end;
+  gap: 9px;
+  max-width: 66%;
+  padding: 10px;
+  border: 1px solid #d8a9658c;
+  background: linear-gradient(155deg, #4b2a19df, #1b1611d9);
+  box-shadow: 0 5px 18px #120c0685;
+}
+.life-frame .duty-desk button {
+  position: relative;
+  inset: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 6px;
+  text-align: center;
+  min-width: 0;
+  width: clamp(100px, 9.25vw, 172px);
+  padding: 9px 3px;
+  font: 600 18px var(--scene-heading);
+  letter-spacing: 1px;
+  flex-wrap: nowrap;
+  min-height: 80px;
+  color: #ffdda4;
+  background: var(--panel);
+  box-shadow: var(--shadow);
+  border: 1px solid var(--ui-rim);
+}
+.life-frame .duty-desk button:before,
+.life-frame .duty-desk button:after {
+  display: none;
+}
+.life-frame .duty-desk button small {
+  font: 12px "Microsoft YaHei";
+  color: var(--muted-ink);
+  letter-spacing: 0;
+}
+.life-frame .duty-desk svg {
+  stroke: #dfb36d;
+  margin: 0 auto;
+}
+.life-frame .career-people-page {
+  left: var(--sp);
+  top: 95px;
+  right: calc(var(--town-rail) + 2 * var(--sp));
+  bottom: var(--sp);
+}
+.life-frame.scene-people .career-location {
+  left: 18%;
+  top: 18px;
+}
+.life-frame.scene-home .career-scene-person {
+  left: 3%;
+}
+/* Character roll and court report */
+.personal-scroll,
+.court-situation {
+  display: grid;
+  grid-template-columns: 100px 1fr 29%;
+  gap: 18px;
+  color: #f6e4be;
+}
+.court-situation {
+  grid-template-columns: 100px 1fr;
+}
+:is(.personal-scroll, .court-situation) nav {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.career .career-window :is(.personal-scroll, .court-situation) button {
+  background: linear-gradient(135deg, #254541, #162e2b);
+  color: #f4ddb6;
+  border: 1px solid #ba955b9c;
+  padding: 11px 15px;
+  box-shadow: inset 0 0 0 3px #121e1d6b;
+}
+.career .career-window :is(.personal-scroll, .court-situation) nav button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  font-size: 16px;
+  letter-spacing: 3px;
+}
+.career
+  .career-window
+  :is(.personal-scroll, .court-situation)
+  button:is([aria-pressed="true"], :hover) {
+  border-color: #f1c77e;
+  background: linear-gradient(135deg, #8d412c, #57241f);
+}
+.career-window-body :is(.personal-scroll, .court-situation) > article {
+  background: linear-gradient(140deg, #172e2ef0, #0e2422f5);
+  border: 1px solid #bb955896;
+  padding: 18px 22px;
+  max-height: calc(100dvh - 210px);
+  overflow: auto;
+}
+.personal-scroll article h3,
+.court-situation article h3 {
+  font: 600 21px var(--scene-heading, "KaiTi", serif);
+  letter-spacing: 3px;
+  color: #f2c988;
+  padding: 8px 0 10px;
+  border-bottom: 1px solid #dcb7725c;
+  margin: 0 0 10px;
+}
+.career-window-body :is(.personal-scroll, .court-situation) p {
+  color: #f4e5c6;
+  line-height: 1.7;
+  font-size: 16px;
+}
+.profile-facts {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin: 8px 0 15px;
+}
+.profile-facts > span {
+  background: #cfac6510;
+  padding: 9px 12px;
+  line-height: 1.6;
+  font-size: 14px;
+  color: #bbbfae;
+}
+.profile-facts b {
+  display: block;
+  color: #ffe6b5;
+  font-size: 17px;
+}
+.stat-line {
+  display: grid;
+  grid-template-columns: 55px 1fr 38px;
+  gap: 12px;
+  align-items: center;
+  margin: 10px 0;
+  font-size: 16px;
+}
+.stat-line meter,
+.court-columns meter {
+  width: 100%;
+  height: 14px;
+  accent-color: #e6b765;
+}
+.stat-line meter::-webkit-meter-optimum-value,
+.court-columns meter::-webkit-meter-optimum-value {
+  background: linear-gradient(90deg, #998042, #eec377);
+}
+.personal-scroll figure {
+  margin: 0;
+  position: relative;
+  border: 1px solid #d7b06f;
+  background-size: cover;
+  background-position: center;
+  min-height: 390px;
+  overflow: hidden;
+}
+.personal-scroll figure img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center top;
+}
+.personal-scroll figcaption {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  background: linear-gradient(transparent, #0c201ff2 50%);
+  font:
+    600 30px KaiTi,
+    serif;
+  color: #fce4ad;
+  text-align: center;
+  padding: 64px 16px 21px;
+}
+.personal-scroll figcaption small {
+  display: block;
+  font-size: 17px;
+  color: #f4ddb3;
+  margin-top: 8px;
+}
+.court-situation article > header {
+  display: flex;
+  min-height: 152px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 25px;
+  color: #ffe1a0;
+  background-position: center;
+  background-size: cover;
+  border: 1px solid #e7b1608c;
+  font-size: 16px;
+  text-shadow: 0 1px 5px #231408;
+  margin-bottom: 14px;
+}
+.court-situation header div,
+.court-columns button strong {
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  gap: 7px;
+}
+.court-situation header strong {
+  font:
+    600 28px KaiTi,
+    serif;
+  letter-spacing: 4px;
+}
+.court-situation header small {
+  color: #fff0d6;
+}
+.court-columns {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 13px;
+}
+.career .court-columns button {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.court-columns button span {
+  display: flex;
+  width: 100%;
+  justify-content: space-between;
+  font-size: 16px;
+}
+.court-columns strong {
+  align-self: center;
+  font:
+    600 23px KaiTi,
+    serif;
+  letter-spacing: 3px;
+}
+.court-note {
+  padding: 12px;
+  background: #d4b17111;
+  margin: 14px 0 0;
+  border-left: 3px solid #bc8843;
+}
+.office-roll {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.office-roll section {
+  padding: 0 10px 10px;
+  border: 1px solid #bc9b6538;
+  background: #11242370;
+}
+.office-roll section > h4 {
+  color: #f4cf90;
+  border-bottom: 1px solid #e3c59350;
+  padding: 10px 0;
+  margin: 0 0 8px;
+  font:
+    600 19px KaiTi,
+    serif;
+}
+.office-roll div {
+  margin-bottom: 8px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.office-roll img,
+.office-roll .local-portrait {
+  height: 48px;
+  width: 48px;
+  object-fit: cover;
+  object-position: top;
+}
+.office-roll b {
+  display: block;
+  margin-bottom: 4px;
+}
+@media (max-height: 810px), (max-width: 1260px) {
+  .scene-head {
+    height: 72px;
+  }
+  .player-tablet .portrait-seal {
+    width: 64px;
+    height: 64px;
+  }
+  .scene-tools {
+    gap: 7px;
+  }
+  .scene-tools button,
+  .scene-tools > span {
+    padding: 7px 9px;
+    font-size: 14px;
+  }
+  .tablet-text > div {
+    gap: 10px;
+  }
+  .tablet-text strong {
+    font-size: 20px;
+    max-width: 135px;
+  }
+  .life-frame .districts button {
+    height: 42px;
+    min-height: 0;
+    font-size: 17px;
+    padding: 0 11px;
+  }
+  .life-frame .districts {
+    gap: 6px;
+  }
+  .life-frame .career-agenda {
+    padding: 12px 16px;
+    max-height: calc(100% - 175px);
+  }
+  .life-frame .career-agenda > button {
+    padding: 7px 2px;
+  }
+  .life-frame .career-agenda h3 {
+    margin-block: 7px;
+  }
+  .life-frame .career-location h1 {
+    font-size: 31px;
+  }
+  .life-frame .duty-desk {
+    gap: 6px;
+    padding: 7px;
+  }
+  .life-frame .duty-desk button {
+    font-size: 16px;
+  }
+  .town-goals {
+    padding: 14px 15px;
+  }
+  .town-goals h2 {
+    margin: 7px 0 3px;
+  }
+  .career button.hearsay {
+    bottom: 119px;
+  }
+  .street-room {
+    max-height: 79%;
+    top: 4%;
+  }
+  .profile-facts {
+    gap: 6px;
+    margin: 5px 0 8px;
+  }
+  .profile-facts > span {
+    padding: 4px 8px;
+  }
+  .profile-facts b {
+    font-size: 15px;
+  }
+  .stat-line {
+    margin: 7px 0;
+  }
+  .personal-scroll article h3 {
+    font-size: 19px;
+    padding: 6px 0;
+    margin: 0 0 6px;
+  }
+}
+
+.life-frame .districts {
+  border: none;
+  background: none;
+  box-shadow: none;
+  overflow-x: hidden;
+}
+.life-frame .districts button {
+  justify-content: flex-start;
+}
+.life-frame .career-nav button:nth-child(4) {
+  margin-bottom: 0;
+}
+.life-frame .career-nav button:nth-child(4)::after,
+.life-frame .career-nav button::before {
+  display: none;
+}
+
+.life-frame .career-dialogue .career-speech svg {
+  margin-block: auto;
+  flex: none;
+}
+.life-frame.in-red .career-dialogue {
+  background: linear-gradient(125deg, #451b18f7, #221414f7);
+}
+.life-frame.in-red .career-dialogue-actions button:first-child {
+  background: #843425;
+}
