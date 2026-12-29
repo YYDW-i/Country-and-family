@@ -1,4 +1,11 @@
-import { dateText, oldCalendar } from "./journey";
+import {
+  atlas,
+  officeCities,
+  seasonDate,
+  oldCalendar,
+  resumeJourney,
+  voyageSchema,
+} from "./journey";
 import { enlist } from "./campLife";
 import { patrol } from "./skirmish";
 import { petitionFor } from "./petitions";
@@ -111,11 +118,36 @@ function validateCareer(value: unknown): asserts value is CareerState {
     value,
     "mode schemaVersion seed rng month ap player treasury county budget tasks people appointments declinedOfferIds history monthlyLedger lastSettledMonth ui" +
       (expanded ? " expansion" : "") +
+      (Object.hasOwn(value as object, "voyage") ? " voyage" : "") +
       (Object.hasOwn(value as object, "prologue") ? " prologue" : "") +
       (Object.hasOwn(value as object, "dutyMonth") ? " dutyMonth" : ""),
   );
   const s = value as CareerState;
-  if (Object.hasOwn(s, "prologue")) validateOrigin(s);
+  if (s.voyage !== undefined) {
+    const v = voyageSchema.parse(s.voyage);
+    if (s.prologue)
+      ensure(
+        atlas.some((a) => a.id === v.city) &&
+          v.to !== v.city &&
+          s.ap > 0 &&
+          (s.prologue.path === "civil" || v.admitted === undefined),
+        "当前城市或时段无效",
+      );
+    else
+      ensure(
+        v.admitted === undefined && officeCities.some((a) => a.id === v.city),
+        "任所行程无效",
+      );
+    if (v.to !== undefined)
+      ensure(
+        (s.prologue ? atlas : officeCities).some((a) => a.id === v.to),
+        "目的地无效",
+      );
+  }
+  if (Object.hasOwn(s, "prologue")) {
+    ensure(!!s.voyage, "无行程记录");
+    validateOrigin(s);
+  }
   ensure(s.mode === "free" && s.schemaVersion === 1, "存档模式或版本无效");
   ensure(
     integer(s.seed, 0, 4294967295) && integer(s.rng, 0, 4294967295),
@@ -123,10 +155,10 @@ function validateCareer(value: unknown): asserts value is CareerState {
   );
   ensure(
     integer(s.month, 1, 2400) &&
-      integer(s.ap, 0, 3) &&
+      integer(s.ap, 0, 4) &&
       (s.dutyMonth === undefined ||
         (integer(s.dutyMonth, 1, s.month) &&
-          (s.dutyMonth !== s.month || s.ap < 3))) &&
+          (s.dutyMonth !== s.month || s.ap < 4))) &&
       integer(s.lastSettledMonth, 0, 2399) &&
       s.lastSettledMonth === s.month - 1,
     "月份、行动或结算标记无效",
@@ -532,6 +564,7 @@ export function deserializeCareer(text: string): CareerState {
         b.order = "随行";
       }
     }
+    if (career?.prologue && !career.voyage) resumeJourney(career);
     validateCareer(state);
     return state;
   } catch (error) {
@@ -606,7 +639,7 @@ export function archiveChapter(s: CareerState) {
     m = s.expansion?.military;
   if (p?.path === "civil")
     return {
-      journeyDate: dateText(p.calendar.day),
+      journeyDate: seasonDate(s),
       chapter: EXAMS[p.marks.length]?.[0] ?? "金榜题名",
       art:
         p.marks.length === EXAMS.length
@@ -615,7 +648,7 @@ export function archiveChapter(s: CareerState) {
     };
   if (p?.path === "martial")
     return {
-      journeyDate: "从军第 " + p.camp.day + " 日",
+      journeyDate: seasonDate(s),
       chapter:
         ranks[rankOf(p.stage)] +
         " · " +
@@ -659,7 +692,7 @@ export function listCareerSlots(storage?: CareerStorage): CareerSlot[] {
         empty: false,
         name: found.record.name,
         savedAt: found.record.savedAt,
-        month: found.state.month,
+        month: found.state.month + (found.state.voyage?.elapsed ?? 0),
         playerName: found.state.player.name,
         scene: found.state.ui.scene,
         ...archiveChapter(found.state),

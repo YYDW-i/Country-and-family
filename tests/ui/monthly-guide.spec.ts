@@ -53,7 +53,7 @@ test("从县试到升迁指引、相逢与次月回音", async ({ page }) => {
     2,
   );
   await expect(page.getByRole("combobox").last()).toContainText("宋明仪");
-  await expect(page.getByTestId("career-ap")).toContainText("3 / 3");
+  await expect(page.getByTestId("career-ap")).toContainText("2 / 4");
   await escape();
   await click("公署");
   await capture(page, "office");

@@ -29,7 +29,7 @@ async function begin(page: import("@playwright/test").Page) {
 
 test("创建角色、核对真实账册、月结和手动卷宗恢复", async ({ page }) => {
   await begin(page);
-  await expect(page.getByTestId("career-ap")).toContainText("3 / 3");
+  await expect(page.getByTestId("career-ap")).toContainText("3 / 4");
   await page.getByRole("button", { name: "核对粮册", exact: true }).click();
   await expect(page.getByRole("dialog")).toContainText("原始凭证");
   const recorded = Number(
@@ -41,16 +41,16 @@ test("创建角色、核对真实账册、月结和手动卷宗恢复", async ({
   await page.getByLabel("核实差额").fill(String(recorded - received));
   await page.getByRole("button", { name: "提交核验", exact: true }).click();
   await expect(page.getByRole("status")).toContainText("核验");
-  await expect(page.getByTestId("career-ap")).toContainText("2 / 3");
+  await expect(page.getByTestId("career-ap")).toContainText("2 / 4");
   await page.getByRole("button", { name: "关闭工作窗", exact: true }).click();
   await page.getByRole("button", { name: "月末结算", exact: true }).click();
   await expect(page.getByRole("dialog")).toContainText("俸禄");
   await page
     .getByRole("button", { name: "确认并进入下月", exact: true })
     .click();
-  await expect(page.getByTestId("career-date")).toContainText("二月");
+  await expect(page.getByTestId("career-date")).toContainText("四月");
   await page.keyboard.press("Control+s");
-  await page.getByLabel("卷宗名称").fill("二月案牍");
+  await page.getByLabel("卷宗名称").fill("四月案牍");
   await page
     .getByRole("button", { name: "保存到手动槽1", exact: true })
     .click();
@@ -59,8 +59,8 @@ test("创建角色、核对真实账册、月结和手动卷宗恢复", async ({
   await page.getByRole("button", { name: "自由模式", exact: true }).click();
   await page.getByRole("button", { name: "读取生涯卷宗", exact: true }).click();
   await page.getByRole("button", { name: "读取手动槽1", exact: true }).click();
-  await expect(page.getByTestId("career-date")).toContainText("二月");
-  await expect(page.getByTestId("career-ap")).toContainText("3 / 3");
+  await expect(page.getByTestId("career-date")).toContainText("四月");
+  await expect(page.getByTestId("career-ap")).toContainText("4 / 4");
 });
 
 test("核验草稿断点恢复、跨模式坏档拒绝且训练目录不变", async ({ page }) => {
@@ -204,6 +204,7 @@ test("从军抉择、鏖战与战中存读点", async ({ page }) => {
   await button(/从军/).click();
   await button("投身行伍").click();
   await button("军营").click();
+  await button("议事帐").click();
   await expect(button("披甲出战")).toHaveCount(0);
   await button(/接过老兵的角弓/).click();
   await button(/常规 · 边军/).click();

@@ -1,3 +1,4 @@
+import { timeOf, phases, worldMonth } from "../journey";
 import { useState, type ReactNode } from "react";
 import {
   BookOpen,
@@ -100,6 +101,21 @@ export function SceneHeader({
           </div>
         </div>
       </div>
+      <div
+        className="watch-clock"
+        data-testid="career-ap"
+        data-watch={s.ap}
+        title={timeOf(s) + " · 还可行动 " + s.ap + " 次"}
+      >
+        <b>
+          {timeOf(s)} <small>{s.ap} / 4</small>
+        </b>
+        <span>
+          {phases.map((name, i) => (
+            <i aria-label={name} key={name} data-lit={4 - i <= s.ap} />
+          ))}
+        </span>
+      </div>
       <div className="scene-tools">
         {children}
         {courtAccess(s) && (
@@ -133,8 +149,14 @@ const relation = {
   spouse: "配偶",
   child: "子女",
 };
-export function PersonalScroll({ state: s }: { state: CareerState }) {
-  const [page, tab] = useState(0);
+export function PersonalScroll({
+  state: s,
+  family = false,
+}: {
+  state: CareerState;
+  family?: boolean;
+}) {
+  const [page, tab] = useState(family ? 1 : 0);
   const p = s.player,
     o = s.prologue,
     { identity, portrait, army, pos } = identityOf(s);
@@ -411,7 +433,7 @@ export function CourtSituation({
           <div>
             <Crown />
             <strong>大晟朝廷</strong>
-            <small>{dateLabel(s.month)}</small>
+            <small>{dateLabel(worldMonth(s))}</small>
           </div>
           <span>
             国库 <b>{s.treasury.national.toLocaleString()}</b> 两

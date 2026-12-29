@@ -142,6 +142,8 @@ export interface CareerUI {
   draft: { taskId: string; answer: string; budget: Budget; saveName: string };
 }
 export interface CareerState {
+  /** Months before appointment are separate from the numbered official ledgers. */
+  voyage?: import("./journey").Voyage;
   prologue?: import("./origins").Origin;
   mode: "free";
   expansion?: import("./expansion").FullCareer;

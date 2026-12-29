@@ -1,0 +1,208 @@
+import { useEffect, useState } from "react";
+import { ChevronRight, MapPin, ScrollText, Navigation, X } from "lucide-react";
+import type { CareerState } from "../types";
+import { MingAtlas } from "./MingAtlas";
+import {
+  atlas,
+  bookTrip,
+  cancelTrip,
+  cities,
+  displayMonth,
+  here,
+  landmarks,
+  lands,
+  officeCities,
+  plan,
+  seasonDate,
+  worldMonth,
+} from "../journey";
+import { GOVERNMENT_LOCATIONS, travelGovernment } from "../government";
+import { EXAMS } from "../origins";
+import type { LocationId } from "../governmentTypes";
+
+export function RouteMap({
+  state: s,
+  close,
+  apply,
+}: {
+  state: CareerState;
+  close: () => void;
+  apply: (n: CareerState) => void;
+}) {
+  const early = !!s.prologue,
+    current = here(s),
+    pool = early ? atlas : officeCities;
+  const t =
+    s.prologue?.path === "civil" && s.prologue.marks.length < 11
+      ? plan(s)
+      : null;
+  const target = pool.find((a) => a.id === t?.city),
+    pending = pool.find((a) => a.id === s.voyage?.to);
+  const start = pending ?? target ?? current;
+  const [region, choose] = useState(start.region),
+    [dest, set] = useState(start.id),
+    [error, explain] = useState("");
+  const pick = (r: number) => {
+    if (!early && !pool.some((a) => a.region === r)) {
+      explain("任内可去临川、临江、永安、边镇或京师。请在右侧选任内驿站。");
+      return;
+    }
+    choose(r);
+    set(
+      (target?.region === r
+        ? target.id
+        : pool.find((a) => a.region === r)?.id) ?? "",
+    );
+    explain("");
+  };
+  useEffect(() => {
+    function esc(k: KeyboardEvent) {
+      if (k.key === "Escape") {
+        k.preventDefault();
+        k.stopPropagation();
+        close();
+      }
+    }
+    window.addEventListener("keydown", esc, true);
+    return () => window.removeEventListener("keydown", esc, true);
+  }, [close]);
+  const options = early ? cities(region) : officeCities,
+    chosen = options.find((a) => a.id === dest);
+  const fee = GOVERNMENT_LOCATIONS.find((a) => a.id === dest)?.fare ?? 0;
+  const handle = () => {
+    try {
+      if (pending) {
+        apply(cancelTrip(s));
+        return;
+      }
+      apply(
+        early ? bookTrip(s, dest) : travelGovernment(s, dest as LocationId),
+      );
+    } catch (e) {
+      explain((e as Error).message);
+    }
+  };
+  return (
+    <section role="dialog" aria-label="地图行程" className="coach-map">
+      <MingAtlas
+        index={region}
+        pick={pick}
+        military={false}
+        home={current.region}
+        travel
+        target={target?.region}
+      />
+      <article>
+        <header>
+          <small>{seasonDate(s)}</small>
+          <button aria-label="关闭地图" onClick={close}>
+            <X size={19} />
+          </button>
+        </header>
+        <h2>{early ? lands[region][0] : "任内行旅"}</h2>
+        <p>
+          <MapPin size={15} /> 现居{current.name}　·　
+          {early ? landmarks[region] : "任所及县库随任书"}
+        </p>
+        {t && target && (
+          <button className="route-aim" onClick={() => pick(target.region)}>
+            <ScrollText size={19} />
+            <span>
+              {EXAMS[t.i][0]} · {t.route[t.dest][0]}
+              <small>
+                {displayMonth(Math.floor(t.date / 30) + 1)}　
+                {t.travel ? "请提前一个月动身" : "已在当地"}
+              </small>
+            </span>
+            <ChevronRight />
+          </button>
+        )}
+        <div className="route-cities">
+          {options.map((a) => (
+            <button
+              key={a.id}
+              aria-pressed={a.id === dest}
+              onClick={() => {
+                choose(a.region);
+                set(a.id);
+                explain("");
+              }}
+            >
+              {a.name}
+              <small>
+                {a.id === current.id
+                  ? "所在"
+                  : a.id === target?.id
+                    ? "考地"
+                    : a.id === pending?.id
+                      ? "已定"
+                      : a.id === "capital"
+                        ? "皇城"
+                        : early
+                          ? "驿站"
+                          : GOVERNMENT_LOCATIONS.find((o) => o.id === a.id)
+                              ?.fare + " 两"}
+              </small>
+            </button>
+          ))}
+        </div>
+        {early && (
+          <div className="route-fast">
+            {[
+              pool.find(
+                (a) =>
+                  a.id ===
+                  (s.prologue?.path === "civil"
+                    ? "county-" + s.prologue.calendar.home
+                    : "post-" + (s.prologue?.camp.post ?? 0)),
+              )!,
+              pool.find((a) => a.id === "capital")!,
+            ].map((a, i) => (
+              <button
+                key={a.id}
+                onClick={() => {
+                  explain("");
+                  choose(a.region);
+                  set(a.id);
+                }}
+              >
+                {i
+                  ? "直达京师"
+                  : s.prologue?.path === "civil"
+                    ? "返回原籍"
+                    : "返回驻营"}
+              </button>
+            ))}
+          </div>
+        )}
+        <footer>
+          <b>
+            {pending ? "已排定" : "预计"} · {displayMonth(worldMonth(s) + 1)}{" "}
+            清晨
+          </b>
+          <h3>
+            {current.name}　→　{pending?.name ?? chosen?.name ?? "择地"}
+          </h3>
+          <p role="status">
+            {error ||
+              (pending
+                ? "撤销不返还已经使用的时段和路费。"
+                : t?.travel && !t.remaining
+                  ? "本期已赶不上，抵达后请查下科考期。"
+                  : "安排一次占一个时段" +
+                    (early ? "" : "，路费 " + fee + " 两") +
+                    "。月内仍可在本地行动。")}
+          </p>
+          <button
+            className="itinerary-add"
+            disabled={!pending && (!chosen || !s.ap || current.id === dest)}
+            onClick={handle}
+          >
+            <Navigation size={17} />
+            {pending ? "撤销行程" : "添加行程"}
+          </button>
+        </footer>
+      </article>
+    </section>
+  );
+}

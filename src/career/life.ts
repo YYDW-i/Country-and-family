@@ -1,3 +1,4 @@
+import { here, worldMonth } from "./journey";
 import { eventInOffice } from "./authority";
 import { heroines, storyWoman, encounterId, hasEncounter } from "./encounters";
 import { validateMiniGameSnapshot } from "./minigames";
@@ -37,6 +38,17 @@ const office = (s: CareerState) =>
 const officeLevel = (s: CareerState) =>
   RANKS.find((r) => r.id === office(s)?.rankId)?.level ?? -1;
 export const lifeLocation = (s: CareerState): string => {
+  // Use the five existing social circles in the new towns. A character's
+  // permanent home remains stable after appointment or a return trip.
+  if (s.prologue && s.voyage) {
+    const city = here(s);
+    if (city.id === "capital") return "京城";
+    if (city.id.startsWith("post-") && s.prologue.path !== "martial")
+      return "边镇";
+    if (city.id.startsWith("pref-")) return "临江县";
+    if (city.id.startsWith("seat-")) return "永安县";
+    return "临川县";
+  }
   const id = ext(s).government?.locationId;
   return (
     (
@@ -311,7 +323,7 @@ export function previewLifeChoice(
     choice: c,
     duty,
     reason,
-    apAfter: s.ap - (duty && onDuty(s) ? 0 : c.ap),
+    apAfter: s.ap - 1,
     householdAfter: s.treasury.household - c.household,
     publicAfter: s.treasury[publicAccount(s)] - c.publicCost,
     canAfford,
@@ -372,7 +384,7 @@ function checkedLifeChoice(s: CareerState, eventId: string, choiceId: string) {
     ? publicAvailable(s, c.publicCost, c.minRank)
     : publicAccount(s);
   const duty = isOfficeEvent(s, t.id, c.ap);
-  checkSpending(s, duty && onDuty(s) ? 0 : c.ap, c.household, duty || t.urgent);
+  checkSpending(s, 1, c.household, duty || t.urgent);
   return { t, c, account, duty };
 }
 export function resolveLifeEvent(
@@ -387,7 +399,7 @@ export function resolveLifeEvent(
     l = getLife(s),
     e = l.events.find((e) => e.id === eventId)!;
   if (duty) clockIn(s);
-  spend(s, duty ? 0 : c.ap, c.household, Boolean(t.urgent));
+  spend(s, duty ? 0 : 1, c.household, Boolean(t.urgent));
   s.treasury[account] -= c.publicCost;
   if (c.publicCost) {
     l.publicLedger.push({
@@ -759,10 +771,7 @@ export function localEncounter(s: CareerState) {
   if (
     getLife(s).ending ||
     (s.prologue
-      ? s.history.filter((h) => h.id.startsWith("encounter-")).length >
-        (s.prologue.path === "civil"
-          ? s.prologue.marks.length
-          : s.prologue.stage)
+      ? s.voyage?.metThisMonth
       : s.history.some(
           (h) => h.month === s.month && h.id.startsWith("encounter-"),
         ))
@@ -798,6 +807,7 @@ export function playEncounter(state: CareerState, id: string, choice: 0 | 1) {
     throw Error("此地此月没有这段相逢");
   const s = copy(state),
     p = s.people.find((p) => p.id === h.id)!;
+  spend(s, 1);
   p.met = true;
   p.affection = clamp(p.affection + (choice === 1 ? 10 : 4));
   p.trust = clamp(p.trust + (choice === 0 ? 8 : 3));
@@ -805,8 +815,9 @@ export function playEncounter(state: CareerState, id: string, choice: 0 | 1) {
     id: encounterId(p.id),
     month: s.month,
     kind: "interaction",
-    text: `【${h.title}】${lifeLocation(s)}遇见${p.name}，${h.choices[choice]}。${choice === 0 ? "她记住了这次援手。" : "两人约好改日再聚。"}`,
+    text: `【${h.title}】${s.prologue ? here(s).name : lifeLocation(s)}遇见${p.name}，${h.choices[choice]}。${choice === 0 ? "她记住了这次援手。" : "两人约好改日再聚。"}`,
   });
+  if (s.prologue && s.voyage) s.voyage.metThisMonth = true;
   return s;
 }
 export function marriageCandidates(s: CareerState) {
@@ -975,7 +986,7 @@ export function relocateFamily(state: CareerState, mode: "together" | "alone") {
       `携家迁居${location}，路费${moving.length * 5}两；月度食宿按新住处核算。`,
     );
   } else {
-    spend(s, 0, 3);
+    spend(s, 1, 3);
     for (const r of moving) r.affection = clamp(r.affection - 2);
     log(s, `独自赴任${location}，安排旧居照料3两；异地月费另计。`);
   }
@@ -1114,7 +1125,7 @@ export function advanceLifeMonth(state: CareerState): CareerState {
       description: `赡养、异地食宿、子女教育与聘金，应支${cost}两${paid < cost ? "；家财不足，家人健康与关系受影响" : ""}`,
     });
     for (const r of alive) {
-      if ((month - 1) % 12 === 0) r.age++;
+      if ((month - 1 + (s.voyage?.elapsed ?? 0)) % 12 === 0) r.age++;
       const distant = month - r.companionMonth > 6;
       const loss =
         (r.age >= 65 ? 1 : 0) + (paid < cost ? 2 : 0) + (r.health < 35 ? 1 : 0);
@@ -1204,7 +1215,7 @@ export function advanceLifeMonth(state: CareerState): CareerState {
     if (importantOffice(s) && rank(s) >= 15) l.importantMonths++;
     if (s.player.completedTasks > 0 && s.player.trust >= 60)
       l.politicalSupport = clamp(l.politicalSupport + 0.5);
-    if (month % 12 === 1) {
+    if (worldMonth(s, month) % 12 === 1) {
       l.dynastyStability = clamp(
         l.dynastyStability - 4 + (s.county.livelihood < 35 ? -3 : 0),
       );

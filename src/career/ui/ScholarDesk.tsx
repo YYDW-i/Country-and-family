@@ -23,7 +23,12 @@ import {
 import type { CareerState } from "../types";
 import {
   lands,
-  dateText,
+  seasonDate,
+  displayMonth,
+  here,
+  admit,
+  atlas,
+  examCity,
   plan,
   journey,
   subjectNames,
@@ -31,12 +36,19 @@ import {
 } from "../journey";
 import { labyrinth, sealGame, rain, nextTo } from "../trials";
 import type { Props } from "./OriginView";
+import { RouteMap } from "./RouteMap";
 import { portraits, backgrounds } from "./assets";
 
-type Desk = Pick<Props, "change" | "state"> & { p: Scholar; books: boolean };
-export function ScholarDesk({ state: s, p, change, books }: Desk) {
+type Desk = Pick<Props, "change" | "state"> & {
+  p: Scholar;
+  books: boolean;
+  exam: boolean;
+  back: () => void;
+};
+export function ScholarDesk({ state: s, p, change, books, exam, back }: Desk) {
+  const [map, showMap] = useState(false);
   const [view, set] = useState<"dates" | "books" | "trial">(
-      books ? "books" : "dates",
+      s.voyage?.admitted !== undefined ? "trial" : books ? "books" : "dates",
     ),
     [course, select] = useState<number | null>(null);
   const {
@@ -52,12 +64,31 @@ export function ScholarDesk({ state: s, p, change, books }: Desk) {
     gap,
     kind,
     ok,
+    city,
+    needed,
   } = plan(s);
   const [name] = EXAMS[i],
     free = remaining - travel,
     focus = gap.findIndex((n) => n > 0);
-  const go = (a: "travel" | "wait" | "term") =>
-    change(journey(s, a), a === "travel" ? "抵达考地" : "候考");
+  const go = (a: "wait" | "term") =>
+    change(journey(s, a), a === "wait" ? "候考" : "温书");
+  const [enteredPaper] = useState(i);
+  const atHall = exam && (locked || enteredPaper === i) && !travel;
+  const enter = () => {
+    change(admit(s, dest));
+    set("trial");
+  };
+  if (map)
+    return (
+      <RouteMap
+        state={s}
+        close={() => showMap(false)}
+        apply={(next) => {
+          showMap(false);
+          change(next, "驿站行程");
+        }}
+      />
+    );
   const send = (moves: number[]) => {
     const next = submitPaper(s, course, moves);
     change(next, course === null ? name : "书斋");
@@ -70,6 +101,11 @@ export function ScholarDesk({ state: s, p, change, books }: Desk) {
         state={s}
         course={course}
         cancel={() => {
+          if (course === null && s.voyage) {
+            const next = structuredClone(s);
+            delete next.voyage!.admitted;
+            change(next);
+          }
           set(course !== null ? "books" : "dates");
           select(null);
         }}
@@ -139,14 +175,20 @@ export function ScholarDesk({ state: s, p, change, books }: Desk) {
         </ol>
         <div className="scholar-loc">
           <MapPin size={17} />
-          {route[c.site][0]}
+          {here(s).name}
         </div>
       </aside>
       <article>
         <div className="study-head">
           <div>
-            <small>{dateText(c.day)}</small>
-            <h1>{view === "books" ? "静心书斋" : "赴试行程"}</h1>
+            <small>{seasonDate(s)}</small>
+            <h1>
+              {view === "books"
+                ? "静心书斋"
+                : atHall
+                  ? route[dest][0]
+                  : "赴试行程"}
+            </h1>
           </div>
           {view === "books" ? (
             <button onClick={() => set("dates")}>
@@ -155,7 +197,7 @@ export function ScholarDesk({ state: s, p, change, books }: Desk) {
             </button>
           ) : (
             !locked &&
-            i !== 10 && (
+            !atHall && (
               <button onClick={() => set("books")}>
                 <BookOpen size={17} />
                 前往书斋
@@ -178,22 +220,28 @@ export function ScholarDesk({ state: s, p, change, books }: Desk) {
               <h2>
                 {name}{" "}
                 <em>
-                  {remaining ? "距开考 " + remaining + " 日" : "今日开考"}
+                  {remaining ? "距开考 " + remaining + " 个月" : "本月开考"}
                 </em>
               </h2>
               <div>
                 <CalendarDays size={16} />
-                {dateText(date)}
+                {displayMonth(Math.floor(date / 30) + 1)}
               </div>
               <div>
                 <MapPin size={16} />
                 {route[dest][0]}
-                {travel ? "　·　需行 " + travel + " 日" : "　·　已抵达"}
+                {travel
+                  ? "　·　须赴" + atlas.find((a) => a.id === city)?.name
+                  : "　·　已抵达"}
               </div>
             </div>
             <div className="journey-route">
               {route.map(([place], j) => (
-                <div key={place} data-on={c.site === j} data-next={dest === j}>
+                <div
+                  key={place}
+                  data-on={examCity(c.home, j) === here(s).id}
+                  data-next={dest === j}
+                >
                   <i />
                   {["县署", "府署", "试院", "省闱", "京师", "宫城"][j]}
                 </div>
@@ -209,43 +257,51 @@ export function ScholarDesk({ state: s, p, change, books }: Desk) {
             </div>
             <div className="camp-report" role="status">
               {p.feedback ||
-                "先生来信　距县试还有些日子，去书斋研习，或随塾温书到考日。 "}
+                "先生来信　先补齐课业，再按月去当地考场。出城请提早一个月安排行程。 "}
             </div>
             <div className="study-head next-journey">
               <p>
-                {free < 0
-                  ? "路程或课业已赶不上本期，可重新备考。"
+                {s.voyage?.to
+                  ? "已定行程，下月到" +
+                    atlas.find((a) => a.id === s.voyage?.to)?.name
                   : focus >= 0
                     ? "尚缺" +
                       subjectNames[focus] +
-                      "，去书斋修习「" +
-                      STUDIES[focus][0] +
-                      "」。"
-                    : locked
-                      ? "三场连考，封场候试，期间不能外出。"
-                      : i === 10
-                        ? "御前策问只定甲第，不再黜落。"
-                        : i >= 4
-                          ? "秋闱逢子卯午酉，次年春闱。三场合评。"
-                          : "本地提学官按期巡考，童试与科试采用游戏排期。"}
+                      gap[focus] +
+                      "点，去书斋研习。"
+                    : i === 10
+                      ? "礼部验引，随班入殿。"
+                      : needed > 1
+                        ? "三场连考，每卷占一时段。须在清晨或晌午入闱。"
+                        : "本月一场，交卷占一个时段。"}
               </p>
-              {ok ? (
-                <button className="jade-act" onClick={() => set("trial")}>
+              {locked || (atHall && ok) ? (
+                <button className="jade-act" onClick={enter}>
                   <Stamp size={18} />
                   入场应试
                 </button>
-              ) : travel > 0 ? (
-                <button className="jade-act" onClick={() => go("travel")}>
+              ) : travel || s.voyage?.to ? (
+                <button className="jade-act" onClick={() => showMap(true)}>
                   <Footprints size={18} />
-                  启程赶考
+                  地图行程
                 </button>
-              ) : remaining > 0 && focus < 0 ? (
-                <button className="jade-act" onClick={() => go("wait")}>
-                  候至考日 <ChevronRight size={17} />
-                </button>
-              ) : (
+              ) : focus >= 0 ? (
                 <button className="jade-act" onClick={() => set("books")}>
                   补习课业
+                </button>
+              ) : remaining > 0 ? (
+                <button className="jade-act" onClick={() => go("wait")}>
+                  候至考月
+                  <ChevronRight size={17} />
+                </button>
+              ) : (
+                <button className="jade-act" onClick={back}>
+                  返回城中 ·{" "}
+                  {needed > s.ap
+                    ? "错过入闱时辰"
+                    : i === 10
+                      ? "前往礼部贡院"
+                      : "前往" + route[dest][0]}
                 </button>
               )}
             </div>
@@ -253,7 +309,7 @@ export function ScholarDesk({ state: s, p, change, books }: Desk) {
         ) : (
           <>
             <p>
-              每课四日，解对加七点，其余加三点。学识可抵挡墨雨，政务增加用印次数，洞察增加迷阵步数、减缓墨雨。
+              每课一个时段，解对加七点，其余加三点。学识可抵挡墨雨，政务增加用印次数，洞察增加迷阵步数、减缓墨雨。
             </p>
             <div className="study-cards">
               {STUDIES.map(([title, label, key], j) => (
@@ -279,28 +335,16 @@ export function ScholarDesk({ state: s, p, change, books }: Desk) {
               ))}
             </div>
             <div className="camp-report">
-              {name}　·　{dateText(date)}　／　
-              {free >= 4
-                ? "扣除路程后还可读 " + Math.floor(free / 4) + " 课。"
-                : "再读一课将错过本期，顺延至下一科。"}
+              {name}　·　{displayMonth(Math.floor(date / 30) + 1)}　／　
+              {free < 0
+                ? "本期已赶不上，请安排下科行程。"
+                : free === 0
+                  ? "本期在即，请预留入场时段。"
+                  : "还可从容研习。"}
             </div>
             <div className="study-head next-journey">
-              <p>随塾温书用完余日并留足路程。每七日三门各加一点，最多四点。</p>
-              <button
-                disabled={
-                  free < 7 ||
-                  gap.some((n) => n > Math.min(4, Math.floor(free / 7)))
-                }
-                onClick={() => {
-                  go("term");
-                  set("dates");
-                }}
-              >
-                {free >= 7 &&
-                gap.some((n) => n > Math.min(4, Math.floor(free / 7)))
-                  ? "请先补足课业"
-                  : "随塾温书 " + Math.max(0, free) + " 日"}
-              </button>
+              <p>随塾温书占一个时段，三门各加一点。</p>
+              <button onClick={() => go("term")}>随塾温书</button>
             </div>
           </>
         )}
@@ -392,7 +436,7 @@ function PaperRoom({
       <div className="study-head">
         <div>
           <small>
-            {exam ? route[c.site][0] : "静心书斋"}　／　{dateText(c.day)}
+            {exam ? route[c.site][0] : "静心书斋"}　／　{seasonDate(s)}
           </small>
           <h1>{exam ? EXAMS[i][0] + "　·　" + type : STUDIES[course][0]}</h1>
         </div>
@@ -421,9 +465,9 @@ function PaperRoom({
           <p>
             {exam
               ? "底分 " + foundation(s) + " ＋ 试艺 60 分"
-              : remaining - travel < 4
-                ? "注意，研习四日将错过本期。"
-                : "研习需四日，答对 +7，研读 +3。"}
+              : remaining - travel <= 0
+                ? "本期在即，请留意剩余时段。"
+                : "研习一时段，答对 +7，研读 +3。"}
           </p>
           {exam && (
             <strong>

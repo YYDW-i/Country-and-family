@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { FirstTown, type FocusRoom } from "./FirstTown";
-import { insideSeries } from "../journey";
+import { insideSeries, seasonDate } from "../journey";
 import { missions } from "../frontier";
 import { ScholarDesk } from "./ScholarDesk";
 import { ChevronRight, Menu, Save } from "lucide-react";
@@ -21,9 +21,17 @@ export function OriginView(props: Props) {
     civil = p.path === "civil";
   const [room, enter] = useState<FocusRoom | null>(null);
   const required = civil
-    ? insideSeries(p.marks.length) || p.marks.length >= 10
+    ? insideSeries(p.marks.length) || p.marks.length >= 11
     : !!p.battle || p.stage >= missions.length;
-  if (!required && !room) return <FirstTown {...props} enter={enter} />;
+  function back() {
+    const n = structuredClone(s);
+    if (n.voyage) delete n.voyage.admitted;
+    n.ui.scene = "town";
+    enter(null);
+    props.change(n);
+  }
+  if (!required && !room && s.voyage?.admitted === undefined)
+    return <FirstTown {...props} enter={enter} />;
   const scene = civil
     ? p.marks.length >= 10
       ? backgrounds.court
@@ -45,7 +53,7 @@ export function OriginView(props: Props) {
     >
       <header>
         <div>
-          <small>大晟　/　启程</small>
+          <small>{seasonDate(s)}</small>
           <b>
             {s.player.name}　·　
             {award
@@ -55,16 +63,7 @@ export function OriginView(props: Props) {
                 : ranks[rankOf(p.stage)]}
           </b>
         </div>
-        {!required && (
-          <button
-            onClick={() => {
-              enter(null);
-              props.change({ ...s, ui: { ...s.ui, scene: "town" } });
-            }}
-          >
-            返回城镇
-          </button>
-        )}
+        {!required && <button onClick={back}>返回城镇</button>}
         {!(!civil && p.battle) && (
           <button onClick={() => open("profile")}>个人属性</button>
         )}
@@ -78,7 +77,17 @@ export function OriginView(props: Props) {
         </button>
       </header>
       {civil ? (
-        <Academy {...props} p={p} books={room === "books"} />
+        <Academy
+          {...props}
+          p={p}
+          books={room === "books"}
+          exam={
+            room === "exam" ||
+            insideSeries(p.marks.length) ||
+            s.voyage?.admitted !== undefined
+          }
+          back={back}
+        />
       ) : (
         <Barracks {...props} p={p} practice={room === "practice"} />
       )}
@@ -90,7 +99,14 @@ function Academy({
   p,
   change,
   books,
-}: Props & { books: boolean; p: Extract<Origin, { path: "civil" }> }) {
+  exam,
+  back,
+}: Props & {
+  exam: boolean;
+  back: () => void;
+  books: boolean;
+  p: Extract<Origin, { path: "civil" }>;
+}) {
   const i = p.marks.length;
   if (i === EXAMS.length) {
     const h = honours(p.marks);
@@ -144,5 +160,14 @@ function Academy({
       </section>
     );
   }
-  return <ScholarDesk books={books} state={s} p={p} change={change} />;
+  return (
+    <ScholarDesk
+      exam={exam}
+      back={back}
+      books={books}
+      state={s}
+      p={p}
+      change={change}
+    />
+  );
 }

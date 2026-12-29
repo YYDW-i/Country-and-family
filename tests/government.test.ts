@@ -101,7 +101,7 @@ describe("十八品实权与多样案牍", () => {
       governmentState(bad).records.at(-1)!.score,
     );
     expect(good.ap).toBe(s.ap - 1);
-    expect(s.ap).toBe(3);
+    expect(s.ap).toBe(4);
     expect(submitDocket(good, d.id, draft)).toBe(good);
   });
   it("文契必须听证和选证物，巡查必须有限人手分两处", () => {
@@ -234,8 +234,10 @@ describe("十八品实权与多样案牍", () => {
     s.player.tenure = 12;
     s.treasury.household = 100;
     const moved = travelGovernment(s, "yongan");
-    expect(governmentState(moved).locationId).toBe("yongan");
-    expect(moved.ap).toBe(2);
+    expect(governmentState(moved).locationId).toBe("linchuan");
+    expect(moved.voyage?.to).toBe("yongan");
+    expect(() => travelGovernment(moved, "capital")).toThrow();
+    expect(moved.ap).toBe(3);
     expect(moved.treasury.household).toBe(94);
     const vacancy = governmentState(s).vacancies.find(
       (v) => v.positionId === s.player.positionId && v.locationId === "yongan",

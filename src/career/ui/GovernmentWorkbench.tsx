@@ -1,3 +1,4 @@
+import { worldMonth } from "../journey";
 import {
   ArrowLeft,
   ArrowRight,
@@ -33,7 +34,7 @@ import type {
   GovernmentWorkbenchProps,
 } from "../governmentTypes";
 import { dateLabel } from "./Primitives";
-import { onDuty } from "../workday";
+
 import { caseFor, hearingFor } from "../hearings";
 
 const line: CSSProperties = {
@@ -539,7 +540,7 @@ function DocketForm({
                       onChange={() => choose(r.id)}
                     />
                   </td>
-                  <td style={line}>{dateLabel(r.month)}</td>
+                  <td style={line}>{dateLabel(worldMonth(s, r.month))}</td>
                   <td style={line}>
                     {r.score} / {r.onTime ? "按期" : "逾期"}
                   </td>
@@ -804,19 +805,21 @@ export function GovernmentWorkbench({
               <button
                 key={place.id}
                 type="button"
-                disabled={place.id === g.locationId}
+                disabled={place.id === g.locationId || !!s.voyage?.to || !s.ap}
                 aria-pressed={place.id === g.locationId}
                 onClick={() =>
                   update(
                     (w) => travelGovernment(w, place.id),
-                    `已到${place.name}`,
+                    `下月清晨抵达${place.name}`,
                   )
                 }
               >
                 {place.name}
                 {place.id === g.locationId
                   ? " · 身在此处"
-                  : ` · 1行动/${place.fare}两家财`}
+                  : place.id === s.voyage?.to
+                    ? " · 下月抵达"
+                    : ` · 1时段/${place.fare}两家财`}
               </button>
             ))}
           </nav>
@@ -884,7 +887,7 @@ export function GovernmentWorkbench({
               <div className="case-desk">
                 <header>
                   <h3>{caseScenes[d.kind][2]}</h3>
-                  <span>{dateLabel(d.dueMonth)} 止</span>
+                  <span>{dateLabel(worldMonth(s, d.dueMonth))} 止</span>
                 </header>
                 {["completed", "handed-over"].includes(d.status) ? (
                   <div className="filed-report">
@@ -918,18 +921,14 @@ export function GovernmentWorkbench({
                   <>
                     <DocketForm docket={d} state={s} change={change} />
                     <footer>
-                      <span>
-                        {onDuty(s)
-                          ? "本月余件免耗行动"
-                          : "首件用一点，本月余件免费"}
-                      </span>
+                      <span>每件占一个时段</span>
                       <button
                         className="career-primary"
-                        disabled={!onDuty(s) && s.ap === 0}
+                        disabled={s.ap === 0}
                         onClick={submit}
                       >
                         <Stamp size={18} />
-                        {onDuty(s) ? "签署处置" : "签署处置 · 1 点"}
+                        签署处置 · 1 时段
                       </button>
                     </footer>
                     {d.result && <p className="career-result">{d.result}</p>}
@@ -972,7 +971,9 @@ export function GovernmentWorkbench({
                         }{" "}
                         · {position?.name}
                       </td>
-                      <td style={line}>{dateLabel(v.expiresMonth)}</td>
+                      <td style={line}>
+                        {dateLabel(worldMonth(s, v.expiresMonth))}
+                      </td>
                       <td style={line}>
                         <button
                           type="button"
@@ -1016,7 +1017,7 @@ export function GovernmentWorkbench({
               <tbody>
                 {g.followups.slice(-20).map((f) => (
                   <tr key={f.id}>
-                    <td style={line}>{dateLabel(f.dueMonth)}</td>
+                    <td style={line}>{dateLabel(worldMonth(s, f.dueMonth))}</td>
                     <td style={line}>{f.text}</td>
                     <td style={line}>{f.settled ? "已回报" : "待回报"}</td>
                   </tr>

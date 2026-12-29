@@ -6,11 +6,17 @@ import {
   familyAction,
   playEncounter,
 } from "./life";
-import { lands, plan, tick, dateText } from "./journey";
+import {
+  lands,
+  plan,
+  finishPhase,
+  here,
+  seasonDate,
+  worldMonth,
+} from "./journey";
 import { missions } from "./frontier";
 
-// An errand unfolds once per milestone. Neither waiting nor a failed paper
-// renews the reward. IDs live in the same journal as the later career.
+// Track each monthly activity in the same journal as the later career.
 const tales = [
   [
     "漏雨的书摊",
@@ -115,25 +121,22 @@ export function street(s: CareerState) {
   const step = civil ? p.marks.length : p.stage;
   const day = civil ? p.calendar.day : p.camp.day;
   const home = lands[civil ? p.calendar.home : p.camp.home];
-  const site = civil ? p.calendar.site : 0;
-  const place = civil
-    ? [home[1] + "县", home[2] + "府", home[2] + "府", home[3], "京师", "宫城"][
-        site
-      ]
-    : lands[p.camp.post][4] + "镇";
-  const date = civil ? dateText(day) : "从军第 " + day + " 日";
+  const city = here(s);
+  const place = city.name;
+  const date = seasonDate(s);
   const trip = civil && step < 11 ? plan(s) : null;
   const locked = civil
-    ? !trip || trip.locked || trip.i === 10
+    ? !trip || trip.locked
     : !!p.battle || p.stage === missions.length;
   const reason = locked
     ? "本场尚未结束"
-    : trip && trip.remaining <= trip.travel
-      ? "须为正期留足行程，请先赴试"
-      : day >= (civil ? 72000 : 99979)
-        ? "游历时日已满"
-        : "";
-  const key = "street-" + step;
+    : day >= (civil ? 71999 : 99979)
+      ? "游历时日已满"
+      : "";
+  const key = "streets-" + worldMonth(s);
+  const eventIndex =
+    (((s.seed >>> 0) % tales.length) + 5 * (worldMonth(s) - 1) + city.region) %
+    tales.length;
   const done = (name: string) =>
     s.history.some((h) => h.id === key + "-" + name);
   const guests = s.people.filter(
@@ -156,7 +159,7 @@ export function street(s: CareerState) {
     key,
     done,
     guests,
-    tale: tales[(step + (civil ? 0 : 3)) % tales.length],
+    tale: tales[eventIndex],
   };
 }
 export type Outing =
@@ -180,7 +183,7 @@ export function takeDay(state: CareerState, action: Outing) {
       text: date + " · " + place + "　" + text,
     });
   if ((id === "tale" || id === "work" || id === "tea") && done(id))
-    throw Error("此事已毕，推进主线后再来");
+    throw Error("此事已毕，下月再来");
   switch (action.kind) {
     case "visit":
     case "care":
@@ -194,7 +197,7 @@ export function takeDay(state: CareerState, action: Outing) {
     case "learn":
       if (!guests.some((g) => g.id === action.id)) throw Error("此人不在城中");
       if (action.kind === "learn" && done("learn-" + action.id))
-        throw Error("今日功课已足");
+        throw Error("本月已向此人请教过");
       s = interactLifePerson(
         s,
         action.id,
@@ -237,11 +240,7 @@ export function takeDay(state: CareerState, action: Outing) {
       );
       break;
   }
-  // Before taking office, actions cost a day, never an official action point.
-  s.ap = state.ap;
-  const p = s.prologue!;
-  if (p.path === "civil") tick(s, p.calendar, 1);
-  else p.camp.day = day + 1;
-  p.feedback = s.history.at(-1)!.text;
+  s.prologue!.feedback = s.history.at(-1)!.text;
+  finishPhase(s, s.ap < state.ap);
   return s;
 }

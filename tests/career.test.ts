@@ -26,7 +26,7 @@ describe("自由生涯内核", () => {
   it("同种子生成相同的独立事件与26名去重人物", () => {
     const a = start();
     expect(a).toEqual(start());
-    expect(a.ap).toBe(3);
+    expect(a.ap).toBe(4);
     expect(a.people).toHaveLength(26);
     expect(new Set(a.people.map((p) => p.name)).size).toBe(26);
     expect(a.people.filter((p) => p.historical)).toHaveLength(2);
@@ -63,7 +63,7 @@ describe("自由生涯内核", () => {
     const wrong = resolveTask(original, task.id, "verify", 999);
     expect(wrong.tasks[0].status).toBe("review");
     expect(wrong.player.completedTasks).toBe(0);
-    expect(wrong.ap).toBe(2);
+    expect(wrong.ap).toBe(3);
     const correct = resolveTask(
       wrong,
       task.id,
@@ -73,15 +73,16 @@ describe("自由生涯内核", () => {
     expect(correct.tasks[0].status).toBe("completed");
     expect(correct.player.completedTasks).toBe(1);
     expect(resolveTask(correct, task.id, "verify", 999)).toBe(correct);
-    expect(original.ap).toBe(3);
+    expect(original.ap).toBe(4);
     expect(original.tasks[0].status).toBe("pending");
     expect(correct.treasury).toEqual(original.treasury);
   });
-  it("保留最后行动处理紧急公务，处理后可以正常用尽三行动", () => {
+  it("保留最后行动处理紧急公务，处理后可以正常用尽四行动", () => {
     let state = start();
     const person = state.people[0];
     state = interactPerson(state, person.id, "learn");
     state = interactPerson(state, person.id, "work");
+    state = interactPerson(state, person.id, "learn");
     expect(() => interactPerson(state, person.id, "learn")).toThrow(/紧急/);
     state = resolveTask(state, state.tasks[0].id, "delegate");
     expect(state.ap).toBe(0);
@@ -115,7 +116,7 @@ describe("自由生涯内核", () => {
     );
     expect(next.player.discipline).toBeGreaterThan(0);
     expect(next.player.positionId).toBe(state.player.positionId);
-    expect(next.ap).toBe(3);
+    expect(next.ap).toBe(4);
     expect(next.history.some((h) => h.kind === "discipline")).toBe(true);
   });
   it("官品不直接增加权限，低阶不得签预算", () => {
@@ -337,13 +338,13 @@ describe("自由生涯内核", () => {
     );
     expect(next.ap).toBe(state.ap);
   });
-  it("复查中相同错误答案重复提交幂等，改答影响考评但不再扣点", () => {
+  it("复查中相同错误答案重复提交幂等，改答影响考评且占用时段", () => {
     const state = start(),
       id = state.tasks[0].id;
     const wrong = resolveTask(state, id, "verify", 999);
     expect(resolveTask(wrong, id, "verify", 999)).toBe(wrong);
     const revised = resolveTask(wrong, id, "verify", 998);
-    expect(revised.ap).toBe(wrong.ap);
+    expect(revised.ap).toBe(wrong.ap - 1);
     expect(revised.player.trust).toBe(wrong.player.trust - 2);
     expect(revised.tasks[0].attempts).toBe(wrong.tasks[0].attempts + 1);
     const correct = resolveTask(

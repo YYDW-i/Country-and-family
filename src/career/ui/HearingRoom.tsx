@@ -3,7 +3,7 @@ import { Scale, BookmarkCheck, MessageCircle } from "lucide-react";
 import { caseFor, hearingFor, hearCase, ruling } from "../hearings";
 import type { GovernmentWorkbenchProps } from "../governmentTypes";
 import { governmentLevel, governmentState } from "../government";
-import { onDuty } from "../workday";
+
 export function HearingRoom({
   state: s,
   update,
@@ -127,21 +127,18 @@ export function HearingRoom({
           <span>
             {!atOffice
               ? "请先返回任职地问案"
-              : !onDuty(s) && !s.ap
-                ? "本月已无行动点办理首件公务"
+              : !s.ap
+                ? "本月没有剩余时段"
                 : "本月选办 · 问话与采证不耗点，未办下月换案"}
           </span>
           <button
             disabled={
-              !atOffice ||
-              h.pins.length !== 2 ||
-              h.finding === null ||
-              (!onDuty(s) && !s.ap)
+              !atOffice || h.pins.length !== 2 || h.finding === null || !s.ap
             }
             className="career-primary"
             onClick={() => act({ type: "file" })}
           >
-            {onDuty(s) ? "呈交案卷" : "呈交案卷 · 1 点"}
+            呈交案卷 · 1 时段
           </button>
         </footer>
       )}

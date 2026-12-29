@@ -85,11 +85,15 @@ export function MingAtlas({
   pick,
   military,
   home,
+  travel,
+  target,
 }: {
   index: number;
   pick: (n: number) => void;
   military: boolean;
   home: number;
+  travel?: boolean;
+  target?: number;
 }) {
   const region = lands[index],
     Icon = military ? Flag : MapPin;
@@ -98,7 +102,7 @@ export function MingAtlas({
       <div className="map-head">
         <div>
           <small>山 河 舆 图　／　两京十三布政司</small>
-          <h2>{military ? "择营投军" : "择定籍贯"}</h2>
+          <h2>{travel ? "驿路行程" : military ? "择营投军" : "择定籍贯"}</h2>
         </div>
         <Compass size={44} strokeWidth={1.1} />
       </div>
@@ -223,8 +227,28 @@ export function MingAtlas({
           ].map(([x, y]) => (
             <use key={x} href="#hill31" x={x} y={y} opacity=".65" />
           ))}
+          {travel &&
+            areas.map(([x, y], i) =>
+              home === i || target === i ? (
+                <g key={i} transform={"translate(" + x + "," + (y - 31) + ")"}>
+                  <circle
+                    r={16}
+                    fill={target === i ? "#99371f" : "#1a3935"}
+                    stroke="#f4ce88"
+                    strokeWidth={2}
+                  />
+                  <text y={6} textAnchor="middle" fontSize={17} fill="#ffecb7">
+                    {home === i && target === i
+                      ? "同"
+                      : home === i
+                        ? "驻"
+                        : "考"}
+                  </text>
+                </g>
+              ) : null,
+            )}
           <rect width="735" height="614" filter="url(#grain31)" opacity=".11" />
-          {military && index !== home && (
+          {(travel || military) && index !== home && (
             <path
               d={
                 "M" +
@@ -248,17 +272,23 @@ export function MingAtlas({
         <Icon size={23} />
         <div>
           <b>
-            {region[0]}　·　{military ? region[4] + "营" : region[1] + "县"}
+            {region[0]}
+            {!travel &&
+              "　·　" + (military ? region[4] + "营" : region[1] + "县")}
           </b>
           <small>
-            {military
-              ? region[5] + "　／　" + regiments[unit(index)].join(" · ")
-              : region[2] +
-                "府　→　" +
-                region[3] +
-                "贡院　→　京师　·　进京约 " +
-                region[6] +
-                " 日"}
+            {travel
+              ? target === home
+                ? "同 · 本人和考地同省　　请核对右侧城名"
+                : target === undefined
+                  ? "驻 · 所在地　　虚线 · 拟定路线"
+                  : "驻 · 所在地　　考 · 下场考试所在省　　虚线 · 拟定路线"
+              : military
+                ? region[5] + "　／　" + regiments[unit(index)].join(" · ")
+                : region[2] +
+                  "府　→　" +
+                  region[3] +
+                  "贡院　→　京师　·　跨城次月抵达"}
           </small>
         </div>
       </div>

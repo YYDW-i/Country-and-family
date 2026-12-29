@@ -1424,16 +1424,18 @@ export function travelGovernment(
   const place = GOVERNMENT_LOCATIONS.find((l) => l.id === destination);
   if (!place) throw new Error("目的地点无效");
   if (governmentState(state).locationId === destination) return state;
+  if (state.prologue || state.voyage?.to) throw Error("请先确认或撤销已有行程");
   checkAction(state);
   if (state.treasury.household < place.fare)
     throw new Error(`差旅需家财${place.fare}两`);
   const s = structuredClone(state);
   s.ap--;
   s.treasury.household -= place.fare;
-  governmentState(s).locationId = destination;
+  s.voyage ??= { elapsed: 0, city: governmentState(s).locationId };
+  s.voyage.to = destination;
   log(
     s,
-    `赴${place.name}差旅，家财支${place.fare}两、行动1；任书与县库未随旅行变更`,
+    `下月抵达${place.name}，差旅支出${place.fare}两，占一个时段。任书与县库不变。`,
   );
   return s;
 }

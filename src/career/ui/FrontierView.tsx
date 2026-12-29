@@ -52,7 +52,7 @@ export function Barracks({
     <section className="garrison">
       <div className="camp-letter">
         <div className="proclaim">
-          {lands[p.camp.post][4]}营　／　从军第 {p.camp.day} 日　·　
+          {lands[p.camp.post][4]}营　／　行伍第 {p.camp.day} 时段　·　
           {m ? "第" + "一二三四"[i] + "章　" + chapters[i] : "军 功 告 成"}
         </div>
         <h1>{m ? m.name : "拜将受印"}</h1>
@@ -160,7 +160,7 @@ export function Barracks({
             </div>
             <div className="barrack-tabs">
               <button aria-pressed={daily} onClick={() => showDaily(true)}>
-                营中一日
+                营中日常
               </button>
               <button aria-pressed={!daily} onClick={() => showDaily(false)}>
                 习武 {free ? " · " + free + " 点" : ""}
@@ -303,7 +303,7 @@ function CampDiary({ p, state: s, change }: Props & { p: Soldier }) {
         ))}
       </div>
       <div className="camp-day-end">
-        <small>任选一事度日，随时可出战。</small>
+        <small>每事一个时段，出战在回营时结算。</small>
         <button onClick={() => act(5)}>营中闲逛</button>
       </div>
     </div>

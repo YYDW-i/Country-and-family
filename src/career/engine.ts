@@ -293,7 +293,7 @@ export function createCareer(options: CreateCareerOptions): CareerState {
     seed,
     rng: seed,
     month: 1,
-    ap: 3,
+    ap: 4,
     player: {
       id: "player",
       name: options.name.trim(),
@@ -554,10 +554,10 @@ export function advanceMonth(
   s.lastSettledMonth = s.month;
   s.month++;
   for (const text of petitionEchoes(s)) log(s, "month", "民间回音 · " + text);
-  s.ap = 3;
+  s.ap = 4;
   if (s.player.positionId) s.player.tenure++;
   s.player.stress = clamp(s.player.stress - 2);
-  if ((s.month - 1) % 12 === 0) s.player.age++;
+  if ((s.month - 1 + (s.voyage?.elapsed ?? 0)) % 12 === 0) s.player.age++;
   s.budget = emptyBudget();
   s.ui.draft.budget = emptyBudget();
   s.ui.draft.taskId = "";

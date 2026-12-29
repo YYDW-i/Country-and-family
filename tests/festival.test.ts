@@ -59,7 +59,7 @@ it.each(["lantern", "pairs"] as const)(
     expect(() => tapPuzzle(s, id, 1)).toThrow();
     s = resolveLifeEvent(s, e.id, "join");
     expect(resolveLifeEvent(s, e.id, "join")).toBe(s);
-    expect(s.ap).toBe(2);
+    expect(s.ap).toBe(3);
     g().taps!.push(77);
     expect(() => deserializeCareer(serializeCareer(s))).toThrow();
   },
