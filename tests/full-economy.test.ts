@@ -1,3 +1,5 @@
+import { startDuty } from "../src/career/workday";
+import { districts, issueDecree, officeFunds } from "../src/career/mandate";
 import { expect, it } from "vitest";
 import {
   createFullCareer,
@@ -10,7 +12,7 @@ import {
   submitDocket,
   settleGovernmentMonth,
 } from "../src/career/government";
-import { setBudget, resolveTask } from "../src/career/engine";
+import { resolveTask } from "../src/career/engine";
 import { hirePerson, assignDuty } from "../src/career/life";
 import { applyMilitaryOffice } from "../src/career/military";
 
@@ -22,7 +24,7 @@ const start = () =>
     focus: "administration",
     seed: 42,
   });
-it("国库预算预留和中枢实际公务共用任书额度", () => {
+it("中枢实际公务按任所结余支取，历史额度不再限支", () => {
   let s = start();
   s.player.positionId = POSITIONS[17].id;
   s.player.rankId = POSITIONS[17].rankId;
@@ -32,14 +34,17 @@ it("国库预算预留和中枢实际公务共用任书额度", () => {
       (d) => d.kind === "policy" && d.month === s.month,
     );
     if (d) {
-      s = setBudget(s, {
-        relief: POSITIONS[17].budgetLimit,
-        works: 0,
-        security: 0,
-        school: 0,
-        reserve: 0,
-      });
-      expect(() => submitDocket(s, d.id, { plan: "relief" })).toThrow(/额度/);
+      s = startDuty(s);
+      const counties = districts(s);
+      for (let i = 0; i < 100; i++)
+        s = issueDecree(s, {
+          kind: "兴修",
+          district: counties[i % counties.length].id,
+        });
+      expect(officeFunds(s)).toBeGreaterThanOrEqual(120);
+      expect(officeFunds(submitDocket(s, d.id, { plan: "relief" }))).toBe(
+        officeFunds(s) - 120,
+      );
       return;
     }
     s = advanceFullMonth(s, s.month);

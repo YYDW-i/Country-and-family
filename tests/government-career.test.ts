@@ -74,7 +74,7 @@ function appropriate(s: CareerState, d: GovernmentDocket): DocketPayload {
   }
 }
 
-it("从书办实际办理不同公务、逐年考绩与季度任命，十八级可达", () => {
+it("从书办实际办理不同公务、逐年考绩与季度任命，县令至宰相依次可达", () => {
   let s = createFullCareer({
     name: "循吏",
     gender: "female",
@@ -85,6 +85,7 @@ it("从书办实际办理不同公务、逐年考绩与季度任命，十八级�
   const reached = new Set([s.player.rankId]),
     kinds = new Set<string>();
   for (let cycle = 0; cycle < 320 && s.player.rankId !== "rank-17"; cycle++) {
+    reached.add(s.player.rankId);
     const task = s.tasks.find(
       (t) => t.month === s.month && t.status === "pending",
     )!;
@@ -133,7 +134,10 @@ it("从书办实际办理不同公务、逐年考绩与季度任命，十八级�
     s.player.rankId,
     `第${s.month}月，任职${s.player.tenure}月，完成${s.player.completedTasks}，信任${s.player.trust}`,
   ).toBe("rank-17");
-  expect(reached.size).toBe(18);
+  reached.add(s.player.rankId);
+  expect([...reached]).toEqual(
+    [0, 1, 2, 3, 4, 5, 11, 13, 15, 16, 17].map((i) => "rank-" + i),
+  );
   expect(kinds.size).toBe(9);
   expect(
     governmentState(s).reports.some(

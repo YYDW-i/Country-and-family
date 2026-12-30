@@ -6,12 +6,29 @@ export async function restUntilDawn(page: Page) {
   throw Error("深夜后没有自动换月");
 }
 export async function readReport(page: Page, panel: string) {
-  await page.getByRole("button", { name: "奏疏", exact: true }).click();
   await page
-    .locator(".desk-split nav button[data-panel=" + panel + "]")
+    .locator('.callers button[data-panel="' + panel + '"]')
     .first()
     .click();
-  await page.getByRole("button", { name: "亲阅原卷" }).click();
+}
+// 固定本月接见名单，复现指定流程。随机抽取、重读不变另有测试。
+export function schedule(s: CareerState, ...ids: string[]) {
+  const g = s.expansion!.government;
+  const b = (g.bureau ??= { districts: {}, staff: [], ledger: [] });
+  b.audience = {
+    month: s.month,
+    ids: ids.map((id) =>
+      id === "tasks"
+        ? s.tasks.find((t) => t.month === s.month)!.id
+        : (g.dockets.find(
+            (d) =>
+              d.kind === id &&
+              d.officeId === s.player.positionId &&
+              d.month === s.month,
+          )?.id ?? id),
+    ),
+  };
+  return s;
 }
 import { readFileSync } from "node:fs";
 import type { CareerState } from "../../src/career/types";

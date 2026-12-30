@@ -1,4 +1,4 @@
-import { readReport } from "./full-fixtures";
+import { readReport, schedule } from "./full-fixtures";
 import { expect, test } from "@playwright/test";
 import {
   battleFixture,
@@ -9,7 +9,7 @@ import {
 } from "./full-fixtures";
 
 test("首月公署是急件分流和证物听证，均有实际不同操作", async ({ page }) => {
-  await loadFull(page, fullFixture());
+  await loadFull(page, schedule(fullFixture(), "priority", "evidence"));
   await page.getByRole("button", { name: "衙门", exact: true }).click();
   await page.locator(".face-card").first().click();
   await page.getByRole("button", { name: "升堂理事" }).click();
@@ -20,10 +20,8 @@ test("首月公署是急件分流和证物听证，均有实际不同操作", as
     .getByRole("button", { name: "签署处置 · 清晨同办", exact: true })
     .click();
   await expect(page.getByRole("status")).toContainText("已");
-  await page
-    .getByRole("navigation", { name: "卷宗目录" })
-    .getByRole("button", { name: /田界文契听证/ })
-    .click();
+  await page.keyboard.press("Escape");
+  await readReport(page, "government");
   await page.getByLabel("印鉴底簿").check();
   await page.getByLabel("里正方守正证言").check();
   await page.getByLabel("处置意见").selectOption("rehear");

@@ -161,6 +161,9 @@ export interface LifeState {
   motherId?: string;
   marriagePreference: "open" | "unmarried";
   pregnancyDue: number | null;
+  // 首胎沿用原存档字段，其他伴侣各自记产期。
+  expecting?: { id: string; due: number }[];
+  agesRevised?: boolean;
   childSequence: number;
   familyLedger: { month: number; cost: number; description: string }[];
   publicLedger: {

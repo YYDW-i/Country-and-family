@@ -1,9 +1,17 @@
-import { petitionFor, recommend, petitionChoice } from "./petitions";
-import { appointmentCandidates, resolveTask } from "./engine";
-import { advanceFullMonth } from "./fullCareer";
-import { submitDocket } from "./government";
-import type { DocketPayload, GovernmentDocket } from "./governmentTypes";
-import type { CareerState } from "./types";
+// 仅在旧卷回归测试中模拟早期版本的批量操作。
+import {
+  petitionFor,
+  recommend,
+  petitionChoice,
+} from "../src/career/petitions";
+import { appointmentCandidates, resolveTask } from "../src/career/engine";
+import { advanceFullMonth } from "../src/career/fullCareer";
+import { submitDocket } from "../src/career/government";
+import type {
+  DocketPayload,
+  GovernmentDocket,
+} from "../src/career/governmentTypes";
+import type { CareerState } from "../src/career/types";
 
 function instructions(
   d: GovernmentDocket,

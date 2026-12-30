@@ -73,7 +73,8 @@ const write = (name: string, s: CareerState) => {
   fs.writeFileSync(`${dir}/${name}.json`, JSON.stringify(s));
   fs.writeFileSync(`${dir}/${name}.save.json`, save);
 };
-for (const level of [0, 2, 5, 17]) write(`full-${level}`, fullFixture(level));
+for (const level of [0, 2, 5, 11, 13, 15, 16, 17])
+  write(`full-${level}`, fullFixture(level));
 for (const kind of [
   "priority",
   "evidence",

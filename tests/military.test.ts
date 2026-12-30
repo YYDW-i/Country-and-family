@@ -70,7 +70,7 @@ describe("自由军职与授权战役", () => {
       /授权/,
     );
   });
-  it("军费须上级批准额度，从有限国库等额转入，同月不重领", () => {
+  it("军费不受任书月额度限制，从有限国库等额转入，同月不重领", () => {
     const s = commander();
     s.ap = 3;
     const n = requestMilitaryFunding(s, 300);
@@ -79,7 +79,10 @@ describe("自由军职与授权战役", () => {
     expect(n.treasury.household).toBe(s.treasury.household);
     expect(n.ap).toBe(2);
     expect(requestMilitaryFunding(n, 300)).toBe(n);
-    expect(() => requestMilitaryFunding(s, 999999)).toThrow(/额度/);
+    expect(requestMilitaryFunding(s, 3000).treasury.military).toBe(
+      s.treasury.military + 3000,
+    );
+    expect(() => requestMilitaryFunding(s, 999999)).toThrow(/国库/);
     s.treasury.national = 1;
     expect(() => requestMilitaryFunding(s, 300)).toThrow(/国库/);
   });

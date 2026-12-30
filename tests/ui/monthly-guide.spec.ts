@@ -1,4 +1,4 @@
-import { restUntilDawn, readReport } from "./full-fixtures";
+import { schedule, restUntilDawn, readReport } from "./full-fixtures";
 import { test, expect, type Page } from "@playwright/test";
 import playCivil from "../../scripts/play-civil.cjs";
 import { battleFixture, fullFixture, loadFull } from "./full-fixtures";
@@ -49,12 +49,10 @@ test("从县试到升迁指引、相逢与次月回音", async ({ page }) => {
   await click("衙门");
   await page.locator(".face-card").first().click();
   await click("升堂理事");
-  await readReport(page, "government");
+  await click("奏疏");
   await capture(page, "office");
   await escape();
-  await click("奏");
-  await click("幕僚代办");
-  await click("照此办理");
+  await expect(page.locator(".callers button").first()).toBeVisible();
   await click("退");
   await click("自宅");
   await click("家书与亲属");
@@ -68,6 +66,7 @@ test("从县试到升迁指引、相逢与次月回音", async ({ page }) => {
   await escape();
   await restUntilDawn(page);
   await click("启程");
+  await loadFull(page, schedule(battleFixture("month-two"), "tasks"));
   await click("衙门");
   await page.locator(".face-row button").first().click();
   await click("升堂理事");
@@ -76,9 +75,7 @@ test("从县试到升迁指引、相逢与次月回音", async ({ page }) => {
   await click(/先运沙袋/);
   await expect(page.getByRole("dialog")).toContainText("河工 +3");
   await escape();
-  await click("奏");
-  await click("幕僚代办");
-  await click("照此办理");
+  await expect(page.locator(".callers button")).toHaveCount(0);
   await click("退");
   await restUntilDawn(page);
   await click("启程");

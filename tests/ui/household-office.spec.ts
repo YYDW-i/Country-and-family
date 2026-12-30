@@ -122,9 +122,10 @@ test("县令升堂任免、户工联动、退堂存读和月结", async ({ page:
   await snap(p, "economy");
   await click("合卷");
   await click("户");
-  await click("三县仓册");
-  await expect(p.locator(".desk-body tbody tr")).toHaveCount(3);
-  await click("合卷");
+  await click("历月账本");
+  await expect(p.getByRole("dialog")).toContainText("本月实付公款 100 两");
+  await expect(p.getByRole("dialog")).not.toContainText("国库");
+  await p.keyboard.press("Escape");
   await click("礼");
   await click("乡里教化");
   await p.getByRole("button", { name: "施行" }).last().click();

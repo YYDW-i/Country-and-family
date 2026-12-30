@@ -15,7 +15,7 @@ import {
   departmentSpent,
 } from "../src/career/departments";
 import { POSITIONS } from "../src/career/catalog";
-import { previewRoutine } from "../src/career/routine";
+import { previewRoutine } from "./legacyRoutine";
 import { timeOf } from "../src/career/journey";
 const county = () =>
   deserializeCareer(
@@ -103,7 +103,7 @@ it("按人数收工钱，奇数向上取整，工坊上限、裁减和公账一�
   expect(() => issueDirective(reduced, { kind: "水渠" })).toThrow(/工匠/);
 });
 
-it("礼司教化同时计入民生、教育与农业，并保留支出和本月办理限制", () => {
+it("礼司教化同时计入民生、教育与农业，实支累计不设本月限额", () => {
   const s = startDuty(advanceFullMonth(county(), 1));
   const n = issueDirective(issueDirective(s, { kind: "乡饮敬老" }), {
     kind: "刊印农书",
@@ -112,6 +112,6 @@ it("礼司教化同时计入民生、教育与农业，并保留支出和本月�
   expect(n.county.livelihood).toBe(s.county.livelihood + 3);
   expect(districtOf(n).farm).toBe(districtOf(s).farm + 3);
   expect(departmentSpent(n)).toBe(32);
-  expect(() => issueDirective(n, { kind: "乡饮敬老" })).toThrow(/已经/);
+  expect(departmentSpent(issueDirective(n, { kind: "乡饮敬老" }))).toBe(44);
   expect(deserializeCareer(serializeCareer(n))).toEqual(n);
 });

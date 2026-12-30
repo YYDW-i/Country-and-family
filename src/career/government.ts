@@ -1,7 +1,16 @@
+import { validateParties } from "./parties";
+import {
+  debit,
+  installMandate,
+  settleMandate,
+  mandateSchema,
+  getMandate,
+} from "./mandate";
+import { civilPath, nextCivil } from "./catalog";
 import { POSITIONS, RANKS } from "./catalog";
 import { applyStaff, bureauSchema } from "./departments";
 import { checkDuty, clockIn } from "./workday";
-import { lifePublicSpending, specialtyEffects } from "./life";
+import { specialtyEffects } from "./life";
 import type { Duty } from "./lifeTypes";
 import type {
   AppointmentOffer,
@@ -93,8 +102,10 @@ function log(
     text,
   });
 }
-function activeLocation(s: CareerState): LocationId {
-  return office(s)?.location === "京城" ? "capital" : "linchuan";
+function activeLocation(s: CareerState, id = s.player.positionId): LocationId {
+  return POSITIONS.find((p) => p.id === id)?.location === "京城"
+    ? "capital"
+    : "linchuan";
 }
 function checkAction(s: CareerState) {
   const expansion = (
@@ -133,22 +144,24 @@ function refreshVacancies(s: CareerState) {
     quarter = Math.floor((s.month - 1) / 3);
   if (g.lastVacancyQuarter === quarter) return;
   g.lastVacancyQuarter = quarter;
-  g.vacancies = POSITIONS.flatMap((p) =>
-    (p.location === "京城" ? ["capital" as LocationId] : countyIds).map(
-      (locationId) => ({
-        id: `vacancy-${quarter}-${p.id}-${locationId}`,
-        positionId: p.id,
-        locationId,
-        month: quarter * 3 + 1,
-        expiresMonth: quarter * 3 + 3,
-        filled: false,
-      }),
-    ),
-  ).filter(
-    (v) =>
-      v.positionId !== s.player.positionId ||
-      v.locationId !== g.officeLocationId,
-  );
+  g.vacancies = POSITIONS.filter((_, i) => civilPath.includes(i))
+    .flatMap((p) =>
+      (p.location === "京城" ? ["capital" as LocationId] : countyIds).map(
+        (locationId) => ({
+          id: `vacancy-${quarter}-${p.id}-${locationId}`,
+          positionId: p.id,
+          locationId,
+          month: quarter * 3 + 1,
+          expiresMonth: quarter * 3 + 3,
+          filled: false,
+        }),
+      ),
+    )
+    .filter(
+      (v) =>
+        v.positionId !== s.player.positionId ||
+        v.locationId !== g.officeLocationId,
+    );
 }
 export function initializeGovernment(state: CareerState): CareerState {
   const existing = (
@@ -217,7 +230,28 @@ export function initializeGovernment(state: CareerState): CareerState {
 }
 export function availableDocketKinds(s: CareerState): DocketKind[] {
   const level = governmentLevel(s);
-  return KINDS.filter((k) => KIND_MIN[k] <= level);
+  // 地方只收辖地内来文。中央尚书专办本部，跨省议政由总督、宰相受理。
+  if (level === 16) {
+    const i = getMandate(s).portfolio;
+    return [
+      "priority",
+      "evidence",
+      ...([
+        ["evaluation"],
+        ["grain"],
+        ["policy"],
+        ["patrol"],
+        ["evidence"],
+        ["engineering"],
+      ][i] ?? []),
+    ] as DocketKind[];
+  }
+  return KINDS.filter(
+    (k) =>
+      KIND_MIN[k] <= level &&
+      (![11, 13].includes(level) ||
+        !["grain", "coordination", "policy"].includes(k)),
+  );
 }
 const MATERIALS: Record<
   DocketKind,
@@ -305,7 +339,7 @@ const MATERIALS: Record<
     title: "东堤工料与工期审议",
     speaker: "顾清和",
     dialogue:
-      "东堤有三种做法：补缝省钱但只能撑过眼前，分段修补兼顾工期，重修最稳却慢。请在任书额度内选择；钱从县库支，效果按工期兑现。",
+      "东堤有三种做法：补缝省钱但只能撑过眼前，分段修补兼顾工期，重修最稳却慢。请按实存库银选择，签批即付，效果按工期兑现。",
     materials: [
       {
         id: "patch",
@@ -383,13 +417,13 @@ const MATERIALS: Record<
       {
         id: "relief",
         label: "仓赈减负",
-        text: "国库120两；1月后临川、临江民生各+6",
+        text: "任所库银120两；1月后临川、临江民生各+6",
         value: 120,
       },
       {
         id: "canal",
         label: "修渠代赈",
-        text: "国库180两；2月后临川、永安河工各+8、民生各+3",
+        text: "任所库银180两；2月后临川、永安河工各+8、民生各+3",
         value: 180,
       },
       {
@@ -401,7 +435,7 @@ const MATERIALS: Record<
       {
         id: "defer",
         label: "暂缓征议",
-        text: "不支国库；下月民生-1，保留财政余量",
+        text: "不支公款；下月民生-1，保留财政余量",
         value: 0,
       },
     ],
@@ -438,13 +472,13 @@ const MATERIALS: Record<
       {
         id: "relief",
         label: "三县赈济",
-        text: "国库200两，由户部负责，优先保障民生",
+        text: "任所库银200两，由户部负责，优先保障民生",
         value: 200,
       },
       {
         id: "frontier",
         label: "边镇转运",
-        text: "国库160两，由兵部负责；临江运道治安改善",
+        text: "任所库银160两，由兵部负责；临江运道治安改善",
         value: 160,
       },
       {
@@ -696,27 +730,8 @@ export function saveDocketDraft(
     structuredClone(payload);
   return s;
 }
-function spend(s: CareerState, amount: number, national = false) {
-  const g = governmentState(s),
-    p = office(s)!;
-  const already = g.records
-    .filter((r) => r.month === s.month && r.officeId === p.id)
-    .reduce((sum, r) => sum + r.cost, 0);
-  const reserved =
-    s.budget.relief + s.budget.works + s.budget.security + s.budget.school;
-  const eventSpent =
-    s.expansion?.life?.version === 1 ? lifePublicSpending(s) : 0;
-  if (amount + already + eventSpent + reserved > p.budgetLimit)
-    throw new Error(`超出任书月度额度${p.budgetLimit}两`);
-  if (national) {
-    if (s.treasury.national < amount) throw new Error("国库余额不足");
-    s.treasury.national -= amount;
-    g.nationalBudget.spent += amount;
-  } else {
-    if (s.treasury.county < amount) throw new Error("县库余额不足");
-    s.treasury.county -= amount;
-    g.counties[g.activeCountyId].treasury = s.treasury.county;
-  }
+function spend(s: CareerState, amount: number) {
+  debit(s, amount);
 }
 function follow(
   s: CareerState,
@@ -960,8 +975,6 @@ export function submitDocket(
         )
       )
         throw new Error("来源仓库存或保底余粮不足，禁止重复拨付");
-      if (total > 200 + Math.max(0, governmentLevel(s) - 7) * 20)
-        throw new Error("调粮总量超出任书授权额度");
       for (const k of countyIds) g.counties[k].grain = quantities[k];
       score = quantities.linjiang >= 160 ? 95 : 75;
       personId = "person-3";
@@ -1025,7 +1038,7 @@ export function submitDocket(
           ["reviewCostReduction"],
         );
         cost = Math.round(20 * (1 - expert.percent / 100));
-        spend(s, cost, g.officeLocationId === "capital");
+        spend(s, cost);
         result += `；据原卷正式复查，实支${cost}两${expert.percent > 0 ? `，${expert.name}按监督职责折减复查费${expert.percent}%（20→${cost}）` : ""}`;
         follow(s, d, {
           kind: "coordination",
@@ -1041,7 +1054,7 @@ export function submitDocket(
       if (!["relief", "canal", "levy", "defer"].includes(plan ?? ""))
         throw new Error("请选择已听证政策");
       cost = plan === "relief" ? 120 : plan === "canal" ? 180 : 0;
-      spend(s, cost, true);
+      spend(s, cost);
       personId = "person-5";
       const expertise =
         cost > 0
@@ -1080,7 +1093,7 @@ export function submitDocket(
         }),
       );
       score = plan === "defer" ? 60 : 85;
-      result = `通过${d.materials.find((m) => m.id === plan)!.label}，国库支${cost}两；民生与国库后效已列复查，不混入县库或家财${expertise.note}`;
+      result = `通过${d.materials.find((m) => m.id === plan)!.label}，任所库支${cost}两；民生与国库后效已列复查，公私分账${expertise.note}`;
       break;
     }
     case "coordination": {
@@ -1091,7 +1104,7 @@ export function submitDocket(
       if (!finiteInt(payload.reviewMonth, s.month + 1, s.month + 3))
         throw new Error("复查期限须为未来一至三月");
       cost = 20;
-      spend(s, cost, true);
+      spend(s, cost);
       personId = p.id;
       score = payload.reviewMonth! <= s.month + 2 ? 90 : 65;
       for (const countyId of ["yongan", "linjiang"] as CountyId[])
@@ -1104,7 +1117,7 @@ export function submitDocket(
           personId,
           text: `${p.name}负责河运衔接，${score >= 75 ? "赶上汛前窗口" : "复查过晚，运输延误"}`,
         });
-      result = `${p.name}领联合督办，国库支20两，第${payload.reviewMonth}月复查两县回执`;
+      result = `${p.name}领联合督办，任所库支20两，第${payload.reviewMonth}月复查两县回执`;
       break;
     }
     case "council": {
@@ -1131,7 +1144,7 @@ export function submitDocket(
         throw new Error("责任部门与议题不符，须退回复议");
       cost =
         payload.decision === "approve" ? (first === "relief" ? 200 : 160) : 0;
-      spend(s, cost, true);
+      spend(s, cost);
       personId = "person-5";
       follow(s, d, {
         kind: "council",
@@ -1145,7 +1158,7 @@ export function submitDocket(
         text: `${payload.department}${payload.decision === "approve" ? "呈交议程执行报告" : "补交复议材料，未预先拨款"}`,
       });
       score = payload.decision === "approve" ? 95 : 75;
-      result = `${payload.decision === "approve" ? "合议通过" : "退回复议"}，${payload.department}负责，第${payload.reviewMonth}月回报；国库实支${cost}两`;
+      result = `${payload.decision === "approve" ? "合议通过" : "退回复议"}，${payload.department}负责，第${payload.reviewMonth}月回报；任所实支${cost}两`;
       break;
     }
   }
@@ -1215,10 +1228,17 @@ function makeReport(
     old.filter(
       (t) => t.resolvedMonth! > t.dueMonth || t.result.includes("延期"),
     ).length;
-  const completed = records.length + old.length;
+  const received = s.history.filter(
+    (h) =>
+      h.month >= fromMonth &&
+      h.month <= toMonth &&
+      h.id.startsWith("audience-"),
+  ).length;
+  const completed = records.length + old.length + received;
   const average = completed
     ? Math.round(
-        (records.reduce((n, r) => n + r.score, 0) +
+        (received * 80 +
+          records.reduce((n, r) => n + r.score, 0) +
           old.reduce(
             (n, t) =>
               n +
@@ -1254,6 +1274,7 @@ export function settleGovernmentMonth(state: CareerState): CareerState {
   const s = structuredClone(state),
     g = governmentState(s);
   applyStaff(s);
+  settleMandate(s);
   syncCounty(s);
   const prior = g.hearings?.find((h) => h.month === s.month - 1 && h.filed);
   if (prior) {
@@ -1320,7 +1341,8 @@ export function settleGovernmentMonth(state: CareerState): CareerState {
         (r) =>
           r.kind === "term" &&
           r.officeId === g.termOfficeId &&
-          r.fromMonth === g.termStartMonth,
+          r.fromMonth === g.termStartMonth &&
+          (r.grade !== "待改进" || r.toMonth === s.month - 1),
       )
     ) {
       g.reports.push(report);
@@ -1344,6 +1366,7 @@ export function eligibleForOffice(
   const current = governmentLevel(s),
     target = RANKS.find((r) => r.id === p.rankId)?.level ?? -1;
   if (
+    !civilPath.includes(target) ||
     !POSITIONS.some((x) => x.id === p.id) ||
     offer.positionId !== p.id ||
     offer.rankId !== p.rankId ||
@@ -1366,8 +1389,7 @@ export function eligibleForOffice(
   if (offer.kind === "demotion")
     return current > target && s.player.discipline >= 3;
   if (s.player.discipline >= 3) return false;
-  if (offer.kind === "transfer")
-    return current === target && s.player.tenure >= 6;
+  if (offer.kind === "transfer") return false;
   if (offer.kind === "reappointment")
     return (
       current < 0 &&
@@ -1376,7 +1398,7 @@ export function eligibleForOffice(
       s.player.abilities.administration >= Math.min(50, p.minAbility)
     );
   if (
-    target !== current + 1 ||
+    target !== nextCivil(current) ||
     s.player.tenure < p.minTenure ||
     s.player.abilities.administration < p.minAbility ||
     s.player.trust < p.minTrust ||
@@ -1385,37 +1407,38 @@ export function eligibleForOffice(
     return false;
   return !promotionReportGap(s, target);
 }
+export function promotionReports(s: CareerState, target: number) {
+  const reports = governmentState(s).reports.filter(
+    (r) => r.grade !== "待改进",
+  );
+  const terms = reports.filter(
+    (r) => r.kind === "term" && r.toMonth - r.fromMonth >= 11,
+  );
+  return [
+    {
+      min: 6,
+      label: "年度考绩合格",
+      count: reports.filter((r) => r.kind === "annual").length,
+      hint: "须有一次合格年度考绩",
+    },
+    {
+      min: 9,
+      label: "任满十二月合格",
+      count: terms.length,
+      hint: "须有一段满十二个月的合格任期",
+    },
+    {
+      min: 15,
+      label: "从三品以上任满合格",
+      count: terms.filter(
+        (r) => POSITIONS.findIndex((x) => x.id === r.officeId) >= 12,
+      ).length,
+      hint: "须在从三品以上完成十二个月合格任期",
+    },
+  ].filter((x) => target >= x.min);
+}
 export function promotionReportGap(s: CareerState, target: number) {
-  const g = governmentState(s);
-  if (
-    target >= 6 &&
-    !g.reports.some((r) => r.kind === "annual" && r.grade !== "待改进")
-  )
-    return "须有一次合格年度考绩";
-  if (
-    target >= 9 &&
-    !g.reports.some(
-      (r) =>
-        r.kind === "term" &&
-        r.toMonth - r.fromMonth >= 11 &&
-        r.grade !== "待改进",
-    )
-  )
-    return "须有一段满十二个月的合格任期";
-  if (
-    target >= 15 &&
-    !g.reports.some(
-      (r) =>
-        r.kind === "term" &&
-        r.toMonth - r.fromMonth >= 11 &&
-        (RANKS.find(
-          (rk) => rk.id === POSITIONS.find((x) => x.id === r.officeId)?.rankId,
-        )?.level ?? -1) >= 12 &&
-        r.grade !== "待改进",
-    )
-  )
-    return "须在从三品以上完成十二个月合格任期";
-  return "";
+  return promotionReports(s, target).find((x) => !x.count)?.hint ?? "";
 }
 export function travelGovernment(
   state: CareerState,
@@ -1439,6 +1462,25 @@ export function travelGovernment(
   );
   return s;
 }
+export function appointmentVacancy(
+  s: CareerState,
+  next: CareerState["player"]["positionId"],
+  vacancyId?: string,
+) {
+  const g = governmentState(s);
+  const choices = g.vacancies.filter(
+    (v) =>
+      v.positionId === next &&
+      !v.filled &&
+      v.month <= s.month &&
+      v.expiresMonth >= s.month,
+  );
+  return vacancyId
+    ? choices.find((v) => v.id === vacancyId)
+    : (choices.find((v) => v.locationId === g.officeLocationId) ??
+        choices.find((v) => v.locationId === activeLocation(s, next)) ??
+        choices[0]);
+}
 export function onGovernmentAppointment(
   state: CareerState,
   vacancyId?: string,
@@ -1456,27 +1498,20 @@ export function onGovernmentAppointment(
     d.status = "handed-over";
     d.result = "任职变更，卷宗及责任已交原主管";
   }
-  const choices = g.vacancies.filter(
-    (v) =>
-      v.positionId === next &&
-      !v.filled &&
-      v.month <= s.month &&
-      v.expiresMonth >= s.month,
-  );
-  const vacancy = vacancyId
-    ? choices.find((v) => v.id === vacancyId)
-    : (choices.find((v) => v.locationId === activeLocation(s)) ?? choices[0]);
+  const vacancy = appointmentVacancy(s, next, vacancyId);
   if (vacancyId && !vacancy) throw new Error("指定赴任空缺已失效或与文职不符");
   if (vacancy) vacancy.filled = true;
   g.termStartMonth = s.month;
   g.termOfficeId = next;
   g.officeLocationId = vacancy?.locationId ?? activeLocation(s);
   g.locationId = g.officeLocationId;
+  if (s.voyage) s.voyage.city = g.officeLocationId;
   if (countyIds.includes(g.officeLocationId as CountyId)) {
     g.activeCountyId = g.officeLocationId as CountyId;
     s.treasury.county = g.counties[g.activeCountyId].treasury;
     s.county = { ...g.counties[g.activeCountyId].indicators };
   }
+  installMandate(s, true);
   return generateDocket(s);
 }
 export function transferGovernmentOffice(
@@ -1493,8 +1528,11 @@ export function transferGovernmentOffice(
     );
   if (
     !v0 ||
+    v0.locationId === g0.officeLocationId ||
+    state.voyage?.to ||
     v0.positionId !== state.player.positionId ||
-    !countyIds.includes(v0.locationId as CountyId)
+    !countyIds.includes(v0.locationId as CountyId) ||
+    governmentLevel(state) >= 16
   )
     throw new Error("平调空缺不存在或已失效");
   if (state.player.tenure < 6 || state.player.discipline >= 3)
@@ -1530,6 +1568,9 @@ export function transferGovernmentOffice(
   g.activeCountyId = v.locationId as CountyId;
   g.officeLocationId = v.locationId;
   g.locationId = v.locationId;
+  if (s.voyage) s.voyage.city = v.locationId;
+  s.ui.scene = "town";
+  s.ui.panel = "";
   s.treasury.county = g.counties[g.activeCountyId].treasury;
   s.county = { ...g.counties[g.activeCountyId].indicators };
   s.treasury.household -= place.fare;
@@ -1547,6 +1588,9 @@ export function transferGovernmentOffice(
 }
 export function validateGovernment(value: unknown, state: CareerState): void {
   const b = state.expansion?.government.bureau;
+  if (state.expansion?.government.mandate)
+    mandateSchema.parse(state.expansion.government.mandate);
+  validateParties(state);
   if (b) {
     bureauSchema.parse(b);
     if (
@@ -1628,7 +1672,6 @@ export function validateGovernment(value: unknown, state: CareerState): void {
     !g.nationalBudget ||
     !finiteInt(g.nationalBudget.monthlyLimit) ||
     !finiteInt(g.nationalBudget.spent) ||
-    g.nationalBudget.spent > g.nationalBudget.monthlyLimit ||
     !finiteInt(g.nationalBudget.spentMonth, 1, state.month)
   )
     fail();

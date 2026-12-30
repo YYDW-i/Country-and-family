@@ -10,7 +10,7 @@ import {
   Heart,
   Feather,
 } from "lucide-react";
-import { FOCUSES, POSITIONS, RANKS } from "../catalog";
+import { FOCUSES, POSITIONS, RANKS, nextCivil } from "../catalog";
 import { appointmentCandidates } from "../engine";
 import { promotionReportGap } from "../government";
 
@@ -100,7 +100,7 @@ function GuideContents({ state: s, patchUI }: Props) {
     { military: m, life } = s.expansion!,
     army = m.office;
   const pos = POSITIONS.findIndex((v) => v.id === p.positionId),
-    next = pos < 0 ? undefined : POSITIONS[pos + 1];
+    next = pos < 0 ? undefined : POSITIONS[nextCivil(pos)];
   const promotion = appointmentCandidates(s).find(
     (o) => o.kind === "promotion",
   );
@@ -118,7 +118,7 @@ function GuideContents({ state: s, patchUI }: Props) {
         : { panel },
     );
   const echo = petitionEchoes(s);
-  const target = next ? promotionReportGap(s, pos + 1) : "";
+  const target = next ? promotionReportGap(s, nextCivil(pos)) : "";
   const stats: [string, number, number][] = next
     ? [
         ["任期", p.tenure, next.minTenure],
@@ -161,8 +161,8 @@ function GuideContents({ state: s, patchUI }: Props) {
             ? "生涯已入终章"
             : pos >= 0
               ? next
-                ? "仕途 · " + RANKS[pos + 1].name + " " + next.name
-                : "官至宰辅"
+                ? "仕途 · " + RANKS[nextCivil(pos)].name + " " + next.name
+                : "官至宰相"
               : army
                 ? "军旅 · " + army.title
                 : "闲居 · 待诏"}
@@ -194,7 +194,7 @@ function GuideContents({ state: s, patchUI }: Props) {
                           办结:
                             "合格公务还差 " +
                             (gap[2] - gap[1]) +
-                            " 件，可亲办或代办。",
+                            " 件，可上值接见来人。",
                         } as Record<string, string>
                       )[gap[0]]
                     : target || "条件已足，等候下季空缺。"}
@@ -247,7 +247,7 @@ function GuideContents({ state: s, patchUI }: Props) {
               ))}
             </>
           )}
-          {(army || seniorCivil(s)) && (
+          {(army || pos === 13) && (
             <>
               <h4>
                 <Flag size={16} />

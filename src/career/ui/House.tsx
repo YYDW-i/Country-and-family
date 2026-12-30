@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { CareerState } from "../types";
 import { getLife, familyAction } from "../life";
-import { expectant } from "../household";
+import { dueFor, familyChance } from "../household";
 import { finishPhase, displayMonth, worldMonth } from "../journey";
 import { PersonPortrait } from "./PersonPortrait";
 import { Scenery } from "./Scenes";
@@ -44,7 +44,7 @@ export function Estate({
   );
   const who = relative.find((r) => r.id === id),
     mate = who?.relation === "spouse",
-    pending = expectant(s);
+    pending = dueFor(s, id);
   const title = (r: (typeof relative)[number]) =>
     r.relation === "spouse"
       ? spouses[0]?.id === r.id
@@ -190,11 +190,10 @@ export function Estate({
                 <p>
                   性情 {npc?.personality ?? "温和"}　·　子女 {children.length}
                   　·　
-                  {pending?.id === id
+                  {pending
                     ? "有孕，预计" +
                       displayMonth(
-                        worldMonth(s) +
-                          Math.max(0, life.pregnancyDue! - s.month),
+                        worldMonth(s) + Math.max(0, pending - s.month),
                       ) +
                       "临盆"
                     : "未有身孕"}
@@ -214,10 +213,7 @@ export function Estate({
             <div className="place-actions">
               {mate ? (
                 <>
-                  <button
-                    disabled={!!pending}
-                    onClick={() => act("plan-child")}
-                  >
+                  <button disabled={!s.ap} onClick={() => act("plan-child")}>
                     花前月下
                   </button>
                   <button onClick={() => act("outing")}>陪伴游玩</button>
@@ -251,7 +247,11 @@ export function Estate({
             <small role="status">
               {note ||
                 (mate
-                  ? "花前月下备礼 6 两，四成机会有喜。游园花 2 两。"
+                  ? (pending
+                      ? "安心相伴，产期不变。"
+                      : "花前月下 · 有喜几率 " +
+                        familyChance(s, who.age) +
+                        "%。") + "相伴一时段，不花银。游园 2 两。"
                   : "每次相处占一个时段。")}
             </small>
           </article>

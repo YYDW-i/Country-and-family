@@ -98,6 +98,8 @@ export interface GovernmentFollowup {
   settled: boolean;
 }
 export interface GovernmentState {
+  mandate?: import("./mandate").Mandate;
+  parties?: import("./parties").Parties;
   bureau?: import("./departments").Bureau;
   hearings?: import("./hearings").Hearing[];
   version: 1;

@@ -17,6 +17,19 @@ function write(id: string, s: CareerState) {
   writeFileSync(".superpowers/free-full/ui/" + id + ".json", JSON.stringify(s));
 }
 write("shops", startPath(opts, "civil"));
+write("month-two", advanceFullMonth(fullFixture(5), 1));
+let advanced = fullFixture(5);
+for (let i = 0; i < 12; i++)
+  advanced = advanceFullMonth(advanced, advanced.month);
+advanced.player.abilities.administration = 74;
+advanced.player.trust = 92;
+advanced.player.completedTasks = 70;
+advanced.expansion!.government.reports.forEach((r) => {
+  r.grade = "优";
+  r.completed = 30;
+  r.average = 90;
+});
+write("ready-for-zhou", advanced);
 let s = fullFixture(5);
 const girl = s.people.find((x) => x.id === "person-6")!;
 girl.trust = girl.affection = 90;

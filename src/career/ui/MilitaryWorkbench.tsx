@@ -119,9 +119,6 @@ export function MilitaryWorkbench({
             <span>
               后备新兵 <b>{m.stores.recruits} 人</b>
             </span>
-            <span>
-              国库 <b>{s.treasury.national} 两</b>
-            </span>
           </div>
         </>
       )}
@@ -137,6 +134,8 @@ export function MilitaryWorkbench({
                     promotionMerit(m.office.level) +
                     " 时晋升。"}
               </>
+            ) : s.player.positionId === "commissioner" ? (
+              "巡抚负责征训与前线输送。请从衙门的兵司调度，升总督后可带兵出征。"
             ) : seniorCivil(s) ? (
               "正三品以上可奉诏兼任，文职与政务保留。领军须现职满六个月，统率达到 " +
               (40 +
@@ -166,7 +165,7 @@ export function MilitaryWorkbench({
               >
                 整备出征
               </button>
-            ) : (
+            ) : s.player.positionId === "commissioner" ? null : (
               <button
                 className="career-primary"
                 onClick={() =>
@@ -184,9 +183,8 @@ export function MilitaryWorkbench({
             <>
               <p className="career-hint">
                 任书：{m.office.id} · 自第{m.office.appointedMonth}月任职 · 授权
-                {m.office.authorizedArmyIds.length}支军团 · 上级准拨上限
-                {m.office.monthlyBudget}两 /
-                月。初始军费为零，拨款实扣国库；每月只能核拨一次。
+                {m.office.authorizedArmyIds.length}
+                支军团。军费取自上级存银，每月只呈请一次。
               </p>
               <div className="career-button-row">
                 <label>
@@ -195,7 +193,6 @@ export function MilitaryWorkbench({
                     aria-label="申请军费"
                     type="number"
                     min="1"
-                    max={m.office.monthlyBudget}
                     value={amount}
                     onChange={(e) => setAmount(Number(e.target.value))}
                     style={{ width: 100 }}
@@ -205,7 +202,7 @@ export function MilitaryWorkbench({
                   onClick={() =>
                     update(
                       (w) => requestMilitaryFunding(w, amount),
-                      "军费已由国库等额拨入",
+                      "军费已拨入军营",
                     )
                   }
                 >

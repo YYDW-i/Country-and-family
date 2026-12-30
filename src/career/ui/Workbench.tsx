@@ -1,10 +1,19 @@
+import { officeFunds, seatName, scope } from "../mandate";
+import { nextCivil, civilPath } from "../catalog";
+import {
+  appointmentVacancy,
+  promotionReports,
+  transferGovernmentOffice,
+  GOVERNMENT_LOCATIONS,
+} from "../government";
+import { officeBudget } from "../departments";
 import { worldMonth } from "../journey";
 import { applyMilitaryOffice } from "../military";
 import { seniorCivil } from "../authority";
 import { petitionFor, benefits } from "../petitions";
 import { useState } from "react";
 import { Stamp, ScrollText, Check, Calculator } from "lucide-react";
-import type { Budget, CareerState } from "../types";
+import type { CareerState } from "../types";
 import { POSITIONS, RANKS, FOCUSES } from "../catalog";
 import {
   acceptAppointment,
@@ -14,7 +23,6 @@ import {
   interactPerson,
   resign,
   resolveTask,
-  setBudget,
 } from "../engine";
 
 import { dateLabel, signed } from "./Primitives";
@@ -24,13 +32,6 @@ type Props = {
   state: CareerState;
   update: (fn: (state: CareerState) => CareerState, message: string) => void;
   patchUI: (patch: Partial<CareerState["ui"]>) => void;
-};
-const budgetNames: Record<keyof Budget, string> = {
-  relief: "赈济",
-  works: "河工修缮",
-  security: "治安",
-  school: "学堂",
-  reserve: "预留",
 };
 const statusNames = {
   pending: "待办理",
@@ -94,11 +95,7 @@ export function TaskWorkbench({ state: s, update, patchUI }: Props) {
     <div className="tally-room">
       <nav aria-label="公务列表">
         {s.tasks
-          .filter(
-            (t) =>
-              t.month === s.month ||
-              ["pending", "review", "overdue"].includes(t.status),
-          )
+          .filter((t) => t.id === selected.id)
           .map((t) => (
             <button
               key={t.id}
@@ -314,127 +311,14 @@ export function TaskWorkbench({ state: s, update, patchUI }: Props) {
               >
                 呈报上级
               </button>
-              <button
-                disabled={done}
-                onClick={() =>
-                  update(
-                    (w) => resolveTask(w, selected.id, "delegate"),
-                    "公务已委派，请于月末查看结果",
-                  )
-                }
-              >
-                委派属员
-              </button>
             </div>
             {selected.result && (
               <p className="career-result">{selected.result}</p>
-            )}
-            {!done && (
-              <details>
-                <summary>呈报与委派有何区别</summary>
-                呈报由上级处置。委派占用官署人力，仍需承担责任。核错会退回复查。
-              </details>
             )}
           </div>
         </article>
       )}
     </div>
-  );
-}
-
-export function BudgetWorkbench({ state: s, update, patchUI }: Props) {
-  const position = POSITIONS.find((p) => p.id === s.player.positionId),
-    draft = s.ui.draft.budget;
-  const total = Object.values(draft).reduce((a, b) => a + b, 0),
-    limit = position?.budgetLimit ?? 0;
-  const central = s.expansion?.government.officeLocationId === "capital";
-  const accountName = central ? "国库" : "县库",
-    balance = central ? s.treasury.national : s.treasury.county;
-  return (
-    <>
-      <div className="career-page-intro">
-        <h3>公款收支，皆须留痕</h3>
-        <p>
-          家财与{accountName}
-          分别记账。预留款保留在公库，其余项目于月结实际拨付。
-        </p>
-      </div>
-      {position && (
-        <p className="career-hint">
-          本任书职责：{position.responsibilities.join("；")}
-          。本任书限定可办项目及月度额度，已办公务和事件支出共同占用额度。
-        </p>
-      )}
-      <div className="career-balance-banner">
-        <span>
-          {accountName}结余 <b>{balance} 两</b>
-        </span>
-        <span>
-          任书授权 <b>{limit} 两 / 月</b>
-        </span>
-        <span>
-          本次方案{" "}
-          <b className={total > limit ? "career-danger" : ""}>{total} 两</b>
-        </span>
-      </div>
-      {!limit && (
-        <p className="career-notice">
-          当前职位无预算签批权限，可核对账册或呈报上级；任命后按职务开放。
-        </p>
-      )}
-      <div className="career-budget-sliders">
-        {(Object.keys(budgetNames) as (keyof Budget)[]).map((key) => (
-          <label key={key}>
-            <span>{budgetNames[key]}</span>
-            <input
-              type="range"
-              min="0"
-              max={Math.max(320, limit)}
-              step="10"
-              value={draft[key]}
-              disabled={!limit || !position?.budgetAreas.includes(key)}
-              onChange={(e) =>
-                patchUI({
-                  draft: {
-                    ...s.ui.draft,
-                    budget: { ...draft, [key]: Number(e.target.value) },
-                  },
-                })
-              }
-            />
-            <output>
-              {draft[key]} 两
-              {limit && !position?.budgetAreas.includes(key) ? " · 未授权" : ""}
-            </output>
-          </label>
-        ))}
-      </div>
-      <div className="career-button-row">
-        <button
-          className="career-primary"
-          aria-label="登记本月预算"
-          disabled={!limit || total > limit || total > balance}
-          onClick={() =>
-            update((w) => setBudget(w, draft), "预算已登记，将在月末拨付")
-          }
-        >
-          登记本月预算 · 清晨同办
-        </button>
-        <button
-          onClick={() =>
-            patchUI({ draft: { ...s.ui.draft, budget: { ...s.budget } } })
-          }
-        >
-          恢复已登记方案
-        </button>
-      </div>
-      <p className="career-hint">
-        现行方案：
-        {Object.entries(s.budget)
-          .map(([k, v]) => `${budgetNames[k as keyof Budget]} ${v}两`)
-          .join(" · ")}
-      </p>
-    </>
   );
 }
 
@@ -445,11 +329,11 @@ export function AppointmentWorkbench({ state: s, update }: Props) {
     next =
       !current && s.expansion?.military.office
         ? null
-        : POSITIONS[(current ? POSITIONS.indexOf(current) : -1) + 1];
+        : POSITIONS[nextCivil(current ? POSITIONS.indexOf(current) : -1)];
   return (
     <>
       <div className="career-page-intro">
-        <h3>品秩是资格，职务有实权</h3>
+        <h3>任书与升迁</h3>
         <p>
           当前品秩：{rank?.name} / 实际职务：
           {current?.name ??
@@ -460,6 +344,9 @@ export function AppointmentWorkbench({ state: s, update }: Props) {
             ? s.month - s.expansion.military.office.appointedMonth
             : s.player.tenure}{" "}
           月
+          {current && s.expansion
+            ? "　·　月俸 " + current.salary + " 两　·　" + scope(s)
+            : ""}
         </p>
       </div>
       <div className="career-qualification">
@@ -476,6 +363,9 @@ export function AppointmentWorkbench({ state: s, update }: Props) {
       {candidates.length ? (
         candidates.map((offer) => {
           const p = POSITIONS.find((x) => x.id === offer.positionId)!;
+          const location = s.expansion
+            ? appointmentVacancy(s, p.id)?.locationId
+            : undefined;
           return (
             <article className="career-offer" key={offer.id}>
               <small>
@@ -487,8 +377,9 @@ export function AppointmentWorkbench({ state: s, update }: Props) {
                 <span>{RANKS.find((r) => r.id === offer.rankId)?.name}</span>
               </h3>
               <p>
-                {p.location} · 授权 {p.budgetLimit} 两 ·{" "}
-                {p.responsibilities.join("、")}
+                {GOVERNMENT_LOCATIONS.find((l) => l.id === location)?.name ??
+                  p.location}{" "}
+                · 月俸 {p.salary} 两 · {p.responsibilities.join("、")}
               </p>
               <div className="career-button-row">
                 <button
@@ -496,7 +387,7 @@ export function AppointmentWorkbench({ state: s, update }: Props) {
                   onClick={() =>
                     update(
                       (w) => acceptAppointment(w, offer.id),
-                      "任书已生效，职责与预算按新职位开放",
+                      "任书已生效，按新职位履职领俸",
                     )
                   }
                 >
@@ -518,39 +409,124 @@ export function AppointmentWorkbench({ state: s, update }: Props) {
         })
       ) : (
         <p className="career-notice">
-          本季暂无适合的空缺。任职与公务履历会持续积累，季度刷新任用机会。
+          {current && POSITIONS.indexOf(current) >= 5
+            ? next
+              ? "任内考课按月更新，达到下列条件后颁发委任书。"
+              : "位列百官之首，请按期入朝奏事。"
+            : "本季暂无适合的空缺。履职积累政绩，季度刷新任用机会。"}
         </p>
       )}
-      {next && (
+      {next && current && (
         <div className="career-requirements">
-          <h4>下一阶候选条件 · {next.name}</h4>
+          <h4>
+            下一阶候选条件 · {RANKS[POSITIONS.indexOf(next)].name} {next.name}
+            　月俸 {next.salary} 两
+          </h4>
+          <div className="rank-steps">
+            {(
+              [
+                ["任期", s.player.tenure, next.minTenure, "月"],
+                [
+                  "政务能力",
+                  s.player.abilities.administration,
+                  next.minAbility,
+                  "",
+                ],
+                ["合格公务", s.player.completedTasks, next.minCompleted, "件"],
+                ["上级信任", s.player.trust, next.minTrust, ""],
+              ] as const
+            ).map(([k, v, n, u]) => (
+              <div key={k}>
+                <span>{k}</span>
+                <strong>
+                  {v} / {n} {u}
+                </strong>
+                <progress value={Math.min(v, n)} max={n} />
+                <small>{v >= n ? "已达成" : "尚差 " + (n - v) + u}</small>
+              </div>
+            ))}
+          </div>
           <p>
-            任期 ≥{next.minTenure} 月 · 关键能力 ≥{next.minAbility} · 合格公务 ≥
-            {next.minCompleted} 件 · 信任 ≥{next.minTrust}
+            关键能力为政务，可通过核验案卷、接见来人或请教同僚提高。处分{" "}
+            {s.player.discipline} 次，须少于 3 次。
           </p>
-          <p>还须有真实空缺、无重大处分。达到门槛不等于自动升任。</p>
+          {s.expansion && POSITIONS.indexOf(next) >= 6 && (
+            <p>
+              {promotionReports(s, POSITIONS.indexOf(next))
+                .map((x) => x.label + " " + Math.min(x.count, 1) + " / 1")
+                .join("　·　")}
+              　·　在任所满足条件，月结自动升迁。
+            </p>
+          )}
         </div>
       )}
+      {current && s.expansion && POSITIONS.indexOf(current) < 16 && (
+        <details>
+          <summary>同职平调 · {current.name}</summary>
+          <p>
+            任满六个月，处分少于三次，未安排出行时可申请。赴任消耗一时段与 6
+            两家财，交接后按新任所独立记账。
+          </p>
+          <div className="career-button-row">
+            {s.expansion.government.vacancies
+              .filter(
+                (v) =>
+                  !v.filled &&
+                  v.positionId === current.id &&
+                  v.month <= s.month &&
+                  v.expiresMonth >= s.month &&
+                  v.locationId !== s.expansion!.government.officeLocationId &&
+                  v.locationId !== "capital",
+              )
+              .map((v) => (
+                <button
+                  key={v.id}
+                  disabled={
+                    s.player.tenure < 6 ||
+                    s.player.discipline >= 3 ||
+                    !s.ap ||
+                    !!s.voyage?.to
+                  }
+                  onClick={() =>
+                    update(
+                      (w) => transferGovernmentOffice(w, v.id),
+                      "平调已准，任所账目交割完毕",
+                    )
+                  }
+                >
+                  申请平调 ·{" "}
+                  {
+                    GOVERNMENT_LOCATIONS.find((x) => x.id === v.locationId)
+                      ?.name
+                  }
+                  {current.name}
+                </button>
+              ))}
+          </div>
+        </details>
+      )}
       <details>
-        <summary>十八级品秩总览</summary>
+        <summary>文职升迁一览</summary>
         <ol className="career-rank-list">
-          {RANKS.map((r, i) => (
-            <li
-              key={r.id}
-              className={r.id === s.player.rankId ? "current" : ""}
-            >
-              <b>{r.name}</b>
-              <span>{r.description}</span>
-              <small>已开放</small>
-            </li>
-          ))}
+          {civilPath
+            .filter((i) => i >= 5 || !current || POSITIONS.indexOf(current) < 5)
+            .map((i) => (
+              <li key={i} className={POSITIONS[i] === current ? "current" : ""}>
+                <b>{RANKS[i].name}</b>
+                <span>
+                  {POSITIONS[i].name}　
+                  {POSITIONS[i].responsibilities.join("、")}
+                </span>
+                <small>月俸 {POSITIONS[i].salary} 两</small>
+              </li>
+            ))}
         </ol>
       </details>
       {current && !seniorCivil(s) && (
         <details>
           <summary>另择仕途 · 转任军职</summary>
           <p>
-            转任将交回文职、预算及所有待办，消耗 1
+            转任将交回文职及未结来文，消耗 1
             行动。正三品起可申请兼任。军需须信任
             30、处分少于三次。领军另需从八品、满六个月、统率达{" "}
             {40 + Math.floor((rank?.level ?? 0) / 2)}。
@@ -586,7 +562,7 @@ export function AppointmentWorkbench({ state: s, update }: Props) {
           onClick={() => {
             if (
               window.confirm(
-                "辞官将解除当前职位和预算权限，保留品秩与履历。确认辞官？",
+                "辞官将解除当前职位和职权，保留品秩与履历。确认辞官？",
               )
             )
               update(resign, "已卸任，等待合适起用机会");
@@ -743,23 +719,17 @@ export function LedgerWorkbench({ state: s }: Props) {
         <span>
           家财 <b>{s.treasury.household} 两</b>
         </span>
+
         {s.player.positionId && (
-          <>
-            <span>
-              县库 <b>{s.treasury.county} 两</b>
-            </span>
-            <span>
-              国库 <b>{s.treasury.national} 两</b>
-            </span>
-          </>
-        )}
-        {s.expansion?.military.office && (
           <span>
-            军费 <b>{s.treasury.military} 两</b>
+            {s.expansion ? seatName(s) : "县"}库{" "}
+            <b>{s.expansion ? officeFunds(s) : s.treasury.county} 两</b>
           </span>
         )}
       </div>
-      <p>四类账本分别核算；任职不会将县库、国库或军费转为私产。</p>
+      {s.player.positionId && s.expansion && (
+        <p>本月实付公款 {officeBudget(s).posted} 两。签批即扣，月底仅汇总。</p>
+      )}
       <table className="career-table">
         <thead>
           <tr>
@@ -768,10 +738,9 @@ export function LedgerWorkbench({ state: s }: Props) {
             <th>生活</th>
             {s.player.positionId && (
               <>
-                <th>县收入</th>
-                <th>项目拨款</th>
-                <th>中枢拨款</th>
-                <th>委派</th>
+                <th>任所收入</th>
+                <th>上级拨入</th>
+                <th>公款实支</th>
               </>
             )}
           </tr>
@@ -785,9 +754,13 @@ export function LedgerWorkbench({ state: s }: Props) {
               {s.player.positionId && (
                 <>
                   <td>{signed(l.countyIncome)}</td>
-                  <td>−{l.countyExpense}</td>
-                  <td>−{l.nationalExpense ?? 0}</td>
-                  <td>−{l.delegationCost}</td>
+                  <td>{signed(l.publicReceived ?? 0)}</td>
+                  <td>
+                    −
+                    {l.countyExpense +
+                      (l.nationalExpense ?? 0) +
+                      (l.publicPaid ?? 0)}
+                  </td>
                 </>
               )}
             </tr>
