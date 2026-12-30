@@ -121,7 +121,7 @@ export function previewRoutine(
         Object.values(next.ui.draft.budget).some(Boolean) ||
         Object.values(next.budget).some(Boolean)
       ) {
-        stop = "本月有预算安排，请亲自月结";
+        stop = "本月有预算安排，请先度过余下时段";
         break;
       }
       if (g.hearings?.some((h) => h.month === next.month && !h.filed)) {

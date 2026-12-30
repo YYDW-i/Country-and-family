@@ -35,8 +35,6 @@ import type {
 } from "../governmentTypes";
 import { dateLabel } from "./Primitives";
 
-import { caseFor, hearingFor } from "../hearings";
-
 const line: CSSProperties = {
   borderBottom: "1px solid #b9ad91",
   padding: "9px 7px",
@@ -773,16 +771,6 @@ export function GovernmentWorkbench({
     <section aria-label="政务工作台">
       {position && (
         <div className="yamen-roster">
-          {position && (
-            <button
-              className="hearing-entry"
-              onClick={() => patchUI({ panel: "hearing" })}
-            >
-              <Stamp size={18} />
-              {hearingFor(s).filed ? "回看案卷" : "升堂断案"} ·{" "}
-              {caseFor(s.month).title}
-            </button>
-          )}
           {s.ui.panel !== "travel" && (
             <button
               className="route-button"

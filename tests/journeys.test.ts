@@ -151,7 +151,7 @@ describe("按籍赴试", () => {
     a = idle(a);
     expect(timeOf(a)).toBe("黄昏");
     a = idle(a);
-    expect(timeOf(a)).toBe("黑夜");
+    expect(timeOf(a)).toBe("深夜");
     a = load(idle(a));
     expect(timeOf(a)).toBe("清晨");
     expect(here(a).name).toBe("京师");

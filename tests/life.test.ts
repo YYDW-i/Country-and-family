@@ -206,7 +206,10 @@ it("月结和人物事件后基础数值保持整数，可原样进入存档校�
   const a = await api(),
     s = clear(a.initializeLife(start()));
   const e = a.getLife(s).events.find((e: any) => e.templateId === "xiao-he-0");
+  expect(() => a.resolveLifeEvent(s, e.id, "report")).toThrow(/下班/);
+  s.ap = 4;
   let n = a.resolveLifeEvent(s, e.id, "report");
+  expect(n.ap).toBe(4);
   n.month++;
   n = a.advanceLifeMonth(n);
   expect(Number.isInteger(n.player.health)).toBe(true);

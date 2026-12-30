@@ -1,0 +1,561 @@
+/* 城中只留窄路牌和人物。 */
+.career .life-frame,
+.career.life-frame {
+  --town-rail: clamp(114px, 9.3vw, 142px);
+}
+.career .life-frame .districts,
+.career.life-frame .districts {
+  width: var(--town-rail);
+  gap: 6px;
+}
+.career .life-frame .districts button,
+.career.life-frame .districts button {
+  font-size: clamp(16px, 1.2vw, 19px);
+  padding-inline: 6px;
+  gap: 5px;
+  letter-spacing: 1px;
+  justify-content: center;
+}
+.districts button svg {
+  width: 18px;
+  flex: none;
+}
+.districts button svg:last-child:not(:first-child) {
+  display: none;
+}
+.career button.next-face {
+  background: #38241dbd;
+  border: 1px solid #edc675;
+  border-radius: 50%;
+  width: 38px;
+  padding: 0;
+  min-height: 38px;
+  flex: none;
+  color: #fcd99d;
+}
+.career .street-stories,
+.career .callers {
+  position: absolute;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: clamp(42px, 6.8vh, 80px) clamp(75px, 7vw, 132px);
+  inset: 11% calc(var(--town-rail) + 4%) 4% 12%;
+  overflow-y: auto;
+  align-content: safe center;
+  padding: 16px 56px 36px;
+  scrollbar-width: thin;
+}
+.career .callers {
+  inset: var(--sp) var(--sp) auto auto;
+  flex-wrap: nowrap;
+  gap: 64px;
+  padding: 10px 32px 36px;
+  overflow: visible;
+}
+.career :is(.street-stories, .callers) .story-pin {
+  position: relative;
+  inset: auto;
+  transform: none;
+  flex: none;
+  width: clamp(56px, 9.5vh, 90px);
+  height: auto;
+  aspect-ratio: 1;
+  display: block;
+  transition: translate 0.25s;
+}
+.career .street-stories .story-pin:nth-child(even) {
+  translate: 0 12px;
+}
+.career :is(.street-stories, .callers) .story-pin:hover {
+  translate: 0 -5px;
+}
+.career :is(.street-stories, .callers) .story-pin b {
+  bottom: -17px;
+  font-size: clamp(14px, 1.1vw, 17px);
+  letter-spacing: 0.03em;
+  padding: 3px 9px;
+  max-width: clamp(125px, 11vw, 170px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.career :is(.street-stories, .callers) .story-pin:after {
+  bottom: -25px;
+}
+.career .story-pin .local-portrait {
+  background-repeat: no-repeat;
+}
+.career-footer .watch-count {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+.career-footer .watch-count small {
+  padding: 4px 7px;
+  white-space: nowrap;
+  color: #b9b198;
+}
+.career-footer .watch-count [aria-current] {
+  border: 1px solid #c99059;
+  color: #ffdd95;
+  background: #7a3224;
+}
+.career .career-window .encounter-sheet {
+  --celadon: #64452d;
+  --brass: #72361f;
+  color: #483022;
+}
+.career .career-window .encounter-sheet .career-document-heading {
+  padding: 0 140px 0 0;
+}
+.career .career-window .encounter-sheet .career-document-heading h3 {
+  color: #6e321b;
+  letter-spacing: 0.08em;
+  margin: 6px 0 12px;
+}
+.career
+  .career-window
+  .encounter-sheet
+  :is(.career-document-heading small, .career-hint, .event-choice p) {
+  font-size: 14px;
+  color: #583b25;
+}
+.career .career-window .encounter-sheet .career-stamp {
+  color: #9f3929;
+  border-color: #a34332;
+}
+.career .reply-options {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.career .career-window-body .reply-options .event-choice {
+  display: flex;
+  flex-direction: column;
+  padding: 12px 16px;
+  background: #fff9ed;
+  border: 1px solid #bb945b;
+  box-shadow: inset 0 0 0 3px #fcf2df;
+}
+.career .reply-options h4 {
+  margin: 2px 0;
+  font: 600 18px KaiTi;
+  letter-spacing: 0.04em;
+}
+.career .reply-options .answer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  margin-top: auto;
+}
+.career .career-window-body .reply-options .answer-actions button {
+  padding: 6px 9px;
+  font-size: 14px;
+  white-space: normal;
+  text-align: left;
+}
+.career .encounter-sheet:has(.reply-options) .event-scene {
+  min-height: clamp(160px, 26vh, 280px);
+  padding: 12px 16px;
+}
+.career .encounter-sheet:has(.reply-options) .event-scene > article {
+  padding: 14px 18px;
+}
+.career .encounter-sheet:has(.reply-options) .event-scene > article p {
+  margin: 6px 0 0;
+}
+.career .encounter-sheet:has(.reply-options) .event-scene .face-card {
+  height: clamp(135px, 19vh, 200px);
+  width: clamp(102px, 8vw, 152px);
+}
+@media (max-width: 980px) {
+  .career .reply-options {
+    grid-auto-flow: row;
+  }
+}
+.career .encounter-sheet .event-choice p {
+  margin-block: 0.35rem;
+}
+.career
+  .career-window
+  .encounter-sheet
+  .event-choice
+  :is(.career-consequence, h4) {
+  color: #823622;
+}
+.career .career-window .encounter-sheet .career-result {
+  color: #3c533b;
+  background: #fcf1d8;
+}
+.career .career-window .encounter-sheet button {
+  background: #f6e5c4;
+  color: #4e301b;
+  border: 1px solid #ac814f;
+}
+.career .career-window .encounter-sheet button:hover:enabled {
+  background: #8a3623;
+  color: #fff4dd;
+}
+.career
+  .career-window
+  .encounter-sheet
+  .event-choice
+  button:last-child:enabled {
+  color: #fff6da;
+  background: #893f27;
+}
+.career
+  .career-window
+  .encounter-sheet
+  .event-choice
+  button:last-child:enabled:hover {
+  background: #b14d25;
+}
+.career .career-film.almanac {
+  display: grid;
+  place-items: center;
+  justify-items: end;
+  padding: 4vw;
+  background: #231910;
+  --seal: #a34238;
+  --tint: #5c6b47;
+}
+.career .almanac[data-season="1"] {
+  --seal: #aa452c;
+  --tint: #256c60;
+}
+.career .almanac[data-season="2"] {
+  --seal: #9d3321;
+  --tint: #93611e;
+}
+.career .almanac[data-season="3"] {
+  --seal: #943d32;
+  --tint: #405e78;
+}
+.career-film.almanac::before {
+  background: linear-gradient(90deg, #1e170e1c, transparent 28%, #1e170e47);
+}
+.career .seasonscape {
+  position: absolute;
+  inset: -2%;
+  z-index: -2;
+  background-size: 202% 202%;
+  background-repeat: no-repeat;
+  animation: dawn-unveil 2.6s cubic-bezier(0.2, 0.7, 0.25, 1) both;
+}
+.career .weather {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.weather i {
+  position: absolute;
+  top: -5%;
+  width: 10px;
+  height: 15px;
+  border-radius: 100% 0 100% 0;
+  background: #ffe0e6;
+  box-shadow: 0 0 5px #f7d5cb70;
+  animation: petal 6s linear infinite;
+}
+[data-season="1"] .weather i {
+  background: #fff;
+  opacity: 0.7;
+  width: 1px;
+  height: 29px;
+  border-radius: 50%;
+  animation-name: shower;
+}
+[data-season="2"] .weather i {
+  background: #ffaf38;
+}
+[data-season="3"] .weather i {
+  background: white;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+.season-title {
+  position: absolute;
+  inset: 13% auto auto 7%;
+  padding: 0.36em 0.23em;
+  writing-mode: vertical-rl;
+  font:
+    500 clamp(48px, 7vh, 85px)/1.15 KaiTi,
+    serif;
+  letter-spacing: 0.14em;
+  color: #fff9e2;
+  background: linear-gradient(#35211300, #24150cb3 20% 85%, transparent);
+  text-shadow: 0 3px 11px #2b1910;
+  animation: inscription 0.94s ease both;
+}
+.season-title em {
+  font: normal 18px/1.5 KaiTi;
+  align-self: flex-end;
+  letter-spacing: 0.15em;
+  padding: 5px 1px;
+  background: #9c3121;
+  color: #ffedd2;
+  border: 1px solid #efba86;
+}
+.month-scroll {
+  position: relative;
+  isolation: isolate;
+  width: min(610px, 61vw);
+  max-height: 91vh;
+  overflow: auto;
+  padding: clamp(22px, 4vh, 44px) clamp(28px, 3vw, 50px);
+  background: linear-gradient(
+    115deg,
+    #eed4a6,
+    #fff8e6 30%,
+    #fff6df 72%,
+    #e6c590
+  );
+  color: #4f3828;
+  box-shadow:
+    0 28px 72px #1c0e0987,
+    inset 0 0 0 7px #f7e4be,
+    inset 0 0 0 8px #b99662;
+  border: 4px double #694529;
+  animation: open-scroll 0.65s 0.92s both;
+}
+.month-scroll header {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: center;
+  border-bottom: 3px double #be9861;
+  padding-bottom: 1em;
+}
+.month-scroll header > div {
+  min-width: 0;
+}
+.career .month-scroll small {
+  font: 600 clamp(14px, 1.25vw, 18px) KaiTi;
+  color: var(--tint);
+  letter-spacing: 0.12em;
+}
+.career .month-scroll h1 {
+  white-space: nowrap;
+  color: #513224;
+  font:
+    600 clamp(26px, 3vw, 42px)/1.2 KaiTi,
+    serif;
+  letter-spacing: 0.04em;
+  margin: 7px 0 0;
+}
+.month-scroll header strong {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 2em;
+  aspect-ratio: 1;
+  font: 500 clamp(23px, 2.1vw, 36px) KaiTi;
+  color: var(--seal);
+  border: 4px double;
+  border-radius: 6px;
+  transform: rotate(5deg);
+}
+.career .month-scroll p {
+  margin: 12px 0 0;
+  line-height: 1.55;
+  font-size: clamp(14px, 1.1vw, 17px);
+  color: #654833;
+}
+.month-scroll dl {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 18px 6px;
+  margin: clamp(14px, 3vh, 26px) 0;
+}
+.month-scroll dl div {
+  border-left: 2px solid #b18f5555;
+  padding-left: 12px;
+}
+.month-scroll dl dt {
+  color: var(--tint);
+  font-weight: 600;
+  font-size: 14px;
+  letter-spacing: 0.1em;
+}
+.month-scroll dl dd {
+  font:
+    600 clamp(21px, 2.2vw, 34px)/1.1 Georgia,
+    serif;
+  margin: 6px 0 0;
+  white-space: nowrap;
+}
+.month-scroll dd span {
+  margin-left: 4px;
+  font: normal 14px KaiTi;
+}
+.month-scroll dd em {
+  margin-left: 5px;
+  color: var(--tint);
+  font: normal 14px Georgia;
+}
+.month-scroll dd em.debit {
+  color: var(--seal);
+}
+.month-scroll aside {
+  border-block: 1px solid #b9966260;
+  background: #ac894812;
+  padding: 12px 16px;
+}
+.month-scroll aside b {
+  letter-spacing: 0.17em;
+  color: var(--seal);
+  font: 600 18px KaiTi;
+}
+.career .month-scroll aside p {
+  margin: 5px 0 0;
+}
+.career .month-scroll footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 2.5vh;
+  font: 600 16px KaiTi;
+  color: var(--tint);
+  gap: 10px;
+}
+.career .month-scroll footer button {
+  background: var(--seal);
+  color: #fff5d5;
+  letter-spacing: 0.22em;
+  min-width: 110px;
+  padding: 8px 16px;
+  margin: 0;
+  border: 3px double #e8bf88;
+}
+.career .month-scroll footer button:hover {
+  filter: brightness(1.18);
+}
+.career .almanac.journey .court-art {
+  animation: depart 1.35s ease-in-out both;
+  z-index: -2;
+}
+@keyframes depart {
+  0%,
+  35% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.14);
+  }
+}
+.career .journey .season-title {
+  top: 15%;
+  animation: inscription 1s ease both;
+}
+.career .journey .seasonscape {
+  animation-name: road-unveil;
+}
+@keyframes road-unveil {
+  from {
+    filter: brightness(0.2);
+    transform: scale(1.22) translateX(7%);
+  }
+  to {
+    filter: brightness(1);
+    transform: scale(1);
+  }
+}
+@keyframes dawn-unveil {
+  from {
+    filter: brightness(0.2);
+    transform: scale(1.09);
+  }
+  to {
+    filter: brightness(1);
+    transform: scale(1);
+  }
+}
+@keyframes petal {
+  to {
+    transform: translate(13vw, 112vh) rotate(400deg);
+  }
+}
+@keyframes shower {
+  to {
+    transform: translate(-12vw, 112vh) rotate(12deg);
+  }
+}
+@keyframes inscription {
+  from {
+    opacity: 0;
+    translate: 0 -22px;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+@keyframes open-scroll {
+  from {
+    opacity: 0;
+    translate: 0 18px;
+    clip-path: inset(47% 0);
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+    clip-path: inset(0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .career .almanac.journey .court-art {
+    display: none;
+  }
+  .career .almanac * {
+    animation: none !important;
+  }
+  .weather {
+    display: none;
+  }
+}
+@media (max-height: 690px) {
+  .month-scroll dl {
+    margin: 13px 0;
+    gap: 12px 4px;
+  }
+  .month-scroll header {
+    padding-bottom: 9px;
+  }
+  .month-scroll aside {
+    padding: 7px 12px;
+  }
+}
+
+.career .districts button svg:only-child {
+  margin-left: 0;
+}
+.career .street-stories:not(:has(:nth-child(6))) {
+  justify-content: space-evenly;
+  inset: 8% calc(var(--town-rail) + 5%) 5% 6%;
+  gap: 15px;
+  overflow: visible;
+}
+.career .street-stories:not(:has(:nth-child(6))) button:nth-child(1) {
+  translate: 0 12vh;
+}
+.career .street-stories:not(:has(:nth-child(6))) button:nth-child(2) {
+  translate: 0 -11vh;
+}
+.career .street-stories:not(:has(:nth-child(6))) button:nth-child(3) {
+  translate: 0 5vh;
+}
+.career .street-stories:not(:has(:nth-child(6))) button:nth-child(4) {
+  translate: 0 -6vh;
+}
+.career .street-stories:not(:has(:nth-child(6))) button:nth-child(5) {
+  translate: 0 14vh;
+}

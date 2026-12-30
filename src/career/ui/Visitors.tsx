@@ -1,0 +1,102 @@
+import type { CareerState } from "../types";
+import type { LifeEvent } from "../lifeTypes";
+import { eventTemplate } from "../eventCatalog";
+import { visitorFace, audience } from "../visitors";
+import { caseFor, hearingFor } from "../hearings";
+import { petitionFor } from "../petitions";
+import { PersonPortrait } from "./PersonPortrait";
+
+type Patch = (p: Partial<CareerState["ui"]>) => void;
+export function GuestPin({
+  s,
+  e,
+  patch,
+}: {
+  s: CareerState;
+  e: LifeEvent;
+  patch: Patch;
+}) {
+  const t = eventTemplate(e.templateId)!;
+  const person = visitorFace(s, e);
+  return (
+    <button
+      className="story-pin"
+      title={
+        person.name +
+        " · " +
+        t.description +
+        "　" +
+        (e.deadline === s.month
+          ? "本月截止"
+          : "还余 " + (e.deadline - s.month) + " 月")
+      }
+      onClick={() =>
+        patch({ panel: "events", draft: { ...s.ui.draft, taskId: e.id } })
+      }
+    >
+      <PersonPortrait person={person} />
+      <b>{t.title}</b>
+    </button>
+  );
+}
+export function Audience({ s, patch }: { s: CareerState; patch: Patch }) {
+  return (
+    <aside aria-label="今晨来人" className="callers">
+      {audience(s).ids.map((id) => {
+        const e = s.expansion!.life.events.find((x) => x.id === id);
+        if (e)
+          return e.status === "open" ? (
+            <GuestPin key={id} s={s} e={e} patch={patch} />
+          ) : null;
+        const t = s.tasks.find((x) => x.id === id),
+          isCase = id === "hearing",
+          supply = id === "quartermaster";
+        if (
+          isCase
+            ? hearingFor(s).filed
+            : !supply &&
+              (!t || !["pending", "overdue", "review"].includes(t.status))
+        )
+          return null;
+        const name = supply
+          ? "军需禀报"
+          : isCase
+            ? "击鼓鸣冤"
+            : petitionFor(t)
+              ? "乡民求见"
+              : "账房禀报";
+        return (
+          <button
+            key={id}
+            title={isCase ? caseFor(s.month).title : (t?.title ?? "军需簿")}
+            className="story-pin"
+            onClick={() =>
+              patch(
+                t
+                  ? {
+                      panel: "tasks",
+                      draft: {
+                        ...s.ui.draft,
+                        taskId: t.id,
+                        answer:
+                          s.ui.draft.taskId === t.id ? s.ui.draft.answer : "",
+                      },
+                    }
+                  : { panel: isCase ? "hearing" : "military" },
+              )
+            }
+          >
+            <PersonPortrait
+              person={{
+                id: supply ? "guard" : "caller",
+                age: isCase ? 56 : 40,
+                name,
+              }}
+            />
+            <b>{name}</b>
+          </button>
+        );
+      })}
+    </aside>
+  );
+}

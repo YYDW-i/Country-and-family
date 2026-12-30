@@ -7,7 +7,6 @@ import {
   House,
   Waves,
   Coins,
-  ScrollText,
   Flag,
   ShoppingBasket,
   ArrowLeft,
@@ -20,8 +19,10 @@ import { atHome, lifeLocation, localEncounter } from "../life";
 import { here } from "../journey";
 import { courtAccess } from "./PersonalScroll";
 import { backgrounds } from "./assets";
-import { eventInOffice } from "../authority";
-import { eventTemplate } from "../eventCatalog";
+import { streetStories } from "../visitors";
+import { GuestPin } from "./Visitors";
+import { PersonPortrait } from "./PersonPortrait";
+import { bureau, officeHost } from "../departments";
 
 export function OfficialTown({
   s,
@@ -36,7 +37,8 @@ export function OfficialTown({
   commit: (s: CareerState) => void;
   tell: (v: string) => void;
 }) {
-  const [place, go] = useState("城镇");
+  const [place, go] = useState("城镇"),
+    [guest, invite] = useState("");
   const site = inSession(s)
     ? "署内"
     : s.ui.scene === "home" && atHome(s)
@@ -56,13 +58,9 @@ export function OfficialTown({
       p.availableMonth <= s.month &&
       !e.life.family.some((r) => r.adultPersonId === p.id),
   );
-  const event = e.life.events.find(
-    (x) =>
-      x.status === "open" &&
-      eventInOffice(s, x.templateId) &&
-      x.templateId.startsWith("street-"),
-  );
-  const move = (to: string) => {
+  const events = streetStories(s);
+  const move = (to: string, id = "") => {
+    invite(id);
     if (to === "衙门" || to === "军营") {
       if (s.ap !== 4) {
         tell("官吏们已经下班了，请下月清晨再来。");
@@ -85,6 +83,7 @@ export function OfficialTown({
       tell((err as Error).message);
     }
   };
+  const deputy = bureau(s).staff.find((x) => x.job === officeHost(s));
   const away =
     !army && e.government.locationId !== e.government.officeLocationId;
   const bk =
@@ -110,7 +109,7 @@ export function OfficialTown({
       <div className="career-scene-shade" />
       <div className="watch-sky" />
       {site === "署内" ? (
-        <BureauScene s={s} open={open} commit={commit} />
+        <BureauScene s={s} open={open} commit={commit} patch={patch} />
       ) : site === "自宅" ? (
         <Estate s={s} open={open} exit={exit} commit={commit} />
       ) : site === "城镇" ? (
@@ -148,35 +147,29 @@ export function OfficialTown({
                 皇城
               </button>
             )}
-            <button onClick={() => open("events")}>
-              <ScrollText />
-              事件
-            </button>
+
             <button onClick={() => open("ledger")}>
               <Coins />
               钱粮
             </button>
           </nav>
-          {event && (
-            <button
-              className="hearsay"
-              onClick={() =>
-                patch({
-                  panel: "events",
-                  draft: { ...s.ui.draft, taskId: event.id },
-                })
-              }
-            >
-              <small>坊间见闻</small>
-              <strong>{eventTemplate(event.templateId)?.title}</strong>
-              <span>{eventTemplate(event.templateId)?.description}</span>
-            </button>
-          )}
-          {meet && (
-            <button className="rendezvous" onClick={() => move("郊外")}>
-              相逢 · {meet.name}　{meet.title}
-            </button>
-          )}
+          <aside className="street-stories" aria-label="城中见闻">
+            {events.map((e) => (
+              <GuestPin s={s} key={e.id} e={e} patch={patch} />
+            ))}
+            {meet && (
+              <button
+                className="story-pin"
+                title={meet.line}
+                onClick={() => move("郊外", meet.id)}
+              >
+                <PersonPortrait
+                  person={s.people.find((x) => x.id === meet.id) ?? meet}
+                />
+                <b>相逢 · {meet.name}</b>
+              </button>
+            )}
+          </aside>
         </>
       ) : (
         <>
@@ -200,7 +193,7 @@ export function OfficialTown({
                 away
                   ? [
                       {
-                        name: "主官",
+                        name: "值房书吏",
                         line: "大人远道而来。此处并非您的任所，恕不能交付印信。",
                         action: "查阅驿图",
                         run: () => open("atlas"),
@@ -212,11 +205,17 @@ export function OfficialTown({
                     ]
                   : [
                       {
-                        name: army ? "校尉" : "主官",
+                        name: army ? "校尉" : officeHost(s),
+                        officer:
+                          !army && deputy
+                            ? s.people.find((p) => p.id === deputy.id)
+                            : undefined,
                         age: army ? 35 : 53,
                         line: army
                           ? "军报已齐，诸营候令。"
-                          : "印匣已经启封，请大人升堂。",
+                          : ["县丞", "通判", "参议"].includes(officeHost(s))
+                            ? "属下已将各房奏疏放在案头，请大人升堂。"
+                            : "各房文册备齐，请入署当值。",
                         action: army ? "入帐议事" : "升堂理事",
                         run: enter,
                       },
@@ -261,6 +260,7 @@ export function OfficialTown({
             />
           ) : (
             <Neighbours
+              initialGuest={guest}
               s={s}
               backdrop={bk}
               people={locals.filter((p) =>

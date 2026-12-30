@@ -1,3 +1,18 @@
+export async function restUntilDawn(page: Page) {
+  for (let k = 0; k < 4; k++) {
+    await page.getByRole("button", { name: "休息", exact: true }).click();
+    if (await page.locator(".career-film").count()) return;
+  }
+  throw Error("深夜后没有自动换月");
+}
+export async function readReport(page: Page, panel: string) {
+  await page.getByRole("button", { name: "奏疏", exact: true }).click();
+  await page
+    .locator(".desk-split nav button[data-panel=" + panel + "]")
+    .first()
+    .click();
+  await page.getByRole("button", { name: "亲阅原卷" }).click();
+}
 import { readFileSync } from "node:fs";
 import type { CareerState } from "../../src/career/types";
 import type { DocketKind } from "../../src/career/governmentTypes";

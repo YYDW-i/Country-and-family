@@ -69,7 +69,6 @@
 .conversation,
 .relative-detail,
 .character-sheet,
-.bureau-paper,
 .face-row,
 .career-film p {
   animation: lift 0.28s ease-out both;
@@ -109,8 +108,7 @@
     .conversation,
     .scene-dialogue article,
     .relative-detail,
-    .character-sheet,
-    .bureau-paper
+    .character-sheet
   ) {
   background: var(--vellum);
   color: var(--brown);
@@ -123,13 +121,7 @@
   border-radius: 4px;
 }
 .career
-  :is(
-    .conversation,
-    .relative-detail,
-    .character-sheet,
-    .scene-dialogue,
-    .bureau-paper
-  )
+  :is(.conversation, .relative-detail, .character-sheet, .scene-dialogue)
   :is(h2, h3, small) {
   color: #8d412c;
   text-shadow: none;
@@ -145,11 +137,9 @@
     .relative-detail,
     .character-sheet,
     .market-actions,
-    .bureau-paper,
     .career-film
   )
   button,
-.career .rendezvous,
 .career .event-scene button {
   font:
     600 17px/1.3 KaiTi,
@@ -170,17 +160,15 @@
     .relative-detail,
     .character-sheet,
     .market-actions,
-    .bureau-paper,
     .career-film,
     .event-scene
   )
-  button:hover:not(:disabled),
-.career .rendezvous:hover {
+  button:hover:not(:disabled) {
   background: var(--seal);
   box-shadow: inset 0 0 0 2px #bf7754;
   color: #fff3d1;
 }
-.career :is(.bureau-paper, .market-actions, .event-scene) button:disabled {
+.career :is(.market-actions, .event-scene) button:disabled {
   opacity: 0.54;
   cursor: not-allowed;
 }
@@ -283,15 +271,6 @@
   font-size: 14px;
   padding: 6px;
 }
-.career .rendezvous {
-  position: absolute;
-  bottom: var(--sp);
-  right: var(--sp);
-  z-index: 3;
-}
-.career .official-life .street-title {
-  pointer-events: none;
-}
 .career .bureau-seals {
   position: absolute;
   inset: auto 0 16px;
@@ -330,93 +309,9 @@
   font-size: 13px;
   letter-spacing: 3px;
 }
-.career .bureau-seals button:is(:hover, [aria-pressed="true"]) {
+.career .bureau-seals button:is(:hover, [aria-expanded="true"]) {
   background: #863426;
   translate: 0 -5px;
-}
-.bureau-paper {
-  position: absolute;
-  inset: 4% calc(var(--town-rail) + 2 * var(--sp)) clamp(106px, 14.5vh, 155px)
-    auto;
-  z-index: 5;
-  display: flex;
-  flex-direction: column;
-  width: min(65vw, 940px);
-  padding: 20px 26px;
-  gap: 12px;
-}
-.bureau-paper header,
-.bureau-tools {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-.bureau-paper header {
-  border-bottom: 1px solid #99744766;
-  padding-bottom: 8px;
-}
-.bureau-paper header h2 {
-  margin: 0 auto 0 0;
-  font: 600 28px KaiTi;
-  letter-spacing: 4px;
-}
-.bureau-paper header small {
-  font-size: 17px;
-}
-.bureau-paper .bureau-body {
-  min-height: 0;
-  overflow: auto;
-  flex: 1;
-  line-height: 1.6;
-  font-size: 16px;
-}
-.bureau-body p {
-  margin: 10px 0;
-}
-.bureau-body table {
-  width: 100%;
-  text-align: center;
-  background: #ba915026;
-  padding: 8px;
-}
-.bureau-paper footer {
-  border-top: 1px solid #a5763b6e;
-  padding-top: 9px;
-  color: #84412b;
-}
-.career .bureau-tools button {
-  padding: 9px 13px;
-}
-.bureau-tools button small {
-  margin-left: 7px;
-  font: 13px system-ui;
-}
-.bureau-tools button:hover small {
-  color: inherit !important;
-}
-.bureau-tools select {
-  background: #f3dfb8;
-  color: var(--brown);
-  padding: 10px;
-}
-.post-guide {
-  background: #9e754020;
-  padding: 4px 16px;
-  margin: 12px 0;
-}
-.staff-row {
-  display: flex;
-  gap: 18px;
-  padding: 12px 0;
-  border-top: 1px solid #92653470;
-  margin-top: 12px;
-}
-.staff-row :is(img, .local-portrait) {
-  object-fit: cover;
-  width: 82px;
-  height: 112px;
-  flex: none;
 }
 .career .career-film {
   position: fixed;
@@ -739,13 +634,6 @@
   animation: lift 0.3s;
 }
 
-.life-frame .districts {
-  width: clamp(166px, 14vw, 228px);
-}
-.life-frame .districts button {
-  gap: 8px;
-  letter-spacing: 1px;
-}
 .career .career-window:has(.event-scene) {
   background: #463129;
   border-color: #c8ab7e;
@@ -754,86 +642,8 @@
   background: linear-gradient(115deg, #f0dbb3, #fff8e7 65%, #ead3a8);
   color: #513824;
 }
-.career .career-task-layout:has(.event-scene) > nav button,
-.career .career-window-body .event-choice,
-.career .career-task-layout:has(.event-scene) .career-document-heading {
+.career .career-window-body .event-choice {
   background: #fff5dfaa;
   color: #462f20;
   border-color: #b8905f;
-}
-.career
-  .career-task-layout:has(.event-scene)
-  > nav
-  button[aria-pressed="true"] {
-  background: #914831;
-  color: #ffefcf;
-}
-.career .career-task-layout:has(.event-scene) > nav button :is(b, small, span) {
-  color: inherit;
-}
-.career
-  .career-task-layout:has(.event-scene)
-  :is(
-    .career-document-heading h3,
-    .career-document-heading small,
-    .career-stamp,
-    .career-hint,
-    .event-choice h4,
-    .event-choice p,
-    .career-result
-  ) {
-  color: #6d4226;
-}
-.career
-  .career-task-layout:has(.event-scene)
-  :is(.event-scene, .event-choice)
-  button {
-  background: #f2dfb9;
-  color: #53331f;
-  border: 1px solid #a47743;
-}
-.career
-  .career-task-layout:has(.event-scene)
-  :is(.event-scene, .event-choice)
-  button:hover:not(:disabled) {
-  background: #913f29;
-  color: white;
-}
-
-.career .career-window .career-task-layout:has(.event-scene) > article {
-  background: #fff8eb8a;
-  border-color: #bd9765;
-}
-.career
-  .career-window
-  .career-task-layout:has(.event-scene)
-  > nav
-  button:not([aria-pressed="true"]) {
-  background: #f5e6c9;
-  color: #553620;
-  border-color: #b99461;
-}
-.career
-  .career-window
-  .career-task-layout:has(.event-scene)
-  > nav
-  button[aria-pressed="true"] {
-  background: #964832;
-  color: #fff6e1;
-}
-.career
-  .career-window
-  .career-task-layout:has(.event-scene)
-  > article
-  .career-hint {
-  color: #634326;
-}
-.career .career-window .career-task-layout .event-scene > article button {
-  background: #f6e5c4;
-  color: #4e301b;
-  border: 1px solid #ac814f;
-}
-.career .career-window .career-task-layout .event-scene > article button:hover {
-  color: #fff4dd;
-  background: #8a3623;
 }

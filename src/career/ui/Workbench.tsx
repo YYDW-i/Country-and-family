@@ -16,10 +16,7 @@ import {
   resolveTask,
   setBudget,
 } from "../engine";
-import {
-  advanceFullMonth as advanceMonth,
-  previewFullMonth as previewMonth,
-} from "../fullCareer";
+
 import { dateLabel, signed } from "./Primitives";
 import { backgrounds, portraits } from "./assets";
 
@@ -27,7 +24,6 @@ type Props = {
   state: CareerState;
   update: (fn: (state: CareerState) => CareerState, message: string) => void;
   patchUI: (patch: Partial<CareerState["ui"]>) => void;
-  onMonth: (state: CareerState) => void;
 };
 const budgetNames: Record<keyof Budget, string> = {
   relief: "赈济",
@@ -442,93 +438,6 @@ export function BudgetWorkbench({ state: s, update, patchUI }: Props) {
   );
 }
 
-export function MonthWorkbench({ state: s, onMonth }: Props) {
-  const p = previewMonth(s);
-  return (
-    <>
-      <div className="career-page-intro">
-        <h3>{dateLabel(worldMonth(s, s.month))} · 月末结算预览</h3>
-        <p>
-          确认后统一发放俸禄、支付开支并生成下月来文。预览本身不改变任何账目。
-        </p>
-      </div>
-      <table className="career-table">
-        <thead>
-          <tr>
-            <th>账本</th>
-            <th>项目</th>
-            <th>本月变动</th>
-            <th>结算后余额</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td rowSpan={3}>个人家财</td>
-            <td>俸禄</td>
-            <td>+{p.salary} 两</td>
-            <td rowSpan={3}>{p.householdAfter} 两</td>
-          </tr>
-          <tr>
-            <td>亲属与教养开支</td>
-            <td>−{p.familyCost} 两</td>
-          </tr>
-          <tr>
-            <td>生活支出</td>
-            <td>−{p.householdCost} 两</td>
-          </tr>
-          {s.player.positionId && (
-            <>
-              <tr>
-                <td rowSpan={3}>
-                  {s.expansion?.government.counties[
-                    s.expansion.government.activeCountyId
-                  ].name ?? "临川县"}
-                  库
-                </td>
-                <td>税粮折银入账</td>
-                <td>+{p.countyIncome} 两</td>
-                <td rowSpan={3}>{p.countyAfter} 两</td>
-              </tr>
-              <tr>
-                <td>项目拨款</td>
-                <td>−{p.countyExpense} 两</td>
-              </tr>
-              <tr>
-                <td>委派费用</td>
-                <td>−{p.delegationCost} 两</td>
-              </tr>
-              <tr>
-                <td>国库</td>
-                <td>中枢项目拨款</td>
-                <td>−{p.nationalExpense ?? 0} 两</td>
-                <td>{p.next.treasury.national} 两</td>
-              </tr>
-            </>
-          )}
-        </tbody>
-      </table>
-      <p className="career-hint">
-        月末未用时段不结转。
-        {s.player.positionId ? "紧急公务逾期将记录提醒与复查。" : ""}
-        重复确认不会再次发放俸禄。
-      </p>
-      {p.warnings.map((w, i) => (
-        <p className="career-notice" key={i}>
-          {w}
-        </p>
-      ))}
-      <div className="career-button-row">
-        <button
-          className="career-primary"
-          onClick={() => onMonth(advanceMonth(s, s.month))}
-        >
-          确认并进入下月
-        </button>
-      </div>
-    </>
-  );
-}
-
 export function AppointmentWorkbench({ state: s, update }: Props) {
   const current = POSITIONS.find((p) => p.id === s.player.positionId),
     rank = RANKS.find((r) => r.id === s.player.rankId),
@@ -887,7 +796,7 @@ export function LedgerWorkbench({ state: s }: Props) {
       </table>
       {!s.monthlyLedger.length && (
         <p className="career-notice">
-          尚无结算记录。月末确认后会生成第一份真实账本。
+          尚无结算记录。深夜过后会生成第一份真实账本。
         </p>
       )}
     </>

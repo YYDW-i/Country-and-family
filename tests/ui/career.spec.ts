@@ -1,3 +1,4 @@
+import { readReport, restUntilDawn } from "./full-fixtures";
 import { test, expect } from "@playwright/test";
 import { loadFull, fullFixture } from "./full-fixtures";
 import playCivil from "../../scripts/play-civil.cjs";
@@ -37,7 +38,7 @@ async function begin(page: import("@playwright/test").Page, create = false) {
 test("创建角色、核对真实账册、月结和手动卷宗恢复", async ({ page }) => {
   await begin(page, true);
   await expect(page.getByTestId("career-ap")).toContainText("清晨");
-  await page.getByRole("button", { name: "核验账册", exact: true }).click();
+  await readReport(page, "tasks");
   await expect(page.getByRole("dialog")).toContainText("原始凭证");
   const recorded = Number(
     await page.getByTestId("ledger-recorded").textContent(),
@@ -50,11 +51,9 @@ test("创建角色、核对真实账册、月结和手动卷宗恢复", async ({
   await expect(page.getByRole("status")).toContainText("核验");
   await expect(page.getByTestId("career-ap")).toContainText("清晨");
   await page.getByRole("button", { name: "关闭工作窗", exact: true }).click();
-  await page.getByRole("button", { name: "月末结算", exact: true }).click();
+  await page.getByRole("button", { name: "退", exact: true }).click();
+  await restUntilDawn(page);
   await expect(page.getByRole("dialog")).toContainText("俸禄");
-  await page
-    .getByRole("button", { name: "确认并进入下月", exact: true })
-    .click();
   await page.getByRole("button", { name: "启程" }).click();
   await expect(page.getByTestId("career-date")).toContainText("五月");
   await page.keyboard.press("Control+s");
@@ -76,7 +75,7 @@ test("核验草稿断点恢复、跨模式坏档拒绝且训练目录不变", as
   await page.evaluate(() =>
     localStorage.setItem("shanhe-save-slots-v1", "训练卷宗隔离哨兵"),
   );
-  await page.getByRole("button", { name: "核验账册", exact: true }).click();
+  await readReport(page, "tasks");
   await page.getByLabel("核实差额").fill("12");
   await page.keyboard.press("Control+s");
   await page
@@ -146,7 +145,7 @@ test("保存写入失败不误报，书办越权签批被拒绝，工作窗焦�
 
 test("长数字草稿仍可保存，卷宗改名在关闭重开后保留", async ({ page }) => {
   await begin(page);
-  await page.getByRole("button", { name: "核验账册", exact: true }).click();
+  await readReport(page, "tasks");
   await page.getByLabel("核实差额").fill("1".repeat(101));
   await page.keyboard.press("Control+s");
   await page.getByLabel("卷宗名称").fill("保留改名");
@@ -185,7 +184,7 @@ for (const viewport of [
     await openOffice(page);
     await sceneReady(page);
     await page.screenshot({ path: "test-results/F0.2-" + label + "-县署.png" });
-    await page.getByRole("button", { name: "核验账册", exact: true }).click();
+    await readReport(page, "tasks");
     await page.screenshot({ path: `test-results/F0.2-${label}-账册.png` });
     expect(
       await page.evaluate(
@@ -237,7 +236,7 @@ test("从军抉择、鏖战与战中存读点", async ({ page }) => {
 });
 test("三联凭证能自动落数，取消勾选可重算", async ({ page }) => {
   await begin(page);
-  await page.getByRole("button", { name: "核验账册", exact: true }).click();
+  await readReport(page, "tasks");
   const cards = page.locator(".receipts button"),
     answer = page.getByLabel("核实差额");
   const diff =

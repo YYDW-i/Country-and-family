@@ -1,3 +1,4 @@
+import { readReport } from "./full-fixtures";
 import { expect, test } from "@playwright/test";
 import {
   battleFixture,
@@ -12,7 +13,7 @@ test("首月公署是急件分流和证物听证，均有实际不同操作", as
   await page.getByRole("button", { name: "衙门", exact: true }).click();
   await page.locator(".face-card").first().click();
   await page.getByRole("button", { name: "升堂理事" }).click();
-  await page.getByRole("button", { name: /来文匣/ }).click();
+  await readReport(page, "government");
   await expect(page.getByRole("dialog")).toContainText("来文急缓与签批分流");
   await page.getByLabel("拨款责任分流").selectOption("superior");
   await page
@@ -43,7 +44,10 @@ test("家庭场景、人物寻访、事件小游戏和保存入口均可操作",
   await expect(page.getByRole("dialog")).toContainText("一家灯火");
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "回城", exact: true }).click();
-  await page.getByRole("button", { name: "事件", exact: true }).click();
+  await page.getByRole("button", { name: "衙门", exact: true }).click();
+  await page.locator(".face-card").first().click();
+  await page.getByRole("button", { name: "升堂理事" }).click();
+  await page.locator(".callers button").first().click();
   await page.getByRole("button", { name: "细问原委" }).click();
   await page
     .getByRole("button", { name: /可选：账册配对/ })
