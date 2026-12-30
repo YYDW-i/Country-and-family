@@ -1,3 +1,4 @@
+import { pregnancyMonth } from "./household";
 import { z } from "zod";
 import type { CareerState } from "./types";
 import type { Scholar } from "./origins";
@@ -43,8 +44,8 @@ export const trialKinds = [
   "寻印迷阵",
   "墨雨守卷",
   "寻印迷阵",
-  "九宫印谜",
-  "御前策问",
+  "河堤勘险",
+  "御前治河",
 ];
 const sites = [0, 1, 2, 2, 3, 3, 3, 4, 4, 4, 5];
 export const months = [2, 4, 6, 7, 8, 8, 8, 2, 2, 2, 3];
@@ -188,7 +189,7 @@ export const voyageSchema = z.strictObject({
 });
 export type Voyage = z.infer<typeof voyageSchema>;
 // Legacy calendars used a 360-day year. Keep the stored date as the first
-// day of the current month. The phase is exclusively determined by AP.
+// day of the current month. The old ap field encodes the current phase.
 export function resumeJourney(s: CareerState) {
   const p = s.prologue;
   if (!p || s.voyage) return;
@@ -269,6 +270,7 @@ function nextMonth(s: CareerState) {
     for (const r of s.expansion!.life.family) if (r.alive) r.age++;
     for (const person of s.people) if (person.age < 250) person.age++;
   }
+  pregnancyMonth(s, s.month, true);
   if (v.to) {
     v.city = v.to;
     delete v.to;

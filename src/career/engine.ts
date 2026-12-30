@@ -7,7 +7,8 @@ import {
   petitionEchoes,
 } from "./petitions";
 import { BACKGROUNDS, FOCUSES, POSITIONS, RANKS } from "./catalog";
-import { clockIn, reserveDutyPoint } from "./workday";
+import { economy } from "./departments";
+import { clockIn } from "./workday";
 import { eligibleForOffice, onGovernmentAppointment } from "./government";
 import { lifePublicSpending, specialtyEffects } from "./life";
 import type {
@@ -58,9 +59,7 @@ function action(s: CareerState) {
   if (s.expansion?.military.pending)
     throw new Error("战役进行中，外层行动已锁定");
   if (s.expansion?.life.ending) throw new Error("生涯已结束，请读取旧卷宗继续");
-  if (s.ap <= 0) throw new Error("本月行动点已用尽");
-  if (s.ap === 1 && reserveDutyPoint(s))
-    throw new Error("最后一点行动须留给紧急公务，请先处理或委托");
+  if (s.ap <= 0) throw new Error("本月时段已用尽");
 }
 function abilities(value: number): Abilities {
   return {
@@ -101,7 +100,9 @@ function makePeople(s: CareerState): CareerPerson[] {
   const people: CareerPerson[] = names.map((name, i) => ({
     id: `person-${i}`,
     name,
-    age: 24 + Math.floor(random(s) * 30),
+    age: [1, 6, 8, 15, 18, 21, 23].includes(i)
+      ? 19 + Math.floor(random(s) * 9)
+      : 24 + Math.floor(random(s) * 36),
     historical: false,
     prototype: "",
     abilities: Object.fromEntries(
@@ -463,7 +464,9 @@ export function previewMonth(state: CareerState): MonthPreview {
         ? (POSITIONS.find((p) => p.rankId === state.player.rankId)?.salary ?? 8)
         : 0),
     householdCost = Math.min(state.treasury.household + salary, 6);
-  const countyIncome = 120,
+  const countyIncome = state.expansion?.government?.bureau
+      ? economy(state).income
+      : 120,
     allocated =
       state.budget.relief +
       state.budget.works +
@@ -555,6 +558,7 @@ export function advanceMonth(
   s.month++;
   for (const text of petitionEchoes(s)) log(s, "month", "民间回音 · " + text);
   s.ap = 4;
+  s.ui.scene = "town";
   if (s.player.positionId) s.player.tenure++;
   s.player.stress = clamp(s.player.stress - 2);
   if ((s.month - 1 + (s.voyage?.elapsed ?? 0)) % 12 === 0) s.player.age++;

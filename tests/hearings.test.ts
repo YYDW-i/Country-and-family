@@ -30,7 +30,7 @@ it("八案依月轮换，询证草稿存读、呈案与回访仅一次", () => {
     s = hearCase(s, { type: "find", index: c.answer });
     s = hearCase(s, { type: "file" });
     expect(ruling(hearingFor(s))).toBe("据实采纳");
-    expect(s.ap).toBe(3);
+    expect(s.ap).toBe(4);
     expect(hearCase(s, { type: "file" })).toBe(s);
     s = advanceFullMonth(s, s.month);
     expect(s.history.filter((x) => x.text.includes(c.after))).toHaveLength(1);

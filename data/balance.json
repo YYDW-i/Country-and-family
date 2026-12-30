@@ -11,6 +11,7 @@
   "movement": { "friendlySeparation": 3.6, "destinationSpacing": 9 },
   "combat": {
     "formationDefense": 1.5,
+    "returnFire": 0.55,
     "guardDefense": 1.15,
     "flankBonus": 1.12,
     "rearBonus": 1.25,

@@ -147,6 +147,7 @@ describe("人物家庭扩展", () => {
       ),
     ).toBe(true);
     const e = a.getLife(s).events[0];
+    s.ap = 4;
     const opened = a.openLifeEvent(s, e.id);
     expect(a.getLife(opened).events[0]).toEqual(e);
     const n = a.resolveLifeEvent(opened, e.id, "report");
@@ -154,13 +155,11 @@ describe("人物家庭扩展", () => {
     expect(a.getLife(n).settledEventIds).toContain(e.id);
     expect(a.getLife(n).events[0].result.length).toBeGreaterThan(10);
   });
-  it("最后一点不能绕过紧急公务，越权选项不扣任何账本", async () => {
+  it("黑夜可以陪伴家人，越权选项不扣任何账本", async () => {
     const a = await api(),
       s = a.initializeLife(start());
     s.ap = 1;
-    expect(() => a.familyAction(s, "visit", a.getLife(s).family[0].id)).toThrow(
-      /紧急/,
-    );
+    expect(a.familyAction(s, "visit", a.getLife(s).family[0].id).ap).toBe(0);
     const e = a
       .getLife(s)
       .events.find((e: any) => e.templateId === "public-ledger");

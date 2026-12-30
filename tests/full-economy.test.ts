@@ -11,7 +11,7 @@ import {
   settleGovernmentMonth,
 } from "../src/career/government";
 import { setBudget, resolveTask } from "../src/career/engine";
-import { initializeLife, hirePerson, assignDuty } from "../src/career/life";
+import { hirePerson, assignDuty } from "../src/career/life";
 import { applyMilitaryOffice } from "../src/career/military";
 
 const start = () =>
@@ -65,7 +65,7 @@ it("萧何合法财政职责减少委派核账差错风险，相识但未履职�
   p.affection = 80;
   s.treasury.household = 200;
   s = assignDuty(hirePerson(s, p.id, "adviser"), p.id, "finance");
-  s.ap = 3;
+  s.ap = 4;
   const task = s.tasks[0];
   const active = resolveTask(s, task.id, "delegate");
   expect(active.tasks.find((t) => t.id === task.id)!.result).toContain("萧何");

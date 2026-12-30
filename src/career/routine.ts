@@ -4,7 +4,6 @@ import { advanceFullMonth } from "./fullCareer";
 import { submitDocket } from "./government";
 import type { DocketPayload, GovernmentDocket } from "./governmentTypes";
 import type { CareerState } from "./types";
-import { onDuty } from "./workday";
 
 function instructions(
   d: GovernmentDocket,
@@ -76,8 +75,8 @@ export function previewRoutine(
       stop = "已有可接受的升迁任书";
       break;
     }
-    if (!next.ap && (tasks.length || dockets.length)) {
-      stop = "行动不足，暂不能办理";
+    if (next.ap !== 4) {
+      stop = "官吏们已经下班了，请下月清晨再来";
       break;
     }
     const tag = "第" + next.month + "月 · ";

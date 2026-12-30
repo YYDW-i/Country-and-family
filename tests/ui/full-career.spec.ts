@@ -9,11 +9,14 @@ import {
 
 test("首月公署是急件分流和证物听证，均有实际不同操作", async ({ page }) => {
   await loadFull(page, fullFixture());
-  await page.getByRole("button", { name: "公署", exact: true }).click();
+  await page.getByRole("button", { name: "衙门", exact: true }).click();
+  await page.locator(".face-card").first().click();
+  await page.getByRole("button", { name: "升堂理事" }).click();
+  await page.getByRole("button", { name: /来文匣/ }).click();
   await expect(page.getByRole("dialog")).toContainText("来文急缓与签批分流");
   await page.getByLabel("拨款责任分流").selectOption("superior");
   await page
-    .getByRole("button", { name: "签署处置 · 1 时段", exact: true })
+    .getByRole("button", { name: "签署处置 · 清晨同办", exact: true })
     .click();
   await expect(page.getByRole("status")).toContainText("已");
   await page
@@ -24,15 +27,15 @@ test("首月公署是急件分流和证物听证，均有实际不同操作", as
   await page.getByLabel("里正方守正证言").check();
   await page.getByLabel("处置意见").selectOption("rehear");
   await page
-    .getByRole("button", { name: "签署处置 · 1 时段", exact: true })
+    .getByRole("button", { name: "签署处置 · 清晨同办", exact: true })
     .click();
-  await expect(page.getByTestId("career-ap")).toContainText("2 / 4");
+  await expect(page.getByTestId("career-ap")).toContainText("清晨");
   await expect(page.getByRole("dialog")).toContainText("结案");
 });
 
 test("家庭场景、人物寻访、事件小游戏和保存入口均可操作", async ({ page }) => {
   await loadFull(page, fullFixture());
-  await page.getByRole("button", { name: "家庭", exact: true }).click();
+  await page.getByRole("button", { name: "自宅", exact: true }).click();
   await expect(
     page.getByRole("heading", { name: "自宅", exact: true }),
   ).toBeVisible();
@@ -41,6 +44,7 @@ test("家庭场景、人物寻访、事件小游戏和保存入口均可操作",
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "回城", exact: true }).click();
   await page.getByRole("button", { name: "事件", exact: true }).click();
+  await page.getByRole("button", { name: "细问原委" }).click();
   await page
     .getByRole("button", { name: /可选：账册配对/ })
     .first()
@@ -147,10 +151,10 @@ for (const viewport of [
       });
       if (scene === "home")
         await expect(page.locator(".residence")).toBeVisible();
-      else if (scene !== "people")
-        await page
-          .getByRole("button", { name: "跳过文字", exact: true })
-          .click();
+      else if (scene === "people")
+        await expect(
+          page.getByRole("button", { name: "人物", exact: true }),
+        ).toHaveCount(0);
       await expect(page.locator(".career-stage")).toBeVisible();
       await page.screenshot({
         path: `test-results/V2-${viewport.width}-${scene}.png`,

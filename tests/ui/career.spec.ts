@@ -16,21 +16,28 @@ async function sceneReady(page: import("@playwright/test").Page) {
   if (await skip.isVisible()) await skip.click();
 }
 
-async function begin(page: import("@playwright/test").Page) {
-  test.setTimeout(100000);
-  await page.goto("/");
-  await page.getByRole("button", { name: "自由模式", exact: true }).click();
-  await page.getByLabel("姓名", { exact: true }).fill("沈知行");
-  await playCivil(page);
+async function openOffice(page: import("@playwright/test").Page) {
+  await page.getByRole("button", { name: "衙门", exact: true }).click();
+  await page.locator(".face-row button").first().click();
+  await page.getByRole("button", { name: "升堂理事", exact: true }).click();
   await expect(
-    page.getByRole("heading", { name: "临川县署", exact: true }),
+    page.getByRole("navigation", { name: "衙署各司" }),
   ).toBeVisible();
 }
-
+async function begin(page: import("@playwright/test").Page, create = false) {
+  if (create) {
+    test.setTimeout(180000);
+    await page.goto("/");
+    await page.getByRole("button", { name: "自由模式", exact: true }).click();
+    await page.getByLabel("姓名", { exact: true }).fill("沈知行");
+    await playCivil(page);
+  } else await loadFull(page, fullFixture());
+  await openOffice(page);
+}
 test("创建角色、核对真实账册、月结和手动卷宗恢复", async ({ page }) => {
-  await begin(page);
-  await expect(page.getByTestId("career-ap")).toContainText("3 / 4");
-  await page.getByRole("button", { name: "核对粮册", exact: true }).click();
+  await begin(page, true);
+  await expect(page.getByTestId("career-ap")).toContainText("清晨");
+  await page.getByRole("button", { name: "核验账册", exact: true }).click();
   await expect(page.getByRole("dialog")).toContainText("原始凭证");
   const recorded = Number(
     await page.getByTestId("ledger-recorded").textContent(),
@@ -41,16 +48,17 @@ test("创建角色、核对真实账册、月结和手动卷宗恢复", async ({
   await page.getByLabel("核实差额").fill(String(recorded - received));
   await page.getByRole("button", { name: "提交核验", exact: true }).click();
   await expect(page.getByRole("status")).toContainText("核验");
-  await expect(page.getByTestId("career-ap")).toContainText("2 / 4");
+  await expect(page.getByTestId("career-ap")).toContainText("清晨");
   await page.getByRole("button", { name: "关闭工作窗", exact: true }).click();
   await page.getByRole("button", { name: "月末结算", exact: true }).click();
   await expect(page.getByRole("dialog")).toContainText("俸禄");
   await page
     .getByRole("button", { name: "确认并进入下月", exact: true })
     .click();
-  await expect(page.getByTestId("career-date")).toContainText("四月");
+  await page.getByRole("button", { name: "启程" }).click();
+  await expect(page.getByTestId("career-date")).toContainText("五月");
   await page.keyboard.press("Control+s");
-  await page.getByLabel("卷宗名称").fill("四月案牍");
+  await page.getByLabel("卷宗名称").fill("五月案牍");
   await page
     .getByRole("button", { name: "保存到手动槽1", exact: true })
     .click();
@@ -59,8 +67,8 @@ test("创建角色、核对真实账册、月结和手动卷宗恢复", async ({
   await page.getByRole("button", { name: "自由模式", exact: true }).click();
   await page.getByRole("button", { name: "读取生涯卷宗", exact: true }).click();
   await page.getByRole("button", { name: "读取手动槽1", exact: true }).click();
-  await expect(page.getByTestId("career-date")).toContainText("四月");
-  await expect(page.getByTestId("career-ap")).toContainText("4 / 4");
+  await expect(page.getByTestId("career-date")).toContainText("五月");
+  await expect(page.getByTestId("career-ap")).toContainText("清晨");
 });
 
 test("核验草稿断点恢复、跨模式坏档拒绝且训练目录不变", async ({ page }) => {
@@ -68,7 +76,7 @@ test("核验草稿断点恢复、跨模式坏档拒绝且训练目录不变", as
   await page.evaluate(() =>
     localStorage.setItem("shanhe-save-slots-v1", "训练卷宗隔离哨兵"),
   );
-  await page.getByRole("button", { name: "核对粮册", exact: true }).click();
+  await page.getByRole("button", { name: "核验账册", exact: true }).click();
   await page.getByLabel("核实差额").fill("12");
   await page.keyboard.press("Control+s");
   await page
@@ -106,8 +114,9 @@ test("保存写入失败不误报，书办越权签批被拒绝，工作窗焦�
   page,
 }) => {
   await loadFull(page, fullFixture(0));
-  await page.getByRole("button", { name: "县城", exact: true }).click();
-  await page.getByRole("button", { name: /街市民情/ }).click();
+  await openOffice(page);
+  await page.getByRole("button", { name: "户", exact: true }).click();
+  await page.getByRole("button", { name: "治理预算" }).click();
   await expect(page.getByRole("dialog")).toContainText("无预算签批权限");
   await expect(
     page.getByRole("button", { name: "登记本月预算", exact: true }),
@@ -131,13 +140,13 @@ test("保存写入失败不误报，书办越权签批被拒绝，工作窗焦�
   await page
     .getByRole("button", { name: "保存到手动槽1", exact: true })
     .click();
-  await expect(page.getByRole("status")).toContainText("保存卷宗失败");
+  await expect(page.locator(".career-toast")).toContainText("保存卷宗失败");
   await expect(page.getByRole("dialog")).toBeVisible();
 });
 
 test("长数字草稿仍可保存，卷宗改名在关闭重开后保留", async ({ page }) => {
   await begin(page);
-  await page.getByRole("button", { name: "核对粮册", exact: true }).click();
+  await page.getByRole("button", { name: "核验账册", exact: true }).click();
   await page.getByLabel("核实差额").fill("1".repeat(101));
   await page.keyboard.press("Control+s");
   await page.getByLabel("卷宗名称").fill("保留改名");
@@ -158,28 +167,25 @@ for (const viewport of [
     page,
   }) => {
     await page.setViewportSize(viewport);
-    await begin(page);
+    await loadFull(page, fullFixture());
     const label = `${viewport.width}x${viewport.height}`;
     await sceneReady(page);
-    await page.screenshot({ path: `test-results/F0.2-${label}-县署.png` });
-    await page.getByRole("button", { name: "县城", exact: true }).click();
-    await sceneReady(page);
     await page.screenshot({ path: `test-results/F0.2-${label}-县城.png` });
-    await page.getByRole("button", { name: "人物", exact: true }).click();
-    await page.getByRole("button", { name: /会面萧何/ }).click();
+    await page.getByRole("button", { name: "街市", exact: true }).click();
+    await page.locator(".face-card").filter({ hasText: "萧何" }).click();
+    await page.getByRole("button", { name: "查看", exact: true }).click();
     await expect(
       page
         .getByRole("dialog")
         .getByRole("heading", { name: "萧何", exact: true }),
     ).toBeVisible();
-    await page
-      .getByRole("dialog")
-      .locator("img")
-      .evaluate((img: HTMLImageElement) => img.decode());
-    await page.screenshot({ path: `test-results/F0.2-${label}-会面.png` });
-    await page.getByRole("button", { name: "关闭工作窗", exact: true }).click();
-    await page.getByRole("button", { name: "县署", exact: true }).click();
-    await page.getByRole("button", { name: "核对粮册", exact: true }).click();
+    await page.screenshot({ path: "test-results/F0.2-" + label + "-会面.png" });
+    await page.getByRole("button", { name: "返回", exact: true }).click();
+    await page.getByRole("button", { name: "回城", exact: true }).click();
+    await openOffice(page);
+    await sceneReady(page);
+    await page.screenshot({ path: "test-results/F0.2-" + label + "-县署.png" });
+    await page.getByRole("button", { name: "核验账册", exact: true }).click();
     await page.screenshot({ path: `test-results/F0.2-${label}-账册.png` });
     expect(
       await page.evaluate(
@@ -230,8 +236,8 @@ test("从军抉择、鏖战与战中存读点", async ({ page }) => {
   await expect(button("继续启程")).toBeVisible();
 });
 test("三联凭证能自动落数，取消勾选可重算", async ({ page }) => {
-  await loadFull(page, fullFixture());
-  await page.getByRole("button", { name: "核对粮册", exact: true }).click();
+  await begin(page);
+  await page.getByRole("button", { name: "核验账册", exact: true }).click();
   const cards = page.locator(".receipts button"),
     answer = page.getByLabel("核实差额");
   const diff =

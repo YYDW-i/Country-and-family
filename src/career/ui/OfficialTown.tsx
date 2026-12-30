@@ -1,0 +1,283 @@
+import { useState } from "react";
+import type { CareerState } from "../types";
+import {
+  Castle,
+  Landmark,
+  BookOpen,
+  House,
+  Waves,
+  Coins,
+  ScrollText,
+  Flag,
+  ShoppingBasket,
+  ArrowLeft,
+} from "lucide-react";
+import { Scenery, Neighbours, Hosts } from "./Scenes";
+import { Estate } from "./House";
+import { BureauScene } from "./Bureau";
+import { startDuty, inSession } from "../workday";
+import { atHome, lifeLocation, localEncounter } from "../life";
+import { here } from "../journey";
+import { courtAccess } from "./PersonalScroll";
+import { backgrounds } from "./assets";
+import { eventInOffice } from "../authority";
+import { eventTemplate } from "../eventCatalog";
+
+export function OfficialTown({
+  s,
+  open,
+  patch,
+  commit,
+  tell,
+}: {
+  s: CareerState;
+  open: (k: string) => void;
+  patch: (ui: Partial<CareerState["ui"]>) => void;
+  commit: (s: CareerState) => void;
+  tell: (v: string) => void;
+}) {
+  const [place, go] = useState("城镇");
+  const site = inSession(s)
+    ? "署内"
+    : s.ui.scene === "home" && atHome(s)
+      ? "自宅"
+      : s.ui.scene === "river"
+        ? "郊外"
+        : place;
+  const e = s.expansion!,
+    army = !!e.military.office && !s.player.positionId;
+  const city = here(s),
+    capital = city.id === "capital",
+    home = atHome(s),
+    meet = localEncounter(s);
+  const locals = s.people.filter(
+    (p) =>
+      p.location === lifeLocation(s) &&
+      p.availableMonth <= s.month &&
+      !e.life.family.some((r) => r.adultPersonId === p.id),
+  );
+  const event = e.life.events.find(
+    (x) =>
+      x.status === "open" &&
+      eventInOffice(s, x.templateId) &&
+      x.templateId.startsWith("street-"),
+  );
+  const move = (to: string) => {
+    if (to === "衙门" || to === "军营") {
+      if (s.ap !== 4) {
+        tell("官吏们已经下班了，请下月清晨再来。");
+        return;
+      }
+    }
+    go(to === "自宅" || to === "郊外" ? "城镇" : to);
+    patch({
+      scene: to === "自宅" ? "home" : to === "郊外" ? "river" : "town",
+      panel: "",
+    });
+  };
+  const exit = () => move("城镇");
+  const enter = () => {
+    try {
+      const n = startDuty(s);
+      go("城镇");
+      commit(n);
+    } catch (err) {
+      tell((err as Error).message);
+    }
+  };
+  const away =
+    !army && e.government.locationId !== e.government.officeLocationId;
+  const bk =
+    site === "郊外"
+      ? backgrounds.river
+      : site === "皇城"
+        ? backgrounds.court
+        : ["署内", "衙门", "军营"].includes(site)
+          ? army
+            ? backgrounds.camp
+            : backgrounds.office
+          : backgrounds.town;
+  const key = site + city.id;
+  return (
+    <div
+      className="career-stage scene-arrive"
+      key={key}
+      inert={!!s.ui.panel}
+      style={{ backgroundImage: "url(" + bk + ")" }}
+    >
+      {capital && site === "城镇" && <Scenery area={3} />}
+      {site === "贡院" && <Scenery area={2} />}
+      <div className="career-scene-shade" />
+      <div className="watch-sky" />
+      {site === "署内" ? (
+        <BureauScene s={s} open={open} commit={commit} />
+      ) : site === "自宅" ? (
+        <Estate s={s} open={open} exit={exit} commit={commit} />
+      ) : site === "城镇" ? (
+        <>
+          <div className="street-title">
+            <small>大 晟　／　{army ? "行伍" : "州县"}</small>
+            <h1>{city.name}</h1>
+          </div>
+          <nav className="districts" aria-label="生涯导航">
+            <button onClick={() => move(army ? "军营" : "衙门")}>
+              {army ? <Flag /> : <Landmark />}
+              {army ? "军营" : "衙门"}
+            </button>
+            {home && (
+              <button onClick={() => move("自宅")}>
+                <House />
+                自宅
+              </button>
+            )}
+            <button onClick={() => move("街市")}>
+              <ShoppingBasket />
+              街市
+            </button>
+            <button onClick={() => move("郊外")}>
+              <Waves />
+              郊外
+            </button>
+            <button onClick={() => move("贡院")}>
+              <BookOpen />
+              贡院
+            </button>
+            {capital && (
+              <button onClick={() => move("皇城")}>
+                <Castle />
+                皇城
+              </button>
+            )}
+            <button onClick={() => open("events")}>
+              <ScrollText />
+              事件
+            </button>
+            <button onClick={() => open("ledger")}>
+              <Coins />
+              钱粮
+            </button>
+          </nav>
+          {event && (
+            <button
+              className="hearsay"
+              onClick={() =>
+                patch({
+                  panel: "events",
+                  draft: { ...s.ui.draft, taskId: event.id },
+                })
+              }
+            >
+              <small>坊间见闻</small>
+              <strong>{eventTemplate(event.templateId)?.title}</strong>
+              <span>{eventTemplate(event.templateId)?.description}</span>
+            </button>
+          )}
+          {meet && (
+            <button className="rendezvous" onClick={() => move("郊外")}>
+              相逢 · {meet.name}　{meet.title}
+            </button>
+          )}
+        </>
+      ) : (
+        <>
+          <div className="estate-ribbon">
+            <small>
+              {city.name} · {s.player.name}
+            </small>
+            <h2>{site}</h2>
+          </div>
+          <nav className="districts">
+            <button onClick={exit}>
+              <ArrowLeft />
+              回城
+            </button>
+          </nav>
+          {site === "衙门" || site === "军营" ? (
+            <Hosts
+              s={s}
+              site={site}
+              hosts={
+                away
+                  ? [
+                      {
+                        name: "主官",
+                        line: "大人远道而来。此处并非您的任所，恕不能交付印信。",
+                        action: "查阅驿图",
+                        run: () => open("atlas"),
+                      },
+                      {
+                        name: "衙役",
+                        line: "此处是" + city.name + "衙门，本地长官正在议事。",
+                      },
+                    ]
+                  : [
+                      {
+                        name: army ? "校尉" : "主官",
+                        age: army ? 35 : 53,
+                        line: army
+                          ? "军报已齐，诸营候令。"
+                          : "印匣已经启封，请大人升堂。",
+                        action: army ? "入帐议事" : "升堂理事",
+                        run: enter,
+                      },
+                      {
+                        name: army ? "亲兵" : "衙役",
+                        line: "清晨开署，退堂便是晌午。公事请在退堂前一并办完。",
+                        action: "听候点名",
+                        run: enter,
+                      },
+                    ]
+              }
+            />
+          ) : site === "贡院" ? (
+            <Hosts
+              s={s}
+              site={site}
+              hosts={[
+                {
+                  name: "主考官",
+                  line: "故地重游，榜亭前又是一批新面孔。",
+                  action: "翻阅纪年手卷",
+                  run: () => open("record"),
+                },
+                { name: "衙役", line: "号舍已封，请从侧门回城。" },
+              ]}
+            />
+          ) : site === "皇城" ? (
+            <Hosts
+              s={s}
+              site={site}
+              hosts={[
+                {
+                  name: "侍卫",
+                  age: 32,
+                  line: courtAccess(s)
+                    ? "百官候朝。请循金水桥入殿。"
+                    : "宫门禁行。正三品及以上实职方可入内。",
+                  action: courtAccess(s) ? "入朝议事" : undefined,
+                  run: () => open("court"),
+                },
+              ]}
+            />
+          ) : (
+            <Neighbours
+              s={s}
+              backdrop={bk}
+              people={locals.filter((p) =>
+                site === "街市"
+                  ? p.historical || p.met
+                  : !p.historical || p.id === meet?.id,
+              )}
+              outskirts={site === "郊外"}
+              commit={commit}
+              exit={exit}
+              meet={(id) =>
+                patch({ selectedPersonId: id, panel: "person-life" })
+              }
+            />
+          )}
+        </>
+      )}
+    </div>
+  );
+}

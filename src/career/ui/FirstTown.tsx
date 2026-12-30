@@ -5,7 +5,6 @@ import {
   Castle,
   ChevronDown,
   ChevronRight,
-  Coins,
   Feather,
   Flag,
   Heart,
@@ -16,12 +15,11 @@ import {
   ScrollText,
   ShoppingBasket,
   Swords,
-  Users,
   Waves,
 } from "lucide-react";
 import { EXAMS } from "../origins";
 import { FOCUSES } from "../catalog";
-import { localEncounter } from "../life";
+import { localEncounter, atHome } from "../life";
 import {
   here,
   atlas,
@@ -42,12 +40,12 @@ import { PersonPortrait } from "./PersonPortrait";
 import { SceneHeader } from "./PersonalScroll";
 
 import { RouteMap } from "./RouteMap";
-import { Estate, Neighbours, Scenery } from "./Scenes";
+import { Estate } from "./House";
+import { Hosts, StreetTale, Neighbours, Scenery } from "./Scenes";
 export type FocusRoom = "books" | "dates" | "exam" | "camp" | "practice";
 type Place =
   | "城镇"
   | "自宅"
-  | "人物"
   | "郊外"
   | "街市"
   | "衙门"
@@ -64,7 +62,7 @@ export function FirstTown({
 }: Props & { enter: (r: FocusRoom) => void }) {
   const p = s.prologue!,
     civil = p.path === "civil";
-  const { place, step, home, reason, trip, guests, done, tale } = street(s);
+  const { place, step, home, trip, guests, done, tale } = street(s);
   const [show, guide] = useState(true),
     [map, showMap] = useState(false),
     [scene, move] = useState<Place>("城镇"),
@@ -91,7 +89,8 @@ export function FirstTown({
     return () => window.removeEventListener("keydown", escape, true);
   });
   const commit = (n: typeof s) => {
-    if (worldMonth(n) !== worldMonth(s)) exit();
+    if (worldMonth(n) !== worldMonth(s) || (scene === "自宅" && !atHome(n)))
+      exit();
     showMap(false);
     change(n, "城中日程");
     tell(n.prologue!.feedback);
@@ -176,16 +175,15 @@ export function FirstTown({
             ? backgrounds.office
             : backgrounds.town;
   const shop: [Place | "书斋", typeof Castle][] = [
-    ["城镇", Castle],
     civil ? ["书斋", BookOpen] : ["军营", Flag],
     ["衙门", Landmark],
     ["提学试院", ScrollText],
     ["贡院", BookOpen],
-    ["自宅", House],
-    ["人物", Users],
+
     ["街市", ShoppingBasket],
     ["郊外", Waves],
   ];
+  if (atHome(s)) shop.splice(4, 0, ["自宅", House]);
   if (current.id === capital) shop.splice(5, 0, ["皇城", Castle]);
   const pin = (label: string, action: () => void) => (
     <button className="story-pin" onClick={action}>
@@ -255,7 +253,8 @@ export function FirstTown({
           </span>
         </div>
         <div
-          className="career-stage"
+          key={scene + current.id}
+          className="career-stage scene-arrive"
           style={{ backgroundImage: "url(" + portrait + ")" }}
         >
           {current.id === capital && scene === "城镇" ? (
@@ -270,20 +269,26 @@ export function FirstTown({
           ) : (
             <>
               <nav className="districts" aria-label="城镇去处">
-                {shop.map(([label, Icon]) => (
-                  <button
-                    key={label}
-                    onClick={() =>
-                      label === "书斋" ? enter("books") : go(label)
-                    }
-                    aria-pressed={label === scene}
-                    data-open={trip?.ok && label === building}
-                  >
-                    <Icon size={18} />
-                    {label}
-                    <ChevronRight size={14} />
+                {scene !== "城镇" ? (
+                  <button onClick={exit}>
+                    <Castle />
+                    回城
                   </button>
-                ))}
+                ) : (
+                  shop.map(([label, Icon]) => (
+                    <button
+                      key={label}
+                      onClick={() =>
+                        label === "书斋" ? enter("books") : go(label)
+                      }
+                      data-open={trip?.ok && label === building}
+                    >
+                      <Icon size={18} />
+                      {label}
+                      <ChevronRight size={14} />
+                    </button>
+                  ))
+                )}
               </nav>
               {show && scene === "城镇" && (
                 <aside className="town-goals">
@@ -361,11 +366,11 @@ export function FirstTown({
                     <h1>{place}</h1>
                   </div>
                   {pin(!done("tale") ? "见闻" : "故人", () =>
-                    go(!done("tale") ? "见闻" : "人物"),
+                    go(!done("tale") ? "见闻" : "郊外"),
                   )}
                   <button
                     className="hearsay"
-                    onClick={() => go(!done("tale") ? "见闻" : "人物")}
+                    onClick={() => go(!done("tale") ? "见闻" : "郊外")}
                   >
                     <small>
                       <MessagesSquare size={16} />坊 间 见 闻
@@ -411,10 +416,10 @@ export function FirstTown({
                       style={{
                         backgroundImage: "url(" + backgrounds.town + ")",
                       }}
-                      onClick={() => go("人物")}
+                      onClick={() => go("街市")}
                     >
                       <Heart />
-                      <span>相逢</span>
+                      <span>茶楼</span>
                     </button>
                     <button
                       style={{
@@ -427,17 +432,13 @@ export function FirstTown({
                     </button>
                   </nav>
                 </>
-              ) : scene === "人物" || scene === "郊外" ? (
+              ) : scene === "郊外" ? (
                 <>
                   <div className="estate-ribbon">
                     <small>
                       {place}　／　{scene}
                     </small>
-                    <h2>
-                      {scene === "郊外"
-                        ? landmarks[current.region]
-                        : "城中故人"}
-                    </h2>
+                    <h2>{landmarks[current.region]}</h2>
                   </div>
                   {scene === "郊外" &&
                     !done("tale") &&
@@ -445,6 +446,7 @@ export function FirstTown({
                   <Neighbours
                     key={scene}
                     s={s}
+                    backdrop={portrait}
                     people={guests}
                     commit={commit}
                     exit={exit}
@@ -467,152 +469,123 @@ export function FirstTown({
                       <Swords />
                       校场
                     </button>
-                    <button onClick={() => go("人物")}>
-                      <Users />
-                      同袍
-                    </button>
                   </nav>
                 </>
               ) : (
-                <section className={"street-room" + (hall ? " gatehouse" : "")}>
-                  <header>
-                    <small>
-                      {place}　·　{displayMonth(worldMonth(s))}
-                    </small>
-                    <h2>
-                      {rightHall
-                        ? trip?.dest === 5
-                          ? "礼部贡院 · 引礼处"
-                          : site
-                        : scene === "见闻"
-                          ? tale[0]
-                          : scene}
-                    </h2>
-                  </header>
+                <>
+                  {scene !== "见闻" && (
+                    <div className="estate-ribbon">
+                      <small>
+                        {place}　／　{examDate}
+                      </small>
+                      <h2>{rightHall ? site : scene}</h2>
+                    </div>
+                  )}
                   {hall ? (
-                    <>
-                      {rightHall && trip ? (
-                        <>
-                          <h3>
-                            {EXAMS[step][0]}　·　{examDate}
-                          </h3>
-                          {trip.ok ? (
-                            <div className="exam-call">
-                              <small>点名　／　{s.player.name}</small>
-                              {calls[trip.examIndex]}
-                            </div>
-                          ) : (
-                            <p>{hint}</p>
-                          )}
-                          <p>
-                            {trip.needed === 3
-                              ? "本期连考三卷，每卷各占一个时段。"
-                              : "交卷占一个时段。"}
-                          </p>
-                          <div className="place-actions">
-                            {trip.ok ? (
-                              <button
-                                className="admit-now"
-                                onClick={() => enter("exam")}
-                              >
-                                验引入场
-                              </button>
-                            ) : (
-                              <button onClick={focus}>查阅考历</button>
-                            )}
-                          </div>
-                        </>
-                      ) : (
-                        <>
-                          <p>
-                            {scene === "衙门"
-                              ? "县试、府试在本籍县署和府署开考。"
+                    <Hosts
+                      s={s}
+                      site={rightHall ? site! : scene}
+                      hosts={[
+                        {
+                          name:
+                            scene === "衙门"
+                              ? "主官"
                               : scene === "提学试院"
-                                ? "院试、科试开场时，提学官在此点名。"
-                                : "秋闱在各省贡院举行，春闱与殿试引礼设在京师礼部贡院。"}
-                          </p>
-                          {trip ? (
-                            <>
-                              <p>
-                                你的下一场在{site}，{examDate}。
-                              </p>
-                              <div className="place-actions">
-                                <button
-                                  onClick={
-                                    trip.travel
-                                      ? () => showMap(true)
-                                      : () => go(building || "城镇")
-                                  }
-                                >
-                                  {trip.travel
-                                    ? "地图行程"
-                                    : "前往" + building}{" "}
-                                </button>
-                              </div>
-                            </>
-                          ) : (
-                            <p>营中军籍已登记，免赴文试。</p>
-                          )}
-                        </>
-                      )}
-                    </>
+                                ? "提学官"
+                                : trip?.dest === 5
+                                  ? "引礼官"
+                                  : "主考官",
+                          line:
+                            rightHall && trip?.ok
+                              ? calls[trip.examIndex]
+                              : rightHall
+                                ? hint
+                                : trip
+                                  ? "今日不在此处开考。你的考引上写的是" +
+                                    site +
+                                    "，" +
+                                    examDate +
+                                    "。"
+                                  : "军籍在册，毋须赴文试。",
+                          reply:
+                            rightHall && trip?.ok
+                              ? EXAMS[step][0] +
+                                "，" +
+                                (trip.needed === 3
+                                  ? "入闱后须连交三卷。"
+                                  : "考引无误，准予入场。")
+                              : "请看门前告示，非本场考生不得入内。",
+                          action:
+                            rightHall && trip?.ok
+                              ? "验引入场"
+                              : civil
+                                ? "查阅考历"
+                                : undefined,
+                          run:
+                            rightHall && trip?.ok ? () => enter("exam") : focus,
+                        },
+                        {
+                          name: "衙役",
+                          line:
+                            rightHall && trip?.ok
+                              ? "开门点名了！请把考引交给大人。"
+                              : "今日不得擅入。若是问路，请看驿图。",
+                          action: "地图行程",
+                          run: () => showMap(true),
+                        },
+                      ]}
+                    />
                   ) : scene === "皇城" ? (
-                    <>
-                      <h3>宫门禁行</h3>
-                      <p>
-                        正三品及以上文武实职方可入内。殿试贡士请至礼部贡院，由引礼官带领赴考。
-                      </p>
-                    </>
+                    <Hosts
+                      site="午门"
+                      s={s}
+                      hosts={[
+                        {
+                          name: "侍卫",
+                          age: 32,
+                          line: "宫门禁行。正三品及以上文武实职方可入内。殿试贡士请先去礼部贡院验引。",
+                        },
+                      ]}
+                    />
                   ) : scene === "见闻" ? (
-                    <>
-                      <p>{tale[1]}</p>
-                      {!done("tale") && (
-                        <div className="place-actions">
-                          <button
-                            onClick={() => act({ kind: "tale", choice: 0 })}
-                          >
-                            {tale[2]} · {civil ? "洞察" : "统率"} +2
-                          </button>
-                          <button
-                            onClick={() => act({ kind: "tale", choice: 1 })}
-                          >
-                            {tale[3]} · 家财 +5
-                          </button>
-                        </div>
-                      )}
-                    </>
+                    <StreetTale
+                      s={s}
+                      entry={tale}
+                      exit={exit}
+                      resolve={(choice) => {
+                        act({ kind: "tale", choice });
+                        move("城镇");
+                      }}
+                    />
                   ) : (
                     <>
-                      <p>南街的笔墨摊正缺人手。隔壁茶楼也开了新书场。</p>
-                      <div className="place-actions">
-                        <button
-                          disabled={!!reason || done("work")}
-                          onClick={() => act({ kind: "work" })}
-                        >
-                          <Feather />
-                          代写家书 · 家财 +4　交际 +1
-                        </button>
-                        <button
-                          disabled={
-                            !!reason || done("tea") || s.treasury.household < 2
-                          }
-                          onClick={() => act({ kind: "tea" })}
-                        >
-                          <Coins />
-                          听书 · 花 2 两　学识 +1　压力 −4
-                        </button>
-                      </div>
-
-                      <small>每月初街市换新活，郊外有新事。</small>
+                      <Neighbours
+                        s={s}
+                        people={guests.filter(
+                          (g, i) => i % 2 === 1 || g.id === encounter?.id,
+                        )}
+                        commit={commit}
+                        exit={exit}
+                      />
+                      <nav className="market-actions">
+                        {!done("work") && (
+                          <button onClick={() => act({ kind: "work" })}>
+                            代写家书 · 家财 +4
+                          </button>
+                        )}
+                        {!done("tea") && (
+                          <button
+                            disabled={s.treasury.household < 2}
+                            onClick={() => act({ kind: "tea" })}
+                          >
+                            听书 · 2 两
+                          </button>
+                        )}
+                        <span>{notice}</span>
+                      </nav>
                     </>
                   )}
-                  <div className="day-note" role="status">
-                    {reason || notice || "城中走动不耗时，办一件事占一个时段。"}
-                  </div>
-                  <button className="back-street" onClick={exit}>
-                    返回城镇
-                  </button>
-                </section>
+                </>
               )}
               {scene === "城镇" && (pending || notice) && (
                 <div className="town-note" role="status">

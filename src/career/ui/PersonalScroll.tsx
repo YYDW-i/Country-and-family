@@ -44,7 +44,7 @@ export function identityOf(s: CareerState) {
   const rank = RANKS.find((v) => v.id === s.player.rankId)?.name;
   const identity = p
     ? p.path === "civil"
-      ? degrees(p.marks).split(" · ").at(-1)
+      ? degrees(p.marks).replace("生员", "秀才").split(" · ").at(-1)
       : ranks[rankOf(p.stage)]
     : [rank, pos?.name ?? army?.title ?? "待起用"].filter(Boolean).join(" · ");
   const martial = p ? p.path === "martial" : !!army && !pos;
@@ -105,11 +105,9 @@ export function SceneHeader({
         className="watch-clock"
         data-testid="career-ap"
         data-watch={s.ap}
-        title={timeOf(s) + " · 还可行动 " + s.ap + " 次"}
+        title={phases.join(" → ")}
       >
-        <b>
-          {timeOf(s)} <small>{s.ap} / 4</small>
-        </b>
+        <b>{timeOf(s)}</b>
         <span>
           {phases.map((name, i) => (
             <i aria-label={name} key={name} data-lit={4 - i <= s.ap} />
@@ -165,6 +163,16 @@ export function PersonalScroll({
     ["姓名", p.name],
     ["年龄", p.age + " 岁"],
     ["身份", identity],
+    [
+      "功名",
+      o?.path === "civil"
+        ? degrees(o.marks).replace("生员", "秀才")
+        : (s.history
+            .find((h) => h.id === "civil-debut")
+            ?.text.split("题名 · ")[1]
+            ?.split("，授")[0]
+            ?.replace("生员", "秀才") ?? "无"),
+    ],
     ["出身", BACKGROUNDS.find((v) => v.id === p.background)?.name],
     ["家财", s.treasury.household + " 两"],
     [

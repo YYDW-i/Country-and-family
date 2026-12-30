@@ -64,20 +64,26 @@ export function battlePower(a: Army, capacity = 100) {
     (0.7 + average(a, "equipment") * 0.003)
   );
 }
-export function canStrike(w: World, a: Army, b: Army) {
-  const range = attackRange(w, a);
+function readyToFight(w: World, a: Army) {
   return (
     (a.marchUntil ?? -1) < w.tick &&
     !a.orders[0]?.runupUntil &&
     !a.orders[0]?.attackVia &&
+    !isConcealed(a) &&
+    (!w.economy || a.food > 0) &&
+    a.status !== "routed" &&
+    a.orders[0]?.kind !== "ambush" &&
+    strength(a) > 0
+  );
+}
+export function canStrike(w: World, a: Army, b: Army) {
+  const range = attackRange(w, a);
+  return (
     a.factionId !== b.factionId &&
     Math.abs(a.position.x - b.position.x) <= range &&
     Math.abs(a.position.y - b.position.y) <= range &&
-    !isConcealed(a) &&
-    (!w.economy || (a.food > 0 && a.status !== "routed")) &&
+    readyToFight(w, a) &&
     !isConcealed(b) &&
-    a.orders[0]?.kind !== "ambush" &&
-    strength(a) > 0 &&
     strength(b) > 0 &&
     distance(a.position, b.position) <= range &&
     (range > 3 ||
@@ -102,6 +108,27 @@ export function resolveCombat(w: World) {
   const damage = new Map<string, number>(),
     attackers = new Set<string>(),
     feedback = new Map<string, NonNullable<Army["combat"]>>();
+  const defense = (target: Army) =>
+    Math.max(defenseFormation(target), activeSkill(w, target)?.defense ?? 1) *
+    terrainDefense(w, target) *
+    fortDefense(w, target) *
+    siteDefense(w, target) *
+    pressureFactor(target);
+  const armor = (target: Army) =>
+    100 / (50 + units[target.cohorts[0].troopType].defense);
+  // Collect only this tick's actual attackers, including area hits. Live is
+  // sorted by ID, so equally distant attackers have a stable tie break.
+  const threats = new Map<Army, Army>();
+  function hit(a: Army, b: Army, loss: number) {
+    damage.set(b.id, (damage.get(b.id) ?? 0) + loss);
+    if (loss <= 0 || b.orders[0]?.kind !== "defend") return;
+    const other = threats.get(b);
+    if (
+      !other ||
+      distance(a.position, b.position) < distance(other.position, b.position)
+    )
+      threats.set(b, a);
+  }
   for (const a of live) {
     if (a.status === "routed") continue;
     // live is already in ID order, so equal distances keep the same tie break.
@@ -136,30 +163,19 @@ export function resolveCombat(w: World) {
         surprise > 1 ? balance.combat.flankBonus : 1,
       ),
       special = activeSkill(w, a),
-      defense = (target: Army) =>
-        Math.max(
-          defenseFormation(target),
-          activeSkill(w, target)?.defense ?? 1,
-        ) *
-        terrainDefense(w, target) *
-        fortDefense(w, target) *
-        siteDefense(w, target) *
-        pressureFactor(target),
       defenseMultiplier = defense(b),
       charge = chargeMultiplier(w, a);
     const power =
       battlePower(a, w.economy?.rations.capacity) *
       balance.combat.casualtyRate *
       (special?.attack ?? 1);
-    const armor = (target: Army) =>
-      100 / (50 + units[target.cohorts[0].troopType].defense);
     let loss =
       (power / defenseMultiplier) *
       armor(b) *
       directionMultiplier *
       charge *
       surprise;
-    damage.set(b.id, (damage.get(b.id) ?? 0) + loss);
+    hit(a, b, loss);
     if (special?.extra) {
       const targets = live
         .filter(
@@ -176,7 +192,7 @@ export function resolveCombat(w: World) {
         .slice(0, special.extra);
       for (const t of targets) {
         const splash = (power * 0.45 * armor(t)) / defense(t);
-        damage.set(t.id, (damage.get(t.id) ?? 0) + splash);
+        hit(a, t, splash);
         loss += splash;
       }
     }
@@ -198,6 +214,32 @@ export function resolveCombat(w: World) {
       ...(special
         ? { skillName: special.name, skillMultiplier: special.attack }
         : {}),
+      defenseMultiplier,
+    });
+  }
+  // A defending army without a normal strike can return fire once. This
+  // neither extends target acquisition nor triggers skills or further reactions.
+  for (const [a, b] of threats) {
+    if (attackers.has(a.id) || !readyToFight(w, a)) continue;
+    const defenseMultiplier = defense(b);
+    const loss =
+      (battlePower(a, w.economy?.rations.capacity) *
+        balance.combat.casualtyRate *
+        balance.combat.returnFire *
+        armor(b)) /
+      defenseMultiplier;
+    damage.set(b.id, (damage.get(b.id) ?? 0) + loss);
+    attackers.add(a.id);
+    feedback.set(a.id, {
+      tick: w.tick,
+      targetArmyId: b.id,
+      targetName: b.name,
+      outgoing: loss,
+      incoming: 0,
+      direction: "front",
+      directionMultiplier: 1,
+      chargeMultiplier: 1,
+      ambushMultiplier: 1,
       defenseMultiplier,
     });
   }
@@ -251,8 +293,7 @@ export function resolveCombat(w: World) {
         a.status = "routed";
         cancelAmbush(a);
         a.orders = [];
-      } else if (a.orders[0]?.kind === "defend" && a.orders[0].garrisonId)
-        a.status = "defending";
+      } else if (a.orders[0]?.kind === "defend") a.status = "defending";
       else if (a.status !== "retreating" && attackers.has(a.id))
         a.status = "fighting";
       else if (a.status === "fighting")

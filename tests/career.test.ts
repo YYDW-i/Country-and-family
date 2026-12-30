@@ -63,7 +63,7 @@ describe("自由生涯内核", () => {
     const wrong = resolveTask(original, task.id, "verify", 999);
     expect(wrong.tasks[0].status).toBe("review");
     expect(wrong.player.completedTasks).toBe(0);
-    expect(wrong.ap).toBe(3);
+    expect(wrong.ap).toBe(4);
     const correct = resolveTask(
       wrong,
       task.id,
@@ -77,17 +77,18 @@ describe("自由生涯内核", () => {
     expect(original.tasks[0].status).toBe("pending");
     expect(correct.treasury).toEqual(original.treasury);
   });
-  it("保留最后行动处理紧急公务，处理后可以正常用尽四行动", () => {
+  it("错过清晨不能再办急件，夜间仍可交往", () => {
     let state = start();
     const person = state.people[0];
     state = interactPerson(state, person.id, "learn");
     state = interactPerson(state, person.id, "work");
     state = interactPerson(state, person.id, "learn");
-    expect(() => interactPerson(state, person.id, "learn")).toThrow(/紧急/);
-    state = resolveTask(state, state.tasks[0].id, "delegate");
+    expect(() => resolveTask(state, state.tasks[0].id, "delegate")).toThrow(
+      /下班/,
+    );
+    state = interactPerson(state, person.id, "learn");
     expect(state.ap).toBe(0);
-    expect(state.tasks[0].status).toBe("delegated");
-    expect(() => interactPerson(state, person.id, "work")).toThrow(/行动/);
+    expect(() => interactPerson(state, person.id, "work")).toThrow(/时段/);
   });
   it("月结预览无副作用，原子结算工资生活费，过期确认不会重复发薪", () => {
     const state = start();
@@ -338,13 +339,13 @@ describe("自由生涯内核", () => {
     );
     expect(next.ap).toBe(state.ap);
   });
-  it("复查中相同错误答案重复提交幂等，改答影响考评且占用时段", () => {
+  it("复查中相同错误答案重复提交幂等，改答影响考评且同堂办结", () => {
     const state = start(),
       id = state.tasks[0].id;
     const wrong = resolveTask(state, id, "verify", 999);
     expect(resolveTask(wrong, id, "verify", 999)).toBe(wrong);
     const revised = resolveTask(wrong, id, "verify", 998);
-    expect(revised.ap).toBe(wrong.ap - 1);
+    expect(revised.ap).toBe(wrong.ap);
     expect(revised.player.trust).toBe(wrong.player.trust - 2);
     expect(revised.tasks[0].attempts).toBe(wrong.tasks[0].attempts + 1);
     const correct = resolveTask(

@@ -1,3 +1,4 @@
+import { startDuty } from "../src/career/workday";
 import { describe, expect, it } from "vitest";
 import { createCareer } from "../src/career/engine";
 import { POSITIONS } from "../src/career/catalog";
@@ -100,7 +101,7 @@ describe("十八品实权与多样案牍", () => {
     expect(governmentState(good).records.at(-1)!.score).toBeGreaterThan(
       governmentState(bad).records.at(-1)!.score,
     );
-    expect(good.ap).toBe(s.ap - 1);
+    expect(good.ap).toBe(s.ap);
     expect(s.ap).toBe(4);
     expect(submitDocket(good, d.id, draft)).toBe(good);
   });
@@ -214,7 +215,7 @@ describe("十八品实权与多样案牍", () => {
     expect(review.treasury.national).toBe(2000);
     expect(governmentState(review).followups.at(-1)?.kind).toBe("council");
   });
-  it("协调需明确责任人和复查月；AP、最后紧急点、军事锁均有效", () => {
+  it("协调需明确责任人和复查月；办案限清晨，黑夜仍可出行", () => {
     const { s, d } = docket("coordination", 9);
     expect(() =>
       submitDocket(s, d.id, { personId: "nobody", reviewMonth: s.month + 1 }),
@@ -225,11 +226,11 @@ describe("十八品实权与多样案牍", () => {
     });
     expect(governmentState(a).followups.at(-1)?.personId).toBe("person-1");
     const zero = { ...s, ap: 0 };
-    expect(() => submitDocket(zero, d.id, {})).toThrow(/行动/);
+    expect(() => submitDocket(zero, d.id, {})).toThrow(/下班/);
     const last = { ...s, ap: 1 };
-    expect(() => travelGovernment(last, "capital")).toThrow(/紧急/);
+    expect(travelGovernment(last, "capital").ap).toBe(0);
   });
-  it("五地差旅花家财AP；季度空缺才能真实跨县平调、保留各县粮库", () => {
+  it("五地差旅花家财和时段；季度空缺才能真实跨县平调、保留各县粮库", () => {
     const s = at(5);
     s.player.tenure = 12;
     s.treasury.household = 100;
@@ -257,7 +258,7 @@ describe("十八品实权与多样案牍", () => {
           task.urgent && ["pending", "review", "overdue"].includes(task.status),
       ),
     ).toHaveLength(0);
-    let afterTransfer = t;
+    let afterTransfer = { ...t, month: t.month + 1, ap: 4 };
     for (const d of governmentState(t).dockets.filter(
       (d) => d.status === "pending",
     )) {
@@ -272,7 +273,7 @@ describe("十八品实权与多样案牍", () => {
           : { selected: ["seal", "witness"], decision: "rehear" },
       );
     }
-    expect(afterTransfer.ap).toBe(1);
+    expect(afterTransfer.ap).toBe(4);
   });
   it("每年只记一次考绩；所有18品可按真实履历逐级晋升", () => {
     let s = at(0);
@@ -449,7 +450,7 @@ describe("十八品实权与多样案牍", () => {
     )!;
     const plain = submitDocket(s, d.id, { plan: "relief" });
     const hired = assignDuty(
-      hirePerson(s, fan.id, "adviser"),
+      hirePerson(startDuty(s), fan.id, "adviser"),
       fan.id,
       "livelihood",
     );
@@ -473,7 +474,11 @@ describe("十八品实权与多样案牍", () => {
     di.trust = 70;
     di.affection = 70;
     s.expansion!.life.activeHistoricalIds.push(di.id);
-    s = assignDuty(hirePerson(s, di.id, "adviser"), di.id, "justice");
+    s = assignDuty(
+      hirePerson(startDuty(s), di.id, "adviser"),
+      di.id,
+      "justice",
+    );
     const valid = submitDocket(s, d.id, {
       selected: ["seal", "witness"],
       decision: "rehear",

@@ -1,40 +1,28 @@
 import { worldMonth, officeCities } from "../journey";
 import { RouteMap } from "./RouteMap";
-import { Estate, Scenery } from "./Scenes";
+import { Scenery } from "./Scenes";
 import { courtAccess } from "./PersonalScroll";
 import { SceneHeader, PersonalScroll, CourtSituation } from "./PersonalScroll";
-import { PersonPortrait } from "./PersonPortrait";
 import { MonthlyGuide } from "./MonthlyGuide";
-import { eventInOffice, militaryAccess, panelInOffice } from "../authority";
+import { panelInOffice } from "../authority";
 import { petitionFor } from "../petitions";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  BookOpen,
-  Building2,
   Map,
-  Users,
-  ScrollText,
-  Save,
-  Menu,
   ChevronRight,
-  CircleHelp,
   ArrowLeft,
-  Coins,
-  Scale,
   Stamp,
-  Scroll,
-  Flag,
   Dices,
   Route,
   Notebook,
-  Landmark,
-  House,
-  CalendarDays,
-  Shield,
 } from "lucide-react";
 import type { CareerState } from "../types";
 import { RoutinePanel } from "./RoutinePanel";
-import { onDuty } from "../workday";
+import { inSession, startDuty, restOfficial } from "../workday";
+import { OfficialTown } from "./OfficialTown";
+import { civilPanels } from "../authority";
+import { Passage, passages, type Beat } from "./Passages";
+
 import { upgradeCareer } from "../fullCareer";
 import { startPath } from "../origins";
 import { OriginView } from "./OriginView";
@@ -43,11 +31,10 @@ import { GovernmentWorkbench } from "./GovernmentWorkbench";
 import { LifeWorkbench } from "./LifeWorkbench";
 import { MilitaryWorkbench } from "./MilitaryWorkbench";
 import { CareerBattleView } from "./CareerBattleView";
-import { POSITIONS, RANKS } from "../catalog";
+import { POSITIONS } from "../catalog";
 import { saveCareerSlot } from "../persistence";
 import { CharacterCreation } from "./CharacterCreation";
-import { backgrounds, portraits } from "./assets";
-import { Dialogue, WorkWindow, dateLabel } from "./Primitives";
+import { WorkWindow, dateLabel } from "./Primitives";
 import {
   TaskWorkbench,
   BudgetWorkbench,
@@ -58,7 +45,6 @@ import {
 } from "./Workbench";
 import { SavePanel } from "./SavePanel";
 import { HearingRoom } from "./HearingRoom";
-import { caseFor, hearingFor } from "../hearings";
 import "./career.css";
 import "./court.css";
 import "./origins.css";
@@ -68,6 +54,7 @@ import "./journeys.css";
 import "./enlistment.css";
 import "./cityScape.css";
 import "./seasons.css";
+import "./lantern.css";
 
 const panelNames: Record<string, string> = {
   relatives: "家中名册",
@@ -101,22 +88,54 @@ export function CareerApp({ onExit }: { onExit: () => void }) {
   const [state, setState] = useState<CareerState | null>(null),
     [entryLoad, setEntryLoad] = useState(false),
     [toast, setToast] = useState(""),
-    [peopleFilter, setPeopleFilter] = useState("all");
+    [beats, setBeats] = useState<Beat[]>([]);
+  const baseline = useRef<CareerState | null>(null);
+  const showPassage = (old: CareerState, n: CareerState) => {
+    const base = baseline.current ?? old;
+    const list = passages(old, n, base);
+    if (list.length) setBeats(list);
+    if (worldMonth(n) !== worldMonth(old) || !!old.prologue !== !!n.prologue)
+      baseline.current = n;
+  };
+  const film = beats.length ? (
+    <Passage beats={beats} close={() => setBeats([])} />
+  ) : null;
   const stateRef = useRef(state);
   const battleEpoch = useRef(0);
   stateRef.current = state;
   const savedPanelRef = useRef("");
   const message = useCallback((text: string) => setToast(text), []);
-  const patchUI = useCallback(
-    (patch: Partial<CareerState["ui"]>) =>
-      setState((s) => {
-        if (!s) return s;
-        if (patch.panel === "save" && s.ui.panel !== "save")
-          savedPanelRef.current = s.ui.panel;
-        return { ...s, ui: { ...s.ui, ...patch } };
-      }),
-    [],
-  );
+  const patchUI = useCallback((patch: Partial<CareerState["ui"]>) => {
+    let s = stateRef.current;
+    if (!s) return;
+    if (
+      !s.prologue &&
+      patch.panel &&
+      [...civilPanels, "military-orders", "military"].includes(patch.panel) &&
+      panelInOffice(s, patch.panel)
+    ) {
+      try {
+        s = startDuty(s);
+      } catch (e) {
+        setToast((e as Error).message);
+        return;
+      }
+    }
+    if (
+      !s.prologue &&
+      inSession(s) &&
+      patch.panel &&
+      ["atlas", "family", "travel"].includes(patch.panel)
+    ) {
+      setToast("请先退堂，晌午再安排出行或家事。");
+      return;
+    }
+    if (patch.panel === "save" && s.ui.panel !== "save")
+      savedPanelRef.current = s.ui.panel;
+    const next = { ...s, ui: { ...s.ui, ...patch } };
+    stateRef.current = next;
+    setState(next);
+  }, []);
   const open = (panel: string) => patchUI({ panel });
   const close = useCallback(() => {
     setEntryLoad(false);
@@ -142,6 +161,16 @@ export function CareerApp({ onExit }: { onExit: () => void }) {
         raw.expansion.government.termOfficeId !== raw.player.positionId
           ? onGovernmentAppointment(raw)
           : raw;
+      if (
+        inSession(live) &&
+        next.ap === 4 &&
+        !next.player.positionId &&
+        !next.expansion?.military.office
+      ) {
+        next.ap = 3;
+        next.ui.scene = "town";
+      }
+      showPassage(live, next);
       stateRef.current = next;
       setState(next);
       message(text);
@@ -181,6 +210,19 @@ export function CareerApp({ onExit }: { onExit: () => void }) {
         panel: ["save", "menu"].includes(s.ui.panel) ? "" : s.ui.panel,
       },
     };
+    if (!safe.prologue && !inSession(safe)) {
+      if (["people", "office"].includes(safe.ui.scene)) safe.ui.scene = "town";
+      if (
+        [...civilPanels, "military", "military-orders"].includes(
+          safe.ui.panel,
+        ) &&
+        safe.ap !== 4 &&
+        !safe.expansion?.military.pending
+      )
+        safe.ui.panel = "";
+    }
+    baseline.current = safe;
+    setBeats([]);
     stateRef.current = safe;
     setState(safe);
     setEntryLoad(false);
@@ -189,6 +231,7 @@ export function CareerApp({ onExit }: { onExit: () => void }) {
   const month = (s: CareerState) => {
     // 结算先在内存产生完整新状态；存档失败不撤销已完成的月结，也不谎报保存成功。
     const next = { ...s, ui: { ...s.ui, panel: "" } };
+    if (stateRef.current) showPassage(stateRef.current, next);
     stateRef.current = next;
     setState(next);
     try {
@@ -211,6 +254,7 @@ export function CareerApp({ onExit }: { onExit: () => void }) {
           onCreate={(options, path) => {
             try {
               const next = startPath(options, path);
+              baseline.current = next;
               setState(next);
               stateRef.current = next;
             } catch (e) {
@@ -237,11 +281,13 @@ export function CareerApp({ onExit }: { onExit: () => void }) {
   if (state.prologue)
     return (
       <div className="career">
+        {film}
         <OriginView
           state={state}
           key={battleEpoch.current}
           open={open}
           change={(next, checkpoint) => {
+            showPassage(state, next);
             stateRef.current = next;
             setState(next);
             if (checkpoint)
@@ -313,31 +359,14 @@ export function CareerApp({ onExit }: { onExit: () => void }) {
       </div>
     );
   const s = state,
-    position = POSITIONS.find((p) => p.id === s.player.positionId),
-    rank = RANKS.find((r) => r.id === s.player.rankId),
-    town = s.ui.scene === "town" || s.ui.scene === "river",
-    people = s.ui.scene === "people",
-    record = s.ui.scene === "home";
+    position = POSITIONS.find((p) => p.id === s.player.positionId);
   const location = s.expansion?.government.locationId ?? "linchuan";
   const placeName =
     GOVERNMENT_LOCATIONS.find((p) => p.id === location)?.name ?? "临川县";
   const armyOffice = s.expansion?.military.office;
   const armyOnly = !!armyOffice && !position;
-  const inCamp = !!armyOffice && !position && !town && !people && !record;
+  const inCamp = armyOnly && inSession(s);
   const season = Math.floor(((worldMonth(s) - 1) % 12) / 3);
-  const background = inCamp
-    ? backgrounds.camp
-    : record
-      ? backgrounds.home
-      : s.ui.scene === "river"
-        ? backgrounds.river
-        : location === "capital"
-          ? backgrounds.court
-          : location === "frontier"
-            ? backgrounds.camp
-            : town
-              ? backgrounds.town
-              : backgrounds.office;
   const currentTasks = s.tasks.filter(
       (t) =>
         t.month === s.month ||
@@ -346,29 +375,11 @@ export function CareerApp({ onExit }: { onExit: () => void }) {
     pending = currentTasks.filter((t) =>
       ["pending", "review", "overdue"].includes(t.status),
     );
-  const dockets =
-    s.expansion?.government.dockets.filter(
-      (d) =>
-        d.officeId === s.player.positionId &&
-        d.status !== "handed-over" &&
-        (d.month === s.month || ["pending", "overdue"].includes(d.status)),
-    ) ?? [];
-  const pendingCount =
-    pending.length +
-    dockets.filter((d) => ["pending", "overdue"].includes(d.status)).length;
   const frontTask = pending[0] ?? currentTasks[0],
     petition = petitionFor(frontTask);
   const props = { state: s, update, patchUI, onMonth: month };
-  const heard = s.expansion && hearingFor(s).filed,
-    currentCase = caseFor(s.month);
   const games = () =>
     patchUI({ panel: "minigames", draft: { ...s.ui.draft, taskId: "" } });
-  const visits =
-    s.expansion?.life.events.filter(
-      (e) => e.status === "open" && eventInOffice(s, e.templateId),
-    ).length ?? 0;
-  const go = (scene: CareerState["ui"]["scene"]) =>
-    patchUI({ scene, panel: "" });
   if (s.expansion?.military.pending)
     return (
       <div className="career-battle-shell">
@@ -434,660 +445,40 @@ export function CareerApp({ onExit }: { onExit: () => void }) {
       data-hour={s.ap}
       className={`career career-game life-frame official-life scene-${s.ui.scene} season-${season}${inCamp ? " camp-scene in-red" : ""}`}
     >
+      {film}
       <SceneHeader
         state={s}
         open={open}
         date={dateLabel(worldMonth(s))}
         place={placeName}
       >
-        <button onClick={() => open("atlas")}>
-          <Map />
-          地图
-          {s.voyage?.to
-            ? " · " + officeCities.find((a) => a.id === s.voyage?.to)?.name
-            : ""}
-        </button>
-        {position && !s.expansion?.life.ending && (
-          <button
-            className="career-duty"
-            data-working={onDuty(s)}
-            title="预览代办结果，可一次推进至多三个月"
-            onClick={() => open("routine")}
-          >
-            <Stamp size={17} /> 常务代办
-          </button>
+        {!inSession(s) && (
+          <>
+            <button onClick={() => open("atlas")}>
+              <Map />
+              地图
+              {s.voyage?.to
+                ? " · " + officeCities.find((a) => a.id === s.voyage?.to)?.name
+                : ""}
+            </button>
+            <button
+              disabled={!s.ap}
+              onClick={() => update(restOfficial, "休息调养")}
+            >
+              休息
+            </button>
+          </>
         )}
       </SceneHeader>
       {s.expansion && <MonthlyGuide state={s} patchUI={patchUI} />}
-      <div
-        className="career-stage"
-        inert={!!s.ui.panel}
-        style={{ backgroundImage: `url(${background})` }}
-      >
-        {location === "capital" && s.ui.scene === "town" && (
-          <Scenery area={3} />
-        )}
-        <div className="career-scene-shade" />
-        <div className="watch-sky" />
-        {!record && (
-          <nav className="career-nav districts" aria-label="生涯导航">
-            {(
-              [
-                {
-                  id: "office",
-                  text: location === "capital" ? "公堂" : "县署",
-                  icon: Building2,
-                },
-                {
-                  id: "town",
-                  text: location === "capital" ? "京师" : "县城",
-                  icon: Map,
-                },
-                { id: "people", text: "人物", icon: Users },
-                { id: "home", text: "家庭", icon: House },
-              ] as const
-            ).map((item) => (
-              <button
-                key={item.id}
-                aria-pressed={
-                  s.ui.scene === item.id || (town && item.id === "town")
-                }
-                onClick={() => go(item.id)}
-              >
-                <item.icon size={21} strokeWidth={1.4} />
-                <span>
-                  {item.id === "office" && armyOnly ? "军营" : item.text}
-                </span>
-              </button>
-            ))}
-            {position && (
-              <button onClick={() => open("government")}>
-                <Landmark size={19} />
-                <span>公署</span>
-              </button>
-            )}
-            <button onClick={() => open("events")}>
-              <BookOpen size={19} />
-              <span>事件</span>
-              {visits > 0 && <sup aria-hidden="true">{visits}</sup>}
-            </button>
-            {militaryAccess(s) && (
-              <button onClick={() => open("military")}>
-                <Flag size={19} />
-                <span>{armyOffice ? "军务" : "请命"}</span>
-              </button>
-            )}
-            <button onClick={() => open("ledger")}>
-              <Coins size={21} strokeWidth={1.4} />
-              <span>钱粮</span>
-            </button>
-            {town && (
-              <>
-                <button onClick={() => go("river")}>
-                  <Map />
-                  郊外
-                </button>
-                <button onClick={() => open("gongyuan")}>
-                  <BookOpen />
-                  贡院
-                </button>
-                {location === "capital" && (
-                  <button onClick={() => open("palace")}>
-                    <Landmark />
-                    皇城
-                  </button>
-                )}
-              </>
-            )}
-          </nav>
-        )}
-        {!record && (
-          <div className="career-location">
-            <small>
-              {town
-                ? "一方水土 / 烟火人间"
-                : people
-                  ? "以诚相待 / 共理政事"
-                  : record
-                    ? "纪年手卷 / 来路可寻"
-                    : [
-                        "春 · 杏雨初晴",
-                        "夏 · 荷风入户",
-                        "秋 · 金桂飘香",
-                        "冬 · 围炉听雪",
-                      ][season]}
-            </small>
-            <h1>
-              {town
-                ? s.ui.scene === "river"
-                  ? "河堤巡看"
-                  : location === "capital"
-                    ? "京师"
-                    : `${placeName}${location === "frontier" ? "军营" : "城"}`
-                : people
-                  ? "故人名录"
-                  : record
-                    ? "家书与灯火"
-                    : inCamp
-                      ? "边军大营"
-                      : location === "capital"
-                        ? "中枢公署"
-                        : location === "frontier"
-                          ? "边镇军署"
-                          : `${placeName}署`}
-            </h1>
-            <p>
-              {s.player.name}{" "}
-              <span>
-                {rank?.name} · {position?.name ?? armyOffice?.title ?? "在野"}
-              </span>
-            </p>
-          </div>
-        )}
-        {!people && !record && (
-          <>
-            <nav
-              className={"duty-desk" + (town ? " town-desk" : "")}
-              aria-label={town ? "街巷地点" : "上值案头"}
-            >
-              {town ? (
-                <>
-                  <button
-                    className="career-hotspot town-office"
-                    onClick={() => go("office")}
-                  >
-                    <Building2 size={18} /> {armyOnly ? "军营" : "县衙"}
-                    <small>{armyOnly ? "返回营帐" : "返回案牍"}</small>
-                  </button>
-                  {position ? (
-                    <>
-                      <button
-                        className="career-hotspot town-market"
-                        onClick={() => open("budget")}
-                      >
-                        <Coins size={18} /> 街市民情
-                        <small>地方治理与预算</small>
-                      </button>
-                      <button
-                        className="career-hotspot town-river"
-                        onClick={() =>
-                          s.ui.scene === "river" ? open("budget") : go("river")
-                        }
-                      >
-                        <Map size={18} />{" "}
-                        {s.ui.scene === "river" ? "查看修缮" : "河堤巡看"}
-                        <small>修缮与民生</small>
-                      </button>
-                    </>
-                  ) : (
-                    <>
-                      <button
-                        className="career-hotspot town-market"
-                        onClick={games}
-                      >
-                        街市游艺<small>逛集散心</small>
-                      </button>
-                      <button
-                        className="career-hotspot town-river"
-                        onClick={() => open("travel")}
-                      >
-                        驿站<small>五地行旅</small>
-                      </button>
-                    </>
-                  )}
-                </>
-              ) : inCamp ? (
-                <>
-                  <button
-                    className="career-hotspot office-ledger"
-                    onClick={() => open("military")}
-                  >
-                    <Flag size={18} />
-                    军令帐<small>军需、整备与出征</small>
-                  </button>
-                  <button
-                    className="career-hotspot office-docs"
-                    onClick={() => open("events")}
-                  >
-                    <BookOpen size={18} />
-                    辕门见闻<small>与军中故友相会</small>
-                  </button>
-                  <button
-                    className="career-hotspot office-register"
-                    onClick={() => open("family")}
-                  >
-                    <House size={18} />
-                    家书<small>问候亲人</small>
-                  </button>
-                </>
-              ) : (
-                <>
-                  <button
-                    className="career-hotspot office-ledger"
-                    aria-label={petition ? frontTask?.title : "核对粮册"}
-                    onClick={() => {
-                      const first = frontTask;
-                      patchUI({
-                        panel: "tasks",
-                        draft: {
-                          ...s.ui.draft,
-                          taskId: first?.id ?? "",
-                          answer: "",
-                        },
-                      });
-                    }}
-                  >
-                    <BookOpen size={18} />{" "}
-                    {petition ? frontTask?.title : "核对粮册"}
-                    <small>
-                      {petition ? "听民声 · 定取舍" : "比较账簿与凭证"}
-                    </small>
-                  </button>
-                  <button
-                    className="career-hotspot office-docs"
-                    onClick={() => open("government")}
-                  >
-                    <ScrollText size={18} /> 来文匣<small>办理当月公务</small>
-                  </button>
-                  <button
-                    className="career-hotspot office-register"
-                    onClick={() => open("appointments")}
-                  >
-                    <Users size={18} /> 任书与考绩<small>查看职权与空缺</small>
-                  </button>
-                </>
-              )}
-              {!town && (
-                <>
-                  {position && (
-                    <button onClick={() => open("budget")}>
-                      <Coins size={19} />
-                      户房<small>地方预算</small>
-                    </button>
-                  )}
-                  {inCamp && armyOffice.role === "command" && (
-                    <button onClick={() => open("military-orders")}>
-                      <Shield size={19} />
-                      点兵<small>军团整备</small>
-                    </button>
-                  )}
-                  <button onClick={() => open("ledger")}>
-                    <Scroll size={19} />
-                    账房<small>钱粮收支</small>
-                  </button>
-                  <button onClick={() => go("town")}>
-                    <Map size={19} />
-                    {inCamp ? "离营" : "离署"}
-                    <small>返回城中</small>
-                  </button>
-                </>
-              )}
-            </nav>
-            <aside className="career-agenda">
-              <small>
-                <Scroll size={17} />
-                {town ? "地方月报" : inCamp ? "军情简报" : "案头待办"}
-                <i />
-                {town
-                  ? "治绩"
-                  : !position
-                    ? armyOnly
-                      ? "在军"
-                      : "待起用"
-                    : "每件一时段"}
-              </small>
-              {town ? (
-                <>
-                  <h3>{placeName} · 民情</h3>
-                  {Object.entries(s.county).map(([key, value]) => (
-                    <div className="career-county-index" key={key}>
-                      <span>
-                        {
-                          {
-                            livelihood: "民生",
-                            security: "治安",
-                            waterworks: "河工",
-                            education: "文教",
-                          }[key]
-                        }
-                      </span>
-                      <meter min="0" max="100" value={value} />
-                      <b>{value}</b>
-                    </div>
-                  ))}
-                  {position ? (
-                    <button onClick={() => open("budget")}>
-                      查看治理预算 <ChevronRight size={13} />
-                    </button>
-                  ) : (
-                    <button onClick={() => open("events")}>
-                      听街市见闻 <ChevronRight size={13} />
-                    </button>
-                  )}
-                </>
-              ) : inCamp ? (
-                <>
-                  <h3>
-                    {armyOffice.title} · 军功 {s.player.militaryMerit}
-                  </h3>
-                  <p>
-                    授权 {armyOffice.authorizedArmyIds.length} 营　·　军费{" "}
-                    {s.treasury.military} 两<br />
-                    军粮 {s.expansion!.military.stores.food} 份　·　后备{" "}
-                    {s.expansion!.military.stores.recruits} 人
-                  </p>
-                  <button onClick={() => open("military")}>
-                    查看军令与军档 <ChevronRight size={14} />
-                  </button>
-                  <button onClick={() => open("events")}>
-                    营中见闻 · {visits} <ChevronRight size={14} />
-                  </button>
-                </>
-              ) : (
-                <>
-                  <h3>
-                    {pendingCount
-                      ? `${pendingCount} 件公务待办`
-                      : "本月案牍已清"}
-                  </h3>
-                  {(pending.length ? pending : currentTasks)
-                    .slice(0, 1)
-                    .map((t) => (
-                      <button
-                        key={t.id}
-                        data-done={!pending.includes(t)}
-                        onClick={() =>
-                          patchUI({
-                            panel: "tasks",
-                            draft: {
-                              ...s.ui.draft,
-                              taskId: t.id,
-                              answer: t.answer?.toString() ?? "",
-                            },
-                          })
-                        }
-                      >
-                        <span className={t.urgent ? "urgent" : ""}>
-                          {!pending.includes(t) ? "毕" : t.urgent ? "急" : "常"}
-                        </span>
-                        <div>
-                          {t.title}
-                          <small>
-                            {["pending", "review", "overdue"].includes(t.status)
-                              ? `截止 ${dateLabel(worldMonth(s, t.dueMonth))}`
-                              : "已办理 · 查看回执"}
-                          </small>
-                        </div>
-                        <ChevronRight size={13} />
-                      </button>
-                    ))}
-                  {[...dockets]
-                    .sort(
-                      (a, b) =>
-                        Number(a.status === "completed") -
-                        Number(b.status === "completed"),
-                    )
-                    .slice(0, 2)
-                    .map((d) => (
-                      <button
-                        key={d.id}
-                        data-done={d.status === "completed"}
-                        onClick={() =>
-                          patchUI({
-                            panel: "government",
-                            draft: { ...s.ui.draft, taskId: d.id },
-                          })
-                        }
-                      >
-                        <span className={d.urgent ? "urgent" : ""}>
-                          {d.status === "completed"
-                            ? "毕"
-                            : d.urgent
-                              ? "急"
-                              : "常"}
-                        </span>
-                        <div>
-                          {d.title}
-                          <small>
-                            {d.status === "completed"
-                              ? "已结案"
-                              : d.status === "overdue"
-                                ? "逾期 · 待复查"
-                                : d.kind === "priority"
-                                  ? "排定先后 · 签批分流"
-                                  : d.kind === "evidence"
-                                    ? "核验证物 · 听取证言"
-                                    : "截止 " +
-                                      dateLabel(worldMonth(s, d.dueMonth))}
-                          </small>
-                        </div>
-                        <ChevronRight size={13} />
-                      </button>
-                    ))}
-                </>
-              )}
-              {!town && position && !s.expansion?.life.ending && (
-                <button className="case-link" onClick={() => open("hearing")}>
-                  <Scale size={21} />
-                  <div>
-                    {heard ? "回看案卷" : "升堂断案"}
-                    <small>{currentCase.title}</small>
-                  </div>
-                  <ChevronRight size={16} />
-                </button>
-              )}
-              <div className="career-agenda-foot">
-                家财 {s.treasury.household} 两
-                <span>
-                  {armyOnly
-                    ? "军费 " + s.treasury.military
-                    : "县库 " + s.treasury.county}{" "}
-                  两
-                </span>
-              </div>
-            </aside>
-            <Dialogue
-              name={
-                town
-                  ? "诸葛亮"
-                  : inCamp
-                    ? "营中教头"
-                    : ["萧何", "掌案吏", "西席", "乡老"][season]
-              }
-              role={
-                town
-                  ? armyOnly
-                    ? "行旅见闻"
-                    : "地方政务顾问"
-                  : inCamp
-                    ? "边镇 · 军情"
-                    : ["度支顾问", "公署 · 文书", "书院 · 民生", "乡里 · 见闻"][
-                        season
-                      ]
-              }
-              lines={
-                town
-                  ? armyOnly
-                    ? ["营外也有一番热闹。去街上看看，或给家里带一封信。"]
-                    : [
-                        "治一县如理丝。先听民情，再量财力，方可议定赈济与河工。",
-                        "拨款要看任书的额度。若想知道钱用在了何处，就去翻一翻钱粮账本。",
-                      ]
-                  : [
-                      !position
-                        ? armyOffice?.role === "supply"
-                          ? "先核准军费，再按需买粮。军需职只管筹饷补给，领军须另获任书。"
-                          : "战时先看补给线。请领军令后，守城或攻坚都由你亲自调度。军功够了，朝廷自会加授兵权。"
-                        : onDuty(s)
-                          ? "今日还想再审几份卷宗，尽管吩咐。若想松快些，也可去游艺阁听听街谈巷议。"
-                          : s.month > 1
-                            ? "堂前有人递状，案名《" +
-                              currentCase.title +
-                              "》。先听几句口供，再看哪两样证物能对得上。"
-                            : "新官到任，想亲断一案，还是先访访故人？琐事交给上方的「常务代办」，核过清单即可放手。",
-                      inCamp
-                        ? "若缺粮饷，可先申请军费，再采买军粮。"
-                        : [
-                            "春耕一到，先看县里还缺不缺种粮。",
-                            "汛期怕的是临时抱佛脚，巡查和堤工的回报下月就能见到。",
-                            "秋收后若想兴学，不妨到治理预算里看看文教支出。",
-                            "岁末风紧，记得给家中捎一封信。",
-                          ][season],
-                    ]
-              }
-              actions={
-                <button
-                  onClick={() => {
-                    if (inCamp) return open("military");
-                    if (!town && season !== 0) return open("events");
-                    patchUI({
-                      selectedPersonId: town ? "zhuge-liang" : "xiao-he",
-                      panel: "person-life",
-                    });
-                  }}
-                >
-                  {inCamp
-                    ? "入帐议事"
-                    : !town && season !== 0
-                      ? "听听见闻"
-                      : "当面请教"}{" "}
-                  <ChevronRight size={13} />
-                </button>
-              }
-            />
-          </>
-        )}
-        {people && (
-          <section className="career-people-page">
-            <div className="career-people-heading">
-              <p>跨时代架空同世 · 能力与关系源于当前生涯</p>
-              <span>已相识 {s.people.filter((p) => p.met).length} 人</span>
-            </div>
-            <div className="career-people-filters">
-              {[
-                ["all", "全部相识"],
-                ["colleagues", "同僚"],
-                ["historical", "名臣名将"],
-                ["advisers", "幕僚"],
-                ["generals", "将领"],
-              ]
-                .filter(
-                  ([id]) =>
-                    (id !== "generals" || armyOffice?.role === "command") &&
-                    (id !== "advisers" || !!position),
-                )
-                .map(([id, label]) => (
-                  <button
-                    key={id}
-                    aria-pressed={peopleFilter === id}
-                    onClick={() => setPeopleFilter(id)}
-                  >
-                    {label}
-                  </button>
-                ))}
-            </div>
-            <div className="career-people-grid">
-              {s.people
-                .filter(
-                  (p) =>
-                    p.met &&
-                    (peopleFilter === "all" ||
-                      (peopleFilter === "historical" && p.historical) ||
-                      (peopleFilter === "colleagues" && !p.historical) ||
-                      (peopleFilter === "advisers" &&
-                        s.expansion?.life.hires.some(
-                          (h) => h.personId === p.id && h.role === "adviser",
-                        )) ||
-                      (peopleFilter === "generals" &&
-                        s.expansion?.life.hires.some(
-                          (h) => h.personId === p.id && h.role === "general",
-                        ))),
-                )
-                .map((p) => (
-                  <button
-                    key={p.id}
-                    aria-label={`会面${p.name}`}
-                    onClick={() =>
-                      patchUI({ selectedPersonId: p.id, panel: "person-life" })
-                    }
-                  >
-                    <PersonPortrait person={p} />
-                    <div>
-                      <small>
-                        {p.historical ? "历史名臣 / 已相识" : "同僚"}
-                      </small>
-                      <h2>{p.name}</h2>
-                      <p>{p.specialty.split("：")[0]}</p>
-                      <span>
-                        信任 {p.trust} · 好感 {p.affection}
-                      </span>
-                    </div>
-                    <ChevronRight size={20} />
-                  </button>
-                ))}
-            </div>
-            <p className="career-people-note">
-              请教与共事依照可用时间与行动点结算。未相识人物不会公开详细能力。
-            </p>
-            <details className="career-discover">
-              <summary>寻访本地来客与尚未共事的同僚</summary>
-              <div className="career-colleague-list">
-                {s.people
-                  .filter(
-                    (p) =>
-                      !p.met &&
-                      p.availableMonth <= s.month &&
-                      p.location ===
-                        (GOVERNMENT_LOCATIONS.find((l) => l.id === location)
-                          ?.name ?? "临川县"),
-                  )
-                  .map((p) => (
-                    <button
-                      key={p.id}
-                      onClick={() =>
-                        patchUI({
-                          selectedPersonId: p.id,
-                          panel: "person-life",
-                        })
-                      }
-                    >
-                      拜访{p.name} ·{" "}
-                      {p.historical ? "闻名而未相识" : "本地同僚"}
-                    </button>
-                  ))}
-              </div>
-            </details>
-            <details>
-              <summary>查看已相识同僚名册</summary>
-              <div className="career-colleague-list">
-                {s.people
-                  .filter((p) => p.met && !portraits[p.id])
-                  .map((p) => (
-                    <button
-                      key={p.id}
-                      onClick={() =>
-                        patchUI({
-                          selectedPersonId: p.id,
-                          panel: "person-life",
-                        })
-                      }
-                    >
-                      {p.name} · {p.location} · {p.personality}
-                    </button>
-                  ))}
-              </div>
-            </details>
-          </section>
-        )}
-        {record && (
-          <Estate
-            s={s}
-            open={open}
-            commit={(n) => update(() => n, "家事已记")}
-            exit={() => go("town")}
-          />
-        )}
-      </div>
+      <OfficialTown
+        s={s}
+        key={battleEpoch.current + "-" + s.month}
+        open={open}
+        patch={patchUI}
+        tell={message}
+        commit={(n) => update(() => n, "")}
+      />
       <footer className="career-footer" inert={!!s.ui.panel}>
         <span>
           <i /> {s.player.name}{" "}
@@ -1100,10 +491,12 @@ export function CareerApp({ onExit }: { onExit: () => void }) {
             <Dices />
             游艺阁
           </button>
-          <button onClick={() => open("travel")}>
-            <Route />
-            行旅
-          </button>
+          {!inSession(s) && (
+            <button onClick={() => open("travel")}>
+              <Route />
+              行旅
+            </button>
+          )}
           <button onClick={() => open(armyOnly ? "military" : "appointments")}>
             <Stamp />
             {armyOnly ? "军职" : "任用"}
@@ -1127,7 +520,7 @@ export function CareerApp({ onExit }: { onExit: () => void }) {
           apply={(n) =>
             update(
               () => ({ ...n, ui: { ...n.ui, panel: "" } }),
-              n.voyage?.to ? "已安排行程，下月清晨抵达" : "已撤销行程",
+              n.history.at(-1)?.text ?? "地图行程已更新",
             )
           }
         />
@@ -1309,7 +702,7 @@ export function CareerApp({ onExit }: { onExit: () => void }) {
                   <li>
                     每年十二月，每月清晨、晌午、黄昏、黑夜各可行动一次。
                     {position
-                      ? "每件公务占一个时段。顶部「常务代办」可批量处理琐事或安度一季。"
+                      ? "清晨到衙门升堂，同堂可连办多件，点「退」下班便到晌午。署内可委托常务或安度一季。"
                       : "每月最多出征一次。"}
                     出行请在地图安排，下月清晨抵达。
                   </li>

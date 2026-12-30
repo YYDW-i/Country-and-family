@@ -1,6 +1,7 @@
 import type { CareerState } from "./types";
 
-// Old saves have no attendance field. Only actual work counts, never a handover.
+// ap is the v1 save encoding of the clock (4=dawn ... 0=month end).
+// An open sitting keeps the hands at dawn until the official actually leaves.
 export function onDuty(s: CareerState) {
   if (s.dutyMonth !== undefined) return s.dutyMonth === s.month;
   return (
@@ -8,45 +9,63 @@ export function onDuty(s: CareerState) {
     !!s.expansion?.government?.records?.some((r) => r.month === s.month)
   );
 }
-
-export function reserveDutyPoint(s: CareerState) {
-  return (
-    !onDuty(s) &&
-    (s.tasks.some(
-      (t) => t.urgent && ["pending", "review", "overdue"].includes(t.status),
-    ) ||
-      !!s.expansion?.government?.dockets?.some(
-        (d) => d.urgent && ["pending", "overdue"].includes(d.status),
-      ))
-  );
-}
-
+export const inSession = (s: CareerState) => s.ap === 4 && onDuty(s);
 export function checkDuty(s: CareerState) {
   if (s.expansion?.military?.pending) throw new Error("战役期间不能办理公务");
   if (s.expansion?.life?.ending) throw new Error("生涯已结束");
-  if (!s.player.positionId) throw new Error("暂无文职任书");
-  if (s.ap < 1) throw new Error("本月行动点已用尽，请先月结");
+  if (s.ap !== 4) throw new Error("官吏们已经下班了，请下月清晨再来。");
+  if (!s.player.positionId && !s.expansion?.military?.office)
+    throw new Error("暂无任书");
+  const g = s.expansion?.government;
+  if (s.player.positionId && g && g.locationId !== g.officeLocationId)
+    throw Error("身在外地，请先回到任所。");
 }
-
-// Called on a private copy before recording any results.
 export function clockIn(s: CareerState) {
   checkDuty(s);
-  const first = !onDuty(s);
-  s.ap--;
-  if (!first) return;
+  s.ui.scene = "office";
+  if (onDuty(s)) return;
   s.dutyMonth = s.month;
   s.history.push({
     id: "duty-" + s.month,
     month: s.month,
     kind: "task",
-    text: "今日开署，每办一件占一个时段。",
+    text: "清晨升堂。公事一并办理，退堂时转入晌午。",
   });
 }
-
 export function startDuty(state: CareerState) {
   checkDuty(state);
-  if (onDuty(state)) return state;
-  const next = structuredClone(state);
-  clockIn(next);
-  return next;
+  if (inSession(state) && state.ui.scene === "office") return state;
+  const s = structuredClone(state);
+  clockIn(s);
+  return s;
+}
+export function endDuty(state: CareerState) {
+  if (!inSession(state)) throw Error("尚未升堂");
+  if (state.expansion?.military.pending) throw Error("请先结算战役");
+  const s = structuredClone(state);
+  s.ap = 3;
+  s.ui.scene = "town";
+  s.ui.panel = "";
+  s.history.push({
+    id: "leave-duty-" + s.month,
+    month: s.month,
+    kind: "task",
+    text: "封印退堂，已是晌午。",
+  });
+  return s;
+}
+export function restOfficial(state: CareerState) {
+  if (
+    state.prologue ||
+    state.expansion?.military.pending ||
+    state.expansion?.life.ending ||
+    !state.ap
+  )
+    throw Error("此时不能休息，请查阅月结。");
+  if (inSession(state)) throw Error("退堂后再休息。");
+  const s = structuredClone(state);
+  s.ap--;
+  s.player.stress = Math.max(0, s.player.stress - 5);
+  s.player.health = Math.min(100, s.player.health + 2);
+  return s;
 }

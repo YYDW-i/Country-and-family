@@ -23,11 +23,11 @@ export function RoutinePanel({
     <>
       <h3>请幕僚打理常务</h3>
       <p>
-        幕僚可办对账、来文、听证、巡查和堤工。民间请托会优先改善较低的一项，平分时选第一项。人事、调粮和朝议留给你。每件占一个时段，用尽后可先月结。
+        幕僚可办对账、来文、听证、巡查和堤工。民间请托会优先改善较低的一项，平分时选第一项。人事、调粮和朝议留给你。同一次升堂可连办多件，退堂后转入晌午。
       </p>
       <div className="career-segment">
         <button aria-pressed={!months} onClick={() => setMonths(0)}>
-          只办本月 · 按件用时
+          只办本月 · 清晨同办
         </button>
         <button aria-pressed={!!months} onClick={() => setMonths(3)}>
           安度一季 · 最多三个月
@@ -49,7 +49,7 @@ export function RoutinePanel({
       </div>
       {elapsed > 0 && (
         <p>
-          将结算 {elapsed} 个月，期间剩余行动不保留。家财{" "}
+          将结算 {elapsed} 个月，期间剩余时段不保留。家财{" "}
           {state.treasury.household} → {next.treasury.household} 两，信任{" "}
           {state.player.trust} → {next.player.trust}。错过 {skipped}{" "}
           条到期见闻。

@@ -90,12 +90,12 @@ describe("按籍赴试", () => {
       ).toBe(true);
     }
   }, 20000);
-  it("入仕延续殿试月份与剩余时段，不重置游学历法", () => {
+  it("殿试后于次月清晨履新，首月可以升堂", () => {
     const s = step(start(), 11);
     const debut = load(appoint(s));
-    expect(worldMonth(debut)).toBe(15);
-    expect(debut.ap).toBe(3);
-    expect(worldMonth(advanceFullMonth(debut, 1))).toBe(16);
+    expect(worldMonth(debut)).toBe(16);
+    expect(debut.ap).toBe(4);
+    expect(worldMonth(advanceFullMonth(debut, 1))).toBe(17);
   });
   it("晌午开始乡试，末卷结算自动进入九月，不能提前离闱", () => {
     const arrival = idle(journey(step(start(), 4), "travel"), true);
@@ -169,11 +169,17 @@ describe("按籍赴试", () => {
     const seal = answer(maze);
     expect(sealGame(seal, [0, 2, 4]).quality).toEqual(1);
     const sky = answer(seal),
-      waves = rain(sky, []).waves;
-    const all = waves.map((v) => v.gold),
-      miss = waves.map((v) => (v.gold + 2) % 5);
-    expect(rain(sky, all).quality).toBe(1);
-    expect(rain(sky, miss).quality).toBe(0);
+      g = rain(sky, []);
+    const moves = g.waves
+      .flatMap((w) => Array(g.period).fill(w.gold * 20 + 10 + 88 * 101))
+      .concat(Array(50).fill(8888));
+    expect(rain(sky, moves).quality).toBe(1);
+    expect(
+      rain(
+        sky,
+        moves.map(() => 0),
+      ).quality,
+    ).toBeLessThan(0.3);
     expect(() => submitPaper(journey(sky, "wait"), null, [0])).toThrow();
   });
   it("旧卷可续考，性别与科名保留，新卷日期与已封场次一致", () => {

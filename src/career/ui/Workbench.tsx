@@ -177,7 +177,7 @@ export function TaskWorkbench({ state: s, update, patchUI }: Props) {
                     </span>
                   </button>
                 ))}
-                <small>每件公务占一个时段 · 下月回访</small>
+                <small>清晨同堂办理 · 下月回访</small>
               </>
             )}
           </div>
@@ -285,7 +285,7 @@ export function TaskWorkbench({ state: s, update, patchUI }: Props) {
                   })
                 }
               />
-              <span>{unit}　·　1 时段</span>
+              <span>{unit}　·　清晨同办</span>
             </label>
             <div className="career-button-row">
               <button
@@ -422,7 +422,7 @@ export function BudgetWorkbench({ state: s, update, patchUI }: Props) {
             update((w) => setBudget(w, draft), "预算已登记，将在月末拨付")
           }
         >
-          登记本月预算 · 1 时段
+          登记本月预算 · 清晨同办
         </button>
         <button
           onClick={() =>
@@ -508,7 +508,7 @@ export function MonthWorkbench({ state: s, onMonth }: Props) {
         </tbody>
       </table>
       <p className="career-hint">
-        未使用行动点不结转。
+        月末未用时段不结转。
         {s.player.positionId ? "紧急公务逾期将记录提醒与复查。" : ""}
         重复确认不会再次发放俸禄。
       </p>
@@ -750,7 +750,7 @@ export function PersonWorkbench({ state: s, update }: Props) {
               )
             }
           >
-            请教 · 1行动
+            请教 · 一时段
           </button>
           <button
             onClick={() =>
@@ -760,7 +760,7 @@ export function PersonWorkbench({ state: s, update }: Props) {
               )
             }
           >
-            共事 · 1行动
+            共事 · 一时段
           </button>
         </div>
         <p className="career-hint">

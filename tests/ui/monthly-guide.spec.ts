@@ -24,17 +24,17 @@ async function capture(page: Page, id: string) {
 }
 
 test("从县试到升迁指引、相逢与次月回音", async ({ page }) => {
-  test.setTimeout(90000);
+  test.setTimeout(170000);
   await page.setViewportSize({ width: 1366, height: 768 });
   const click = (name: string | RegExp) =>
     page.getByRole("button", { name, exact: typeof name === "string" }).click();
   const escape = () => page.keyboard.press("Escape");
   await page.goto("/");
   await click("自由模式");
-  await playCivil(page, async (i: number) => {
+  await playCivil(page, async (i) => {
     if (i === 0) await capture(page, "academy");
   });
-  await click("跳过文字");
+  await expect(page.getByTestId("career-ap")).toContainText("清晨");
   await expect(
     page.getByRole("button", { name: "军务", exact: true }),
   ).toHaveCount(0);
@@ -45,6 +45,15 @@ test("从县试到升迁指引、相逢与次月回音", async ({ page }) => {
   await capture(page, "guide");
   await escape();
   await expect(guide).toBeHidden();
+  await click("衙门");
+  await page.locator(".face-card").first().click();
+  await click("升堂理事");
+  await click(/来文匣/);
+  await capture(page, "office");
+  await escape();
+  await click("常务代办");
+  await click("照此办理");
+  await click("退");
   await click("本月指引");
   await guide.getByRole("button", { name: /灯下补书/ }).click();
   await capture(page, "encounter");
@@ -53,15 +62,11 @@ test("从县试到升迁指引、相逢与次月回音", async ({ page }) => {
     2,
   );
   await expect(page.getByRole("combobox").last()).toContainText("宋明仪");
-  await expect(page.getByTestId("career-ap")).toContainText("2 / 4");
+  await expect(page.getByTestId("career-ap")).toContainText("黄昏");
   await escape();
-  await click("公署");
-  await capture(page, "office");
-  await escape();
-  await click("常务代办");
-  await click("照此办理");
   await click("月末结算");
   await click("确认并进入下月");
+  await click("启程");
   await click("本月指引");
   await guide.getByRole("button", { name: /春汛借舟/ }).click();
   await capture(page, "petition");
@@ -72,6 +77,7 @@ test("从县试到升迁指引、相逢与次月回音", async ({ page }) => {
   await click("照此办理");
   await click("月末结算");
   await click("确认并进入下月");
+  await click("启程");
   await click("本月指引");
   await expect(guide).toContainText("北滩堵住了决口");
   await capture(page, "echo");
@@ -101,7 +107,7 @@ test("文官交接后军营、钱粮和见闻按任书显示", async ({ page }) 
   await capture(page, "camp");
 });
 test("领军将领从指引直达军团整备，切到存档仍可落卷", async ({ page }) => {
-  const state = battleFixture("command");
+  const state = battleFixture("camp-new");
   await loadFull(page, state);
   await page.getByRole("button", { name: "本月指引" }).click();
   await expect(page.locator("#monthly-guide")).toContainText("胜战达标");

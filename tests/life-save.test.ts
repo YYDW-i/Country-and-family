@@ -1,7 +1,7 @@
-import { petitionFor } from "../src/career/petitions";
+import { previewRoutine } from "../src/career/routine";
+import { endDuty, inSession } from "../src/career/workday";
 import { playEncounter } from "../src/career/life";
 import { describe, expect, it } from "vitest";
-import { resolveTask } from "../src/career/engine";
 import { createFullCareer, advanceFullMonth } from "../src/career/fullCareer";
 import { deserializeCareer, serializeCareer } from "../src/career/persistence";
 import {
@@ -31,14 +31,9 @@ const start = () =>
     seed: 42,
   });
 function free(s: CareerState) {
-  const t = s.tasks.find((t) =>
-    ["pending", "review", "overdue"].includes(t.status),
-  );
-  return t
-    ? petitionFor(t)
-      ? resolveTask(s, t.id, "petition", 0)
-      : resolveTask(s, t.id, "verify", t.ledger.recorded - t.ledger.received)
-    : s;
+  if (s.ap !== 4) return s;
+  const next = previewRoutine(s, 0).next;
+  return inSession(next) ? endDuty(next) : next;
 }
 const roundtrip = (s: CareerState) =>
   expect(deserializeCareer(serializeCareer(s))).toEqual(s);
@@ -61,7 +56,7 @@ describe("生活真实卷宗断点", () => {
       s = pauseMiniGame(s, g.id, false);
       s = finishMiniGame(s, g.id);
       roundtrip(s);
-      s = resolveLifeEvent(free(s), id, "report");
+      s = resolveLifeEvent(s, id, "report");
       roundtrip(s);
       expect(resolveLifeEvent(s, id, "report")).toBe(s);
     },
@@ -91,7 +86,7 @@ describe("生活真实卷宗断点", () => {
     s = familyAction(free(s), "marry", "person-6");
     roundtrip(s);
     s = advanceFullMonth(s, s.month);
-    s = familyAction(free(s), "plan-child");
+    s = familyAction({ ...free(s), rng: 42 }, "plan-child");
     for (let i = 0; i < 9; i++) {
       s = advanceFullMonth(free(s), s.month);
       roundtrip(s);

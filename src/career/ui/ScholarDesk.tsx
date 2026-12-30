@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect } from "react";
 import {
   BookOpen,
   Scroll,
@@ -34,7 +34,9 @@ import {
   subjectNames,
   subjects,
 } from "../journey";
-import { labyrinth, sealGame, rain, nextTo } from "../trials";
+import { ExamPrelude, Survey, Palace, InkFlight } from "./ExamGames";
+import { survey, flood } from "../riverTrial";
+import { labyrinth, sealGame, nextTo } from "../trials";
 import type { Props } from "./OriginView";
 import { RouteMap } from "./RouteMap";
 import { portraits, backgrounds } from "./assets";
@@ -278,7 +280,11 @@ export function ScholarDesk({ state: s, p, change, books, exam, back }: Desk) {
               {locked || (atHall && ok) ? (
                 <button className="jade-act" onClick={enter}>
                   <Stamp size={18} />
-                  入场应试
+                  {locked
+                    ? i === 5 || i === 8
+                      ? "直接进入第二场"
+                      : "直接进入第三场"
+                    : "入场应试"}
                 </button>
               ) : travel || s.voyage?.to ? (
                 <button className="jade-act" onClick={() => showMap(true)}>
@@ -365,74 +371,76 @@ function PaperRoom({
 }) {
   const p = s.prologue as Scholar;
   const [moves, set] = useState<number[]>([]),
-    [running, run] = useState(false),
-    [lane, steer] = useState(2),
-    [slow, assist] = useState(false),
-    [stepper, pace] = useState(false);
+    [attempt, resetAttempt] = useState(0);
   const { i, kind, c, route, remaining, travel } = plan(s),
-    q = course !== null || [0, 4, 10].includes(i) ? paper(p, course) : null;
+    q = course !== null || [0, 4].includes(i) ? paper(p, course) : null;
   const exam = course === null,
     type = exam ? kind : "研习",
     maze = type === "寻印迷阵" ? labyrinth(s, moves) : null,
     seal = type === "九宫印谜" ? sealGame(s, moves) : null,
-    sky = type === "墨雨守卷" ? rain(s, moves) : null;
-  const aimed = useRef(lane);
-  aimed.current = lane;
-  const paused = !!s.ui.panel,
-    falling = sky && running && !paused && moves.length < sky.total;
+    sky = type === "墨雨守卷",
+    water = type === "河堤勘险",
+    palace = type === "御前治河";
+  const [intro, show] = useState(exam && [4, 7, 10].includes(i));
   const canSubmit = maze
     ? maze.exit
-    : seal
+    : seal || sky
       ? moves.length > 0
-      : sky
-        ? moves.length === sky.total
-        : moves.length === (q?.order ? 4 : 1);
-  const append = (n: number) => {
+      : water
+        ? survey(s.seed, moves).done
+        : palace
+          ? flood(moves).done
+          : moves.length === (q?.order ? 4 : 1);
+  function append(n: number) {
     if (moves.length < 120) set([...moves, n]);
-  };
+  }
   useEffect(() => {
-    if (!sky || !falling) return;
-    const timer = window.setTimeout(
-      () => set((v) => [...v, aimed.current]),
-      sky.interval * (slow ? 2 : 1),
-    );
-    return () => clearTimeout(timer);
-  }, [falling, sky?.interval, moves.length, slow]);
-  useEffect(() => {
-    if (paused || (!sky && !maze)) return;
+    if (!maze || s.ui.panel) return;
     const key = (e: KeyboardEvent) => {
-      const d: Record<string, number> = {
-        ArrowLeft: -1,
-        ArrowRight: 1,
-        ArrowUp: -7,
-        ArrowDown: 7,
-        KeyA: -1,
-        KeyD: 1,
-        KeyW: -7,
-        KeyS: 7,
-      };
-      const step = d[e.code];
-      if (!step || e.ctrlKey || e.metaKey) return;
+      const w = maze.width,
+        d: Record<string, number> = {
+          ArrowLeft: -1,
+          ArrowRight: 1,
+          ArrowUp: -w,
+          ArrowDown: w,
+          KeyA: -1,
+          KeyD: 1,
+          KeyW: -w,
+          KeyS: w,
+        };
+      if (!d[e.code] || e.ctrlKey || e.metaKey) return;
       e.preventDefault();
-      if (sky && Math.abs(step) === 1)
-        steer((n) => Math.max(0, Math.min(4, n + step)));
-      if (maze) {
-        const n = maze.pos + step;
-        if (nextTo(maze.pos, n, 7) && maze.cells[n] && maze.cells[n] !== "#")
-          append(n);
-      }
+      const n = maze.pos + d[e.code];
+      if (nextTo(maze.pos, n, w) && maze.cells[n] && maze.cells[n] !== "#")
+        append(n);
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
   });
-  const wave = sky?.waves[moves.length];
-  const reset = () => {
+  function reset() {
     set([]);
-    run(false);
-    steer(2);
-  };
+    resetAttempt(attempt + 1);
+  }
+  if (intro) return <ExamPrelude i={i} begin={() => show(false)} />;
   return (
-    <section className="paper-room">
+    <section
+      className={"paper-room" + (exam ? " exam-stage" : "")}
+      data-exam={type}
+      style={
+        exam
+          ? {
+              backgroundImage:
+                "linear-gradient(90deg,#131a20db,#19171085),url(" +
+                (palace || water
+                  ? backgrounds.river
+                  : sky
+                    ? portraits.watchfire
+                    : portraits.archives) +
+                ")",
+            }
+          : undefined
+      }
+    >
       <div className="study-head">
         <div>
           <small>
@@ -451,16 +459,20 @@ function PaperRoom({
           <h3>{exam ? "考官谕示" : "先生叮咛"}</h3>
           <p>
             {maze
-              ? "点相邻地砖或用方向键走到出口，途中取两枚印。洞察越高，可用步数越多。超步会扣分。"
+              ? "点相邻地砖或用方向键走到出口，途中取三枚印。洞察越高，可用步数越多。超步会扣分。"
               : seal
                 ? "按一格，同时翻转十字相邻的格子。把九格全部点亮。政务越高，容错次数越多。"
                 : sky
-                  ? "点五条墨道或用左右键移动笔锋。每波自动发射，迎击金字、避开朱墨，空道可躲。逐波推演可点击墨道逐拍前进。收满半数金字并守住卷面可得满分。"
-                  : exam
-                    ? EXAMS[i][2]
-                    : q?.order
-                      ? "按次序排好竹简，再点研习完毕。"
-                      : "从三种处置里选一种。"}
+                  ? "鼠标或方向键、WASD 移动纸鸢，自动射击金字，躲开朱墨。击破六成五且护盾未破可得满分。可慢速，或逐波点击金字。"
+                  : water
+                    ? "点击探查。数字是周围八格的暗漏数。右键或插旗标记疑处。首探安全，勘清六十处或三处破堤后结卷。"
+                    : palace
+                      ? "每轮分派民力，每人筑堤一尺。来水超过堤高则受损，缺口的一半向下游漫溢。旧堤保留一半，民力补六，均向下取整。六轮合评。"
+                      : exam
+                        ? EXAMS[i][2]
+                        : q?.order
+                          ? "按次序排好竹简，再点研习完毕。"
+                          : "从三种处置里选一种。"}
           </p>
           <p>
             {exam
@@ -483,7 +495,12 @@ function PaperRoom({
         <article>
           {maze ? (
             <>
-              <div className="maze">
+              <div
+                className="maze"
+                style={{
+                  gridTemplateColumns: "repeat(" + maze.width + ",1fr)",
+                }}
+              >
                 {Array.from(maze.cells, (v, j) => (
                   <button
                     key={j}
@@ -492,7 +509,7 @@ function PaperRoom({
                     data-tile={v}
                     data-visited={moves.includes(j)}
                     disabled={
-                      !nextTo(maze.pos, j, 7) ||
+                      !nextTo(maze.pos, j, maze.width) ||
                       v === "#" ||
                       moves.length >= 120
                     }
@@ -515,7 +532,7 @@ function PaperRoom({
                 ))}
               </div>
               <b>
-                寻印 {maze.seals} / 2　·　步数 {moves.length} / {maze.budget}
+                寻印 {maze.seals} / 3　·　步数 {moves.length} / {maze.budget}
               </b>
             </>
           ) : seal ? (
@@ -548,78 +565,11 @@ function PaperRoom({
               </button>
             </>
           ) : sky ? (
-            <>
-              <div
-                className="rain-track"
-                style={{ animationPlayState: falling ? "running" : "paused" }}
-              >
-                {[0, 1, 2, 3, 4].map((n) => (
-                  <button
-                    aria-label={"墨道" + (n + 1)}
-                    data-wave={
-                      !wave
-                        ? ""
-                        : wave.gold === n
-                          ? "gold"
-                          : wave.safe === n
-                            ? "clear"
-                            : "red"
-                    }
-                    key={n}
-                    aria-pressed={lane === n}
-                    onClick={() => {
-                      steer(n);
-                      if (stepper && wave) append(n);
-                    }}
-                  >
-                    <span
-                      key={moves.length}
-                      style={{
-                        animationDuration: sky.interval * (slow ? 2 : 1) + "ms",
-                        animationPlayState: falling ? "running" : "paused",
-                      }}
-                    >
-                      {!wave || wave.safe === n
-                        ? ""
-                        : wave.gold === n
-                          ? "文"
-                          : "墨"}
-                    </span>
-                    {lane === n && (
-                      <>
-                        <i />
-                        <strong>笔</strong>
-                      </>
-                    )}
-                  </button>
-                ))}
-              </div>
-              <b>
-                墨雨 {moves.length} / {sky.total}　金字 {sky.ink}　中墨{" "}
-                {sky.hits}　学识抵消 {sky.shields} 次
-              </b>
-              {wave && (
-                <div>
-                  <button disabled={stepper} onClick={() => run(!running)}>
-                    {running ? "暂歇" : "迎击墨雨"}
-                  </button>{" "}
-                  <button
-                    aria-pressed={slow}
-                    disabled={running}
-                    onClick={() => assist(!slow)}
-                  >
-                    舒缓速度
-                  </button>{" "}
-                  <button
-                    aria-pressed={stepper}
-                    disabled={running}
-                    onClick={() => pace(!stepper)}
-                  >
-                    逐波推演
-                  </button>
-                </div>
-              )}
-            </>
+            <InkFlight key={attempt} s={s} moves={moves} set={set} />
+          ) : water ? (
+            <Survey key={attempt} s={s} moves={moves} set={set} />
+          ) : palace ? (
+            <Palace key={attempt} s={s} moves={moves} set={set} />
           ) : (
             q && (
               <>

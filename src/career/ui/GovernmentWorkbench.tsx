@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import { backgrounds, portraits } from "./assets";
 import type { CSSProperties } from "react";
-import { POSITIONS, RANKS } from "../catalog";
+import { POSITIONS } from "../catalog";
 import {
   GOVERNMENT_GROUPS,
   GOVERNMENT_LOCATIONS,
@@ -921,14 +921,14 @@ export function GovernmentWorkbench({
                   <>
                     <DocketForm docket={d} state={s} change={change} />
                     <footer>
-                      <span>每件占一个时段</span>
+                      <span>同堂可连办</span>
                       <button
                         className="career-primary"
                         disabled={s.ap === 0}
                         onClick={submit}
                       >
                         <Stamp size={18} />
-                        签署处置 · 1 时段
+                        签署处置 · 清晨同办
                       </button>
                     </footer>
                     {d.result && <p className="career-result">{d.result}</p>}
@@ -942,7 +942,7 @@ export function GovernmentWorkbench({
           <details style={{ marginTop: 18 }}>
             <summary>季度异地空缺与任期交接</summary>
             <p>
-              平调须任期六月、无重大处分，使用1行动与6两家财。赴任会切换新县独立账本，保留品秩与旧县报告。
+              平调须任期六月、无重大处分，使用一时段与6两家财。赴任会切换新县独立账本，保留品秩与旧县报告。
             </p>
             <table className="career-table">
               <thead>
