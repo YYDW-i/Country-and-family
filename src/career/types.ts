@@ -131,6 +131,8 @@ export interface MonthlyLedger {
   countyIncome: number;
   countyExpense: number;
   nationalExpense?: number;
+  publicPaid?: number;
+  publicReceived?: number;
   delegationCost: number;
   overdueTaskIds: string[];
   countyEffects: CountyIndicators;

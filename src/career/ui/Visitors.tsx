@@ -48,6 +48,32 @@ export function Audience({ s, patch }: { s: CareerState; patch: Patch }) {
           return e.status === "open" ? (
             <GuestPin key={id} s={s} e={e} patch={patch} />
           ) : null;
+        const d = s.expansion!.government.dockets.find((d) => d.id === id);
+        if (d)
+          return ["pending", "overdue"].includes(d.status) &&
+            d.officeId === s.player.positionId ? (
+            <button
+              key={id}
+              className="story-pin"
+              data-panel="government"
+              title={d.title}
+              onClick={() =>
+                patch({
+                  panel: "government",
+                  draft: { ...s.ui.draft, taskId: id },
+                })
+              }
+            >
+              <PersonPortrait
+                person={{
+                  id: d.kind === "patrol" ? "guard" : "scribe",
+                  age: 39,
+                  name: d.speaker,
+                }}
+              />
+              <b>{d.title.split(" · ")[0].slice(0, 7)}</b>
+            </button>
+          ) : null;
         const t = s.tasks.find((x) => x.id === id),
           isCase = id === "hearing",
           supply = id === "quartermaster";
@@ -68,6 +94,8 @@ export function Audience({ s, patch }: { s: CareerState; patch: Patch }) {
         return (
           <button
             key={id}
+            aria-label={name}
+            data-panel={isCase ? "hearing" : supply ? "military" : "tasks"}
             title={isCase ? caseFor(s.month).title : (t?.title ?? "军需簿")}
             className="story-pin"
             onClick={() =>

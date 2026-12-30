@@ -16,10 +16,10 @@ import {
   Notebook,
 } from "lucide-react";
 import type { CareerState } from "../types";
-import { RoutinePanel } from "./RoutinePanel";
 import { inSession, startDuty, restOfficial } from "../workday";
 import { OfficialTown } from "./OfficialTown";
 import { civilPanels } from "../authority";
+import "./mandate.css";
 import { Passage, passages, type Beat } from "./Passages";
 
 import { advanceFullMonth, upgradeCareer } from "../fullCareer";
@@ -36,7 +36,6 @@ import { CharacterCreation } from "./CharacterCreation";
 import { WorkWindow, dateLabel } from "./Primitives";
 import {
   TaskWorkbench,
-  BudgetWorkbench,
   AppointmentWorkbench,
   RecordWorkbench,
   LedgerWorkbench,
@@ -62,10 +61,8 @@ const panelNames: Record<string, string> = {
   gongyuan: "贡院 · 榜亭",
   profile: "个人属性",
   court: "朝廷局势",
-  routine: "常务代办",
   hearing: "听讼堂",
   tasks: "案牍核验",
-  budget: "地方治理预算",
   appointments: "官员任用",
   person: "人物会面",
   record: "生涯档案",
@@ -216,7 +213,14 @@ export function CareerApp({ onExit }: { onExit: () => void }) {
       ui: {
         ...s.ui,
         panel:
-          ["save", "menu", "month"].includes(s.ui.panel) ||
+          [
+            "save",
+            "menu",
+            "month",
+            "routine",
+            "budget",
+            "government-reports",
+          ].includes(s.ui.panel) ||
           (s.ui.panel === "minigames" && !s.ui.draft.taskId)
             ? ""
             : s.ui.panel,
@@ -626,7 +630,7 @@ export function CareerApp({ onExit }: { onExit: () => void }) {
             ) : s.ui.panel === "profile" ? (
               <PersonalScroll state={s} />
             ) : s.ui.panel === "court" ? (
-              <CourtSituation state={s} open={open} />
+              <CourtSituation state={s} open={open} update={update} />
             ) : !panelInOffice(s, s.ui.panel) ? (
               <div className="career-page-intro">
                 <h3>分职理事</h3>
@@ -646,27 +650,9 @@ export function CareerApp({ onExit }: { onExit: () => void }) {
                   </button>
                 </div>
               </div>
-            ) : s.ui.panel === "routine" &&
-              position &&
-              s.expansion &&
-              !s.expansion.life.ending ? (
-              <RoutinePanel
-                state={s}
-                open={open}
-                apply={(next) => {
-                  if (next.month !== s.month) month(next);
-                  else
-                    update(
-                      () => ({ ...next, ui: { ...next.ui, panel: "" } }),
-                      "常务已办，余下行动可自由安排",
-                    );
-                }}
-              />
             ) : s.ui.panel === "hearing" ? (
               <HearingRoom {...props} />
-            ) : ["government", "travel", "government-reports"].includes(
-                s.ui.panel,
-              ) ? (
+            ) : ["government", "travel"].includes(s.ui.panel) ? (
               <GovernmentWorkbench {...props} />
             ) : [
                 "family",
@@ -681,8 +667,6 @@ export function CareerApp({ onExit }: { onExit: () => void }) {
               <MilitaryWorkbench {...props} />
             ) : s.ui.panel === "tasks" ? (
               <TaskWorkbench {...props} />
-            ) : s.ui.panel === "budget" ? (
-              <BudgetWorkbench {...props} />
             ) : s.ui.panel === "appointments" ? (
               <AppointmentWorkbench {...props} />
             ) : s.ui.panel === "record" ? (
@@ -750,7 +734,7 @@ export function CareerApp({ onExit }: { onExit: () => void }) {
                   </li>
                 </ol>
                 <p className="career-notice">
-                  公务包含核验、排序、听证、巡查、工程与朝议；家财、公款、军费分账。点城中圆形人像听取见闻，细问原委后可游艺或直接答复。名臣特长须合法聘任并分派职责后才生效；军职、战役与终章入口遵照任书和局势开放。
+                  公务包含核验、排序、听证、巡查、工程与朝议；家财、公款、军费分账。右上角接见来人，左下角呈阅奏疏。点城中圆形人像听取见闻，细问原委后可游艺或直接答复。名臣特长须合法聘任并分派职责后才生效；军职、战役与终章入口遵照任书和局势开放。
                 </p>
               </>
             )}

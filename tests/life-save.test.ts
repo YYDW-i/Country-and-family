@@ -1,4 +1,4 @@
-import { previewRoutine } from "../src/career/routine";
+import { previewRoutine } from "./legacyRoutine";
 import { endDuty, inSession } from "../src/career/workday";
 import { playEncounter } from "../src/career/life";
 import { describe, expect, it } from "vitest";

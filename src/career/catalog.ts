@@ -5,26 +5,26 @@ export const RANKS: Rank[] = [
   ["从八品", "县尉佐／仓曹佐：在批准额度内处理仓储、治安子项目"],
   ["正八品", "县尉／主簿：管理部门、有限签批，重大案件上呈"],
   ["从七品", "县丞：协调县务、审阅分管预算，不得擅自增税"],
-  ["正七品", "县令：分配县预算，管理属员、审理法定案件"],
+  ["正七品", "县令：管理一县钱粮、任免属员、听讼理事"],
   ["从六品", "郡属功曹／通判佐：督办、抽查县报告，无独立跨县政策权"],
   ["正六品", "通判／郡判官：协调跨县专项，在授权内拨付专项款"],
   ["从五品", "郡丞／员外郎：签批专项预算、提出政策"],
   ["正五品", "知郡／郎中：主理一郡或一司，推荐下属"],
   ["从四品", "州属参议／部司参议：协调跨郡事务、参与部务方案"],
-  ["正四品", "州牧／侍郎佐：统筹州域治理或中枢部门专项"],
+  ["正四品", "知州：统辖两县、兴修赈济"],
   ["从三品", "布政副使／侍郎：地方或部门副职，复核重要政务"],
-  ["正三品", "布政使／尚书佐：地方财政治理或部务统筹"],
-  ["从二品", "巡抚／尚书：主理区域或一部，重大事项上呈"],
-  ["正二品", "总督／都御史：跨区域统筹或监察，权限须有任命"],
-  ["从一品", "参知政事／副宰辅：辅佐最高政务、跨部门议政"],
-  ["正一品", "宰辅／大都督：最高政务或军务统筹，须合法授权"],
+  ["正三品", "巡抚：统辖一省，征兵练兵，输送前线军需"],
+  ["从二品", "部院大臣：主理区域或一部，重大事项上呈"],
+  ["正二品", "总督：统领两省军政与出征"],
+  ["从一品", "中央尚书：领一部印，向全国颁行政令"],
+  ["正一品", "宰相：总理全国军政，按季面圣"],
 ].map(([name, description], level) => ({
   id: `rank-${level}`,
   name,
   level,
   description,
 }));
-// 官品资格与任书权限分离；十八个实职复用六组政务工作台。
+// 保留旧任书的索引供读档、军衔及百官使用。玩家文职只走 civilPath。
 export const POSITIONS: Position[] = [
   {
     id: "clerk",
@@ -125,7 +125,7 @@ export const POSITIONS: Position[] = [
     minAbility: 55,
     minTrust: 60,
     minCompleted: 36,
-    responsibilities: ["县库预算", "属员分工", "县级治理"],
+    responsibilities: ["掌一县钱粮", "任免属员", "审理民情"],
   },
   ...[
     ["prefecture-inspector", "郡属功曹", "三县报告抽查", "官员考评建议"],
@@ -133,22 +133,22 @@ export const POSITIONS: Position[] = [
     ["prefecture-deputy", "郡丞", "专项预算", "跨机构督办"],
     ["prefect", "知郡", "三县年度计划", "跨县协调"],
     ["regional-counsellor", "州属参议", "跨区联合议事", "专项调剂"],
-    ["governor", "州牧", "区域治理", "区域复查与预算"],
+    ["governor", "知州", "统辖两县", "整饬州政"],
     ["deputy-commissioner", "布政副使", "赋税政策听证", "区域财政复核"],
-    ["commissioner", "布政使", "部务执行", "官员任期考评"],
+    ["commissioner", "巡抚", "统辖一省", "征兵、操练、输送军需"],
     ["minister", "尚书", "部门政策", "大额预算合议送审"],
-    ["censor-general", "都御史", "跨区监察", "朝议复议"],
-    ["vice-chancellor", "参知政事", "跨部门议政", "督办责任分配"],
-    ["chancellor", "宰辅", "朝会议程", "最高统筹与复议"],
+    ["censor-general", "总督", "两省军政", "统军出征"],
+    ["vice-chancellor", "中央尚书", "执掌一部", "向全国推行政令"],
+    ["chancellor", "宰相", "总理全国政务", "每季御前奏对"],
   ].map(([id, name, duty, second], index): Position => {
     const level = index + 6;
     return {
       id,
       name,
       rankId: `rank-${level}`,
-      location: level >= 12 ? "京城" : "临川县",
+      location: [12, 14, 16, 17].includes(level) ? "京城" : "临川县",
       superiorId: level >= 15 ? "court-council" : "person-5",
-      salary: 65 + index * 15,
+      salary: [65, 80, 95, 110, 125, 160, 185, 233, 300, 407, 493, 580][index],
       budgetLimit: [
         120, 240, 360, 500, 650, 800, 1000, 1200, 1500, 1800, 2200, 3000,
       ][index],
@@ -158,10 +158,15 @@ export const POSITIONS: Position[] = [
       minAbility: level < 9 ? 55 : level < 12 ? 60 : level < 15 ? 70 : 80,
       minTrust: level < 12 ? 55 : level < 15 ? 60 : 75,
       minCompleted: 36 + index * 6,
-      responsibilities: [duty, second, "任书额度内执行，重大事项须合议"],
+      responsibilities: [duty, second],
     };
   }),
 ];
+export const civilPath = [0, 1, 2, 3, 4, 5, 11, 13, 15, 16, 17];
+export const nextCivil = (level: number) =>
+  civilPath.find((i) => i > level) ?? POSITIONS.length;
+export const previousCivil = (level: number) =>
+  civilPath.filter((i) => i < level).at(-1) ?? 0;
 export const BACKGROUNDS: {
   id: Background;
   name: string;

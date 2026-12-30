@@ -142,7 +142,7 @@ function Academy({
                   : h.title.slice(0, 2)}
             </em>
           </h2>
-          <p>{h.first ? "敕授从六品　郡属功曹" : "敕授正七品　临川县令"}</p>
+          <p>敕授正七品　临川县令{h.first ? " · 御赏信任 +5" : ""}</p>
           <button
             className="edict-go"
             onClick={() => change(appoint(s), "金榜赴任")}

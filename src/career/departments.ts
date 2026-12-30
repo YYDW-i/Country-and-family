@@ -1,3 +1,5 @@
+import { debit, officeFunds, getMandate } from "./mandate";
+import { followPatron } from "./parties";
 import { z } from "zod";
 import { POSITIONS } from "./catalog";
 import type { CareerState, Ability } from "./types";
@@ -34,7 +36,7 @@ export const bureauSchema = z.strictObject({
         month: z.int().positive(),
         office: z.string(),
         action: z.string(),
-        cost: z.int().min(0).max(1000),
+        cost: z.int().min(0).max(100000000),
         grant: z.int().min(0).max(200),
         account: z.enum(["county", "military", "national"]),
       }),
@@ -65,8 +67,8 @@ export function officeHost(s: CareerState) {
   if (level === 5) return "县丞";
   if (level === 4) return "主簿";
   if (level < 4) return "典史";
-  if (level === 9) return "通判";
-  if (level === 11 || level === 13) return "参议";
+  if (level === 9 || level === 11) return "通判";
+  if (level === 13 || level === 15) return "参议";
   return level >= 12 ? "主事" : "录事";
 }
 export const command = (s: CareerState) =>
@@ -186,24 +188,20 @@ export function officeBudget(s: CareerState) {
     s.budget.relief + s.budget.works + s.budget.security + s.budget.school;
   const posted =
     departmentSpent(s) +
+    getMandate(s)
+      .receipts.filter((r) => r.month === s.month)
+      .reduce((n, r) => n + r.amount, 0) +
     g.records
       .filter((r) => r.month === s.month && r.officeId === office)
       .reduce((n, r) => n + r.cost, 0) +
     l.publicLedger
       .filter((r) => r.month === s.month && r.officeId === office)
       .reduce((n, r) => n + r.amount, 0);
-  const limit = Math.max(
-    0,
-    (POSITIONS[civilLevel(s)]?.budgetLimit ?? 0) - posted - budget,
-  );
-  const funds =
-    s.treasury[g.officeLocationId === "capital" ? "national" : "county"] -
-    budget;
+  const funds = officeFunds(s) - budget;
   return {
     posted,
     budget,
-    limit,
-    available: Math.max(0, Math.min(limit, funds)),
+    available: Math.max(0, funds),
   };
 }
 export function maxCrafts(s: CareerState) {
@@ -240,6 +238,7 @@ export function issueDirective(state: CareerState, a: Directive) {
       if (!post || b.staff.some((r) => r.job === a.post))
         throw Error("岗位已有专人或品级不足");
       entry.job = post.name;
+      followPatron(s, a.id);
       log(
         "任命" +
           npc.name +
@@ -276,18 +275,18 @@ export function issueDirective(state: CareerState, a: Directive) {
     throw Error("工匠人数须在一至十二之间");
   const cost = kind === "招募工匠" ? craftsCost(num) : orders[kind][0],
     office = military ? m.office!.id : s.player.positionId!;
-  if (b.ledger.some((r) => r.month === s.month && r.action === kind))
+  if (!cost && b.ledger.some((r) => r.month === s.month && r.action === kind))
     throw Error("本月已经办理此项");
   if (military) {
     if (cost > s.treasury.military) throw Error("军费不足");
   } else if (cost) {
-    const { limit, available } = officeBudget(s);
-    if (cost > limit) throw Error("超出本月任书准支额度");
+    const { available } = officeBudget(s);
     if (cost > available) throw Error("可用钱粮不足");
   }
   let result = "",
     grant = 0;
-  s.treasury[account] -= cost;
+  if (military) s.treasury.military -= cost;
+  else debit(s, cost);
   const add = (k: keyof typeof s.county, n: number) =>
     (s.county[k] = Math.min(100, s.county[k] + n));
   switch (kind) {
@@ -296,12 +295,12 @@ export function issueDirective(state: CareerState, a: Directive) {
       result = "上级已收阅本地册报，信任 +1";
       break;
     case "请拨赈银":
-      if (account === "national") throw Error("京官直接在国库授权内签批。");
+      if (account === "national") throw Error("京官由本署直接签批。");
       grant = Math.min(120, 40 + Math.floor(s.player.trust / 2));
       if (s.treasury.national < grant) throw Error("国库余额不足");
       s.treasury.national -= grant;
       s.treasury.county += grant;
-      result = "国库实拨县库 " + grant + " 两";
+      result = "上级实拨地方库 " + grant + " 两";
       break;
     case "请调官吏":
     case "请调武官": {
@@ -328,6 +327,7 @@ export function issueDirective(state: CareerState, a: Directive) {
             ? "边镇"
             : g.counties[g.locationId].name;
       b.staff.push({ id: p.id, job: "", martial: military });
+      followPatron(s, p.id);
       result = (p.historical ? "名臣来投 · " : "到任候调 · ") + p.name;
       break;
     }
@@ -393,7 +393,27 @@ export function issueDirective(state: CareerState, a: Directive) {
       result = raiseCorps(m, s.seed, s.month, a.army);
       break;
   }
-  b.ledger.push({ month: s.month, office, action: kind, cost, grant, account });
+  if (g.mandate)
+    g.mandate.trained = Math.min(g.mandate.trained, m.stores.recruits);
+  const row = b.ledger.find(
+    (x) =>
+      x.month === s.month &&
+      x.office === office &&
+      x.action === kind &&
+      x.account === account,
+  );
+  if (row) {
+    row.cost += cost;
+    row.grant += grant;
+  } else
+    b.ledger.push({
+      month: s.month,
+      office,
+      action: kind,
+      cost,
+      grant,
+      account,
+    });
   g.counties[g.activeCountyId].treasury = s.treasury.county;
   g.counties[g.activeCountyId].indicators = { ...s.county };
   log(kind + " · " + result + (cost ? "，支出 " + cost + " 两" : "") + "。");

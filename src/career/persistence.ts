@@ -227,7 +227,13 @@ function validateCareer(value: unknown): asserts value is CareerState {
   ensure(
     Array.isArray(s.people) &&
       (expanded
-        ? s.people.length >= 38 && s.people.length <= 46
+        ? s.people.length >= 38 &&
+          s.people.length <=
+            38 +
+              (s.expansion?.life.family.filter(
+                (r) => r.relation === "child" && r.adultPersonId,
+              ).length ?? 0) +
+              8
         : s.people.length === 26),
     "人物池无效",
   );
@@ -431,7 +437,10 @@ function validateCareer(value: unknown): asserts value is CareerState {
     exact(
       entry,
       "month salary householdCost countyIncome countyExpense delegationCost overdueTaskIds countyEffects" +
-        (Object.hasOwn(entry, "nationalExpense") ? " nationalExpense" : ""),
+        (Object.hasOwn(entry, "nationalExpense") ? " nationalExpense" : "") +
+        (Object.hasOwn(entry, "publicPaid")
+          ? " publicPaid publicReceived"
+          : ""),
     );
     ensure(
       entry.month === index + 1 &&
@@ -444,6 +453,11 @@ function validateCareer(value: unknown): asserts value is CareerState {
         ].every((v) => integer(v)),
       "月结金额无效",
     );
+    if (Object.hasOwn(entry, "publicPaid"))
+      ensure(
+        integer(entry.publicPaid) && integer(entry.publicReceived),
+        "实付收支无效",
+      );
     if (entry.nationalExpense !== undefined)
       ensure(integer(entry.nationalExpense), "国库月结无效");
     validateIndicators(entry.countyEffects);

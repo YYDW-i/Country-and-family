@@ -321,6 +321,15 @@ export function hearCase(state: CareerState, move: Move) {
   const result = ruling(h),
     good = result === "据实采纳",
     c = caseFor(s.month);
+  if (good && g.bureau?.audience?.ids.includes("hearing")) {
+    s.player.completedTasks++;
+    s.history.push({
+      id: "audience-case-" + s.month,
+      kind: "task",
+      month: s.month,
+      text: "堂审办结 · " + c.title,
+    });
+  }
   s.player.trust = Math.max(
     0,
     Math.min(100, s.player.trust + (good ? 2 : result === "退回复审" ? -1 : 0)),

@@ -1,3 +1,6 @@
+import { officeFunds, seatName } from "../mandate";
+import { Factions, type CourtUpdate } from "./Factions";
+import { courtPeople, courtPost } from "../parties";
 import { timeOf, phases, worldMonth } from "../journey";
 import { useState, type ReactNode } from "react";
 import {
@@ -329,9 +332,11 @@ export function PersonalScroll({
 }
 
 export function CourtSituation({
+  update,
   state: s,
   open,
 }: {
+  update: CourtUpdate;
   state: CareerState;
   open: (panel: string) => void;
 }) {
@@ -368,8 +373,9 @@ export function CourtSituation({
         ["地方文教", s.county.education],
       ],
       detail:
-        "地方库银 " +
-        s.treasury.county +
+        seatName(s) +
+        "库银 " +
+        officeFunds(s) +
         " 两，已办结 " +
         p.completedTasks +
         " 件公务。",
@@ -398,10 +404,9 @@ export function CourtSituation({
     ["朝局", Castle],
     ["官职", Users],
     ["权柄", Crown],
+    ["派系", Landmark],
   ] as const;
-  const offices = s.people.filter(
-    (v) => !!v.positionId && v.availableMonth <= s.month,
-  );
+  const offices = courtPeople(s);
   const requirements = [
     [
       "正二品及以上要职",
@@ -428,6 +433,7 @@ export function CourtSituation({
       </nav>
       <article>
         <header
+          className={page === 3 ? "party-head" : ""}
           style={{
             backgroundImage:
               "linear-gradient(90deg,#291916d4,#29191647,#291916d4),url(" +
@@ -444,10 +450,12 @@ export function CourtSituation({
             <small>{dateLabel(worldMonth(s))}</small>
           </div>
           <span>
-            国库 <b>{s.treasury.national.toLocaleString()}</b> 两
+            帝心 <b>{s.player.trust}</b>
           </span>
         </header>
-        {page === 0 ? (
+        {page === 3 ? (
+          <Factions s={s} update={update} />
+        ) : page === 0 ? (
           <>
             <div className="court-columns">
               {metrics.map(({ name, icon: Icon, rows, value, subtitle }, i) => (
@@ -500,9 +508,7 @@ export function CourtSituation({
                         <PersonPortrait person={v} />
                         <span>
                           <b>{v.name}</b>
-                          {POSITIONS.find((o) => o.id === v.positionId)?.name ??
-                            v.specialty}{" "}
-                          · {v.location}
+                          {courtPost(s, v)} · {v.location}
                         </span>
                       </div>
                     ))}

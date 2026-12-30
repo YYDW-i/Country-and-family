@@ -1,3 +1,4 @@
+import { centralIncome, levelOfOffice } from "./mandate";
 import { jointLevel } from "./authority";
 import {
   preparePetition,
@@ -6,11 +7,18 @@ import {
   benefits,
   petitionEchoes,
 } from "./petitions";
-import { BACKGROUNDS, FOCUSES, POSITIONS, RANKS } from "./catalog";
+import {
+  nextCivil,
+  previousCivil,
+  BACKGROUNDS,
+  FOCUSES,
+  POSITIONS,
+  RANKS,
+} from "./catalog";
 import { economy } from "./departments";
 import { clockIn } from "./workday";
 import { eligibleForOffice, onGovernmentAppointment } from "./government";
-import { lifePublicSpending, specialtyEffects } from "./life";
+import { specialtyEffects } from "./life";
 import type {
   Abilities,
   Ability,
@@ -101,7 +109,7 @@ function makePeople(s: CareerState): CareerPerson[] {
     id: `person-${i}`,
     name,
     age: [1, 6, 8, 15, 18, 21, 23].includes(i)
-      ? 19 + Math.floor(random(s) * 9)
+      ? 19 + Math.floor(random(s) * 4)
       : 24 + Math.floor(random(s) * 36),
     historical: false,
     prototype: "",
@@ -243,13 +251,16 @@ function refreshAppointments(s: CareerState) {
   const targets: { index: number; kind: AppointmentOffer["kind"] }[] = [];
   const maxLevel = s.expansion ? 17 : 5;
   if (current < 0)
-    targets.push({ index: Math.min(rank, maxLevel), kind: "reappointment" });
+    targets.push({
+      index: previousCivil(Math.min(rank, maxLevel) + 1),
+      kind: "reappointment",
+    });
   else {
     if (current < maxLevel)
-      targets.push({ index: current + 1, kind: "promotion" });
-    targets.push({ index: current, kind: "transfer" });
+      targets.push({ index: nextCivil(current), kind: "promotion" });
+    if (!s.expansion) targets.push({ index: current, kind: "transfer" });
     if (current > 0 && s.player.discipline >= 3)
-      targets.push({ index: current - 1, kind: "demotion" });
+      targets.push({ index: previousCivil(current), kind: "demotion" });
   }
   s.appointments = targets.map(({ index, kind }) => ({
     id: `offer-${s.month}-${POSITIONS[index].id}-${kind}`,
@@ -464,9 +475,12 @@ export function previewMonth(state: CareerState): MonthPreview {
         ? (POSITIONS.find((p) => p.rankId === state.player.rankId)?.salary ?? 8)
         : 0),
     householdCost = Math.min(state.treasury.household + salary, 6);
-  const countyIncome = state.expansion?.government?.bureau
-      ? economy(state).income
-      : 120,
+  const inMinistry = !!state.expansion && levelOfOffice(state) >= 16;
+  const countyIncome = inMinistry
+      ? centralIncome
+      : state.expansion?.government?.bureau
+        ? economy(state).income
+        : 120,
     allocated =
       state.budget.relief +
       state.budget.works +
@@ -500,11 +514,34 @@ export function previewMonth(state: CareerState): MonthPreview {
     countyIncome,
     countyExpense,
     nationalExpense,
+    ...(state.expansion
+      ? {
+          publicPaid:
+            (state.expansion.government.mandate?.receipts ?? [])
+              .filter((r) => r.month === state.month)
+              .reduce((n, r) => n + r.amount, 0) +
+            (state.expansion.government.bureau?.ledger ?? [])
+              .filter(
+                (r) => r.month === state.month && r.account !== "military",
+              )
+              .reduce((n, r) => n + r.cost, 0) +
+            state.expansion.government.records
+              .filter((r) => r.month === state.month)
+              .reduce((n, r) => n + r.cost, 0) +
+            state.expansion.life.publicLedger
+              .filter((r) => r.month === state.month)
+              .reduce((n, r) => n + r.amount, 0),
+          publicReceived: (state.expansion.government.bureau?.ledger ?? [])
+            .filter((r) => r.month === state.month && r.account !== "military")
+            .reduce((n, r) => n + r.grant, 0),
+        }
+      : {}),
     delegationCost: 0,
     overdueTaskIds,
     countyEffects: effects,
     householdAfter: state.treasury.household + salary - householdCost,
-    countyAfter: state.treasury.county + countyIncome - countyExpense,
+    countyAfter:
+      state.treasury.county + (inMinistry ? 0 : countyIncome) - countyExpense,
     warnings: overdueTaskIds.length
       ? [
           `${overdueTaskIds.length}件公务未办，月结后登记逾期并复查，不会立即终结生涯`,
@@ -552,7 +589,7 @@ export function advanceMonth(
   log(
     s,
     "month",
-    `月结：俸禄${preview.salary}两，家用${preview.householdCost}两；县入${preview.countyIncome}两、县支${preview.countyExpense}两；民生${preview.countyEffects.livelihood}、治安${preview.countyEffects.security}、河工${preview.countyEffects.waterworks}、教育${preview.countyEffects.education}`,
+    `月结：俸禄${preview.salary}两，家用${preview.householdCost}两；任所收入${preview.countyIncome}两、实支${preview.countyExpense + (preview.publicPaid ?? 0) + (preview.nationalExpense ?? 0)}两；民生${preview.countyEffects.livelihood}、治安${preview.countyEffects.security}、河工${preview.countyEffects.waterworks}、教育${preview.countyEffects.education}`,
   );
   s.lastSettledMonth = s.month;
   s.month++;
@@ -606,7 +643,33 @@ function eligible(
 export function appointmentCandidates(state: CareerState): AppointmentOffer[] {
   if (state.expansion?.life.ending) return [];
   if (state.expansion?.military.office && !state.player.positionId) return [];
-  return state.appointments.filter((o) => {
+  const offers = state.appointments.filter(
+    (o) => !state.expansion || o.kind !== "transfer",
+  );
+  const current = POSITIONS.findIndex((p) => p.id === state.player.positionId);
+  const target = POSITIONS[nextCivil(current)];
+  if (
+    state.expansion &&
+    current >= 5 &&
+    target &&
+    !offers.some(
+      (o) =>
+        o.kind === "promotion" &&
+        o.positionId === target.id &&
+        o.expiresMonth >= state.month,
+    )
+  ) {
+    const start = state.month - ((state.month - 1) % 3);
+    offers.push({
+      id: "offer-" + start + "-" + target.id + "-promotion",
+      positionId: target.id,
+      rankId: target.rankId,
+      month: start,
+      expiresMonth: start + 2,
+      kind: "promotion",
+    });
+  }
+  return offers.filter((o) => {
     const p = POSITIONS.find((p) => p.id === o.positionId);
     return p && eligible(state, o, p);
   });
@@ -642,20 +705,24 @@ export function acceptAppointment(
   log(
     s,
     "appointment",
-    `${offer.kind === "demotion" ? "降任" : offer.kind === "transfer" ? "续任调任" : "正式任用"}：${position.name}（${RANKS.find((r) => r.id === position.rankId)!.name}），月度授权${position.budgetLimit}两`,
+    `${offer.kind === "demotion" ? "降任" : offer.kind === "transfer" ? "续任调任" : "正式任用"}：${position.name}（${RANKS.find((r) => r.id === position.rankId)!.name}），月俸${position.salary}两`,
   );
-  if (!samePosition && !s.expansion) generateTasks(s);
+  if (!samePosition) {
+    generateTasks(s);
+    if (s.expansion)
+      s.tasks = s.tasks.filter(
+        (t) => t.month !== s.month || t.status !== "pending" || t.urgent,
+      );
+  }
   return s.expansion ? onGovernmentAppointment(s) : s;
 }
 export function declineAppointment(
   state: CareerState,
   offerId: string,
 ): CareerState {
-  const offer = state.appointments.find(
-    (o) => o.id === offerId && o.expiresMonth >= state.month,
-  );
-  if (!offer) throw new Error("任命不存在或已过期");
   if (state.declinedOfferIds.includes(offerId)) return state;
+  const offer = appointmentCandidates(state).find((o) => o.id === offerId);
+  if (!offer) throw new Error("任命不存在或已过期");
   const s = clone(state);
   s.declinedOfferIds.push(offerId);
   log(s, "appointment", "婉拒任命，保留现职与原授权");
@@ -689,8 +756,8 @@ export function appeal(state: CareerState): CareerState {
   return s;
 }
 export function setBudget(state: CareerState, budget: Budget): CareerState {
-  if (state.expansion?.military.pending || state.expansion?.life.ending)
-    throw new Error("当前阶段不能签批外层预算");
+  // 此入口只用于载入扩展前的旧版规则，现行生涯在部门签批时直接扣银。
+  if (state.expansion) throw new Error("本任所按实支结算，无需预编预算。");
   const position = currentPosition(state);
   if (!position || position.budgetLimit === 0)
     throw new Error("当前职位没有县库预算签批权限");
@@ -702,21 +769,9 @@ export function setBudget(state: CareerState, budget: Budget): CareerState {
   )
     throw new Error("预算必须为非负整数");
   const total = keys.reduce((n, k) => n + budget[k], 0);
-  const spent =
-    state.expansion?.government.records
-      .filter(
-        (r) =>
-          r.month === state.month && r.officeId === state.player.positionId,
-      )
-      .reduce((n, r) => n + r.cost, 0) ?? 0;
-  if (total + spent + lifePublicSpending(state) > position.budgetLimit)
-    throw new Error("本月公务支出与预算合计超过授权额度");
   if (keys.some((k) => budget[k] > 0 && !position.budgetAreas.includes(k)))
     throw new Error("预算项目超出本任书授权范围");
-  const funds =
-    state.expansion?.government.officeLocationId === "capital"
-      ? state.treasury.national
-      : state.treasury.county;
+  const funds = state.treasury.county;
   if (total > position.budgetLimit || total > funds)
     throw new Error(
       `预算超过批准额度${Math.min(position.budgetLimit, state.treasury.county)}两`,

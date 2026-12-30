@@ -219,16 +219,17 @@ it("月结和人物事件后基础数值保持整数，可原样进入存档校�
     ),
   ).toBe(true);
 });
-it("生活公款不得绕过已登记政府开支或预算预留", async () => {
+it("生活公款不足时不得超支", async () => {
   const a = await api(),
     s = clear(a.initializeLife(start()));
   s.player.positionId = "warehouse-assistant";
   s.player.rankId = "rank-2";
-  s.budget.works = 15;
+  s.ap = 4;
+  s.treasury.county = 11;
   const e = a
     .getLife(s)
     .events.find((e: any) => e.templateId === "public-ledger");
-  expect(() => a.resolveLifeEvent(s, e.id, "fund")).toThrow(/额度|预算/);
+  expect(() => a.resolveLifeEvent(s, e.id, "fund")).toThrow(/公库余额不足/);
 });
 it("非法亲属行动和未知互动不能当成陪伴消耗", async () => {
   const a = await api(),

@@ -426,7 +426,7 @@ export function honours(m: number[]) {
     title,
     first,
     award: first ? "一甲 · 进士及第" : "金榜题名",
-    office: first ? 6 : 5,
+    office: 5,
   };
 }
 function written(p: Scholar, study: number | null, picks: number[]) {
@@ -609,7 +609,7 @@ export function appoint(state: CareerState) {
   delete s.prologue;
   s.player.rankId = role.rankId;
   s.player.positionId = role.id;
-  s.player.trust = role.minTrust;
+  s.player.trust = role.minTrust + (h.first ? 5 : 0);
   s.player.abilities.administration = Math.max(
     s.player.abilities.administration,
     role.minAbility,

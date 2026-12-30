@@ -1,3 +1,4 @@
+import { officeFunds } from "../src/career/mandate";
 import { playEncounter } from "../src/career/life";
 import { describe, expect, it } from "vitest";
 import { createFullCareer } from "../src/career/fullCareer";
@@ -29,25 +30,23 @@ const eventId = (s: CareerState) =>
   getLife(s).events.find((e) => e.templateId === "public-ledger")!.id;
 
 describe("生活专项审查回归", () => {
-  it("京城事件预览与实际同取国库，预览不改变状态", () => {
+  it("京城事件预览与实际同取衙署库，预览不改变状态", () => {
     const s = appointed("deputy-commissioner", "rank-12");
     s.treasury.county = 0;
     const before = structuredClone(s),
       id = eventId(s);
     const p = previewLifeChoice(s, id, "fund");
     expect(p.canAfford).toBe(true);
-    expect(p.publicAfter).toBe(s.treasury.national - 12);
+    expect(p.publicAfter).toBe(officeFunds(s) - 12);
     expect(s).toEqual(before);
-    expect(resolveLifeEvent(s, id, "fund").treasury.national).toBe(
-      p.publicAfter,
-    );
+    expect(officeFunds(resolveLifeEvent(s, id, "fund"))).toBe(p.publicAfter);
   });
 
-  it.each(["额度", "任所", "实职", "上班点数"] as const)(
+  it.each(["库银", "任所", "实职", "上班点数"] as const)(
     "预览与实际都拒绝%s不足的选项",
     (kind) => {
       const s = appointed("warehouse-assistant", "rank-2");
-      if (kind === "额度") s.budget.works = 20;
+      if (kind === "库银") s.treasury.county = 11;
       if (kind === "任所") s.expansion!.government.locationId = "capital";
       if (kind === "实职") s.player.positionId = "clerk";
       if (kind === "上班点数") s.ap = 0;

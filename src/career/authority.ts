@@ -7,7 +7,8 @@ export const seniorCivil = (s: CareerState) =>
 export const hasArmy = (s: CareerState) => !!s.expansion?.military?.office;
 export const jointAppointment = (s: CareerState) =>
   seniorCivil(s) && (s.expansion?.military?.office?.level ?? -1) >= jointLevel;
-export const militaryAccess = (s: CareerState) => hasArmy(s) || seniorCivil(s);
+export const militaryAccess = (s: CareerState) =>
+  hasArmy(s) || (seniorCivil(s) && s.player.positionId !== "vice-chancellor");
 // 名臣带来的核账、军务与复查也在当值时面议。街巷和家事占用私人时段。
 export const officialStory = (id: string) =>
   !id.startsWith("street-") &&
@@ -25,14 +26,7 @@ export function eventInOffice(s: CareerState, id: string) {
     (!id.startsWith("public-") && hasArmy(s))
   );
 }
-export const civilPanels = [
-  "tasks",
-  "routine",
-  "hearing",
-  "government",
-  "government-reports",
-  "budget",
-];
+export const civilPanels = ["tasks", "hearing", "government"];
 export function panelInOffice(s: CareerState, panel: string) {
   if (panel === "military-orders")
     return s.expansion?.military.office?.role === "command";

@@ -1,11 +1,11 @@
+import { schedule, loadFull, fullFixture } from "./full-fixtures";
 import { expect, test } from "@playwright/test";
-import playCivil from "../../scripts/play-civil.cjs";
 
 for (const viewport of [
   { width: 1366, height: 768 },
   { width: 1080, height: 680 },
 ]) {
-  test("从代办到听讼、游艺与事件 " + viewport.width, async ({ page }) => {
+  test("从堂上接见到听讼、游艺与事件 " + viewport.width, async ({ page }) => {
     test.setTimeout(180000);
     await page.setViewportSize(viewport);
     const click = (name: string | RegExp) =>
@@ -28,7 +28,7 @@ for (const viewport of [
     await click("自由模式");
     await expect(page.locator(".atlas-land")).toBeVisible();
     await shot("创建");
-    await playCivil(page);
+    await loadFull(page, schedule(fullFixture(5), "hearing"));
     await click("衙门");
     await page.locator(".face-card").first().click();
     await click("升堂理事");
@@ -37,8 +37,7 @@ for (const viewport of [
     await click("奏疏");
     await shot("公署");
     await click("合卷");
-    await click("奏");
-    await click("堂审案卷");
+    await click("击鼓鸣冤");
     await click(/询问船娘/);
     await click(/采信 · 船尾竹牌/);
     await click(/询问栈丁/);
@@ -50,8 +49,10 @@ for (const viewport of [
     await page.keyboard.press("Escape");
     await expect(page.getByTestId("career-ap")).toContainText("清晨");
     await click("奏");
-    await click("幕僚代办");
-    await click("照此办理");
+    await expect(page.locator(".seal-menu")).not.toContainText(
+      /幕僚代办|堂审案卷|考绩回报/,
+    );
+    await click("取消");
     await expect(page.getByTestId("career-ap")).toContainText("清晨");
     await click("退");
     await click(/灯棚缺了一角/);

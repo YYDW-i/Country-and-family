@@ -577,7 +577,7 @@ function DocketForm({
           <div style={row}>{responsibility}</div>
           <div style={row}>{review}</div>
           <p>
-            本案国库支20两。第{s.month + 2}
+            本案任所库银支20两。第{s.month + 2}
             月以前完成才能赶上汛前窗口；责任官员将留下真实办理记录。
           </p>
         </>
@@ -612,7 +612,7 @@ function DocketForm({
               onChange={(e) => change({ decision: e.target.value })}
             >
               <option value="">请选择</option>
-              <option value="approve">合议通过首项，国库按议程拨款</option>
+              <option value="approve">合议通过首项，任所库银按议程拨款</option>
               <option value="reconsider">退回责任部门复议，本轮不拨款</option>
             </select>
           </label>
@@ -733,6 +733,7 @@ export function GovernmentWorkbench({
     group = governmentGroup(s);
   const open = g.dockets.filter(
     (d) =>
+      d.id === s.ui.draft.taskId &&
       d.officeId === s.player.positionId &&
       d.status !== "handed-over" &&
       (d.month === s.month || d.status === "pending" || d.status === "overdue"),
@@ -771,17 +772,8 @@ export function GovernmentWorkbench({
     <section aria-label="政务工作台">
       {position && (
         <div className="yamen-roster">
-          {s.ui.panel !== "travel" && (
-            <button
-              className="route-button"
-              onClick={() => patchUI({ panel: "travel" })}
-            >
-              五地行程与三县实账
-            </button>
-          )}
           <span>
-            {GOVERNMENT_GROUPS[group]}　·　已支 {spent} /{" "}
-            {position?.budgetLimit ?? 0} 两
+            {GOVERNMENT_GROUPS[group]}　·　卷宗实支 {spent} 两
           </span>
         </div>
       )}
@@ -847,7 +839,7 @@ export function GovernmentWorkbench({
           <p>家财 {s.treasury.household} 两 · 差旅从家财支出。</p>
         </details>
       )}
-      {position && (
+      {position && s.ui.panel !== "travel" && (
         <>
           <nav className="case-tabs" aria-label="卷宗目录">
             {open.map((item) => (
@@ -927,92 +919,6 @@ export function GovernmentWorkbench({
           ) : (
             <p>暂无待办来文。任用新职或推进月份后生成卷宗。</p>
           )}
-          <details style={{ marginTop: 18 }}>
-            <summary>季度异地空缺与任期交接</summary>
-            <p>
-              平调须任期六月、无重大处分，使用一时段与6两家财。赴任会切换新县独立账本，保留品秩与旧县报告。
-            </p>
-            <table className="career-table">
-              <thead>
-                <tr>
-                  <th style={line}>空缺</th>
-                  <th style={line}>有效期</th>
-                  <th style={line}>赴任</th>
-                </tr>
-              </thead>
-              <tbody>
-                {g.vacancies
-                  .filter(
-                    (v) =>
-                      v.positionId === s.player.positionId &&
-                      !v.filled &&
-                      v.locationId !== g.officeLocationId &&
-                      v.expiresMonth >= s.month,
-                  )
-                  .map((v) => (
-                    <tr key={v.id}>
-                      <td style={line}>
-                        {
-                          GOVERNMENT_LOCATIONS.find(
-                            (l) => l.id === v.locationId,
-                          )?.name
-                        }{" "}
-                        · {position?.name}
-                      </td>
-                      <td style={line}>
-                        {dateLabel(worldMonth(s, v.expiresMonth))}
-                      </td>
-                      <td style={line}>
-                        <button
-                          type="button"
-                          disabled={
-                            s.player.tenure < 6 ||
-                            s.player.discipline >= 3 ||
-                            s.ap < 1
-                          }
-                          onClick={() =>
-                            update(
-                              (w) => transferGovernmentOffice(w, v.id),
-                              "赴任交接完毕，新县账本已启用",
-                            )
-                          }
-                        >
-                          申请本季平调
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-              </tbody>
-            </table>
-          </details>
-          <details style={{ marginTop: 14 }}>
-            <summary>年度考绩、完整任期与后续复查</summary>
-            {g.reports.length ? (
-              [...g.reports].reverse().map((r) => <p key={r.id}>{r.text}</p>)
-            ) : (
-              <p>
-                年度考绩于每年第十二月结算后生成；任职满十二月或离任时形成任期报告。中高阶任用核验合格年度与完整任期。
-              </p>
-            )}
-            <table className="career-table">
-              <thead>
-                <tr>
-                  <th style={line}>复查月</th>
-                  <th style={line}>责任/材料</th>
-                  <th style={line}>状态</th>
-                </tr>
-              </thead>
-              <tbody>
-                {g.followups.slice(-20).map((f) => (
-                  <tr key={f.id}>
-                    <td style={line}>{dateLabel(worldMonth(s, f.dueMonth))}</td>
-                    <td style={line}>{f.text}</td>
-                    <td style={line}>{f.settled ? "已回报" : "待回报"}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </details>
         </>
       )}
     </section>

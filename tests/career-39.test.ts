@@ -24,7 +24,7 @@ import {
 } from "../src/career/government";
 import { panelInOffice, jointAppointment } from "../src/career/authority";
 import { petitionFor, petitionEchoes } from "../src/career/petitions";
-import { previewRoutine } from "../src/career/routine";
+import { previewRoutine } from "./legacyRoutine";
 import type { CareerState } from "../src/career/types";
 
 const start = () =>
@@ -73,16 +73,17 @@ describe("文武实职", () => {
     forged.player.positionId = POSITIONS[12].id;
     expect(() => serializeCareer(forged)).toThrow();
   });
-  it("正三品可兼领，月结和读档后可归还军令，不重置文职", () => {
+  it("正三品可兼军需，月结和读档后可归还军令，不重置文职", () => {
     const s = seasoned(13);
     expect(jointAppointment(s)).toBe(false);
-    const m = round(applyMilitaryOffice(s, "command"));
+    expect(() => applyMilitaryOffice(s, "command")).toThrow(/总督/);
+    const m = round(applyMilitaryOffice(s, "supply"));
     expect(jointAppointment(m)).toBe(true);
     expect(m.tasks).toEqual(s.tasks);
     expect(m.player.tenure).toBe(s.player.tenure);
     const n = round(advanceFullMonth(m, m.month));
     expect(n.tasks.at(-1)?.month).toBe(n.month);
-    expect(n.expansion!.military.office?.role).toBe("command");
+    expect(n.expansion!.military.office?.role).toBe("supply");
     const civil = round(releaseCommand(n));
     expect(civil.player.positionId).toBe(s.player.positionId);
     expect(civil.expansion?.military.office).toBeNull();
@@ -123,7 +124,7 @@ describe("婚育只认当地相逢", () => {
     expect(() => familyAction(t, "marry", "person-1")).toThrow();
     expect(localEncounter(advanceFullMonth(t, 1))?.name).toBe("顾清和");
   });
-  it("旧卷宗的剧情配偶可补相逢，待产先暂停再继续", () => {
+  it("旧卷宗的剧情配偶可补相逢，不会因缺少旧相逢标记而推迟生产", () => {
     const s = start();
     s.people[6].trust = s.people[6].affection = 90;
     const t = familyAction(
@@ -134,7 +135,7 @@ describe("婚育只认当地相逢", () => {
     t.history = t.history.filter((h) => !h.id.startsWith("encounter-"));
     getLife(t).pregnancyDue = 2;
     const n = advanceFullMonth(round(t), 1);
-    expect(getLife(n).childSequence).toBe(0);
+    expect(getLife(n).childSequence).toBe(1);
     expect(localEncounter(n)?.id).toBe("person-6");
     const v = advanceFullMonth(round(playEncounter(n, "person-6", 0)), 2);
     expect(getLife(v).childSequence).toBe(1);

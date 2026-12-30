@@ -4,7 +4,7 @@ import { fullFixture, battleFixture, loadFull } from "./full-fixtures";
 const btn = (p: Page, name: string) =>
   p.getByRole("button", { name, exact: true });
 async function snap(p: Page, id: string) {
-  await p.locator(".mode-passage").waitFor({ state: "detached" });
+  await expect(p.locator(".mode-passage")).toHaveCount(0);
   await p.mouse.move(0, 0);
   await p.locator(".career-toast").waitFor({ state: "hidden" });
   await p.evaluate(async () => {
@@ -132,7 +132,9 @@ test("衙门上值、高官局势与军官营帐", async ({ page: p }) => {
   await snap(p, "court");
   await btn(p, "官职").click();
   await expect(p.locator(".office-roll")).not.toContainText("npc-office");
-  await expect(p.locator(".office-roll")).toContainText("地方治理");
+  await expect(p.locator(".office-roll")).toContainText("知府");
+  await expect(p.locator(".office-roll")).toContainText("兵部侍郎");
+  await expect(p.locator(".office-roll section")).toHaveCount(3);
   await snap(p, "offices");
   await btn(p, "权柄").click();
   await expect(p.getByRole("dialog")).toContainText("政治支持");

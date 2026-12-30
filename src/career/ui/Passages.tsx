@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { ChevronRight } from "lucide-react";
-import { POSITIONS, FOCUSES } from "../catalog";
+import { POSITIONS, FOCUSES, nextCivil, RANKS } from "../catalog";
 import type { CareerState } from "../types";
 import { displayMonth, worldMonth, here, plan } from "../journey";
 import { missions } from "../frontier";
@@ -42,7 +42,9 @@ function goal(s: CareerState, overdue = 0) {
           "，清晨入帐整军。"
       : "在任用中查阅复职机会。";
   const next =
-      POSITIONS[POSITIONS.findIndex((x) => x.id === s.player.positionId) + 1],
+      POSITIONS[
+        nextCivil(POSITIONS.findIndex((x) => x.id === s.player.positionId))
+      ],
     g = s.expansion!.government;
   return (
     (g.locationId !== g.officeLocationId
@@ -57,7 +59,11 @@ function goal(s: CareerState, overdue = 0) {
         s.player.tenure +
         "/" +
         next.minTenure +
-        " 月，办结 " +
+        " 月，政务 " +
+        s.player.abilities.administration +
+        "/" +
+        next.minAbility +
+        "，办结 " +
         s.player.completedTasks +
         "/" +
         next.minCompleted +
@@ -123,6 +129,27 @@ export function passages(old: CareerState, n: CareerState, base: CareerState) {
         art: portraits["golden-procession"],
       });
   }
+  const oldLevel = POSITIONS.findIndex((p) => p.id === old.player.positionId),
+    level = POSITIONS.findIndex((p) => p.id === n.player.positionId);
+  if (!p && !old.prologue && oldLevel >= 0 && level > oldLevel) {
+    const post = POSITIONS[level];
+    beats.push({
+      type: "commission",
+      title: RANKS[level].name + " · " + post.name,
+      eyebrow: "吏部奉敕　／　升迁委任书",
+      line:
+        "兹授 " +
+        n.player.name +
+        " 为" +
+        post.name +
+        "，" +
+        post.responsibilities.join("、") +
+        "。月俸 " +
+        post.salary +
+        " 两。望夙夜在公，不负所托。",
+      art: backgrounds.court,
+    });
+  }
   for (const h of n.history.slice(old.history.length)) {
     const tag = h.text.match(/^【(有喜|喜脉|待产|添丁|游园|月下)】/);
     if (tag) {
@@ -181,8 +208,15 @@ export function passages(old: CareerState, n: CareerState, base: CareerState) {
         },
         n.player.positionId
           ? {
-              label: "地方收入",
-              value: rows.reduce((a, r) => a + r.countyIncome, 0),
+              label: "公款实支",
+              value: rows.reduce(
+                (a, r) =>
+                  a +
+                  (r.publicPaid ?? 0) +
+                  r.countyExpense +
+                  (r.nationalExpense ?? 0),
+                0,
+              ),
               unit: "两",
             }
           : { label: "军功", value: n.player.militaryMerit },
@@ -350,6 +384,13 @@ export function Passage({
         </div>
       )}
       <article>
+        {beat.type === "commission" && (
+          <span className="royal-stamp">
+            敕命
+            <br />
+            之宝
+          </span>
+        )}
         <small>{beat.eyebrow}</small>
         <h1>{beat.title}</h1>
         <p>{beat.line}</p>

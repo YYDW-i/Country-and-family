@@ -1,3 +1,13 @@
+import { closeAudience } from "./workday";
+import { settleParties } from "./parties";
+import { installMandate, levelOfOffice } from "./mandate";
+import {
+  acceptAppointment,
+  appointmentCandidates,
+  emptyBudget,
+} from "./engine";
+import { civilPath, POSITIONS } from "./catalog";
+import { restoreAges } from "./household";
 import type { CareerState, CreateCareerOptions, MonthPreview } from "./types";
 import type { FullCareer } from "./expansion";
 import { createCareer, advanceMonth, previewMonth } from "./engine";
@@ -25,7 +35,67 @@ function initialize(state: CareerState): CareerState {
   return s;
 }
 export function upgradeCareer(state: CareerState): CareerState {
-  if (state.expansion) return state;
+  if (state.expansion) {
+    if (
+      state.expansion.life.agesRevised &&
+      levelOfOffice(state) < 11 &&
+      !Object.values(state.budget).some(Boolean) &&
+      !state.expansion.government.vacancies.some(
+        (v) =>
+          !civilPath.includes(
+            POSITIONS.findIndex((p) => p.id === v.positionId),
+          ),
+      )
+    )
+      return state;
+    const s = structuredClone(state);
+    restoreAges(s);
+    const g = s.expansion!.government;
+    const level = levelOfOffice(s);
+    // 旧存档保留原职至下次升迁，修复旧驻地，避免州县在京城上值。
+    if ([13, 15].includes(level) && g.officeLocationId === "capital") {
+      if (g.locationId === "capital") g.locationId = g.activeCountyId;
+      g.officeLocationId = g.activeCountyId;
+    }
+    if (s.budget.reserve || Object.values(s.budget).some(Boolean)) {
+      s.budget = emptyBudget();
+      s.ui.draft.budget = emptyBudget();
+      s.history.push({
+        id: "budget-converted-" + s.history.length,
+        kind: "month",
+        month: s.month,
+        text: "旧卷预留款已解除，本月按实付入账。",
+      });
+    }
+    g.vacancies = g.vacancies.filter((v) =>
+      civilPath.includes(POSITIONS.findIndex((p) => p.id === v.positionId)),
+    );
+    if (
+      g.vacancies.some(
+        (v) =>
+          ["commissioner", "censor-general"].includes(v.positionId) &&
+          v.locationId === "capital",
+      )
+    ) {
+      g.vacancies = g.vacancies.filter(
+        (v) => !["commissioner", "censor-general"].includes(v.positionId),
+      );
+      const first = s.month - ((s.month - 1) % 3);
+      for (const id of ["commissioner", "censor-general"])
+        for (const place of ["linchuan", "linjiang", "yongan"] as const)
+          if (id !== s.player.positionId || place !== g.officeLocationId)
+            g.vacancies.push({
+              id: "vacancy-" + first + "-" + id + "-" + place,
+              positionId: id,
+              locationId: place,
+              month: first,
+              expiresMonth: first + 2,
+              filled: false,
+            });
+    }
+    installMandate(s);
+    return s;
+  }
   const s = initialize(state);
   // 老卷宗当月沿用全部旧公务，次月才切换新案牍，既不重抽也不突然增加必办公务。
   s.expansion!.government.dockets = [];
@@ -48,7 +118,9 @@ export function advanceFullMonth(
     throw new Error("战役尚未交接，外层月份锁定；请先结算战役");
   if (state.expansion?.life.ending)
     throw new Error("生涯已经写成终章，可读取此前卷宗重走来路");
-  let s = advanceMonth(state, expectedMonth);
+  const ready = structuredClone(state);
+  closeAudience(ready);
+  let s = advanceMonth(ready, expectedMonth);
   if (s === state) return state;
   if (!s.expansion) return s;
   const first = s.tasks.find((t) => t.month === s.month);
@@ -62,6 +134,17 @@ export function advanceFullMonth(
     s.ui.scene = "town";
   }
   s = advanceLifeMonth(s);
+  settleParties(s);
+  if (
+    levelOfOffice(s) >= 5 &&
+    !s.voyage?.to &&
+    !state.voyage?.to &&
+    s.expansion!.government.locationId ===
+      s.expansion!.government.officeLocationId
+  ) {
+    const offer = appointmentCandidates(s).find((o) => o.kind === "promotion");
+    if (offer) s = acceptAppointment(s, offer.id);
+  }
   if (s.expansion?.military.office?.role === "command") {
     const stores = s.expansion.military.stores;
     stores.recruits = Math.min(300, stores.recruits + 100);
@@ -71,7 +154,9 @@ export function advanceFullMonth(
 export function previewFullMonth(
   state: CareerState,
 ): MonthPreview & { familyCost: number; next: CareerState } {
-  const base = previewMonth(state),
+  const ready = structuredClone(state);
+  closeAudience(ready);
+  const base = previewMonth(ready),
     next = advanceFullMonth(state, state.month);
   return {
     ...base,

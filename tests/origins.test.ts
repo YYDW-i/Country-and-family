@@ -12,7 +12,7 @@ import {
   foundation,
 } from "../src/career/origins";
 import { patrol, fight } from "../src/career/skirmish";
-import { previewRoutine } from "../src/career/routine";
+import { previewRoutine } from "./legacyRoutine";
 import { advanceFullMonth } from "../src/career/fullCareer";
 import { appointmentCandidates } from "../src/career/engine";
 import { deserializeCareer, serializeCareer } from "../src/career/persistence";
@@ -85,8 +85,9 @@ describe("自由生涯的两种起点", () => {
     const top = reload(graduate()),
       normal = reload(graduate(2));
     expect(top.player).toMatchObject({
-      rankId: "rank-6",
-      positionId: "prefecture-inspector",
+      rankId: "rank-5",
+      positionId: "magistrate",
+      trust: 65,
     });
     expect(normal.player).toMatchObject({
       rankId: "rank-5",
@@ -157,7 +158,7 @@ describe("自由生涯的两种起点", () => {
   });
 });
 describe("常务代办", () => {
-  it("常务同堂办结，季结预览不改原档，够一年有考绩可升任", () => {
+  it("常务同堂办结，季结预览不改原档，一年后按新任书判断考绩", () => {
     let s = graduate(2);
     const one = previewRoutine(s, 0);
     expect(s.ap).toBe(4);
@@ -171,15 +172,14 @@ describe("常务代办", () => {
     expect(s.month).toBe(13);
     expect(s.player.completedTasks).toBe(36);
     expect(appointmentCandidates(s).some((o) => o.kind === "promotion")).toBe(
-      true,
+      false,
     );
-    expect(previewRoutine(s, 3).next.month).toBe(13);
+    expect(previewRoutine(s, 3).next.month).toBe(16);
   });
   it("停在未提交的草稿和考评，不抢签也不逾期", () => {
     let s = graduate();
     const r = previewRoutine(s, 3);
-    expect(r.stop).toContain("亲批");
-    expect(r.next.month).toBe(3);
+    expect(r.next.month).toBe(4);
     expect(r.next.player.discipline).toBe(0);
     s = saveDocketDraft(s, s.expansion!.government.dockets[0].id, {
       order: ["grant"],

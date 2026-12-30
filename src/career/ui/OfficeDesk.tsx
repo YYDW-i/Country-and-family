@@ -17,11 +17,20 @@ import {
   type Directive,
 } from "../departments";
 import { petitionFor } from "../petitions";
-import { previewRoutine } from "../routine";
-import { endDuty } from "../workday";
+import {
+  centralIncome,
+  getMandate,
+  officeFunds,
+  seatName,
+  scope,
+  districts,
+  policies,
+  issueDecree,
+  type Decree,
+} from "../mandate";
 import { raisedCount, raisedLimit } from "../roster";
 import { PersonPortrait } from "./PersonPortrait";
-import { portraits } from "./assets";
+import { portraits, backgrounds } from "./assets";
 import units from "../../../data/units.json";
 
 type Props = {
@@ -56,10 +65,32 @@ function Finance({ s }: { s: CareerState }) {
     d = districtOf(s),
     p = POSITIONS[civilLevel(s)],
     { income, population } = economy(s);
-  const { posted, budget, limit } = officeBudget(s);
+  const { posted, available } = officeBudget(s);
   const grant = bureau(s)
     .ledger.filter((r) => r.month === s.month && r.office === p.id)
     .reduce((a, r) => a + r.grant, 0);
+  if (civilLevel(s) >= 16)
+    return (
+      <>
+        <Facts
+          title={scope(s)}
+          rows={[
+            ["在册属县", districts(s).length],
+            ["月入", centralIncome],
+            ["本月拨入", grant],
+            ["已支公款", posted],
+            ["家财", s.treasury.household],
+            [seatName(s) + "库实存", available],
+          ]}
+        />
+        <Facts
+          title="本月政令"
+          rows={getMandate(s)
+            .receipts.filter((r) => r.month === s.month)
+            .map((r) => [r.title, r.amount + " 两"])}
+        />
+      </>
+    );
   return (
     <>
       <Facts
@@ -80,8 +111,8 @@ function Finance({ s }: { s: CareerState }) {
           ["其中营造增收", d.works.length * 8],
           ["本月拨入", grant],
           ["已支公款", posted],
-          ["月末预算", budget],
-          ["任书剩余额度", limit],
+          ["家财", s.treasury.household],
+          [seatName(s) + "库实存", available],
         ]}
       />
       <Facts
@@ -91,113 +122,191 @@ function Finance({ s }: { s: CareerState }) {
           ["治安", s.county.security],
           ["河工", s.county.waterworks],
           ["教育", s.county.education],
-          ["县库", s.treasury.county + " 两"],
+          [seatName(s) + "库", officeFunds(s) + " 两"],
           ["已建", d.works.join("、") || "尚无"],
         ]}
       />
     </>
   );
 }
-function Memorials({ s, patch, visit }: Props) {
-  const g = s.expansion!.government;
+function Memorials({ s }: Props) {
+  const g = s.expansion!.government,
+    c = g.counties[g.activeCountyId],
+    a = getMandate(s);
   const [idx, select] = useState(0);
+  const { income, population } = economy(s);
+  const office = seatName(s) + "库";
   const records = [
     ...g.dockets
       .filter(
         (d) =>
           d.officeId === s.player.positionId &&
-          d.status !== "handed-over" &&
-          (d.month === s.month || d.status !== "completed"),
+          d.status === "completed" &&
+          d.resolvedMonth === s.month,
       )
-      .map((d) => ({
-        id: d.id,
-        title: d.title,
-        author: d.speaker,
-        body: d.result || d.dialogue,
-        panel: "government",
-        done: d.status === "completed",
-      })),
+      .map((d) => ({ title: d.title, author: d.speaker, body: d.result })),
     ...s.tasks
-      .filter(
-        (t) =>
-          t.month === s.month ||
-          ["pending", "review", "overdue"].includes(t.status),
-      )
+      .filter((t) => t.resolvedMonth === s.month && t.attempts > 0)
       .map((t) => ({
-        id: t.id,
         title: t.title,
         author: petitionFor(t)?.[2] ?? "承发房书吏",
-        body:
-          petitionFor(t)?.[3] ??
-          "本月收讫凭单 " +
-            t.ledger.vouchers.length +
-            " 张，原册登记 " +
-            t.ledger.recorded +
-            "。请核对底册，或交书吏依例呈报。",
-        panel: "tasks",
-        done: !["pending", "review", "overdue"].includes(t.status),
+        body: t.result,
+      })),
+    ...s.history
+      .filter(
+        (h) =>
+          h.month === s.month &&
+          (h.id.startsWith("hearing-") ||
+            (h.id.startsWith("audience-") &&
+              !h.id.startsWith("audience-case"))),
+      )
+      .map((h) => ({
+        title: h.text.split(" · ").at(-1)!.slice(0, 12),
+        author: "堂下录事",
+        body: h.text,
       })),
     ...g.followups
       .filter((f) => !f.settled)
       .map((f) => ({
-        id: f.id,
-        title: g.counties[f.countyId].name + " · 复查",
+        title: g.counties[f.countyId].name + "复查",
         author: "承办属员",
-        body: f.text + "。第 " + f.dueMonth + " 月回报。",
-        panel: "",
-        done: true,
+        body: f.text + "。第 " + f.dueMonth + " 月复命。",
       })),
     ...bureau(s)
       .ledger.filter((x) => x.month === s.month)
       .map((x) => ({
-        id: x.action,
         title: x.action,
         author: "户房回执",
-        body: "已奉令办妥。实支 " + x.cost + " 两，拨入 " + x.grant + " 两。",
-        panel: "",
-        done: true,
+        body:
+          "已奉令办妥。本月累计实支 " +
+          x.cost +
+          " 两，拨入 " +
+          x.grant +
+          " 两。",
       })),
-  ].sort((a, b) => Number(a.done) - Number(b.done));
-  const r = records[idx];
-  if (!r) return <p>各房暂无新报。</p>;
+    ...a.receipts
+      .filter((r) => r.month === s.month)
+      .map((r) => ({
+        title: r.title,
+        author: "承发房回执",
+        body: "已奉令施行。本月共支 " + r.amount + " 两。",
+      })),
+    {
+      title: "库银出入",
+      author: "户房典吏",
+      body:
+        office +
+        "实存 " +
+        officeFunds(s).toLocaleString() +
+        " 两。本月已支 " +
+        officeBudget(s).posted +
+        " 两，预计月底收入 " +
+        (civilLevel(s) >= 16 ? centralIncome : income) +
+        " 两。分项账目见户司收支表。",
+    },
+    {
+      title: c.name + "户粮册",
+      author: "仓房书吏",
+      body:
+        "在册 " +
+        population.toLocaleString() +
+        " 人，仓廪实存 " +
+        c.grain +
+        " 石。民生 " +
+        s.county.livelihood +
+        "，治安 " +
+        s.county.security +
+        "。",
+    },
+    {
+      title: "河堤巡查",
+      author: "河工书办",
+      body:
+        "河工现为 " +
+        s.county.waterworks +
+        "。" +
+        (districtOf(s).works.includes("水渠")
+          ? "新渠已通，田间水路畅顺。"
+          : "灌溉仍赖旧沟。若要动工，可由工司招匠修渠。"),
+    },
+    {
+      title: "乡学近况",
+      author: "教谕",
+      body:
+        "文教 " +
+        s.county.education +
+        "。" +
+        (s.county.education < 60
+          ? "乡塾还缺先生，宜延师讲学，多印农书分送各里。"
+          : "乡塾书声不断，今岁可多办几场乡讲。"),
+    },
+    ...(civilLevel(s) >= 13
+      ? [
+          {
+            title: "前线军报",
+            author: "转运使",
+            body:
+              "前线累计收到军粮 " +
+              a.sentFood +
+              " 份、精兵 " +
+              a.sentMen +
+              " 人。营中尚有 " +
+              s.expansion!.military.stores.food +
+              " 份军粮。",
+          },
+        ]
+      : []),
+    ...g.reports
+      .filter((r) => r.toMonth > r.fromMonth)
+      .slice(-3)
+      .map((r) => ({
+        title:
+          (r.kind === "term" ? "任满" : "岁末") + "考课 · " + r.toMonth + "月",
+        author: "吏部",
+        body: r.text,
+      })),
+  ];
+  const r = records[idx] ?? records[0];
+  const art = /军|兵|营/.test(r.title)
+    ? backgrounds.camp
+    : /河|堤|渠|渡|修/.test(r.title)
+      ? backgrounds.river
+      : /农|田|粮|县|灾/.test(r.title)
+        ? backgrounds.town
+        : /教|学|举|吏|课/.test(r.title)
+          ? backgrounds.court
+          : backgrounds.office;
   return (
-    <div className="desk-split">
-      <div className="memorial-text">
-        <ScrollText size={40} />
-        <h3>{r.title}</h3>
-        <small>{r.author}　呈</small>
-        <p>{r.body}</p>
-        <div className="desk-actions">
-          {r.panel && (
-            <button
-              onClick={() => {
-                visit("");
-                patch({
-                  panel: r.panel,
-                  draft: {
-                    ...s.ui.draft,
-                    taskId: r.id,
-                    answer: r.id === s.ui.draft.taskId ? s.ui.draft.answer : "",
-                  },
-                });
-              }}
-            >
-              {r.done ? "查阅回执" : "亲阅原卷"}
-            </button>
-          )}
-          <button onClick={() => visit("幕僚代办")}>查看拟办</button>
+    <div className="desk-split reports">
+      <div className="memorial-text" key={idx}>
+        <div
+          className="report-landscape"
+          role="img"
+          aria-label={r.title + "配景"}
+          style={{
+            backgroundImage:
+              "linear-gradient(0deg,#351e0dbf,transparent 65%),url(" +
+              art +
+              ")",
+          }}
+        >
+          <strong>{r.title}</strong>
         </div>
+        <div className="report-sign">
+          <ScrollText size={20} />
+          {r.author}　谨呈
+        </div>
+        <p>{r.body}</p>
       </div>
       <nav aria-label="各房呈报">
         {records.map((x, i) => (
           <button
-            key={x.id}
-            data-panel={x.panel}
-            aria-pressed={idx === i}
+            key={i}
+            title={x.title}
+            aria-pressed={i === idx}
             onClick={() => select(i)}
           >
-            <small>{x.done ? "呈阅" : "待批"}</small>
-            {x.title}
+            <span>{x.title}</span>
           </button>
         ))}
       </nav>
@@ -386,6 +495,7 @@ export function OfficeDesk(props: Props) {
     [chosen, select] = useState(0),
     [army, choose] = useState(m.office?.authorizedArmyIds[0] ?? "");
   const done = (kind: Order) =>
+    !orders[kind][0] &&
     b.ledger.some((r) => r.month === s.month && r.action === kind);
   const sign = (
     kind: Order,
@@ -430,29 +540,11 @@ export function OfficeDesk(props: Props) {
     </table>
   );
   switch (page) {
-    case "封印交接": {
-      const draft = previewRoutine(s, 0);
-      return (
-        <>
-          <h3>退堂前核对</h3>
-          <p>
-            拟代办 {draft.receipts.length} 件，公款需支 {draft.cost} 两。
-          </p>
-          {draft.stop && (
-            <p>{draft.stop}。未签批的卷宗可能逾期，可合卷后查阅奏疏。</p>
-          )}
-          <div className="desk-actions">
-            <button onClick={() => visit("奏疏")}>核阅奏疏</button>
-            <button onClick={() => commit(endDuty(s))}>不代办，退堂</button>
-            {!!draft.receipts.length && (
-              <button onClick={() => commit(endDuty(draft.next))}>
-                照办退堂
-              </button>
-            )}
-          </div>
-        </>
-      );
-    }
+    case "辖地治理":
+    case "前线军需":
+    case "中枢施政":
+    case "御前奏对":
+      return <MandatePage {...props} />;
     case "奏疏":
       return <Memorials {...props} />;
     case "上奏":
@@ -473,7 +565,7 @@ export function OfficeDesk(props: Props) {
               : [
                   [
                     "请拨赈银",
-                    "请国库拨银 " +
+                    "请上级拨银 " +
                       (40 + Math.floor(s.player.trust / 2)) +
                       " 两入县库",
                   ] as [Order, string],
@@ -518,50 +610,6 @@ export function OfficeDesk(props: Props) {
     }
     case "收支表":
       return <Finance s={s} />;
-    case "三县仓册":
-      return (
-        <>
-          <h3>三县钱粮实录</h3>
-          <table>
-            <thead>
-              <tr>
-                {[
-                  "辖地",
-                  "库存银 · 两",
-                  "仓粮 · 石",
-                  "民生",
-                  "治安",
-                  "河工",
-                  "教育",
-                ].map((v) => (
-                  <th key={v}>{v}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {Object.entries(g.counties).map(([id, c]) => {
-                const local = id === g.activeCountyId,
-                  v = local ? s.county : c.indicators;
-                return (
-                  <tr key={id}>
-                    <td>
-                      {c.name}
-                      {local && " · 本县"}
-                    </td>
-                    <td>{local ? s.treasury.county : c.treasury}</td>
-                    <td>{c.grain}</td>
-                    <td>{v.livelihood}</td>
-                    <td>{v.security}</td>
-                    <td>{v.waterworks}</td>
-                    <td>{v.education}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-          <p>各县的银粮独立入账。跨县调粮须持相应任书，从奏疏查阅调拨文书。</p>
-        </>
-      );
     case "乡里教化":
       return (
         <>
@@ -605,7 +653,7 @@ export function OfficeDesk(props: Props) {
             title={g.counties[g.activeCountyId].name}
             rows={[
               ["民生", s.county.livelihood],
-              ["县库", s.treasury.county + " 两"],
+              [seatName(s) + "库", officeFunds(s) + " 两"],
               ["人口", economy(s).population],
             ]}
           />
@@ -779,4 +827,215 @@ export function OfficeDesk(props: Props) {
         </>
       );
   }
+}
+
+function MandatePage({ s, page, commit }: Props) {
+  const [message, say] = useState("");
+  const g = getMandate(s),
+    m = s.expansion!.military.stores,
+    l = civilLevel(s);
+  function run(d: Decree) {
+    try {
+      const next = issueDecree(s, d);
+      commit(next);
+      say(next.history.at(-1)!.text);
+    } catch (e) {
+      say((e as Error).message);
+    }
+  }
+  return (
+    <>
+      <div
+        className="edict-view"
+        style={{
+          backgroundImage:
+            "linear-gradient(90deg,#311509db,#31150924),url(" +
+            (page === "前线军需"
+              ? backgrounds.camp
+              : l >= 16
+                ? backgrounds.court
+                : backgrounds.river) +
+            ")",
+        }}
+      >
+        <small>
+          {POSITIONS[l].name}　·　{scope(s)}
+        </small>
+        <strong>
+          {page === "御前奏对"
+            ? "奉旨奏事"
+            : page === "前线军需"
+              ? "粮秣先行"
+              : page === "中枢施政"
+                ? l === 16 && g.portfolio < 0
+                  ? "择部领印"
+                  : "传令天下"
+                : "辖地民情"}
+        </strong>
+      </div>
+      {page === "辖地治理" ? (
+        <>
+          <p>
+            {l === 16
+              ? "各县分册记录，领印后可在「奏 → 中枢施政」颁行本部政令。"
+              : "各县分册记录。赈济支银 20 两，民生 +5。兴修支银 30 两，河工 +5。"}
+          </p>
+          <table>
+            <thead>
+              <tr>
+                {[
+                  "省",
+                  "属县",
+                  "民生",
+                  "治安",
+                  "河工",
+                  "教育",
+                  ...(l === 16 ? [] : ["施政"]),
+                ].map((t) => (
+                  <th key={t}>{t}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {districts(s).map(({ id, name, province, data: d }) => (
+                <tr key={id}>
+                  <td>{province}</td>
+                  <td>{name}</td>
+                  <td>{d.livelihood}</td>
+                  <td>{d.security}</td>
+                  <td>{d.waterworks}</td>
+                  <td>{d.education}</td>
+                  {l !== 16 && (
+                    <td>
+                      <button
+                        disabled={d.livelihood === 100}
+                        onClick={() => run({ kind: "赈济", district: id })}
+                      >
+                        赈济
+                      </button>{" "}
+                      <button
+                        disabled={d.waterworks === 100}
+                        onClick={() => run({ kind: "兴修", district: id })}
+                      >
+                        兴修
+                      </button>
+                    </td>
+                  )}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </>
+      ) : page === "前线军需" ? (
+        <>
+          <Facts
+            title="后备营点验"
+            rows={[
+              ["在营", m.recruits + " / 300"],
+              ["已练精兵", Math.min(m.recruits, g.trained)],
+              ["军粮", m.food],
+              ["累计运兵", g.sentMen],
+              ["已交军粮", g.sentFood],
+            ]}
+          />
+          <p>
+            每批押运精兵 50 人与军粮 100 份。交割后从营中扣除，功绩 +4，信任
+            +2。
+          </p>
+          <div className="desk-actions">
+            <button
+              disabled={m.recruits > 250}
+              onClick={() => run({ kind: "募兵" })}
+            >
+              征兵五十 · 60 两
+            </button>
+            <button onClick={() => run({ kind: "练兵" })}>
+              训练五十 · 15 两
+            </button>
+            <button onClick={() => run({ kind: "筹粮" })}>
+              筹粮百份 · 25 两
+            </button>
+            <button onClick={() => run({ kind: "输送" })}>押运前线</button>
+          </div>
+        </>
+      ) : page === "御前奏对" ? (
+        <>
+          <Facts
+            title="本季政要"
+            rows={[
+              ["信任", s.player.trust],
+              ["王朝稳定", Math.round(s.expansion!.life.dynastyStability)],
+              ["累计办结", s.player.completedTasks],
+              ["本月公支", officeBudget(s).posted],
+              ["援军", g.sentMen],
+            ]}
+          />
+          <p>
+            任内每三个月亲呈一次。按期面圣信任 +4，误期 −5。
+            {s.month >= g.nextReport
+              ? "本月须面圣。"
+              : "距下次奏对还有 " + (g.nextReport - s.month) + " 个月。"}
+          </p>
+          <div className="desk-actions">
+            <button
+              disabled={s.month < g.nextReport}
+              onClick={() => run({ kind: "面圣" })}
+            >
+              入殿面圣
+            </button>
+          </div>
+        </>
+      ) : (
+        <>
+          <p>
+            {l === 16 && g.portfolio < 0
+              ? "本任只领一部，选定后任内不变。"
+              : "每道部令支银 90 两，施及两京十三省的在册各县，每部每月可颁一次。"}
+          </p>
+          <table>
+            <tbody>
+              {policies.map(([name, title, key, n], i) =>
+                l === 16 && g.portfolio >= 0 && g.portfolio !== i ? null : (
+                  <tr key={name}>
+                    <td>{name}</td>
+                    <td>{title}</td>
+                    <td>
+                      {
+                        {
+                          livelihood: "民生",
+                          security: "治安",
+                          waterworks: "河工",
+                          education: "教育",
+                        }[key]
+                      }{" "}
+                      +{n}
+                    </td>
+                    <td>
+                      <button
+                        onClick={() =>
+                          run({
+                            kind: l === 16 && g.portfolio < 0 ? "领部" : "颁行",
+                            index: i,
+                          })
+                        }
+                      >
+                        {l === 16 && g.portfolio < 0
+                          ? "领" + name + "印"
+                          : "颁行" + name + "令"}
+                      </button>
+                    </td>
+                  </tr>
+                ),
+              )}
+            </tbody>
+          </table>
+        </>
+      )}
+      {message && (
+        <p className="edict-answer" role="status">
+          {message}
+        </p>
+      )}
+    </>
+  );
 }

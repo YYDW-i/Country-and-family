@@ -32,9 +32,25 @@ export function drawAudience(s: CareerState) {
     const task = s.tasks.find((t) =>
       ["pending", "review", "overdue"].includes(t.status),
     );
-    const callers = ["hearing", ...(task ? [task.id] : [])];
-    if (roll & 4) callers.reverse();
-    ids.splice(reports[1]?.followupOf ? 2 : 1, 0, ...callers);
+    const dockets = e.government.dockets.filter(
+      (d) =>
+        d.officeId === s.player.positionId &&
+        ["pending", "overdue"].includes(d.status),
+    );
+    const callers = [
+      ...(task ? [task.id] : []),
+      ...dockets.map((d) => d.id),
+      "hearing",
+    ];
+    const offset = (roll >>> 3) % callers.length;
+    const start =
+      s.month === 1 || reports[0]?.followupOf ? 1 : roll % 3 === 0 ? 1 : 0;
+    ids.splice(
+      reports[1]?.followupOf ? 2 : start,
+      0,
+      ...callers.slice(offset),
+      ...callers.slice(0, offset),
+    );
   } else if (e.military.office) ids.push("quartermaster");
   return {
     month: s.month,

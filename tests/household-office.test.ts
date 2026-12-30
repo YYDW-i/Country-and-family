@@ -127,7 +127,7 @@ it("有喜与未孕分支，游学期间九个月生产，和离保留孩子和�
   finishPhase(s, true);
   const id = "spouse-" + p.id;
   expect(
-    getLife(familyAction({ ...s, rng: 900 }, "plan-child", id)).pregnancyDue,
+    getLife(familyAction({ ...s, rng: 1800 }, "plan-child", id)).pregnancyDue,
   ).toBeNull();
   s = familyAction({ ...s, rng: 42 }, "plan-child", id);
   finishPhase(s, true);

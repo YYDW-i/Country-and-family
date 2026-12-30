@@ -65,6 +65,34 @@ export function endDuty(state: CareerState) {
   });
   return s;
 }
+// 只有排入接见的公务才由玩家负责。备选件不记办结、不计逾期、不扣银。
+export function closeAudience(s: CareerState) {
+  const g = s.expansion?.government;
+  if (!g || !s.player.positionId) return;
+  const list = g.bureau?.audience;
+  const ids = list?.month === s.month ? list.ids : [];
+  for (const t of s.tasks)
+    if (
+      t.month === s.month &&
+      t.status === "pending" &&
+      !t.attempts &&
+      !ids.includes(t.id)
+    ) {
+      t.status = "reported";
+      t.resolvedMonth = s.month;
+      t.result = "未排入本月接见。";
+    }
+  for (const d of g.dockets)
+    if (
+      d.month === s.month &&
+      d.status === "pending" &&
+      !Object.keys(d.draft).length &&
+      !ids.includes(d.id)
+    ) {
+      d.status = "handed-over";
+      d.result = "未排入本月接见。";
+    }
+}
 export function restOfficial(state: CareerState) {
   if (
     state.prologue ||

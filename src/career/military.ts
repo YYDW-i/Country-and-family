@@ -1,3 +1,4 @@
+import { civilPath } from "./catalog";
 import { lands } from "./journey";
 import { jointLevel, seniorCivil, jointAppointment } from "./authority";
 import { missions } from "./frontier";
@@ -162,6 +163,14 @@ export function applyMilitaryOffice(
   if (!["supply", "command"].includes(role))
     throw new Error("军职任用类别无效");
   if (state.prologue) throw new Error("启程期间尚未获授军职");
+  if (state.player.positionId === "vice-chancellor")
+    throw Error("中央尚书专理本部。");
+  if (
+    state.player.positionId === "commissioner" &&
+    role === "command" &&
+    state.expansion?.military.office?.role !== "command"
+  )
+    throw Error("巡抚掌军需，升总督后统兵。");
   const m = getMilitary(state),
     level = levelOf(state);
   if (m.office?.role === role && m.office.level === level) return state;
@@ -289,8 +298,8 @@ export function requestMilitaryFunding(
   const o = office(state),
     m = getMilitary(state),
     id = `grant-${state.month}`;
-  if (!Number.isSafeInteger(amount) || amount <= 0 || amount > o.monthlyBudget)
-    throw new Error("请求超过上级批准月度拨款额度");
+  if (!Number.isSafeInteger(amount) || amount <= 0)
+    throw new Error("请输入正整数军费数额");
   if (m.grants.some((g) => g.id === id)) return state;
   canAct(state);
   if (state.treasury.national < amount)
@@ -300,7 +309,7 @@ export function requestMilitaryFunding(
   s.treasury.national -= amount;
   s.treasury.military += amount;
   getMilitary(s).grants.push({ id, month: s.month, amount, officeId: o.id });
-  log(s, `上级批准国库拨军费${amount}两，国库与军费等额划转`);
+  log(s, `上级批准拨入军费${amount}两`);
   return s;
 }
 export function procureMilitaryFood(
@@ -1057,6 +1066,7 @@ export function returnToCivilOffice(
   if (!target) throw new Error("没有合法的在期文职空缺任命");
   const targetLevel = RANKS.findIndex((r) => r.id === target.rankId);
   if (
+    !civilPath.includes(targetLevel) ||
     targetLevel > levelOf(state) ||
     state.player.abilities.administration < target.minAbility ||
     state.player.trust < Math.max(30, target.minTrust) ||

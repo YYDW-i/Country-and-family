@@ -1,3 +1,5 @@
+import { officeFunds } from "../src/career/mandate";
+import { civilPath, previousCivil } from "../src/career/catalog";
 import { startDuty } from "../src/career/workday";
 import { describe, expect, it } from "vitest";
 import { createCareer } from "../src/career/engine";
@@ -142,11 +144,16 @@ describe("十八品实权与多样案牍", () => {
       }),
     ).toThrow(/权限|任书/);
   });
-  it("工程方案在风险、工期、县库间取舍，低额任书不能签批重修", () => {
+  it("工程方案在风险、工期、县库间取舍，按余额签批重修", () => {
     const { s, d } = docket("engineering", 2);
-    expect(() => submitDocket(s, d.id, { plan: "rebuild" })).toThrow(
-      /额度|权限/,
+    expect(submitDocket(s, d.id, { plan: "rebuild" }).treasury.county).toBe(
+      s.treasury.county - 160,
     );
+    expect(() =>
+      submitDocket({ ...s, treasury: { ...s.treasury, county: 159 } }, d.id, {
+        plan: "rebuild",
+      }),
+    ).toThrow(/库银/);
     const repair = submitDocket(s, d.id, { plan: "patch" });
     expect(repair.treasury.county).toBe(s.treasury.county - 20);
     expect(governmentState(repair).followups.at(-1)?.dueMonth).toBe(
@@ -192,11 +199,12 @@ describe("十八品实权与多样案牍", () => {
     expect(governmentState(a).evaluations.at(-1)?.accurate).toBe(false);
     expect(governmentState(a).records.at(-1)!.score).toBeLessThan(60);
   });
-  it("政策扣国库并产生下月民生效果，复议仅登记不重复拨款", () => {
+  it("政策扣任所银并产生下月民生效果，复议仅登记不重复拨款", () => {
     const { s, d } = docket("policy", 12);
     s.treasury.national = 1000;
     const a = submitDocket(s, d.id, { plan: "relief" });
-    expect(a.treasury.national).toBe(880);
+    expect(officeFunds(a)).toBe(officeFunds(s) - 120);
+    expect(a.treasury.national).toBe(1000);
     expect(a.treasury.county).toBe(s.treasury.county);
     const b = settleGovernmentMonth({ ...a, month: a.month + 1 });
     expect(
@@ -275,7 +283,7 @@ describe("十八品实权与多样案牍", () => {
     }
     expect(afterTransfer.ap).toBe(4);
   });
-  it("每年只记一次考绩；所有18品可按真实履历逐级晋升", () => {
+  it("每年只记一次考绩；按玩家文职表验证各实职门槛", () => {
     let s = at(0);
     s.treasury.national = 1000;
     s = settleGovernmentMonth({ ...s, month: 13 });
@@ -283,9 +291,9 @@ describe("十八品实权与多样案牍", () => {
       governmentState(s).reports.filter((r) => r.kind === "annual"),
     ).toHaveLength(1);
     expect(settleGovernmentMonth(s)).toBe(s);
-    for (let level = 1; level < 18; level++) {
-      s.player.positionId = POSITIONS[level - 1].id;
-      s.player.rankId = `rank-${level - 1}`;
+    for (const level of civilPath.slice(1)) {
+      s.player.positionId = POSITIONS[previousCivil(level)].id;
+      s.player.rankId = `rank-${previousCivil(level)}`;
       s.player.tenure = 36;
       s.player.completedTasks = 200;
       s.player.trust = 100;
@@ -299,7 +307,7 @@ describe("十八品实权与多样案牍", () => {
         kind: "term",
         fromMonth: 1,
         toMonth: 12,
-        officeId: POSITIONS[level - 1].id,
+        officeId: POSITIONS[previousCivil(level)].id,
         completed: 18,
         overdue: 0,
         average: 90,
@@ -412,7 +420,7 @@ describe("十八品实权与多样案牍", () => {
     ).military = { pending: { id: "battle" } };
     expect(() => travelGovernment(battle, "capital")).toThrow(/战役/);
   });
-  it("实际事件已用公款与政府公务共用任书额度，不能另开一笔绕过", () => {
+  it("事件与公务按实支合计，超过旧月额度仍能依法支用", () => {
     const { s: original, d } = docket("patrol", 2);
     const s = initializeLife(original);
     s.expansion!.life.events.push({
@@ -430,9 +438,10 @@ describe("十八品实权与多样案牍", () => {
     });
     const funded = resolveLifeEvent(s, "school-budget", "fund");
     expect(funded.treasury.county).toBe(s.treasury.county - 20);
-    expect(() =>
-      submitDocket(funded, d.id, { assignments: { market: "2", river: "1" } }),
-    ).toThrow(/额度/);
+    expect(
+      submitDocket(funded, d.id, { assignments: { market: "2", river: "1" } })
+        .treasury.county,
+    ).toBeLessThan(funded.treasury.county);
     expect(funded.treasury.household).toBe(s.treasury.household);
   });
   it("名臣受聘实际民生职责只改善已拨款项目后效，不创造钱粮政绩", () => {
