@@ -13,6 +13,12 @@ const district = z.strictObject({
   works: z.array(z.enum(["水渠", "商栈", "矿场"])).max(3),
 });
 export const bureauSchema = z.strictObject({
+  audience: z
+    .strictObject({
+      month: z.int().positive(),
+      ids: z.array(z.string().max(256)).max(2),
+    })
+    .optional(),
   districts: z.partialRecord(
     z.enum(["linchuan", "linjiang", "yongan"]),
     district,
@@ -54,6 +60,15 @@ export function districtOf(s: CareerState): z.infer<typeof district> {
 }
 export const civilLevel = (s: CareerState) =>
   POSITIONS.findIndex((p) => p.id === s.player.positionId);
+export function officeHost(s: CareerState) {
+  const level = civilLevel(s);
+  if (level === 5) return "县丞";
+  if (level === 4) return "主簿";
+  if (level < 4) return "典史";
+  if (level === 9) return "通判";
+  if (level === 11 || level === 13) return "参议";
+  return level >= 12 ? "主事" : "录事";
+}
 export const command = (s: CareerState) =>
   s.expansion?.military.office?.role === "command";
 export const jobs: {
@@ -136,6 +151,8 @@ export const orders = {
   开市: [25, 4],
   采矿: [25, 4],
   兴学教化: [20, 5],
+  乡饮敬老: [12, 3],
+  刊印农书: [20, 4],
   招募工匠: [15, 2],
   裁减工匠: [0, 2],
   水渠: [60, 4],
@@ -147,7 +164,7 @@ export const orders = {
 } as const;
 export type Order = keyof typeof orders;
 export type Directive =
-  | { kind: Order; army?: string }
+  | { kind: Order; army?: string; count?: number }
   | { kind: "任命" | "免职" | "清退"; id: string; post?: string };
 export function departmentSpent(s: CareerState) {
   return bureau(s)
@@ -158,6 +175,43 @@ export function departmentSpent(s: CareerState) {
         r.account !== "military",
     )
     .reduce((sum, r) => sum + r.cost, 0);
+}
+export function craftsCost(count: number) {
+  return Math.ceil((count * orders.招募工匠[0]) / 2);
+}
+export function officeBudget(s: CareerState) {
+  const { government: g, life: l } = s.expansion!,
+    office = s.player.positionId;
+  const budget =
+    s.budget.relief + s.budget.works + s.budget.security + s.budget.school;
+  const posted =
+    departmentSpent(s) +
+    g.records
+      .filter((r) => r.month === s.month && r.officeId === office)
+      .reduce((n, r) => n + r.cost, 0) +
+    l.publicLedger
+      .filter((r) => r.month === s.month && r.officeId === office)
+      .reduce((n, r) => n + r.amount, 0);
+  const limit = Math.max(
+    0,
+    (POSITIONS[civilLevel(s)]?.budgetLimit ?? 0) - posted - budget,
+  );
+  const funds =
+    s.treasury[g.officeLocationId === "capital" ? "national" : "county"] -
+    budget;
+  return {
+    posted,
+    budget,
+    limit,
+    available: Math.max(0, Math.min(limit, funds)),
+  };
+}
+export function maxCrafts(s: CareerState) {
+  const slots = 12 - districtOf(s).crafts;
+  return Math.min(
+    slots,
+    Math.floor((officeBudget(s).available * 2) / orders.招募工匠[0]),
+  );
 }
 export function issueDirective(state: CareerState, a: Directive) {
   checkDuty(state);
@@ -217,28 +271,20 @@ export function issueDirective(state: CareerState, a: Directive) {
     : g.officeLocationId === "capital"
       ? "national"
       : "county";
-  const [cost] = orders[kind],
+  const num = a.count ?? 2;
+  if (!Number.isSafeInteger(num) || num < 1 || num > 12)
+    throw Error("工匠人数须在一至十二之间");
+  const cost = kind === "招募工匠" ? craftsCost(num) : orders[kind][0],
     office = military ? m.office!.id : s.player.positionId!;
   if (b.ledger.some((r) => r.month === s.month && r.action === kind))
     throw Error("本月已经办理此项");
-  const reserved =
-    Object.values(s.budget).reduce((n, v) => n + v, 0) - s.budget.reserve;
-  if (!military && cost > 0) {
-    const spent =
-      g.records
-        .filter((r) => r.month === s.month && r.officeId === office)
-        .reduce((n, r) => n + r.cost, 0) +
-      l.publicLedger
-        .filter((r) => r.month === s.month && r.officeId === office)
-        .reduce((n, r) => n + r.amount, 0);
-    if (
-      spent + reserved + departmentSpent(s) + cost >
-      POSITIONS[level].budgetLimit
-    )
-      throw Error("超出本月任书准支额度");
+  if (military) {
+    if (cost > s.treasury.military) throw Error("军费不足");
+  } else if (cost) {
+    const { limit, available } = officeBudget(s);
+    if (cost > limit) throw Error("超出本月任书准支额度");
+    if (cost > available) throw Error("可用钱粮不足");
   }
-  if (cost + (military ? 0 : reserved) > s.treasury[account])
-    throw Error("可用钱粮不足");
   let result = "",
     grant = 0;
   s.treasury[account] -= cost;
@@ -289,6 +335,16 @@ export function issueDirective(state: CareerState, a: Directive) {
       add("livelihood", 6);
       result = "开仓给粥，民生 +6";
       break;
+    case "乡饮敬老":
+      add("livelihood", 3);
+      add("education", 1);
+      result = "设席敬老，民生 +3，教育 +1";
+      break;
+    case "刊印农书":
+      d.farm = Math.min(100, d.farm + 3);
+      add("education", 2);
+      result = "农书分送各乡，农业升至 " + d.farm + "，教育 +2";
+      break;
     case "兴学教化":
       add("education", 6);
       result = "延请塾师，教育 +6";
@@ -303,14 +359,14 @@ export function issueDirective(state: CareerState, a: Directive) {
       break;
     }
     case "招募工匠":
-      if (d.crafts >= 12) throw Error("工坊已满");
-      d.crafts += 2;
-      result = "两名匠人入坊";
+      if (d.crafts + num > 12) throw Error("工坊已满");
+      d.crafts += num;
+      result = num + " 名匠人入坊";
       break;
     case "裁减工匠":
-      if (d.crafts < 2) throw Error("不足两名");
-      d.crafts -= 2;
-      result = "两名工匠还乡";
+      if (d.crafts < num) throw Error("在籍工匠不足");
+      d.crafts -= num;
+      result = num + " 名工匠还乡";
       break;
     case "水渠":
     case "商栈":

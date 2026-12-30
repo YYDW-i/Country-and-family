@@ -12,7 +12,6 @@ import {
   ChevronRight,
   ArrowLeft,
   Stamp,
-  Dices,
   Route,
   Notebook,
 } from "lucide-react";
@@ -23,7 +22,7 @@ import { OfficialTown } from "./OfficialTown";
 import { civilPanels } from "../authority";
 import { Passage, passages, type Beat } from "./Passages";
 
-import { upgradeCareer } from "../fullCareer";
+import { advanceFullMonth, upgradeCareer } from "../fullCareer";
 import { startPath } from "../origins";
 import { OriginView } from "./OriginView";
 import { onGovernmentAppointment, GOVERNMENT_LOCATIONS } from "../government";
@@ -38,7 +37,6 @@ import { WorkWindow, dateLabel } from "./Primitives";
 import {
   TaskWorkbench,
   BudgetWorkbench,
-  MonthWorkbench,
   AppointmentWorkbench,
   RecordWorkbench,
   LedgerWorkbench,
@@ -55,6 +53,8 @@ import "./enlistment.css";
 import "./cityScape.css";
 import "./seasons.css";
 import "./lantern.css";
+import "./almanac.css";
+import "./council.css";
 
 const panelNames: Record<string, string> = {
   relatives: "家中名册",
@@ -66,7 +66,6 @@ const panelNames: Record<string, string> = {
   hearing: "听讼堂",
   tasks: "案牍核验",
   budget: "地方治理预算",
-  month: "月末结算",
   appointments: "官员任用",
   person: "人物会面",
   record: "生涯档案",
@@ -170,6 +169,15 @@ export function CareerApp({ onExit }: { onExit: () => void }) {
         next.ap = 3;
         next.ui.scene = "town";
       }
+      if (
+        !next.ap &&
+        !next.prologue &&
+        !next.expansion?.military.pending &&
+        !next.expansion?.life.ending
+      ) {
+        month(advanceFullMonth(next, next.month));
+        return;
+      }
       showPassage(live, next);
       stateRef.current = next;
       setState(next);
@@ -207,7 +215,11 @@ export function CareerApp({ onExit }: { onExit: () => void }) {
       ...s,
       ui: {
         ...s.ui,
-        panel: ["save", "menu"].includes(s.ui.panel) ? "" : s.ui.panel,
+        panel:
+          ["save", "menu", "month"].includes(s.ui.panel) ||
+          (s.ui.panel === "minigames" && !s.ui.draft.taskId)
+            ? ""
+            : s.ui.panel,
       },
     };
     if (!safe.prologue && !inSession(safe)) {
@@ -223,8 +235,25 @@ export function CareerApp({ onExit }: { onExit: () => void }) {
     }
     baseline.current = safe;
     setBeats([]);
-    stateRef.current = safe;
-    setState(safe);
+    let restored = safe;
+    if (
+      !safe.prologue &&
+      !safe.ap &&
+      !safe.expansion?.military.pending &&
+      !safe.expansion?.life.ending
+    ) {
+      const n = advanceFullMonth(safe, safe.month);
+      restored = { ...n, ui: { ...n.ui, panel: "" } };
+      showPassage(safe, restored);
+    } else if (
+      !safe.prologue &&
+      inSession(safe) &&
+      !safe.expansion?.military.pending &&
+      !safe.expansion?.life.ending
+    )
+      restored = startDuty(safe);
+    stateRef.current = restored;
+    setState(restored);
     setEntryLoad(false);
     message("卷宗已恢复");
   };
@@ -377,9 +406,7 @@ export function CareerApp({ onExit }: { onExit: () => void }) {
     );
   const frontTask = pending[0] ?? currentTasks[0],
     petition = petitionFor(frontTask);
-  const props = { state: s, update, patchUI, onMonth: month };
-  const games = () =>
-    patchUI({ panel: "minigames", draft: { ...s.ui.draft, taskId: "" } });
+  const props = { state: s, update, patchUI };
   if (s.expansion?.military.pending)
     return (
       <div className="career-battle-shell">
@@ -487,10 +514,6 @@ export function CareerApp({ onExit }: { onExit: () => void }) {
           </small>
         </span>
         <nav aria-label="生涯常用">
-          <button onClick={games}>
-            <Dices />
-            游艺阁
-          </button>
           {!inSession(s) && (
             <button onClick={() => open("travel")}>
               <Route />
@@ -506,12 +529,23 @@ export function CareerApp({ onExit }: { onExit: () => void }) {
             履历
           </button>
         </nav>
-        <button
-          onClick={() => open(s.expansion?.life.ending ? "ending" : "month")}
-        >
-          {s.expansion?.life.ending ? "回顾终章" : "月末结算"}{" "}
-          <ChevronRight size={18} />
-        </button>
+        {s.expansion?.life.ending ? (
+          <button onClick={() => open("ending")}>
+            回顾终章
+            <ChevronRight size={18} />
+          </button>
+        ) : (
+          <span className="watch-count" aria-label="本月时序">
+            {["清晨", "晌午", "黄昏", "深夜"].map((name, i) => (
+              <small
+                key={name}
+                aria-current={s.ap === 4 - i ? "step" : undefined}
+              >
+                {name}
+              </small>
+            ))}
+          </span>
+        )}
       </footer>
       {s.ui.panel === "atlas" ? (
         <RouteMap
@@ -649,8 +683,6 @@ export function CareerApp({ onExit }: { onExit: () => void }) {
               <TaskWorkbench {...props} />
             ) : s.ui.panel === "budget" ? (
               <BudgetWorkbench {...props} />
-            ) : s.ui.panel === "month" ? (
-              <MonthWorkbench {...props} />
             ) : s.ui.panel === "appointments" ? (
               <AppointmentWorkbench {...props} />
             ) : s.ui.panel === "record" ? (
@@ -677,7 +709,7 @@ export function CareerApp({ onExit }: { onExit: () => void }) {
                 <button onClick={() => open("help")}>入仕指引</button>
                 <button onClick={() => open("record")}>生涯履历</button>
                 <button onClick={() => open("travel")}>五地行旅与调任</button>
-                <button onClick={games}>游艺阁 · 六类小游戏</button>
+
                 <button onClick={() => open("ending")}>
                   王朝局势与生涯终章
                 </button>
@@ -697,17 +729,17 @@ export function CareerApp({ onExit }: { onExit: () => void }) {
                   <li>
                     {armyOnly
                       ? "入军令帐请饷、采购军粮、整备军团。战役获胜且军功达标即可晋升。"
-                      : "开署先听请托或核验收条，再由来文匣处理各地急报。"}
+                      : "清晨到衙门，点接引人对话上值。右上角接见来人，左下角查阅奏疏。"}
                   </li>
                   <li>
-                    每年十二月，每月清晨、晌午、黄昏、黑夜各可行动一次。
+                    每年十二月，每月清晨、晌午、黄昏、深夜各可行动一次。
                     {position
                       ? "清晨到衙门升堂，同堂可连办多件，点「退」下班便到晌午。署内可委托常务或安度一季。"
                       : "每月最多出征一次。"}
                     出行请在地图安排，下月清晨抵达。
                   </li>
                   <li>
-                    月末先核对账本预览，确认后推进月份；俸禄与事件收益均不会重复发放。
+                    深夜过后自动结账换月。查看时令画卷上的收支与主线，点「启程」回到清晨。
                   </li>
                   <li>
                     季度刷新任用空缺。正三品前文武分职，转任须交接，正三品起凭任书兼领。
@@ -718,7 +750,7 @@ export function CareerApp({ onExit }: { onExit: () => void }) {
                   </li>
                 </ol>
                 <p className="career-notice">
-                  公务包含核验、排序、听证、巡查、工程与朝议；家财、公款、军费分账。到公署查看职责材料，在事件与人物会面中选择如何行事。名臣特长须合法聘任并分派职责后才生效；军职、战役与终章入口遵照任书和局势开放。
+                  公务包含核验、排序、听证、巡查、工程与朝议；家财、公款、军费分账。点城中圆形人像听取见闻，细问原委后可游艺或直接答复。名臣特长须合法聘任并分派职责后才生效；军职、战役与终章入口遵照任书和局势开放。
                 </p>
               </>
             )}

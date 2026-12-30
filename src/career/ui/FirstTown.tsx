@@ -11,7 +11,6 @@ import {
   House,
   Landmark,
   MapPin,
-  MessagesSquare,
   ScrollText,
   ShoppingBasket,
   Swords,
@@ -41,7 +40,7 @@ import { SceneHeader } from "./PersonalScroll";
 
 import { RouteMap } from "./RouteMap";
 import { Estate } from "./House";
-import { Hosts, StreetTale, Neighbours, Scenery } from "./Scenes";
+import { Hosts, StreetTale, Neighbours, Scenery, taleSpeaker } from "./Scenes";
 export type FocusRoom = "books" | "dates" | "exam" | "camp" | "practice";
 type Place =
   | "城镇"
@@ -66,12 +65,14 @@ export function FirstTown({
   const [show, guide] = useState(true),
     [map, showMap] = useState(false),
     [scene, move] = useState<Place>("城镇"),
+    [guest, invite] = useState(""),
     [notice, tell] = useState("");
   const current = here(s),
     pending = atlas.find((a) => a.id === s.voyage?.to);
   const encounter = localEncounter(s),
     face = guests.find((g) => g.id === encounter?.id) ?? guests[0];
-  const go = (where: Place) => {
+  const go = (where: Place, id = "") => {
+    invite(id);
     move(where);
     tell("");
   };
@@ -146,22 +147,6 @@ export function FirstTown({
     "春寒未尽，礼部官员正在逐一勘验举人文书。请随众入闱。",
     "引礼官递来名帖，领你随班入皇极殿。此行只为御前对策。",
   ];
-  const skipMonth = () => {
-    if (
-      trip?.ok &&
-      !window.confirm(
-        "本月" +
-          EXAMS[step][0] +
-          "已开场，留在" +
-          place +
-          "可去" +
-          building +
-          "应试。确定放弃本期并进入下月？",
-      )
-    )
-      return;
-    commit(idle(s, true));
-  };
   const hall = ["衙门", "提学试院", "贡院"].includes(scene);
   const rightHall = scene === building && trip && !trip.travel;
   const portrait =
@@ -187,7 +172,9 @@ export function FirstTown({
   if (current.id === capital) shop.splice(5, 0, ["皇城", Castle]);
   const pin = (label: string, action: () => void) => (
     <button className="story-pin" onClick={action}>
-      {face ? (
+      {label === tale[0] ? (
+        <PersonPortrait person={taleSpeaker(label)} />
+      ) : face ? (
         <PersonPortrait person={face} />
       ) : (
         <img alt="" src={portraits["ordinary-elder"]} />
@@ -215,9 +202,6 @@ export function FirstTown({
             地图{pending ? " · " + pending.name : ""}
           </button>
           <button onClick={() => commit(idle(s))}>休息</button>
-          <button onClick={skipMonth} title="放弃本月剩余时段，进入下月清晨">
-            进入下月
-          </button>
         </SceneHeader>
         <div className="monthly-strip town-strip">
           <button
@@ -365,28 +349,11 @@ export function FirstTown({
                     </small>
                     <h1>{place}</h1>
                   </div>
-                  {pin(!done("tale") ? "见闻" : "故人", () =>
-                    go(!done("tale") ? "见闻" : "郊外"),
-                  )}
-                  <button
-                    className="hearsay"
-                    onClick={() => go(!done("tale") ? "见闻" : "郊外")}
-                  >
-                    <small>
-                      <MessagesSquare size={16} />坊 间 见 闻
-                    </small>
-                    <strong>
-                      {!done("tale")
-                        ? tale[0]
-                        : (encounter?.title ?? "故人有约")}
-                    </strong>
-                    <span>
-                      {!done("tale")
-                        ? tale[1]
-                        : (encounter?.line ??
-                          "路过茶楼，进来坐坐，给家里捎个平安。")}
-                    </span>
-                  </button>
+                  {!done("tale")
+                    ? pin(tale[0], () => go("见闻"))
+                    : encounter &&
+                      pin(encounter.title, () => go("郊外", encounter.id))}
+
                   <nav className="place-tiles" aria-label="常去之处">
                     <button
                       style={{
@@ -444,6 +411,7 @@ export function FirstTown({
                     !done("tale") &&
                     pin(tale[0], () => go("见闻"))}
                   <Neighbours
+                    initialGuest={guest}
                     key={scene}
                     s={s}
                     backdrop={portrait}
@@ -489,7 +457,7 @@ export function FirstTown({
                         {
                           name:
                             scene === "衙门"
-                              ? "主官"
+                              ? "典史"
                               : scene === "提学试院"
                                 ? "提学官"
                                 : trip?.dest === 5

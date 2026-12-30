@@ -113,7 +113,7 @@ export function oldCalendar(i: number, home = homeDefault): Calendar {
   return { home, day: i ? schedule(k, 0) : 0, site: sites[k], next: 0 };
 }
 
-export const phases = ["清晨", "晌午", "黄昏", "黑夜"] as const;
+export const phases = ["清晨", "晌午", "黄昏", "深夜"] as const;
 export const timeOf = (s: CareerState) => phases[4 - s.ap] ?? "月末";
 export const worldMonth = (s: CareerState, month = s.month) =>
   month + (s.voyage?.elapsed ?? 0);

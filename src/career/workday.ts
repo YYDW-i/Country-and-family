@@ -1,5 +1,6 @@
 import type { CareerState } from "./types";
 
+import { drawAudience } from "./visitors";
 // ap is the v1 save encoding of the clock (4=dawn ... 0=month end).
 // An open sitting keeps the hands at dawn until the official actually leaves.
 export function onDuty(s: CareerState) {
@@ -23,6 +24,11 @@ export function checkDuty(s: CareerState) {
 export function clockIn(s: CareerState) {
   checkDuty(s);
   s.ui.scene = "office";
+  const g = s.expansion?.government;
+  if (g && s.expansion?.life?.events && g.bureau?.audience?.month !== s.month) {
+    const b = (g.bureau ??= { districts: {}, staff: [], ledger: [] });
+    b.audience = drawAudience(s);
+  }
   if (onDuty(s)) return;
   s.dutyMonth = s.month;
   s.history.push({
@@ -34,7 +40,12 @@ export function clockIn(s: CareerState) {
 }
 export function startDuty(state: CareerState) {
   checkDuty(state);
-  if (inSession(state) && state.ui.scene === "office") return state;
+  if (
+    inSession(state) &&
+    state.ui.scene === "office" &&
+    state.expansion?.government?.bureau?.audience?.month === state.month
+  )
+    return state;
   const s = structuredClone(state);
   clockIn(s);
   return s;
@@ -61,7 +72,7 @@ export function restOfficial(state: CareerState) {
     state.expansion?.life.ending ||
     !state.ap
   )
-    throw Error("此时不能休息，请查阅月结。");
+    throw Error("此时不能休息。");
   if (inSession(state)) throw Error("退堂后再休息。");
   const s = structuredClone(state);
   s.ap--;

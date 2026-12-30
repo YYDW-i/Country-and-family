@@ -1,7 +1,7 @@
 import { here, worldMonth, atlas, officeCities, finishPhase } from "./journey";
 import { departmentSpent } from "./departments";
 import { pregnancyMonth, marriageAge } from "./household";
-import { eventInOffice } from "./authority";
+import { eventInOffice, officialStory } from "./authority";
 import { heroines, storyWoman, encounterId, hasEncounter } from "./encounters";
 import { validateMiniGameSnapshot } from "./minigames";
 import { POSITIONS, RANKS } from "./catalog";
@@ -285,21 +285,6 @@ export function openLifeEvent(state: CareerState, eventId: string) {
   s.ui.draft.taskId = eventId;
   return s;
 }
-function isOfficeEvent(s: CareerState, id: string, ap: number) {
-  return (
-    !!s.player.positionId &&
-    ap > 0 &&
-    id.startsWith("public-") &&
-    ![
-      "public-ill-parent",
-      "public-reunion",
-      "public-child-study",
-      "public-rest",
-      "public-camp",
-      "public-frontier",
-    ].includes(id)
-  );
-}
 export function previewLifeChoice(
   s: CareerState,
   eventId: string,
@@ -309,7 +294,7 @@ export function previewLifeChoice(
     t = e && eventTemplate(e.templateId),
     c = t?.choices.find((c) => c.id === choiceId);
   if (!e || !c) throw new Error("事件选项不存在");
-  const duty = isOfficeEvent(s, t!.id, c.ap);
+  const duty = officialStory(t!.id);
   let canAfford = true,
     reason = "";
   try {
@@ -386,7 +371,7 @@ function checkedLifeChoice(s: CareerState, eventId: string, choiceId: string) {
   const account = c.publicCost
     ? publicAvailable(s, c.publicCost, c.minRank)
     : publicAccount(s);
-  const duty = isOfficeEvent(s, t.id, c.ap);
+  const duty = officialStory(t.id);
   if (duty) checkDuty(s);
   checkSpending(s, duty ? 0 : 1, c.household);
   return { t, c, account, duty };
@@ -1282,6 +1267,13 @@ export function advanceLifeMonth(state: CareerState): CareerState {
       }
       if (e.templateId.startsWith("street-")) {
         e.result = "街市散场，下一回再来。";
+        continue;
+      }
+      if (
+        officialStory(e.templateId) &&
+        !s.expansion?.government?.bureau?.audience?.ids.includes(e.id)
+      ) {
+        e.result = "未排入本月接见，由原司收转。";
         continue;
       }
       if (!e.followupOf) {

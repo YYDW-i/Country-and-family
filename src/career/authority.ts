@@ -8,19 +8,22 @@ export const hasArmy = (s: CareerState) => !!s.expansion?.military?.office;
 export const jointAppointment = (s: CareerState) =>
   seniorCivil(s) && (s.expansion?.military?.office?.level ?? -1) >= jointLevel;
 export const militaryAccess = (s: CareerState) => hasArmy(s) || seniorCivil(s);
+// 名臣带来的核账、军务与复查也在当值时面议。街巷和家事占用私人时段。
+export const officialStory = (id: string) =>
+  !id.startsWith("street-") &&
+  ![
+    "public-ill-parent",
+    "public-reunion",
+    "public-child-study",
+    "public-rest",
+  ].includes(id);
 export function eventInOffice(s: CareerState, id: string) {
   if (id === "public-camp" || id === "public-frontier") return hasArmy(s);
-  if (
-    !id.startsWith("public-") ||
-    [
-      "public-ill-parent",
-      "public-reunion",
-      "public-child-study",
-      "public-rest",
-    ].includes(id)
-  )
-    return true;
-  return !!s.player.positionId;
+  return (
+    !officialStory(id) ||
+    !!s.player.positionId ||
+    (!id.startsWith("public-") && hasArmy(s))
+  );
 }
 export const civilPanels = [
   "tasks",

@@ -9,7 +9,8 @@ import { portraits, backgrounds } from "./assets";
 import { Scenery } from "./Scenes";
 import { promotionMerit } from "../military";
 
-function goal(s: CareerState) {
+function goal(s: CareerState, overdue = 0) {
+  if (s.expansion?.life.ending) return "本代生涯已落笔，返回城中查看终章。";
   const p = s.prologue;
   if (p?.path === "civil") {
     if (p.marks.length === 11) return "金榜题名，领旨赴任";
@@ -46,7 +47,9 @@ function goal(s: CareerState) {
   return (
     (g.locationId !== g.officeLocationId
       ? "先返回任所。"
-      : "清晨到衙门处理请托与来文。") +
+      : overdue
+        ? "有 " + overdue + " 件旧卷逾期，清晨先核阅奏疏。"
+        : "清晨上值，查阅奏疏或接见来人。") +
     (next
       ? "下任目标 " +
         next.name +
@@ -72,7 +75,9 @@ export type Beat = {
   line: string;
   art: string | number;
   type?: string;
-  stats?: string[];
+  stats?: { label: string; value: number; unit?: string; change?: number }[];
+  season?: number;
+  period?: string;
   goal?: string;
 };
 export function passages(old: CareerState, n: CareerState, base: CareerState) {
@@ -137,49 +142,79 @@ export function passages(old: CareerState, n: CareerState, base: CareerState) {
     }
   }
   if (worldMonth(n) > worldMonth(old)) {
-    const trip = !!old.voyage?.to;
-    const delta = (x: number) => (x > 0 ? "+" + x : String(x));
-    const stats = [
-      "家财 " +
-        n.treasury.household +
-        " 两（" +
-        delta(n.treasury.household - base.treasury.household) +
-        "）",
-      "压力 " +
-        n.player.stress +
-        "（" +
-        delta(n.player.stress - base.player.stress) +
-        "）",
-      ...FOCUSES.filter(
-        (f) => n.player.abilities[f.id] !== base.player.abilities[f.id],
-      ).map(
-        (f) =>
-          f.name +
-          " " +
-          delta(n.player.abilities[f.id] - base.player.abilities[f.id]),
-      ),
+    const trip = !!old.voyage?.to || here(old).id !== here(n).id;
+    const overdue =
+      n.monthlyLedger
+        .filter((x) => x.month >= base.month)
+        .reduce((sum, x) => sum + x.overdueTaskIds.length, 0) +
+      (n.expansion?.government.dockets.filter(
+        (d) =>
+          d.status === "overdue" &&
+          d.dueMonth >= base.month &&
+          d.officeId === n.player.positionId,
+      ).length ?? 0);
+    const stats: NonNullable<Beat["stats"]> = [
+      {
+        label: "家财",
+        value: n.treasury.household,
+        unit: "两",
+        change: n.treasury.household - base.treasury.household,
+      },
+      {
+        label: "健康",
+        value: n.player.health,
+        change: n.player.health - base.player.health,
+      },
+      {
+        label: "压力",
+        value: n.player.stress,
+        change: n.player.stress - base.player.stress,
+      },
     ];
     if (!p) {
       const rows = n.monthlyLedger.filter((x) => x.month >= base.month);
       stats.push(
-        "俸禄 " + rows.reduce((a, r) => a + r.salary, 0) + " 两",
-        "地方收入 " + rows.reduce((a, r) => a + r.countyIncome, 0) + " 两",
-        "新办结 " +
-          (n.player.completedTasks - base.player.completedTasks) +
-          " 件",
-        "信任 " + n.player.trust,
+        {
+          label: "俸禄",
+          value: rows.reduce((a, r) => a + r.salary, 0),
+          unit: "两",
+        },
+        n.player.positionId
+          ? {
+              label: "地方收入",
+              value: rows.reduce((a, r) => a + r.countyIncome, 0),
+              unit: "两",
+            }
+          : { label: "军功", value: n.player.militaryMerit },
+        n.player.positionId
+          ? {
+              label: "新办结",
+              value: n.player.completedTasks - base.player.completedTasks,
+              unit: "件",
+            }
+          : { label: "信任", value: n.player.trust },
       );
-    } else
-      stats.push(
+    } else {
+      const topics =
         p.path === "civil"
-          ? "封卷 " + p.marks.length + " / 11"
-          : "军功 " + n.player.militaryMerit,
-      );
+          ? ["learning", "administration", "insight"]
+          : ["leadership", "insight", "administration"];
+      for (const id of topics) {
+        const f = FOCUSES.find((x) => x.id === id)!;
+        stats.push({
+          label: f.name,
+          value: n.player.abilities[f.id],
+          change: n.player.abilities[f.id] - base.player.abilities[f.id],
+        });
+      }
+    }
     beats.push({
       title: displayMonth(worldMonth(n)),
+      season: Math.floor(((worldMonth(n) - 1) % 12) / 3),
+      period: displayMonth(worldMonth(old)) + " · 月结",
       eyebrow: trip
         ? here(old).name + "　→　" + here(n).name
-        : "月结　／　" + here(n).name,
+        : here(n).name + " · 清晨",
       type: trip ? "journey" : "month",
       line: trip
         ? "车轮辘辘，城关渐近。清晨抵达" + here(n).name + "。"
@@ -188,8 +223,8 @@ export function passages(old: CareerState, n: CareerState, base: CareerState) {
             ? "共过 " + (worldMonth(n) - worldMonth(old)) + " 个月。"
             : ""),
       stats,
-      goal: goal(n),
-      art: trip ? 7 : here(n).id === "capital" ? 3 : backgrounds.town,
+      goal: goal(n, overdue),
+      art: portraits["moon-calendar"],
     });
   }
   return beats;
@@ -217,11 +252,86 @@ export function Passage({
     else close();
   }
   if (!beat) return null;
+  if (beat.stats && beat.season !== undefined) {
+    const k = beat.season;
+    return (
+      <section
+        className={"career-film almanac " + beat.type}
+        role="dialog"
+        aria-label="月结回顾"
+        key={i}
+        data-season={k}
+      >
+        <div
+          className="seasonscape"
+          style={{
+            backgroundImage: "url(" + beat.art + ")",
+            backgroundPosition:
+              (k % 2 ? "99.7%" : "0.3%") + " " + (k >= 2 ? "99.7%" : "0.3%"),
+          }}
+        />
+        {beat.type === "journey" && <Scenery area={7} />}
+        <div aria-hidden className="weather">
+          {Array.from({ length: 28 }, (_, j) => (
+            <i
+              key={j}
+              style={{
+                left: ((j * 37) % 103) + "%",
+                animationDelay: -((j * 1.73) % 6) + "s",
+                animationDuration: (k === 1 ? 1 : 4) + (j % 4) * 0.7 + "s",
+              }}
+            />
+          ))}
+        </div>
+        <div className="season-title">
+          {["春水初生", "荷风入夏", "一叶知秋", "雪满长桥"][k]}{" "}
+          <em>{beat.type === "journey" ? "行旅" : "岁时"}</em>
+        </div>
+        <section className="month-scroll">
+          <header>
+            <div>
+              <small>{beat.period}</small>
+              <h1>{beat.title}</h1>
+            </div>
+            <strong>{"春夏秋冬"[k]}</strong>
+          </header>
+          <p>{beat.line}</p>
+          <dl>
+            {beat.stats.map((x) => (
+              <div key={x.label}>
+                <dt>{x.label}</dt>
+                <dd>
+                  {x.value.toLocaleString()}
+                  <span>{x.unit}</span>
+                  {!!x.change && (
+                    <em className={x.change < 0 ? "debit" : ""}>
+                      {x.change > 0 ? "+" : ""}
+                      {x.change}
+                    </em>
+                  )}
+                </dd>
+              </div>
+            ))}
+          </dl>
+          <aside>
+            <b>主线任务</b>
+            <p>{beat.goal}</p>
+          </aside>
+          <footer>
+            {beat.eyebrow}
+            <button onClick={next}>
+              启程 <ChevronRight size={16} />
+            </button>
+          </footer>
+        </section>
+      </section>
+    );
+  }
   return (
     <section
       key={i}
       role="dialog"
-      aria-label={beat.stats ? "月结回顾" : beat.title}
+      aria-label={beat.title}
       className={"career-film " + (beat.type ?? "story")}
     >
       {typeof beat.art === "number" ? (
@@ -243,21 +353,8 @@ export function Passage({
         <small>{beat.eyebrow}</small>
         <h1>{beat.title}</h1>
         <p>{beat.line}</p>
-        {beat.stats && (
-          <>
-            <div>
-              {beat.stats.map((x) => (
-                <span key={x}>{x}</span>
-              ))}
-            </div>
-            <p>
-              <b>主线任务　</b>
-              {beat.goal}
-            </p>
-          </>
-        )}
         <button onClick={next}>
-          {i + 1 < beats.length ? "继续" : beat.stats ? "启程" : "收下"}
+          {i + 1 < beats.length ? "继续" : "收下"}
           <ChevronRight size={17} />
         </button>
       </article>

@@ -14,14 +14,9 @@ module.exports = async function playCivil(page, observe = async () => {}) {
       .getByRole("button", { name, exact: typeof name === "string" })
       .click();
     if (
-      [
-        "研习完毕",
-        "添加行程",
-        "交卷",
-        "进入下月",
-        "候至考月",
-        "领旨赴任",
-      ].includes(name)
+      ["研习完毕", "添加行程", "交卷", "休息", "候至考月", "领旨赴任"].includes(
+        name,
+      )
     )
       await dismiss();
   };
@@ -70,7 +65,16 @@ module.exports = async function playCivil(page, observe = async () => {}) {
           (await page.locator(".next-journey").innerText()).includes("已定行程")
         ) {
           await click("返回城镇");
-          await click("进入下月");
+          for (let k = 0; k < 4; k++) {
+            await click("休息");
+            if (
+              (await page.getByTestId("career-date").innerText()).includes(
+                "清晨",
+              ) ||
+              (await page.locator('.first-town[data-hour="4"]').count())
+            )
+              break;
+          }
           await click("考历");
         }
       }

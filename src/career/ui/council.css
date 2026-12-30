@@ -1,0 +1,411 @@
+.career .bureau-seals {
+  pointer-events: none;
+}
+.career .seal-holder {
+  position: relative;
+  pointer-events: auto;
+}
+.career .seal-holder > button[aria-expanded="true"] {
+  background: #873c2b;
+  translate: 0 -4px;
+}
+.career .seal-menu {
+  position: absolute;
+  bottom: calc(100% + 12px);
+  left: 50%;
+  translate: -50%;
+  padding: 5px;
+  display: grid;
+  gap: 3px;
+  background: #301e18ed;
+  border: 3px double #d9b671;
+  box-shadow: 0 10px 28px #1b0a0875;
+  animation: unfold 0.17s ease-out;
+  max-height: calc(100vh - 308px);
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.career .bureau-seals .seal-menu button {
+  color: #ffe9bf;
+  background: linear-gradient(100deg, #553626, #38231b);
+  border: 1px solid #bc945a7a;
+  box-shadow: none;
+  border-radius: 0;
+  width: 124px;
+  padding: 7px 6px;
+  min-height: 35px;
+  font: 600 clamp(16px, 1.2vw, 20px) KaiTi;
+  letter-spacing: 0.08em;
+}
+.career .bureau-seals .seal-menu button:hover {
+  background: #99452d;
+  translate: none;
+}
+.career .bureau-seals .seal-menu button:last-child {
+  color: #dbb47b;
+}
+.seal-dismiss,
+.desk-veil {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+}
+.desk-veil {
+  background: #180d0a99;
+  display: grid;
+  place-items: center;
+  backdrop-filter: blur(2px);
+  z-index: 8;
+}
+.career .memorial-box {
+  display: flex;
+  flex-direction: column;
+  position: absolute;
+  align-items: center;
+  gap: 5px;
+  bottom: 18px;
+  left: var(--sp);
+  background: linear-gradient(115deg, #fff5d6, #d5ab68);
+  border: 4px double #6a381d;
+  box-shadow: 0 4px 14px #13090391;
+  color: #612e1c;
+  padding: 10px 14px;
+  font: 600 20px KaiTi;
+  letter-spacing: 3px;
+}
+.career .memorial-box small {
+  position: absolute;
+  top: -11px;
+  right: -12px;
+  color: #ffefd1;
+  background: #90271b;
+  border: 1px solid #ffdf94;
+  line-height: 24px;
+  width: 26px;
+  letter-spacing: 0;
+  border-radius: 50%;
+}
+.career .memorial-box:hover {
+  translate: 0 -4px;
+  color: #702519;
+}
+.career .council {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  max-height: 95%;
+  width: min(860px, 86vw);
+  background: linear-gradient(115deg, #f3e3c7, #fff6e4 63%, #f3d3a4);
+  color: #483022;
+  box-shadow:
+    0 18px 48px #10080677,
+    inset 0 0 0 5px #fff2d4,
+    inset 0 0 0 6px #ba9568;
+  border: 4px double #92683d;
+  text-shadow: none;
+  padding: 10px;
+  font-size: clamp(14px, 1.12vw, 18px);
+  animation: unfold 0.23s ease-out;
+}
+.council:is(
+  [data-page="推荐人才"],
+  [data-page="请调武官"],
+  [data-page="封印交接"],
+  [data-page="招募工匠"],
+  [data-page="裁减工匠"],
+  [data-page="另立新营"],
+  [data-page="延师兴学"]
+) {
+  max-width: min(640px, 78vw);
+}
+.council > header {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  position: relative;
+  padding: 8px 24px 10px;
+  flex: none;
+  border-bottom: 3px double #bf9054;
+}
+.council > header h2 {
+  color: #773b22;
+  font: 600 clamp(23px, 3.6vh, 36px) KaiTi;
+  margin: 0;
+  letter-spacing: 0.2em;
+}
+.council > header small,
+.council > header span {
+  color: #855738;
+  font-size: 0.95em;
+}
+.council > header span {
+  text-align: right;
+}
+.council .desk-body {
+  overflow: auto;
+  scrollbar-color: #af864f transparent;
+  scrollbar-width: thin;
+  padding: clamp(12px, 2vh, 26px) 22px;
+}
+.council > footer {
+  flex: none;
+  padding: 9px 18px;
+  border-top: 1px solid #c59964;
+  color: #733c29;
+  font-size: 0.94em;
+  line-height: 1.4;
+}
+.council .desk-body p {
+  margin: 12px auto;
+  line-height: 1.7;
+  color: #51311e;
+}
+.council .desk-body h3 {
+  margin: 6px auto 10px;
+  color: #88472d;
+  font: 600 clamp(19px, 2.8vh, 28px) KaiTi;
+  letter-spacing: 0.07em;
+  text-align: center;
+}
+.council .desk-body :is(small, b) {
+  color: #8c3a23;
+}
+.council .desk-body small {
+  font-size: 14px;
+}
+.career .council button {
+  border: 3px double #e0b375;
+  border-radius: 2px;
+  background: linear-gradient(#8b4b2a, #5f301f);
+  box-shadow: 0 1px 3px #2f170f38;
+  color: #fff1cb;
+  min-height: 34px;
+  padding: 6px 14px;
+  font: 600 clamp(15px, 1.25vw, 19px)/1.1 KaiTi;
+  letter-spacing: 1px;
+  white-space: nowrap;
+}
+.career .council button:hover:not(:disabled) {
+  background: #a53b1e;
+}
+.career .council button:disabled {
+  opacity: 0.56;
+  cursor: default;
+}
+.career .council header button {
+  position: absolute;
+  right: -11px;
+  top: -10px;
+  border-radius: 50%;
+  width: 38px;
+  height: 38px;
+  min-height: 0;
+  padding: 0;
+  display: grid;
+  place-items: center;
+}
+.desk-actions,
+.staff-search,
+.craft-select,
+.nomination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.council .desk-facts + .desk-facts {
+  margin-top: clamp(12px, 2.8vh, 25px);
+}
+.council .desk-facts h3 {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  margin-top: 0;
+}
+.desk-facts h3:before,
+.desk-facts h3:after {
+  content: "";
+  flex: 1;
+  max-width: 120px;
+  border-top: 1px solid #ae783d88;
+}
+.desk-facts dl {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  margin: 0;
+  column-gap: 22px;
+}
+.desk-facts dl div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px dashed #af81594a;
+  min-height: 34px;
+  gap: 4px;
+}
+.desk-facts dt {
+  color: #94432a;
+  white-space: nowrap;
+}
+.desk-facts dd {
+  margin: 0;
+  text-align: right;
+  color: #452e25;
+  font-weight: 600;
+}
+.council table {
+  border: 1px solid #b08459;
+  width: 100%;
+  border-collapse: collapse;
+  text-align: center;
+  margin: 10px auto;
+  font-variant-numeric: tabular-nums;
+}
+.council table :is(th, td) {
+  padding: 8px 6px;
+  border-bottom: 1px solid #c8ad80;
+}
+.council th {
+  background: #755337;
+  color: #ffefd1;
+}
+.council tbody tr:nth-child(even) {
+  background: #d4ab6333;
+}
+.council .staff-list tr[aria-selected="true"],
+.council .staff-list tbody tr:hover {
+  background: #ebca91;
+}
+.staff-list tbody tr {
+  cursor: pointer;
+}
+.council .staff-search {
+  justify-content: flex-end;
+}
+.council :is(select, input:not([type="range"], [type="radio"])) {
+  background: #fff6e2;
+  color: #552c22;
+  border: 1px solid #b58348;
+  padding: 8px;
+  font: inherit;
+}
+.council input {
+  accent-color: #8c3725;
+}
+.council input[type="range"] {
+  width: 54%;
+}
+.council input[type="number"] {
+  width: 70px;
+}
+.council .nomination {
+  display: grid;
+  grid-template-columns: 26% auto;
+  gap: 20px;
+  padding-block: 12px;
+}
+.council .nomination :is(.local-portrait, img) {
+  width: 100%;
+  aspect-ratio: 3/4;
+  border: 3px double #ac7840;
+  object-fit: cover;
+  display: block;
+}
+.post-actions :is(.local-portrait, img) {
+  width: 52px;
+  height: 62px;
+  object-fit: cover;
+  border: 1px solid #8a5435;
+  display: block;
+}
+.desk-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(180px, 28%);
+  gap: 24px;
+  min-height: 270px;
+}
+.desk-split nav {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  border-left: 3px double #cfa973;
+  padding-left: 14px;
+  overflow: auto;
+  max-height: 45vh;
+  scrollbar-width: thin;
+}
+.career .desk-split nav button {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  align-items: flex-start;
+  text-align: left;
+  white-space: normal;
+  color: #684124;
+  background: #f1dab1;
+  border: 1px solid #c39d6c;
+  padding: 10px 14px;
+}
+.career .desk-split nav button:is(:hover, [aria-pressed="true"]) {
+  color: #ffedc3;
+  background: #833e29;
+}
+.career .desk-split nav button:is(:hover, [aria-pressed="true"]) small {
+  color: #ffe3a3;
+}
+.career .public-works {
+  width: 100%;
+  height: clamp(138px, 24vh, 280px);
+  background-size: 202% auto;
+  background-repeat: no-repeat;
+  border: 4px double #ffedc3;
+  outline: 1px solid #ac8352;
+  margin: 0 auto 14px;
+}
+.memorial-text {
+  text-align: center;
+  align-self: center;
+}
+.memorial-text > svg {
+  color: #9c5c33;
+}
+.council .memorial-text p {
+  text-align: left;
+  padding-inline: 12px;
+  max-width: 38em;
+  margin: 20px auto;
+}
+.career.life-frame .house-rail,
+.career .life-frame .house-rail {
+  width: clamp(138px, 10vw, 165px);
+}
+.career.life-frame .house-rail:has(.mate-list),
+.career .life-frame .house-rail:has(.mate-list) {
+  width: clamp(178px, 14vw, 211px);
+}
+.career .house-rail .mate-list button {
+  white-space: normal;
+  font-size: 15px;
+}
+@media (max-height: 700px) {
+  .council .desk-body {
+    padding: 10px 16px;
+  }
+  .council .desk-facts + .desk-facts {
+    margin-top: 10px;
+  }
+  .council .desk-facts dl div {
+    min-height: 29px;
+  }
+  .council .desk-facts h3 {
+    margin-bottom: 4px;
+  }
+  .career .public-works {
+    height: 19vh;
+  }
+  .council .desk-body p {
+    margin-block: 7px;
+  }
+}

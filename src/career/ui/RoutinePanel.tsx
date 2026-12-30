@@ -23,7 +23,7 @@ export function RoutinePanel({
     <>
       <h3>请幕僚打理常务</h3>
       <p>
-        幕僚可办对账、来文、听证、巡查和堤工。民间请托会优先改善较低的一项，平分时选第一项。人事、调粮和朝议留给你。同一次升堂可连办多件，退堂后转入晌午。
+        幕僚可办对账、来文、听证、巡查和堤工。乡民所请会优先改善较低的一项，平分时选第一项。人事、调粮和朝议留给你。同一次升堂可连办多件，退堂后转入晌午。
       </p>
       <div className="career-segment">
         <button aria-pressed={!months} onClick={() => setMonths(0)}>

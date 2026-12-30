@@ -39,18 +39,20 @@ export function Neighbours({
   meet,
   backdrop = backgrounds.town,
   outskirts = false,
+  initialGuest = "",
 }: {
   s: CareerState;
   people: CareerPerson[];
   commit: (n: CareerState) => void;
   exit: () => void;
   outskirts?: boolean;
+  initialGuest?: string;
   meet?: (id: string) => void;
   backdrop?: string;
 }) {
   const meeting = localEncounter(s),
-    [chosen, see] = useState(""),
-    [line, setLine] = useState(-1),
+    [chosen, see] = useState(initialGuest),
+    [line, setLine] = useState(initialGuest ? 0 : -1),
     [notice, tell] = useState(""),
     [page, turn] = useState(0),
     [profile, view] = useState(false);
@@ -91,6 +93,8 @@ export function Neighbours({
     }
   };
   const size = outskirts ? 3 : 5;
+  const pageCount = Math.ceil(ordered.length / size),
+    currentPage = Math.min(page, Math.max(0, pageCount - 1));
   if (npc && profile)
     return (
       <CharacterSheet
@@ -176,33 +180,35 @@ export function Neighbours({
     <section className="people-nearby">
       {!npc && (
         <nav className="face-row" aria-label="附近人物">
-          {ordered.slice(page * size, page * size + size).map((v) => (
-            <button
-              className="face-card"
-              key={v.id}
-              onClick={() => choose(v.id)}
-            >
-              <PersonPortrait person={v} />
-              <small>
-                {v.id === meeting?.id ? "相逢" : v.met ? "故交" : "路人"}
-              </small>
-              <b>
-                {v.name}
-                <em>
-                  {ageLabel(v.age)} · {v.age} 岁
-                </em>
-              </b>
-              <MessageCircle size={18} />
-            </button>
-          ))}
+          {ordered
+            .slice(currentPage * size, (currentPage + 1) * size)
+            .map((v) => (
+              <button
+                className="face-card"
+                key={v.id}
+                onClick={() => choose(v.id)}
+              >
+                <PersonPortrait person={v} />
+                <small>
+                  {v.id === meeting?.id ? "相逢" : v.met ? "故交" : "路人"}
+                </small>
+                <b>
+                  {v.name}
+                  <em>
+                    {ageLabel(v.age)} · {v.age} 岁
+                  </em>
+                </b>
+                <MessageCircle size={18} />
+              </button>
+            ))}
           {ordered.length > size && (
             <button
               className="next-face"
-              onClick={() =>
-                turn((page + 1) % Math.ceil(ordered.length / size))
-              }
+              aria-label="右翻人物卡"
+              title={"第 " + (currentPage + 1) + " / " + pageCount + " 页"}
+              onClick={() => turn((currentPage + 1) % pageCount)}
             >
-              换一批
+              <span aria-hidden="true">▶</span>
             </button>
           )}
           {!ordered.length && (
@@ -307,6 +313,7 @@ type Host = {
   action?: string;
   run?: () => void;
   age?: number;
+  officer?: CareerPerson;
 };
 export function Hosts({
   s,
@@ -320,41 +327,48 @@ export function Hosts({
   const [idx, select] = useState(-1),
     [page, go] = useState(0);
   const h = hosts[idx];
-  const face = (v: Host, i: number): CareerPerson => ({
-    id: /役|侍卫|校尉/.test(v.name)
-      ? "guard"
-      : /主官|考官|提学|引礼|县丞|长官/.test(v.name)
-        ? "examiner"
-        : "host-" + i,
-    name: v.name,
-    age: v.age ?? (i ? 32 : 51),
-    personality: i ? "直爽" : "持重",
-    location: here(s).name,
-    historical: false,
-    prototype: "",
-    trust: 30,
-    affection: 20,
-    positionId: null,
-    availableMonth: 1,
-    met: true,
-    specialty: site + " · " + v.name,
-    stance: i ? "尽职" : "秉公",
-    abilities: i
+  const face = (v: Host, i: number): CareerPerson =>
+    v.officer
       ? {
-          learning: 38,
-          administration: 51,
-          leadership: 67,
-          social: 47,
-          insight: 62,
+          ...v.officer,
+          location: here(s).name,
+          specialty: site + " · " + v.name + " · " + v.officer.specialty,
         }
       : {
-          learning: 81,
-          administration: 76,
-          leadership: 54,
-          social: 63,
-          insight: 73,
-        },
-  });
+          id: /役|侍卫|校尉/.test(v.name)
+            ? "guard"
+            : /典史|考官|提学|引礼|县丞|主簿|通判|参议|主事|录事/.test(v.name)
+              ? "examiner"
+              : "host-" + i,
+          name: v.name,
+          age: v.age ?? (i ? 32 : 51),
+          personality: i ? "直爽" : "持重",
+          location: here(s).name,
+          historical: false,
+          prototype: "",
+          trust: 30,
+          affection: 20,
+          positionId: null,
+          availableMonth: 1,
+          met: true,
+          specialty: site + " · " + v.name,
+          stance: i ? "尽职" : "秉公",
+          abilities: i
+            ? {
+                learning: 38,
+                administration: 51,
+                leadership: 67,
+                social: 47,
+                insight: 62,
+              }
+            : {
+                learning: 81,
+                administration: 76,
+                leadership: 54,
+                social: 63,
+                insight: 73,
+              },
+        };
   if (!h)
     return (
       <nav className="face-row" aria-label="此处人物">
@@ -371,6 +385,7 @@ export function Hosts({
             <small>{v.action ? "有事" : "问候"}</small>
             <b>
               {v.name}
+              {v.officer && " · " + v.officer.name}
               <em>{face(v, i).age} 岁</em>
             </b>
           </button>
@@ -505,6 +520,10 @@ const witnesses: Record<string, [string, string, string, number]> = {
     34,
   ],
 };
+export function taleSpeaker(label: string) {
+  const [name, , , age] = witnesses[label];
+  return { name, id: name.includes("衙役") ? "guard" : "passer", age };
+}
 export function StreetTale({
   s,
   entry,
@@ -518,7 +537,7 @@ export function StreetTale({
 }) {
   const [step, go] = useState(0),
     [choice, pick] = useState<0 | 1>();
-  const [name, first, reply, age] = witnesses[entry[0]],
+  const [, first, reply] = witnesses[entry[0]],
     rice = entry[0] === "巷口量米";
   const bg = /水|船|桥|灯$/.test(entry[0])
     ? backgrounds.river
@@ -535,7 +554,7 @@ export function StreetTale({
       {rice && <Scenery area={6} />}
       <Talk
         s={s}
-        npc={{ name, id: name.includes("衙役") ? "guard" : "passer", age }}
+        npc={taleSpeaker(entry[0])}
         player={step === 1}
         title={entry[0]}
         line={

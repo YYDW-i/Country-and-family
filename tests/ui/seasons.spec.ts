@@ -1,3 +1,4 @@
+import { restUntilDawn } from "./full-fixtures";
 import { test, expect, type Page } from "@playwright/test";
 import { fullFixture, loadFull } from "./full-fixtures";
 
@@ -89,7 +90,7 @@ test("四时游历与宅院对话，次月抵达京师，童生止步宫门", as
   await click("读取手动槽1");
   await expect(time).toContainText("黄昏");
   await click("休息");
-  await expect(time).toContainText("黑夜");
+  await expect(time).toContainText("深夜");
   await click("休息");
   await expect(time).toContainText("清晨");
   await expect(p.getByTestId("career-date")).toContainText("二月");
@@ -116,7 +117,7 @@ test("本月本地验引，跨城考点与错地拦截", async ({ page: p }) => 
   await click("回城");
   await click("街市");
   await p.getByRole("button", { name: /听书/ }).click();
-  await click("进入下月");
+  await restUntilDawn(p);
   if (await btn(p, "启程").isVisible()) await click("启程");
   await click("考历");
   await expect(btn(p, "入场应试")).toHaveCount(0);
@@ -127,8 +128,7 @@ test("本月本地验引，跨城考点与错地拦截", async ({ page: p }) => 
   await click("回城");
   await click("衙门");
   await snap(p, "gate");
-  p.once("dialog", (dialog) => dialog.dismiss());
-  await click("进入下月");
+  await expect(btn(p, "进入下月")).toHaveCount(0);
   if (await btn(p, "启程").isVisible()) await click("启程");
   await expect(p.getByTestId("career-date")).toContainText("二月");
   await p.locator(".face-card").first().click();
@@ -144,12 +144,12 @@ test("本月本地验引，跨城考点与错地拦截", async ({ page: p }) => 
   await click("添加行程");
   await click("返回城镇");
   await expect(p.getByTestId("career-ap")).toContainText("黄昏");
-  await click("进入下月");
+  await restUntilDawn(p);
   if (await btn(p, "启程").isVisible()) await click("启程");
   await expect(p.getByTestId("career-date")).toContainText("泉州府");
   await click("衙门");
   await expect(btn(p, "验引入场")).toHaveCount(0);
-  await click("进入下月");
+  await restUntilDawn(p);
   if (await btn(p, "启程").isVisible()) await click("启程");
   await click("衙门");
   await p.locator(".face-card").first().click();
@@ -177,8 +177,7 @@ test("高官任内启程，下月进京，实职通过宫门", async ({ page: p 
   await p.locator(".route-cities button").filter({ hasText: "京师" }).click();
   await btn(p, "添加行程").click();
   await expect(p.getByTestId("career-date")).not.toContainText("京城");
-  await btn(p, "月末结算").click();
-  await btn(p, "确认并进入下月").click();
+  await restUntilDawn(p);
   await btn(p, "启程").click();
   await expect(btn(p, "皇城")).toBeVisible();
   await btn(p, "皇城").click();

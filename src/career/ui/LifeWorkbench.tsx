@@ -1,5 +1,6 @@
 import { PersonPortrait } from "./PersonPortrait";
-import { eventInOffice } from "../authority";
+import { visitorFace } from "../visitors";
+import { officialStory, eventInOffice } from "../authority";
 import { useState } from "react";
 import type { Duty, LifeUIProps, MiniGame } from "../lifeTypes";
 import { FOCUSES, POSITIONS } from "../catalog";
@@ -516,69 +517,32 @@ function People({ state: s, update }: LifeUIProps) {
     </div>
   );
 }
-function Events({ state: s, update, patchUI }: LifeUIProps) {
+function Events({ state: s, update }: LifeUIProps) {
   const l = getLife(s),
     [reading, listen] = useState(""),
-    [archive, setArchive] = useState(false),
-    [last, setLast] = useState(""),
-    shown = l.events.filter(
-      (e) =>
-        (archive && e.status !== "open") ||
-        (eventInOffice(s, e.templateId) &&
-          (e.status === "open" || e.id === last)),
+    selected = l.events.find(
+      (e) => e.id === s.ui.draft.taskId && eventInOffice(s, e.templateId),
     ),
-    selected =
-      shown.find((e) => e.id === s.ui.draft.taskId) ??
-      shown.find((e) => e.id === last) ??
-      shown[0],
     t = selected && eventTemplate(selected.templateId);
   const text = t?.description ?? "",
     village = t?.id.startsWith("street-");
-  const speaker = s.people.find((x) => x.id === selected?.personId) ?? {
-    id: village ? "visitor" : "guard",
-    age: village ? 41 : 32,
-    name: village
-      ? /灯/.test(text)
-        ? "灯匠"
-        : /书|刻/.test(text)
-          ? "书商"
-          : "街坊"
-      : "来报人",
-  };
-  const scene = /雨|水|桥|堤|渡/.test(text)
-    ? art.backgrounds.river
-    : /军|营/.test(text)
-      ? art.backgrounds.camp
-      : /账|印|卷|书/.test(text)
-        ? art.portraits.archives
-        : village
-          ? art.backgrounds.town
-          : art.backgrounds.office;
+  const speaker = selected
+    ? visitorFace(s, selected)
+    : { id: "guest", name: "来人" };
+  const scene =
+    t && !village && !officialStory(t.id)
+      ? art.backgrounds.home
+      : /雨|水|桥|堤|渡/.test(text)
+        ? art.backgrounds.river
+        : /军|营/.test(text)
+          ? art.backgrounds.camp
+          : /账|印|卷|书/.test(text)
+            ? art.portraits.archives
+            : village
+              ? art.backgrounds.town
+              : art.backgrounds.office;
   return (
-    <div className="career-task-layout">
-      <nav aria-label="生涯事件">
-        <button aria-pressed={archive} onClick={() => setArchive(!archive)}>
-          {archive ? "仅看待办" : "显示处置与逾期记录"}
-        </button>
-        {shown.map((e) => (
-          <button
-            key={e.id}
-            aria-pressed={selected?.id === e.id}
-            onClick={() => patchUI({ draft: { ...s.ui.draft, taskId: e.id } })}
-          >
-            <small>
-              第{e.month}月 ·{" "}
-              {e.status === "open"
-                ? "待议"
-                : e.status === "resolved"
-                  ? "已处置"
-                  : "已截止"}
-            </small>
-            <b>{eventTemplate(e.templateId)?.title}</b>
-            <span>截止第{e.deadline}月</span>
-          </button>
-        ))}
-      </nav>
+    <div className="encounter-sheet">
       <article>
         {selected && t ? (
           <>
@@ -610,66 +574,68 @@ function Events({ state: s, update, patchUI }: LifeUIProps) {
             </section>
             {selected.status === "open" ? (
               reading !== selected.id ? null : (
-                t.choices.map((c) => {
-                  const p = previewLifeChoice(s, selected.id, c.id),
-                    g = l.minigames.find(
-                      (g) => g.eventInstanceId === selected.id,
-                    );
-                  return (
-                    <section className="career-offer event-choice" key={c.id}>
-                      <h4>{c.label}</h4>
-                      <p>{c.description}</p>
-                      <p className="career-consequence">
-                        {p.duty ? "公务 · 清晨同办" : "1 时段"}{" "}
-                        {c.household > 0 && " · 家财 " + c.household + " 两"}
-                        {c.publicCost > 0 && " · 公款 " + c.publicCost + " 两"}
-                        {c.minRank ? ` · 至少${c.minRank + 1}级实权` : ""}
-                        {"　"}
-                        {p.reason || p.risk}
-                      </p>
-                      <div className="career-button-row">
-                        {c.game && (
+                <div className="reply-options">
+                  {t.choices.map((c) => {
+                    const p = previewLifeChoice(s, selected.id, c.id),
+                      g = l.minigames.find(
+                        (g) => g.eventInstanceId === selected.id,
+                      );
+                    return (
+                      <section className="event-choice" key={c.id}>
+                        <h4>{c.label}</h4>
+                        <p>{c.description}</p>
+                        <p className="career-consequence">
+                          {p.duty ? "公务 · 清晨同办" : "1 时段"}{" "}
+                          {c.household > 0 && " · 家财 " + c.household + " 两"}
+                          {c.publicCost > 0 &&
+                            " · 公款 " + c.publicCost + " 两"}
+                          {c.minRank ? ` · 至少${c.minRank + 1}级实权` : ""}
+                          {"　"}
+                          {p.reason || p.risk}
+                        </p>
+                        <div className="answer-actions">
+                          {c.game && (
+                            <button
+                              onClick={() =>
+                                update(
+                                  (w) => startMiniGame(w, selected.id, c.game!),
+                                  "小游戏断点已打开",
+                                )
+                              }
+                            >
+                              {g
+                                ? `${games[g.kind]} · ${g.status === "completed" || g.status === "delegated" ? `完成${g.score}%` : "继续断点"}`
+                                : `可选：${games[c.game]}`}
+                              （附加收益≤20%）
+                            </button>
+                          )}
                           <button
-                            onClick={() =>
-                              update(
-                                (w) => startMiniGame(w, selected.id, c.game!),
-                                "小游戏断点已打开",
-                              )
-                            }
+                            disabled={!p.canAfford}
+                            onClick={() => {
+                              update((w) => {
+                                const next = resolveLifeEvent(
+                                  w,
+                                  selected.id,
+                                  c.id,
+                                );
+                                next.ui.draft.taskId = selected.id;
+                                return next;
+                              }, "");
+                            }}
                           >
-                            {g
-                              ? `${games[g.kind]} · ${g.status === "completed" || g.status === "delegated" ? `完成${g.score}%` : "继续断点"}`
-                              : `可选：${games[c.game]}`}
-                            （附加收益≤20%）
+                            采用此案
                           </button>
-                        )}
-                        <button
-                          disabled={!p.canAfford}
-                          onClick={() => {
-                            setLast(selected.id);
-                            update((w) => {
-                              const next = resolveLifeEvent(
-                                w,
-                                selected.id,
-                                c.id,
-                              );
-                              next.ui.draft.taskId = selected.id;
-                              return next;
-                            }, "");
-                          }}
-                        >
-                          采用此案
-                        </button>
-                      </div>
-                    </section>
-                  );
-                })
+                        </div>
+                      </section>
+                    );
+                  })}
+                </div>
               )
             ) : (
               <p className="career-result">此事已记入履历。</p>
             )}
             <p className="career-hint">
-              小游戏可跳过或委托，不影响基础选项。关闭窗口、存读与跨月都保留同一事件；到期后进入记录。
+              游艺可以跳过或委托。关窗后可再点人像续谈，公务须在退堂前办妥。
             </p>
           </>
         ) : (
@@ -763,52 +729,7 @@ function MiniGames(props: LifeUIProps) {
           (e) => e.id === g.eventInstanceId && eventInOffice(s, e.templateId),
         ),
     );
-  if (!g)
-    return (
-      <div>
-        <h3>案头游艺</h3>
-        <p>
-          每桩待议事件有一次游艺机会。中途退出可继续，提交后回到原事件采用方案。
-        </p>
-        <div className="festival-list">
-          {l.events
-            .filter(
-              (e) => e.status === "open" && eventInOffice(s, e.templateId),
-            )
-            .map((e) => {
-              const current = l.minigames.find(
-                (v) => v.eventInstanceId === e.id,
-              );
-              const kind =
-                current?.kind ??
-                eventTemplate(e.templateId)?.choices.find((c) => c.game)?.game;
-              if (!kind) return null;
-              return (
-                <button
-                  key={e.id}
-                  onClick={() =>
-                    update((w) => startMiniGame(w, e.id, kind), "")
-                  }
-                >
-                  <small>{eventTemplate(e.templateId)?.title}</small>
-                  <b>{games[kind]}</b>
-                  <span>
-                    {!current
-                      ? "开局"
-                      : current.status === "playing" ||
-                          current.status === "paused"
-                        ? "继续"
-                        : "查看结果"}
-                  </span>
-                </button>
-              );
-            })}
-        </div>
-        <button onClick={() => patchUI({ panel: "events" })}>
-          前往生涯事件
-        </button>
-      </div>
-    );
+  if (!g) return <p>请在城中或署内点选来人。</p>;
   const done = ["completed", "delegated"].includes(g.status),
     disabled = g.status !== "playing",
     event = l.events.find((e) => e.id === g.eventInstanceId),
@@ -966,7 +887,7 @@ function MiniGames(props: LifeUIProps) {
           onClick={() =>
             update(
               (w) => finishMiniGame(w, g.id),
-              "小游戏结果已保存，请返回事件采用方案",
+              "小游戏结果已保存，请回到对话采用方案",
             )
           }
         >
@@ -980,7 +901,7 @@ function MiniGames(props: LifeUIProps) {
             })
           }
         >
-          返回关联事件
+          回到对话
         </button>
       </div>
       {!done && available && (

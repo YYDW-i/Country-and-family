@@ -13,11 +13,10 @@ import {
 import { FOCUSES, POSITIONS, RANKS } from "../catalog";
 import { appointmentCandidates } from "../engine";
 import { promotionReportGap } from "../government";
-import { eventTemplate } from "../eventCatalog";
-import { localEncounter } from "../life";
+
 import { promotionMerit } from "../military";
-import { eventInOffice, seniorCivil } from "../authority";
-import { caseFor, hearingFor } from "../hearings";
+import { seniorCivil } from "../authority";
+
 import { petitionEchoes } from "../petitions";
 import type { CareerState } from "../types";
 import { backgrounds } from "./assets";
@@ -98,7 +97,7 @@ export function MonthlyGuide({ state: s, patchUI }: Props) {
 }
 function GuideContents({ state: s, patchUI }: Props) {
   const p = s.player,
-    { military: m, government: g, life } = s.expansion!,
+    { military: m, life } = s.expansion!,
     army = m.office;
   const pos = POSITIONS.findIndex((v) => v.id === p.positionId),
     next = pos < 0 ? undefined : POSITIONS[pos + 1];
@@ -118,18 +117,7 @@ function GuideContents({ state: s, patchUI }: Props) {
           }
         : { panel },
     );
-  const events = life.events
-    .filter((e) => e.status === "open" && eventInOffice(s, e.templateId))
-    .sort((a, b) => a.deadline - b.deadline);
-  const tasks = s.tasks.filter((t) =>
-    ["pending", "review", "overdue"].includes(t.status),
-  );
-  const dockets = g.dockets.filter(
-    (d) =>
-      d.officeId === p.positionId && ["pending", "overdue"].includes(d.status),
-  );
-  const meet = localEncounter(s),
-    echo = petitionEchoes(s);
+  const echo = petitionEchoes(s);
   const target = next ? promotionReportGap(s, pos + 1) : "";
   const stats: [string, number, number][] = next
     ? [
@@ -247,29 +235,11 @@ function GuideContents({ state: s, patchUI }: Props) {
             <>
               <h4>
                 <Feather size={16} />
-                本月政务　{tasks.length + dockets.length || "已清"}
+                本月政务
               </h4>
-              {tasks.map((t) =>
-                action(
-                  t.title,
-                  t.status === "overdue" ? "逾期" : "亲批",
-                  "tasks",
-                  t.id,
-                ),
-              )}
-              {dockets.map((d) =>
-                action(
-                  d.title,
-                  d.status === "overdue" ? "逾期" : d.urgent ? "急件" : "常务",
-                  "government",
-                  d.id,
-                ),
-              )}
-              {action(
-                caseFor(s.month).title,
-                hearingFor(s).filed ? "回看案卷" : "选办 · 听讼",
-                "hearing",
-              )}
+              <p>
+                清晨到衙门上值，点右上方来人听取陈情。左下方奏疏可查各房汇报，点「退」下班。
+              </p>
               {echo.map((line) => (
                 <p className="ink-echo" key={line}>
                   回音　{line}
@@ -306,24 +276,11 @@ function GuideContents({ state: s, patchUI }: Props) {
           )}
           <h4>
             <BookOpen size={16} />
-            事件与相逢　·　自选
+            街巷与家事
           </h4>
-          {meet &&
-            action(meet.title + " · " + meet.name, "结缘 · 1 时段", "family")}
-          {events.map((e) =>
-            action(
-              eventTemplate(e.templateId)?.title ?? "见闻",
-              e.deadline === s.month
-                ? "本月截止"
-                : "余 " + (e.deadline - s.month) + " 月",
-              "events",
-              e.id,
-            ),
-          )}
-          {!meet && !events.length && <p>今日无新信，闲时可回家走走。</p>}
+          <p>点城中圆形人像听取见闻。深夜过后自动换月。</p>
           <footer>
             <Heart size={15} /> {action("家书与亲情", "家庭", "family")}
-            {action("月末结算", "预览", "month")}
           </footer>
         </>
       )}

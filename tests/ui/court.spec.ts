@@ -34,12 +34,11 @@ for (const viewport of [
     await click("升堂理事");
     await shot("县署");
     await expect(page.getByTestId("career-ap")).toContainText("清晨");
-    await click(/来文匣/);
+    await click("奏疏");
     await shot("公署");
-    await page
-      .getByRole("dialog")
-      .getByRole("button", { name: /升堂断案/ })
-      .click();
+    await click("合卷");
+    await click("奏");
+    await click("堂审案卷");
     await click(/询问船娘/);
     await click(/采信 · 船尾竹牌/);
     await click(/询问栈丁/);
@@ -50,7 +49,13 @@ for (const viewport of [
     await expect(page.getByRole("dialog")).toContainText("据实采纳");
     await page.keyboard.press("Escape");
     await expect(page.getByTestId("career-ap")).toContainText("清晨");
-    await click("游艺阁");
+    await click("奏");
+    await click("幕僚代办");
+    await click("照此办理");
+    await expect(page.getByTestId("career-ap")).toContainText("清晨");
+    await click("退");
+    await click(/灯棚缺了一角/);
+    await click("细问原委");
     await click(/九宫点灯/);
     const lamp = page.locator(".festival-board button").first();
     const before = await lamp.getAttribute("aria-pressed");
@@ -61,17 +66,16 @@ for (const viewport of [
     );
     await expect(lamp).not.toHaveCSS("background-image", "none");
     await shot("点灯");
-    await click("返回关联事件");
+    await click("回到对话");
     await expect(page.getByRole("dialog")).toContainText("灯棚缺了一角");
     await shot("见闻");
     await page.keyboard.press("Escape");
-    await click("游艺阁");
+    await click(/印坊里的小徒弟/);
+    await click("细问原委");
     await click(/印花寻双/);
     await page.locator(".festival-board button").nth(1).click();
     await shot("寻双");
     await page.keyboard.press("Escape");
-    await click("常务代办");
-    await click("照此办理");
-    await expect(page.getByTestId("career-ap")).toContainText("清晨");
+    await expect(page.getByTestId("career-ap")).toContainText("晌午");
   });
 }
