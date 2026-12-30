@@ -1,254 +1,34 @@
 import { useState } from "react";
-import {
-  ChevronRight,
-  House,
-  MessageCircle,
-  X,
-  Heart,
-  BookOpen,
-  Users,
-  MapPin,
-  Feather,
-  Gift,
-  Shield,
-  ArrowLeft,
-} from "lucide-react";
+import { ChevronRight, MessageCircle } from "lucide-react";
 import { PersonPortrait } from "./PersonPortrait";
 import { identityOf } from "./PersonalScroll";
 import { backgrounds, portraits } from "./assets";
 import type { CareerState, CareerPerson } from "../types";
 import {
   familyAction,
-  lifeLocation,
   getLife,
   interactLifePerson,
   localEncounter,
   marriageCandidates,
   playEncounter,
-  storySpouse,
 } from "../life";
-import { here, seasonDate, finishPhase } from "../journey";
+import { here } from "../journey";
 import { takeDay, type Outing } from "../streets";
-type SceneProps = {
-  s: CareerState;
-  commit: (n: CareerState) => void;
-  exit: () => void;
-  open: (n: string) => void;
-};
+import { FOCUSES } from "../catalog";
+import { ageLabel } from "../household";
 export function Scenery({ area }: { area: number }) {
   return (
     <div
       className="court-art"
       style={{
-        backgroundImage: "url(" + portraits["city-seasons"] + ")",
+        backgroundImage:
+          "url(" + portraits[area >= 4 ? "household" : "city-seasons"] + ")",
         backgroundPosition:
-          (area % 2 ? "right" : "left") + " " + (area >= 2 ? "bottom" : "top"),
+          (area % 2 ? "right" : "left") +
+          " " +
+          (area % 4 >= 2 ? "bottom" : "top"),
       }}
     />
-  );
-}
-export function Estate({ s, commit, exit, open }: SceneProps) {
-  const [room, walk] = useState<"自宅" | "后院" | "卧房">("自宅"),
-    [chosen, see] = useState(""),
-    [note, say] = useState("");
-  const life = getLife(s),
-    relatives = life.family.filter((r) => r.alive);
-  const family = relatives.filter((r) =>
-    room === "卧房"
-      ? r.relation === "spouse"
-      : room === "后院"
-        ? ["child", "spouse"].includes(r.relation)
-        : true,
-  );
-  const who =
-    family.find((r) => r.id === chosen) ??
-    (room === "卧房" ? family[0] : undefined);
-  const face = (id: string) => {
-    const r = relatives.find((v) => v.id === id)!;
-    const npc = s.people.find((v) => v.id === r.adultPersonId);
-    return npc ? (
-      <PersonPortrait person={npc} />
-    ) : (
-      <img
-        alt=""
-        src={
-          portraits[
-            r.relation === "father"
-              ? "ordinary-elder"
-              : r.relation === "mother"
-                ? "ordinary-scholar"
-                : "ordinary-clerk"
-          ]
-        }
-      />
-    );
-  };
-  const title = {
-    father: "父亲",
-    mother: "母亲",
-    spouse: "妻子",
-    child: "子女",
-  };
-  const act = (kind: "visit" | "care" | "plan-child" | "leave") => {
-    try {
-      const n = familyAction(s, kind, who?.id);
-      if (n.prologue) {
-        n.prologue.feedback = n.history.at(-1)!.text;
-        finishPhase(n, true);
-      }
-      say(n.history.at(-1)!.text);
-      commit(n);
-    } catch (e) {
-      say((e as Error).message);
-    }
-  };
-  const move = (r: typeof room) => {
-    walk(r);
-    see("");
-    say("");
-  };
-  const distant = !!who && who.location !== lifeLocation(s);
-  const away = s.prologue
-    ? s.prologue.path === "martial" ||
-      here(s).id !== "county-" + s.prologue.calendar.home
-    : distant;
-  return (
-    <section className="residence">
-      {room === "卧房" ? (
-        <div
-          className="room-ink"
-          style={{ backgroundImage: "url(" + backgrounds.home + ")" }}
-        />
-      ) : (
-        <Scenery area={room === "自宅" ? 0 : 1} />
-      )}
-      <div className="estate-ribbon">
-        <small>
-          {s.player.name}　·　{room === "自宅" ? "一门灯火" : "庭深人静"}
-        </small>
-        <h2>{room}</h2>
-      </div>
-      <nav className="districts" aria-label="宅中去处">
-        <button onClick={() => move("自宅")} aria-pressed={room === "自宅"}>
-          <House />
-          自宅
-        </button>
-        <button onClick={() => move("后院")} aria-pressed={room === "后院"}>
-          <Feather />
-          后院
-        </button>
-        {room !== "自宅" && (
-          <button onClick={() => move("卧房")} aria-pressed={room === "卧房"}>
-            <Heart />
-            卧房
-          </button>
-        )}
-        <button onClick={() => open(s.prologue ? "relatives" : "family")}>
-          <Users />
-          {s.prologue ? "家中名册" : "家书与亲属"}
-        </button>
-        {!s.prologue && (
-          <button onClick={() => open("record")}>
-            <BookOpen />
-            纪年手卷
-          </button>
-        )}
-        <button onClick={exit}>
-          <ArrowLeft />
-          回城
-        </button>
-      </nav>
-      {!who && (
-        <div className="estate-caption">
-          {room === "自宅"
-            ? away
-              ? "在外奔波，见字如面。点亲人寄出家书。"
-              : "家里饭菜正热。点下方亲人说说话。"
-            : room === "后院"
-              ? "穿过月洞门就是卧房，家眷在这里小憩。"
-              : "尚未成家。出门访友，在相逢故事中结识有缘人。"}
-        </div>
-      )}
-      {who && (
-        <section className="relative-detail">
-          <div className="relative-art">{face(who.id)}</div>
-          <article>
-            <small>
-              {title[who.relation]}　／　{seasonDate(s)}
-            </small>
-            <h2>{who.name}</h2>
-            <p>
-              {who.age} 岁　·　亲情 {who.affection}　·　健康{" "}
-              {Math.round(who.health)}
-            </p>
-            <p>
-              {who.relation === "spouse"
-                ? life.pregnancyDue
-                  ? "家中正在准备迎接新生儿。"
-                  : "灯下话家常，近日可有什么新鲜事？"
-                : who.relation === "child"
-                  ? "今日的功课做完了，一起到院子里走走吧。"
-                  : "出门在外，记得添衣，累了就歇会儿。"}
-            </p>
-            <div className="place-actions">
-              <button onClick={() => act("visit")}>
-                {away
-                  ? distant
-                    ? "寄家书 · 4 两"
-                    : "寄家书"
-                  : who.relation === "spouse"
-                    ? "灯下谈心"
-                    : "陪伴"}
-              </button>
-              <button onClick={() => act("care")}>请医 · 5 两</button>
-              {who.relation === "spouse" && (
-                <>
-                  {!s.prologue && (
-                    <button onClick={() => act("leave")}>
-                      <Gift size={15} />
-                      请假探亲 · 8 两
-                    </button>
-                  )}
-                  {!s.prologue && storySpouse(s) && (
-                    <button
-                      disabled={!!life.pregnancyDue}
-                      onClick={() => act("plan-child")}
-                    >
-                      商议添丁 · 6 两
-                    </button>
-                  )}
-                </>
-              )}
-            </div>
-            <small role="status">{note || "每次相处占一个时段"}</small>
-          </article>
-          <button
-            className="close-card"
-            aria-label="合上家书"
-            onClick={() => move(room === "卧房" ? "后院" : room)}
-          >
-            <X />
-          </button>
-        </section>
-      )}
-      <nav className="face-row" aria-label="亲人">
-        {family.map((r) => (
-          <button
-            key={r.id}
-            className="face-card"
-            aria-pressed={who?.id === r.id}
-            onClick={() => {
-              see(r.id);
-              say("");
-            }}
-          >
-            {face(r.id)}
-            <small>{title[r.relation]}</small>
-            <b>{r.name}</b>
-          </button>
-        ))}
-      </nav>
-    </section>
   );
 }
 export function Neighbours({
@@ -256,6 +36,8 @@ export function Neighbours({
   people,
   commit,
   exit,
+  meet,
+  backdrop = backgrounds.town,
   outskirts = false,
 }: {
   s: CareerState;
@@ -263,12 +45,15 @@ export function Neighbours({
   commit: (n: CareerState) => void;
   exit: () => void;
   outskirts?: boolean;
+  meet?: (id: string) => void;
+  backdrop?: string;
 }) {
   const meeting = localEncounter(s),
     [chosen, see] = useState(""),
     [line, setLine] = useState(-1),
     [notice, tell] = useState(""),
-    [page, turn] = useState(0);
+    [page, turn] = useState(0),
+    [profile, view] = useState(false);
   const ordered = [...people].sort(
     (a, b) => Number(b.id === meeting?.id) - Number(a.id === meeting?.id),
   );
@@ -277,9 +62,11 @@ export function Neighbours({
   const partner =
     npc &&
     marriageCandidates(s).some((c) => c.id === npc.id) &&
-    !getLife(s).family.some((r) => r.alive && r.relation === "spouse");
+    getLife(s).family.filter((r) => r.alive && r.relation === "spouse").length <
+      3;
   const choose = (id: string) => {
     see(id);
+    view(false);
     setLine(-1);
     tell("");
   };
@@ -304,9 +91,30 @@ export function Neighbours({
     }
   };
   const size = outskirts ? 3 : 5;
+  if (npc && profile)
+    return (
+      <CharacterSheet
+        npc={{ ...npc, location: here(s).name }}
+        close={() => view(false)}
+      />
+    );
   if (npc && line >= 0)
     return (
-      <div className="scene-dialogue" role="dialog" aria-label="对话">
+      <div
+        className="scene-dialogue"
+        style={{
+          backgroundImage:
+            "linear-gradient(transparent,#30211677),url(" +
+            (story?.id === "person-6"
+              ? portraits.archives
+              : story?.id === "person-1"
+                ? backgrounds.river
+                : backdrop) +
+            ")",
+        }}
+        role="dialog"
+        aria-label="对话"
+      >
         <div className={"face-card" + (!line ? " listening" : "")}>
           <PersonPortrait person={npc} />
           <b>{npc.name}</b>
@@ -378,7 +186,12 @@ export function Neighbours({
               <small>
                 {v.id === meeting?.id ? "相逢" : v.met ? "故交" : "路人"}
               </small>
-              <b>{v.name}</b>
+              <b>
+                {v.name}
+                <em>
+                  {ageLabel(v.age)} · {v.age} 岁
+                </em>
+              </b>
               <MessageCircle size={18} />
             </button>
           ))}
@@ -404,6 +217,8 @@ export function Neighbours({
             <b>{npc.name}</b>
           </div>
           <nav>
+            <button onClick={() => view(true)}>查看</button>
+            {meet && <button onClick={() => meet(npc.id)}>共事与聘任</button>}
             <button
               onClick={() => {
                 tell("");
@@ -429,7 +244,9 @@ export function Neighbours({
             <small>
               {story?.title ?? npc.specialty} · {npc.personality}
             </small>
-            <h3>{npc.name}</h3>
+            <h3>
+              {npc.name}　{npc.age} 岁
+            </h3>
             <p>
               好感 {npc.affection}　信任 {npc.trust}
             </p>
@@ -443,6 +260,314 @@ export function Neighbours({
         </div>
       )}
       {!npc && notice && <div className="estate-caption">{notice}</div>}
+    </section>
+  );
+}
+
+export function CharacterSheet({
+  npc,
+  close,
+}: {
+  npc: CareerPerson;
+  close: () => void;
+}) {
+  return (
+    <div className="character-sheet" role="dialog" aria-label="人物属性">
+      <div className="face-card">
+        <PersonPortrait person={npc} />
+      </div>
+      <article>
+        <small>
+          {npc.location}　·　{ageLabel(npc.age)} {npc.age} 岁　·　
+          {npc.personality}
+        </small>
+        <h2>{npc.name}</h2>
+        <p>
+          {npc.specialty}　／　{npc.stance}
+        </p>
+        {FOCUSES.map((k) => (
+          <label key={k.id}>
+            {k.name}
+            <meter min={0} max={100} value={npc.abilities[k.id]} />
+            <b>{npc.abilities[k.id]}</b>
+          </label>
+        ))}
+        <p>
+          信任 {npc.trust}　好感 {npc.affection}
+        </p>
+        <button onClick={close}>返回</button>
+      </article>
+    </div>
+  );
+}
+type Host = {
+  name: string;
+  line: string;
+  reply?: string;
+  action?: string;
+  run?: () => void;
+  age?: number;
+};
+export function Hosts({
+  s,
+  hosts,
+  site,
+}: {
+  s: CareerState;
+  hosts: Host[];
+  site: string;
+}) {
+  const [idx, select] = useState(-1),
+    [page, go] = useState(0);
+  const h = hosts[idx];
+  const face = (v: Host, i: number): CareerPerson => ({
+    id: /役|侍卫|校尉/.test(v.name)
+      ? "guard"
+      : /主官|考官|提学|引礼|县丞|长官/.test(v.name)
+        ? "examiner"
+        : "host-" + i,
+    name: v.name,
+    age: v.age ?? (i ? 32 : 51),
+    personality: i ? "直爽" : "持重",
+    location: here(s).name,
+    historical: false,
+    prototype: "",
+    trust: 30,
+    affection: 20,
+    positionId: null,
+    availableMonth: 1,
+    met: true,
+    specialty: site + " · " + v.name,
+    stance: i ? "尽职" : "秉公",
+    abilities: i
+      ? {
+          learning: 38,
+          administration: 51,
+          leadership: 67,
+          social: 47,
+          insight: 62,
+        }
+      : {
+          learning: 81,
+          administration: 76,
+          leadership: 54,
+          social: 63,
+          insight: 73,
+        },
+  });
+  if (!h)
+    return (
+      <nav className="face-row" aria-label="此处人物">
+        {hosts.map((v, i) => (
+          <button
+            key={v.name}
+            className="face-card"
+            onClick={() => {
+              select(i);
+              go(0);
+            }}
+          >
+            <PersonPortrait person={face(v, i)} />
+            <small>{v.action ? "有事" : "问候"}</small>
+            <b>
+              {v.name}
+              <em>{face(v, i).age} 岁</em>
+            </b>
+          </button>
+        ))}
+      </nav>
+    );
+  const npc = face(h, idx);
+  if (page === 2) return <CharacterSheet npc={npc} close={() => go(0)} />;
+  return (
+    <Talk
+      s={s}
+      npc={npc}
+      title={site}
+      line={page === 1 ? (h.reply ?? h.line) : h.line}
+    >
+      {page === 0 && <button onClick={() => go(2)}>查看</button>}
+      {!page && h.reply ? (
+        <button onClick={() => go(1)}>对话</button>
+      ) : (
+        h.action && <button onClick={h.run}>{h.action}</button>
+      )}
+      <button onClick={() => select(-1)}>告辞</button>
+    </Talk>
+  );
+}
+export function Talk({
+  s,
+  npc,
+  title,
+  line,
+  children,
+  player = false,
+}: {
+  s: CareerState;
+  npc: Pick<CareerPerson, "id" | "name"> & Partial<CareerPerson>;
+  title: string;
+  line: string;
+  children: React.ReactNode;
+  player?: boolean;
+}) {
+  return (
+    <div className="scene-dialogue" role="dialog" aria-label={title}>
+      <div className={"face-card" + (player ? " listening" : "")}>
+        <PersonPortrait person={npc} />
+        <b>{npc.name}</b>
+      </div>
+      <article>
+        <small>
+          {player ? s.player.name : npc.name}　／　{title}
+        </small>
+        <p key={line}>{line}</p>
+        <div className="place-actions">{children}</div>
+      </article>
+      <div className={"face-card" + (!player ? " listening" : "")}>
+        <img src={identityOf(s).portrait} alt="" />
+        <b>{s.player.name}</b>
+      </div>
+    </div>
+  );
+}
+const witnesses: Record<string, [string, string, string, number]> = {
+  漏雨的书摊: [
+    "书贩",
+    "这本书只剩最后一册了！再淋一阵，墨迹就散了。",
+    "我先把袖子挽起来。你看，是先救书，还是护住棚子？",
+    30,
+  ],
+  迟归的渡船: [
+    "渡翁",
+    "船上还剩两个位子，岸上却有一家三口。",
+    "我看还有些天光，兴许赶得及。",
+    65,
+  ],
+  石阶上的灯: [
+    "灯匠",
+    "油钱倒有了，只是桥头风大，灯笼怎么挂才稳？",
+    "这几处檐角倒能借力。",
+    42,
+  ],
+  无主的家信: [
+    "茶博士",
+    "失主怕是急坏了。你瞧，这半枚印可认得？",
+    "只看得出是个葫芦，还有一丝药香。",
+    30,
+  ],
+  巷口量米: [
+    "米铺掌柜",
+    "老人家说少了半升。伙计用了旧斗，仓里却领了新斗，哪个才准？",
+    "两只斗沿都有磨痕。县里封存的官斗可还在？",
+    48,
+  ],
+  旧桥新痕: [
+    "老石匠",
+    "新补的石灰又裂了。我怕是桥脚下出了事。",
+    "水位刚落，倒是个察看桥墩的好时候。",
+    61,
+  ],
+  灯市散场: [
+    "巡街衙役",
+    "鼓声一响，人全散了。这几个孩子只记得家门前有棵槐树。",
+    "我听他们的乡音，像是南村来的。",
+    32,
+  ],
+  新刻的碑: [
+    "刻工",
+    "错一个字就要重凿，碑上到底该刻哪一年？",
+    "先收起凿子，咱们找旧图核对。",
+    41,
+  ],
+  清晨涨水: [
+    "船户",
+    "水没过了石桩，再涨半尺就要把菜船拽翻了！",
+    "上游还在落雨，得先寻个稳当的泊位。",
+    45,
+  ],
+  茶楼新曲: [
+    "说书人",
+    "我这唱本只到将军出关。客人都等着他回家呢！",
+    "待我听听上半折，或能帮上一把。",
+    58,
+  ],
+  纸鸢落瓦: [
+    "绣坊学徒",
+    "那纸鸢是替师父送信的，线头还系着个布袋！",
+    "瓦滑，别急着上屋。",
+    22,
+  ],
+  风雪关邮: [
+    "驿卒",
+    "雪一封山，这几车棉衣怕是开春才能送到了。",
+    "我认得关外的岔路，让我看一眼邮签。",
+    34,
+  ],
+};
+export function StreetTale({
+  s,
+  entry,
+  exit,
+  resolve,
+}: {
+  s: CareerState;
+  entry: readonly string[];
+  exit: () => void;
+  resolve: (n: 0 | 1) => void;
+}) {
+  const [step, go] = useState(0),
+    [choice, pick] = useState<0 | 1>();
+  const [name, first, reply, age] = witnesses[entry[0]],
+    rice = entry[0] === "巷口量米";
+  const bg = /水|船|桥|灯$/.test(entry[0])
+    ? backgrounds.river
+    : /书|碑/.test(entry[0])
+      ? portraits.archives
+      : entry[0] === "风雪关邮"
+        ? portraits.watchfire
+        : backgrounds.town;
+  return (
+    <section
+      className="tale-stage"
+      style={{ backgroundImage: "url(" + bg + ")" }}
+    >
+      {rice && <Scenery area={6} />}
+      <Talk
+        s={s}
+        npc={{ name, id: name.includes("衙役") ? "guard" : "passer", age }}
+        player={step === 1}
+        title={entry[0]}
+        line={
+          choice !== undefined
+            ? rice
+              ? choice
+                ? "劳烦你先把两车米分开，等官斗一到，少的逐户补足。"
+                : "官斗一校，旧斗果然小了半升！我这就按名册给街坊补粮。"
+              : entry[choice + 4]
+            : [first, reply, entry[1]][step]
+        }
+      >
+        {choice !== undefined ? (
+          <button onClick={() => resolve(choice)}>办妥此事 · 一个时段</button>
+        ) : step < 2 ? (
+          <button onClick={() => go(step + 1)}>
+            {step ? "听下去" : "上前询问"}
+          </button>
+        ) : (
+          ([0, 1] as const).map((n) => (
+            <button key={n} onClick={() => pick(n)}>
+              {entry[2 + n]} ·{" "}
+              {n
+                ? "家财 +5"
+                : s.prologue?.path === "martial"
+                  ? "统率 +2"
+                  : "洞察 +2"}
+            </button>
+          ))
+        )}
+        <button onClick={exit}>告辞</button>
+      </Talk>
     </section>
   );
 }

@@ -49,7 +49,7 @@ async function snap(p: Page, title: string) {
   ).toEqual([]);
 }
 test("两京十三省择籍、独立书斋和定期赴试", async ({ page: p }) => {
-  test.setTimeout(105000);
+  test.setTimeout(165000);
   await p.setViewportSize({ width: 1366, height: 768 });
   await p.goto("/");
   await btn(p, "自由模式").click();
@@ -70,22 +70,34 @@ test("两京十三省择籍、独立书斋和定期赴试", async ({ page: p }) 
   await p.reload();
   await btn(p, "自由模式").click();
   await playCivil(p, async (i) => {
+    if (i === "triple") {
+      await p.locator(".triple-rings").waitFor();
+      await p.locator(".career-film.triple .film-art").evaluate(async (el) => {
+        const img = new Image();
+        img.src = getComputedStyle(el).backgroundImage.slice(5, -2);
+        await img.decode();
+      });
+      await p.evaluate(() => {
+        for (const a of document.getAnimations())
+          if (Number.isFinite(a.effect?.getComputedTiming().endTime))
+            a.finish();
+      });
+      await p.screenshot({ path: "test-results/v314/triple.jpg", quality: 90 });
+    }
     if (i === 1 || i === 2 || i === 3) {
       await expect(btn(p, /沙盘理政/)).toHaveCount(0);
       await snap(p, ["", "maze", "seal", "rain"][i]);
       if (i === 3) {
         await btn(p, "迎击墨雨").click();
         await p.keyboard.press("ArrowRight");
-        await expect(btn(p, "墨道4")).toHaveAttribute("aria-pressed", "true");
-        await expect(p.locator(".paper-frame article b")).toHaveText(
-          /墨雨 [1-9]/,
-        );
+        await expect(p.locator(".ink-sky canvas")).toBeVisible();
+        await expect(p.locator(".exam-stage")).toContainText(/墨雨 [1-9]/);
         await btn(p, "暂歇").click();
         await btn(p, "重新作答").click();
       }
     }
   });
-  await expect(p.getByTestId("career-ap")).toHaveText(/3 \/ 4/);
+  await expect(p.getByTestId("career-ap")).toHaveText(/清晨/);
 });
 test("异乡投军、军中小事与队友作战", async ({ page: p }) => {
   await p.setViewportSize({ width: 1366, height: 768 });

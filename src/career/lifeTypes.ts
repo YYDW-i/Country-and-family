@@ -25,6 +25,7 @@ export interface Hire {
   opinionConflicts: number;
 }
 export interface Relative {
+  motherId?: string;
   id: string;
   name: string;
   relation: "father" | "mother" | "spouse" | "child";
@@ -156,6 +157,8 @@ export interface LifeState {
   hires: Hire[];
   family: Relative[];
   familyHome: string;
+  residence?: string;
+  motherId?: string;
   marriagePreference: "open" | "unmarried";
   pregnancyDue: number | null;
   childSequence: number;

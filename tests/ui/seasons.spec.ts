@@ -73,7 +73,7 @@ test("四时游历与宅院对话，次月抵达京师，童生止步宫门", as
   await expect(time).toContainText("清晨");
   await click("撑起书架");
   await expect(time).toContainText("晌午");
-  await click("城镇");
+  await click("回城");
   await click("地图");
   await click("直达京师");
   await snap(p, "map");
@@ -94,10 +94,14 @@ test("四时游历与宅院对话，次月抵达京师，童生止步宫门", as
   await expect(time).toContainText("清晨");
   await expect(p.getByTestId("career-date")).toContainText("二月");
   await expect(p.locator(".street-title")).toContainText("京师");
+  await click("启程");
   await snap(p, "capital");
   await click("皇城");
-  await expect(p.locator(".street-room")).toContainText("正三品");
+  await p.locator(".face-card").first().click();
+  await expect(p.locator(".scene-dialogue")).toContainText("正三品");
   await snap(p, "locked");
+  await click("告辞");
+  await click("回城");
   await click("衙门");
   await expect(btn(p, "验引入场")).toHaveCount(0);
 });
@@ -109,20 +113,26 @@ test("本月本地验引，跨城考点与错地拦截", async ({ page: p }) => 
   await click("入城游学");
   await click("衙门");
   await expect(btn(p, "验引入场")).toHaveCount(0);
+  await click("回城");
   await click("街市");
   await p.getByRole("button", { name: /听书/ }).click();
   await click("进入下月");
+  if (await btn(p, "启程").isVisible()) await click("启程");
   await click("考历");
   await expect(btn(p, "入场应试")).toHaveCount(0);
   await click("返回城镇");
   await click("贡院");
   await expect(btn(p, "验引入场")).toHaveCount(0);
   await snap(p, "hall");
+  await click("回城");
   await click("衙门");
   await snap(p, "gate");
   p.once("dialog", (dialog) => dialog.dismiss());
   await click("进入下月");
+  if (await btn(p, "启程").isVisible()) await click("启程");
   await expect(p.getByTestId("career-date")).toContainText("二月");
+  await p.locator(".face-card").first().click();
+  await click("对话");
   await click("验引入场");
   await click("入场应试");
   for (const word of ["敏而", "好学", "不耻", "下问"]) await click(word);
@@ -135,12 +145,17 @@ test("本月本地验引，跨城考点与错地拦截", async ({ page: p }) => 
   await click("返回城镇");
   await expect(p.getByTestId("career-ap")).toContainText("黄昏");
   await click("进入下月");
+  if (await btn(p, "启程").isVisible()) await click("启程");
   await expect(p.getByTestId("career-date")).toContainText("泉州府");
   await click("衙门");
   await expect(btn(p, "验引入场")).toHaveCount(0);
   await click("进入下月");
+  if (await btn(p, "启程").isVisible()) await click("启程");
   await click("衙门");
-  await expect(p.locator(".street-room")).toContainText("洞察4点");
+  await p.locator(".face-card").first().click();
+  await expect(p.locator(".scene-dialogue")).toContainText("洞察4点");
+  await click("告辞");
+  await click("回城");
   await expect(btn(p, "验引入场")).toHaveCount(0);
   await click("书斋");
   await snap(p, "books");
@@ -149,6 +164,8 @@ test("本月本地验引，跨城考点与错地拦截", async ({ page: p }) => 
   await click("研习完毕");
   await click("返回城镇");
   await click("衙门");
+  await p.locator(".face-card").first().click();
+  await click("对话");
   await expect(btn(p, "验引入场")).toBeVisible();
 });
 test("高官任内启程，下月进京，实职通过宫门", async ({ page: p }) => {
@@ -162,11 +179,15 @@ test("高官任内启程，下月进京，实职通过宫门", async ({ page: p 
   await expect(p.getByTestId("career-date")).not.toContainText("京城");
   await btn(p, "月末结算").click();
   await btn(p, "确认并进入下月").click();
+  await btn(p, "启程").click();
   await expect(btn(p, "皇城")).toBeVisible();
   await btn(p, "皇城").click();
+  await p.locator(".face-card").first().click();
   await snap(p, "palace");
   await btn(p, "入朝议事").click();
-  await expect(p.getByRole("dialog")).toContainText("王朝稳定");
+  await expect(p.getByRole("dialog", { name: "朝廷局势" })).toContainText(
+    "王朝稳定",
+  );
 });
 
 test("低阶官员到京仍受门禁", async ({ page: p }) => {
@@ -175,6 +196,7 @@ test("低阶官员到京仍受门禁", async ({ page: p }) => {
   s.ui.scene = "town";
   await loadFull(p, s);
   await btn(p, "皇城").click();
+  await p.locator(".face-card").first().click();
   await expect(p.getByRole("dialog")).toContainText("宫门禁行");
   await expect(btn(p, "入朝议事")).toHaveCount(0);
 });

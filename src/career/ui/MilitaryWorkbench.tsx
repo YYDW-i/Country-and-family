@@ -209,7 +209,7 @@ export function MilitaryWorkbench({
                     )
                   }
                 >
-                  呈请批准拨款 · 1行动
+                  呈请批准拨款 · 署内同办
                 </button>
               </div>
               <div className="career-button-row">
@@ -234,14 +234,14 @@ export function MilitaryWorkbench({
                     )
                   }
                 >
-                  采购 · {militaryFoodCost(s, food)}两 · 1行动
+                  采购 · {militaryFoodCost(s, food)}两 · 署内同办
                 </button>
               </div>
               {jointAppointment(s) ? (
                 <button
                   onClick={() => update((w) => releaseCommand(w), "已交还军令")}
                 >
-                  交还军令 · 保留文职 · 1 行动
+                  交还军令 · 保留文职 · 署内同办
                 </button>
               ) : (
                 <>
@@ -316,7 +316,7 @@ export function MilitaryWorkbench({
                   }
                 >
                   操练 · {militaryPreparationQuote(s, a.id).trainingCost}两 /{" "}
-                  {militaryPreparationQuote(s, a.id).trainingFood}粮 / 1行动
+                  {militaryPreparationQuote(s, a.id).trainingFood}粮 / 署内同办
                 </button>
                 <button
                   onClick={() =>
@@ -327,7 +327,7 @@ export function MilitaryWorkbench({
                   }
                 >
                   休整 · {militaryPreparationQuote(s, a.id).recoveryCost}两 /{" "}
-                  {militaryPreparationQuote(s, a.id).recoveryFood}粮 / 1行动
+                  {militaryPreparationQuote(s, a.id).recoveryFood}粮 / 署内同办
                 </button>
                 <button
                   disabled={
@@ -355,7 +355,7 @@ export function MilitaryWorkbench({
                     )
                   }
                 >
-                  按余粮军费补员至多300人 · 每人2两/1粮 · 1行动
+                  按余粮军费补员至多300人 · 每人2两/1粮 · 署内同办
                 </button>
                 <label>
                   <input
@@ -518,7 +518,7 @@ export function MilitaryWorkbench({
                   )
                 }
               >
-                签领军令并进入部署 · {ids.length}支军团 · 1行动
+                签领军令并进入部署 · {ids.length}支军团 · 署内同办
               </button>
             </>
           )}

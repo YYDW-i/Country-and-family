@@ -17,6 +17,7 @@ import {
   worldMonth,
 } from "../journey";
 import { GOVERNMENT_LOCATIONS, travelGovernment } from "../government";
+import { moveHome, moveCost, residence } from "../life";
 import { EXAMS } from "../origins";
 import type { LocationId } from "../governmentTypes";
 
@@ -176,6 +177,31 @@ export function RouteMap({
           </div>
         )}
         <footer>
+          <div className="move-home">
+            <span>自宅 · {residence(s).name}</span>
+            <button
+              disabled={!chosen || !s.ap || residence(s).id === dest}
+              onClick={() => {
+                if (
+                  !window.confirm(
+                    "花 " +
+                      moveCost(s) +
+                      " 两将家眷迁往" +
+                      chosen!.name +
+                      "？占一个时段，本人行程另排。",
+                  )
+                )
+                  return;
+                try {
+                  apply(moveHome(s, dest));
+                } catch (e) {
+                  explain((e as Error).message);
+                }
+              }}
+            >
+              搬家至{chosen?.name} · {moveCost(s)} 两
+            </button>
+          </div>
           <b>
             {pending ? "已排定" : "预计"} · {displayMonth(worldMonth(s) + 1)}{" "}
             清晨

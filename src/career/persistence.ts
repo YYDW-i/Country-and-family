@@ -158,7 +158,7 @@ function validateCareer(value: unknown): asserts value is CareerState {
       integer(s.ap, 0, 4) &&
       (s.dutyMonth === undefined ||
         (integer(s.dutyMonth, 1, s.month) &&
-          (s.dutyMonth !== s.month || s.ap < 4))) &&
+          (s.dutyMonth !== s.month || !s.prologue))) &&
       integer(s.lastSettledMonth, 0, 2399) &&
       s.lastSettledMonth === s.month - 1,
     "月份、行动或结算标记无效",

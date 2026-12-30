@@ -1,4 +1,6 @@
-import { here, worldMonth } from "./journey";
+import { here, worldMonth, atlas, officeCities, finishPhase } from "./journey";
+import { departmentSpent } from "./departments";
+import { pregnancyMonth, marriageAge } from "./household";
 import { eventInOffice } from "./authority";
 import { heroines, storyWoman, encounterId, hasEncounter } from "./encounters";
 import { validateMiniGameSnapshot } from "./minigames";
@@ -9,13 +11,11 @@ import {
   HISTORICAL_PEOPLE,
   eventTemplate,
 } from "./eventCatalog";
-import type { Ability, CareerPerson, CareerState } from "./types";
+import type { Ability, CareerState } from "./types";
 import type {
   Duty,
-  EventChoice,
   EventTemplate,
   LifeEnding,
-  LifeEvent,
   LifeState,
   Relative,
   SpecialtyEffect,
@@ -81,7 +81,7 @@ function log(s: CareerState, text: string) {
     text,
   });
 }
-import { clockIn, onDuty, reserveDutyPoint } from "./workday";
+import { clockIn, inSession, checkDuty } from "./workday";
 function live(s: CareerState) {
   if (getLife(s).ending) throw new Error("生涯已进入终章，不能继续行动");
   if (ext(s).military?.pending) throw new Error("战役进行中，请先返回战报");
@@ -94,9 +94,8 @@ function checkSpending(
 ) {
   live(s);
   if (!Number.isSafeInteger(ap) || ap < 0 || s.ap < ap)
-    throw new Error("本月行动点不足");
-  if (ap > 0 && s.ap - ap < 1 && reserveDutyPoint(s) && !emergency)
-    throw new Error("最后一点行动须留给紧急公务，请先处理或委托");
+    throw new Error("本月时段不足");
+  if (ap && inSession(s) && !emergency) throw Error("请先退堂，再安排私事。");
   if (cost < 0 || !Number.isFinite(cost) || s.treasury.household < cost)
     throw new Error("家财不足，不能挪用公款");
 }
@@ -323,7 +322,7 @@ export function previewLifeChoice(
     choice: c,
     duty,
     reason,
-    apAfter: s.ap - 1,
+    apAfter: s.ap - (duty ? 0 : 1),
     householdAfter: s.treasury.household - c.household,
     publicAfter: s.treasury[publicAccount(s)] - c.publicCost,
     canAfford,
@@ -332,15 +331,19 @@ export function previewLifeChoice(
 }
 /** Public expenditure for the current office and month, excluding private household costs. */
 export function lifePublicSpending(s: CareerState): number {
-  return (ext(s).life?.publicLedger ?? [])
-    .filter(
-      (row: LifeState["publicLedger"][number]) =>
-        row.month === s.month && row.officeId === s.player.positionId,
-    )
-    .reduce(
-      (sum: number, row: LifeState["publicLedger"][number]) => sum + row.amount,
-      0,
-    );
+  return (
+    departmentSpent(s) +
+    (ext(s).life?.publicLedger ?? [])
+      .filter(
+        (row: LifeState["publicLedger"][number]) =>
+          row.month === s.month && row.officeId === s.player.positionId,
+      )
+      .reduce(
+        (sum: number, row: LifeState["publicLedger"][number]) =>
+          sum + row.amount,
+        0,
+      )
+  );
 }
 function publicAccount(s: CareerState): "county" | "national" {
   return ext(s).government?.officeLocationId === "capital" ||
@@ -384,7 +387,8 @@ function checkedLifeChoice(s: CareerState, eventId: string, choiceId: string) {
     ? publicAvailable(s, c.publicCost, c.minRank)
     : publicAccount(s);
   const duty = isOfficeEvent(s, t.id, c.ap);
-  checkSpending(s, 1, c.household, duty || t.urgent);
+  if (duty) checkDuty(s);
+  checkSpending(s, duty ? 0 : 1, c.household);
   return { t, c, account, duty };
 }
 export function resolveLifeEvent(
@@ -554,7 +558,7 @@ export function hirePerson(
   if (state.treasury.household < wage * 3)
     throw new Error("须预留至少三个月家财预算");
   const s = copy(state);
-  spend(s, 1, wage);
+  spend(s, inSession(s) ? 0 : 1, wage);
   const n = s.people.find((n) => n.id === p.id)!;
   n.positionId = `player-${role}`;
   getLife(s).hires.push({
@@ -762,6 +766,8 @@ export type FamilyAction =
   | "leave"
   | "marry"
   | "plan-child"
+  | "divorce"
+  | "outing"
   | "unmarried"
   | "open-marriage"
   | "literature"
@@ -826,8 +832,7 @@ export function marriageCandidates(s: CareerState) {
       storyWoman(p) &&
       hasEncounter(s, p.id) &&
       p.met &&
-      p.age >= 18 &&
-      s.player.age >= 18 &&
+      marriageAge(s, p.age) &&
       p.availableMonth <= s.month &&
       p.location === lifeLocation(s) &&
       !getLife(s).family.some((r) => r.adultPersonId === p.id),
@@ -862,6 +867,8 @@ export function familyAction(
       "leave",
       "marry",
       "plan-child",
+      "divorce",
+      "outing",
       "unmarried",
       "open-marriage",
       "literature",
@@ -892,12 +899,13 @@ export function familyAction(
     const p = marriageCandidates(s).find((p) => p.id === targetId);
     if (
       l.marriagePreference === "unmarried" ||
-      l.family.some((r) => r.relation === "spouse" && r.alive)
+      l.family.filter((r) => r.relation === "spouse" && r.alive).length >= 3
     )
       throw new Error("当前没有双方同意的婚姻安排");
     if (!p || p.affection < 65 || p.trust < 45)
       throw new Error("须先在本地剧情中结识成年女性，建立信任与好感");
-    if (l.family.length >= 8) throw new Error("一代亲属最多8名");
+    if (l.family.length + (l.pregnancyDue ? 1 : 0) >= 8)
+      throw Error("亲属名额不足，须为待产的孩子留位。");
     spend(s, 1, 8);
     l.family.push({
       id: `spouse-${p.id}`,
@@ -906,36 +914,92 @@ export function familyAction(
       age: p.age,
       health: 95,
       affection: p.affection,
-      location: lifeLocation(s),
+      location: l.familyHome,
       alive: true,
       education: null,
       educationMonths: 0,
       adultPersonId: p.id,
       companionMonth: s.month,
     });
-    l.familyHome = lifeLocation(s);
+    p.location = l.familyHome;
     log(s, `与${p.name}商定成婚，婚仪支出8两，尊重双方意愿。`);
     return s;
   }
-  if (kind === "plan-child") {
-    const spouse = l.family.find((r) => r.relation === "spouse" && r.alive);
+  const r = l.family.find(
+    (r) =>
+      r.alive &&
+      (targetId
+        ? r.id === targetId
+        : kind === "plan-child" && r.relation === "spouse"),
+  );
+  if (!r) throw new Error("亲属不存在或已故");
+  if (kind === "plan-child" || kind === "divorce" || kind === "outing") {
+    if (r.relation !== "spouse" || !atHome(s))
+      throw Error("请回自宅与伴侣商议。");
+    const partner = s.people.find((x) => x.id === r.adultPersonId);
+    if (kind === "divorce") {
+      if (l.pregnancyDue && (!l.motherId || r.id === l.motherId))
+        throw Error("伴侣待产，暂缓和离。");
+      spend(s, 1);
+      l.family = l.family.filter((x) => x.id !== r.id);
+      if (partner) {
+        partner.affection = 25;
+        partner.trust = 30;
+      }
+      log(s, "与" + r.name + "各立和离书，孩子仍在童安居生活。");
+      return s;
+    }
+    if (kind === "outing") {
+      spend(s, 1, 2);
+      r.affection = clamp(r.affection + 12);
+      r.health = clamp(r.health + 4);
+      r.companionMonth = s.month;
+      s.player.stress = clamp(s.player.stress - 10);
+      log(
+        s,
+        "【游园】与" +
+          r.name +
+          "携手放纸鸢，在桥边分食一包糖栗。亲情 +12，压力 −10。",
+      );
+      return s;
+    }
     if (
-      !spouse ||
-      !storySpouse(s) ||
-      spouse.affection < 60 ||
-      spouse.location !== lifeLocation(s) ||
-      spouse.health < 50 ||
+      !partner ||
+      !storyWoman(partner) ||
+      partner.name !== r.name ||
+      !hasEncounter(s, partner.id) ||
+      r.age < 18 ||
+      s.player.age < 18 ||
+      r.age >= 50 ||
+      r.affection < 60 ||
+      r.health < 50 ||
       l.pregnancyDue
     )
-      throw new Error("须伴侣健康、同住且双方愿意，或已有待产安排");
-    if (l.family.length >= 8) throw new Error("一代亲属最多8名");
+      throw Error(
+        "须双方成年且愿意，伴侣未满50岁、健康≥50、亲情≥60，家中无人待产。",
+      );
+    if (l.family.length >= 8) throw Error("一代亲属最多8名");
     spend(s, 1, 6);
-    l.pregnancyDue = s.month + 9;
-    log(s, "双方商议养育子女，预留6两准备费用，预计九个月后添丁。");
+    r.affection = clamp(r.affection + 5);
+    r.companionMonth = s.month;
+    if (random(s) < 0.4) {
+      l.motherId = r.id;
+      l.pregnancyDue = s.month + 9;
+      log(
+        s,
+        "【有喜】月光落在窗纸上，" +
+          r.name +
+          "轻声道，家里怕是要添一双筷子了。医者来报喜脉，约九个月后临盆。",
+      );
+    } else
+      log(
+        s,
+        "【月下】和" +
+          r.name +
+          "凭栏赏花，谈起初见时的光景。虽未有喜，情谊更深。",
+      );
     return s;
   }
-  const r = l.family.find((r) => r.id === targetId && r.alive);
-  if (!r) throw new Error("亲属不存在或已故");
   if (["literature", "military", "commerce"].includes(kind)) {
     if (r.relation !== "child" || r.age >= 18)
       throw new Error("只有未成年子女可安排教养");
@@ -981,6 +1045,7 @@ export function relocateFamily(state: CareerState, mode: "together" | "alone") {
       if (person) person.location = location;
     }
     l.familyHome = location;
+    l.residence = here(s).id;
     log(
       s,
       `携家迁居${location}，路费${moving.length * 5}两；月度食宿按新住处核算。`,
@@ -1172,37 +1237,7 @@ export function advanceLifeMonth(state: CareerState): CareerState {
         log(s, `${r.name}成年，成为普通人物，可交往与合法举荐。`);
       }
     }
-    if (l.pregnancyDue && month >= l.pregnancyDue) {
-      const waitingForStory = !!spouseCharacter(s) && !storySpouse(s);
-      if (waitingForStory) {
-        if (l.pregnancyDue === month)
-          log(
-            s,
-            "旧卷宗中的养育安排暂缓。回到伴侣所在城镇，补看家书中的相逢剧情后，下月便可继续。",
-          );
-      } else if (!storySpouse(s))
-        log(s, "旧卷宗中的养育安排未满足剧情婚配条件，已停止，既有家人保留。");
-      else if (l.family.length < 8) {
-        l.childSequence++;
-        const name = `${s.player.name.slice(0, 1)}${["知礼", "知微", "知远", "知行", "知和", "知新"][l.childSequence - 1] ?? "知安"}`;
-        l.family.push({
-          id: `child-${l.childSequence}`,
-          name,
-          relation: "child",
-          age: 0,
-          health: 95,
-          affection: 70,
-          location: l.familyHome,
-          alive: true,
-          education: null,
-          educationMonths: 0,
-          adultPersonId: null,
-          companionMonth: month,
-        });
-        log(s, `${name}诞生，新增赡养支出；教养方向留待家人商议。`);
-      }
-      if (!waitingForStory) l.pregnancyDue = null;
-    }
+    pregnancyMonth(s, month);
     s.player.stress = clamp(
       s.player.stress + (paid < cost ? 3 : 0) + (rank(s) >= 12 ? 1 : 0),
     );
@@ -1378,7 +1413,21 @@ export function validateLife(value: unknown, state: CareerState): void {
     )
       return fail();
   }
-  if (l.family.filter((r) => r.relation === "spouse" && r.alive).length > 1)
+  if (
+    (l.residence !== undefined &&
+      ![...atlas, ...officeCities].some((a) => a.id === l.residence)) ||
+    (l.motherId !== undefined &&
+      (!l.pregnancyDue ||
+        !l.family.some(
+          (r) => r.id === l.motherId && r.relation === "spouse",
+        ))) ||
+    l.family.some(
+      (r) =>
+        r.motherId !== undefined &&
+        (!text(r.motherId, 100) || r.relation !== "child"),
+    ) ||
+    l.family.filter((r) => r.relation === "spouse" && r.alive).length > 3
+  )
     return fail();
   for (const relation of ["father", "mother"])
     if (l.family.filter((r) => r.relation === relation).length > 1)
@@ -1603,4 +1652,54 @@ export function validateLife(value: unknown, state: CareerState): void {
     else if (obj(v)) Object.values(v).forEach(walk);
   };
   walk(l);
+}
+
+export function residence(s: CareerState) {
+  const l = getLife(s),
+    p = s.prologue;
+  const id =
+    l.residence ??
+    (p
+      ? "county-" + (p.path === "civil" ? p.calendar.home : p.camp.home)
+      : officeCities.find(
+          (a) =>
+            a.name === l.familyHome ||
+            (a.id === "capital" && l.familyHome === "京城"),
+        )?.id);
+  return (
+    [...officeCities, ...atlas].find((a) => a.id === id) ?? officeCities[0]
+  );
+}
+export function atHome(s: CareerState) {
+  return residence(s).id === here(s).id;
+}
+export const moveCost = (s: CareerState) =>
+  10 + getLife(s).family.filter((x) => x.alive).length * 2;
+export function moveHome(state: CareerState, id: string) {
+  const town = (state.prologue ? atlas : officeCities).find((a) => a.id === id);
+  if (!town || id === residence(state).id) throw Error("请另选新居");
+  const s = copy(state),
+    l = getLife(s),
+    cost = moveCost(s);
+  spend(s, 1, cost);
+  const probe = copy(s);
+  if (probe.prologue) probe.voyage!.city = id;
+  else
+    probe.expansion!.government.locationId =
+      id as import("./governmentTypes").LocationId;
+  l.residence = id;
+  l.familyHome = lifeLocation(probe);
+  for (const r of l.family)
+    if (r.alive) {
+      r.location = l.familyHome;
+      const person = s.people.find((p) => p.id === r.adultPersonId);
+      if (person) person.location = r.location;
+    }
+  log(s, "托人将家眷迁至" + town.name + "，家财支出" + cost + "两。");
+  if (s.ui.scene === "home") s.ui.scene = "town";
+  if (s.prologue) {
+    s.prologue.feedback = s.history.at(-1)!.text;
+    finishPhase(s, true);
+  }
+  return s;
 }

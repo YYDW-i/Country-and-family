@@ -98,6 +98,7 @@ export interface GovernmentFollowup {
   settled: boolean;
 }
 export interface GovernmentState {
+  bureau?: import("./departments").Bureau;
   hearings?: import("./hearings").Hearing[];
   version: 1;
   locationId: LocationId;

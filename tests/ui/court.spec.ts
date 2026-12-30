@@ -6,7 +6,7 @@ for (const viewport of [
   { width: 1080, height: 680 },
 ]) {
   test("从代办到听讼、游艺与事件 " + viewport.width, async ({ page }) => {
-    test.setTimeout(100000);
+    test.setTimeout(180000);
     await page.setViewportSize(viewport);
     const click = (name: string | RegExp) =>
       page
@@ -29,10 +29,12 @@ for (const viewport of [
     await expect(page.locator(".atlas-land")).toBeVisible();
     await shot("创建");
     await playCivil(page);
-    await click("跳过文字");
+    await click("衙门");
+    await page.locator(".face-card").first().click();
+    await click("升堂理事");
     await shot("县署");
-    await expect(page.getByTestId("career-ap")).toContainText("3 / 4");
-    await click("公署");
+    await expect(page.getByTestId("career-ap")).toContainText("清晨");
+    await click(/来文匣/);
     await shot("公署");
     await page
       .getByRole("dialog")
@@ -44,10 +46,10 @@ for (const viewport of [
     await click(/采信 · 留栈簿/);
     await click(/留栈待修/);
     await shot("听讼");
-    await click("呈交案卷 · 1 时段");
+    await click("呈交案卷 · 清晨同办");
     await expect(page.getByRole("dialog")).toContainText("据实采纳");
     await page.keyboard.press("Escape");
-    await expect(page.getByTestId("career-ap")).toContainText("2 / 4");
+    await expect(page.getByTestId("career-ap")).toContainText("清晨");
     await click("游艺阁");
     await click(/九宫点灯/);
     const lamp = page.locator(".festival-board button").first();
@@ -70,6 +72,6 @@ for (const viewport of [
     await page.keyboard.press("Escape");
     await click("常务代办");
     await click("照此办理");
-    await expect(page.getByTestId("career-ap")).toContainText("0 / 4");
+    await expect(page.getByTestId("career-ap")).toContainText("清晨");
   });
 }

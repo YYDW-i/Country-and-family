@@ -11,7 +11,7 @@ import {
   EXAMS,
   foundation,
 } from "../src/career/origins";
-import { ended, patrol, fight } from "../src/career/skirmish";
+import { patrol, fight } from "../src/career/skirmish";
 import { previewRoutine } from "../src/career/routine";
 import { advanceFullMonth } from "../src/career/fullCareer";
 import { appointmentCandidates } from "../src/career/engine";
@@ -157,11 +157,11 @@ describe("自由生涯的两种起点", () => {
   });
 });
 describe("常务代办", () => {
-  it("代办每件占一时段，季结预览不改原档，够一年有考绩可升任", () => {
+  it("常务同堂办结，季结预览不改原档，够一年有考绩可升任", () => {
     let s = graduate(2);
     const one = previewRoutine(s, 0);
-    expect(s.ap).toBe(3);
-    expect(one.next.ap).toBe(0);
+    expect(s.ap).toBe(4);
+    expect(one.next.ap).toBe(4);
     expect(one.receipts).toHaveLength(3);
     expect(previewRoutine(one.next, 0).receipts).toHaveLength(0);
     const season = previewRoutine(s, 3, true);

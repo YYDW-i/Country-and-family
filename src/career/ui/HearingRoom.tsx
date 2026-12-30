@@ -138,7 +138,7 @@ export function HearingRoom({
             className="career-primary"
             onClick={() => act({ type: "file" })}
           >
-            呈交案卷 · 1 时段
+            呈交案卷 · 清晨同办
           </button>
         </footer>
       )}

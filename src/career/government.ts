@@ -1,5 +1,6 @@
 import { POSITIONS, RANKS } from "./catalog";
-import { checkDuty, clockIn, reserveDutyPoint } from "./workday";
+import { applyStaff, bureauSchema } from "./departments";
+import { checkDuty, clockIn } from "./workday";
 import { lifePublicSpending, specialtyEffects } from "./life";
 import type { Duty } from "./lifeTypes";
 import type {
@@ -108,9 +109,7 @@ function checkAction(s: CareerState) {
     throw new Error("战役尚未返回，不能处理外层政务");
   if (expansion?.life?.ending)
     throw new Error("生涯已写成终章，不能继续消耗行动");
-  if (s.ap <= 0) throw new Error("本月行动点已用尽");
-  if (s.ap === 1 && reserveDutyPoint(s))
-    throw new Error("最后一点行动须留给紧急公务");
+  if (s.ap <= 0) throw new Error("本月时段已用尽");
 }
 function syncCounty(s: CareerState) {
   const g = governmentState(s);
@@ -1254,6 +1253,7 @@ export function settleGovernmentMonth(state: CareerState): CareerState {
   if (governmentState(state).lastSettledMonth >= state.month) return state;
   const s = structuredClone(state),
     g = governmentState(s);
+  applyStaff(s);
   syncCounty(s);
   const prior = g.hearings?.find((h) => h.month === s.month - 1 && h.filed);
   if (prior) {
@@ -1546,6 +1546,15 @@ export function transferGovernmentOffice(
   return generateDocket(s);
 }
 export function validateGovernment(value: unknown, state: CareerState): void {
+  const b = state.expansion?.government.bureau;
+  if (b) {
+    bureauSchema.parse(b);
+    if (
+      b.staff.some((x) => !state.people.some((p) => p.id === x.id)) ||
+      new Set(b.staff.map((x) => x.id)).size !== b.staff.length
+    )
+      throw Error("属员名册错误");
+  }
   const fail = () => {
     throw new Error("政务存档校验失败：卷宗、账本或权限无效");
   };

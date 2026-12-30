@@ -422,6 +422,7 @@ export function honours(m: number[]) {
   const first = score >= 92;
   return {
     score,
+    triple: title === "状元" && mean(m, 7) >= 95 && mean(m, 10) >= 95,
     title,
     first,
     award: first ? "一甲 · 进士及第" : "金榜题名",
@@ -465,7 +466,7 @@ export function submitPaper(
   if (study === null && (!info.ok || s.voyage?.admitted !== info.i))
     throw Error("考期、地点或课业尚不符合入场要求");
   const { quality, note } =
-    study !== null || [0, 4, 10].includes(info.i)
+    study !== null || [0, 4].includes(info.i)
       ? written(p, study, picks)
       : practical(s, picks);
   if (study !== null) {
@@ -580,7 +581,12 @@ export function appoint(state: CareerState) {
   const s = structuredClone(state),
     p = s.prologue;
   if (!p) throw Error("已授官");
-  s.ui.scene = "office";
+  s.ui.scene = "town";
+  const family = s.expansion!.life;
+  const home =
+    family.residence ??
+    "county-" + (p.path === "civil" ? p.calendar.home : p.camp.home);
+  family.residence = home === "county-8" ? "linchuan" : home;
   if (s.voyage) {
     s.voyage.city = "linchuan";
     delete s.voyage.to;
@@ -591,6 +597,12 @@ export function appoint(state: CareerState) {
     if (p.stage !== missions.length || p.battle)
       throw Error("须历经四章十二战");
     return commissionSoldier(s);
+  }
+  // Arrive on the first available morning. An afternoon appointment must not
+  // create urgent cases after the clerks have already gone home.
+  if (s.ap !== 4) {
+    s.ap = 1;
+    finishPhase(s);
   }
   const h = honours(p.marks),
     role = POSITIONS[h.office];
@@ -613,7 +625,7 @@ export function appoint(state: CareerState) {
       "题名 · " +
       degrees(p.marks) +
       " · " +
-      h.title +
+      (h.triple ? "连中三元 · 状元" : h.title) +
       "，授" +
       RANKS[h.office].name +
       role.name,

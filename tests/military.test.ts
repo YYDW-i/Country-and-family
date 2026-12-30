@@ -109,7 +109,7 @@ describe("自由军职与授权战役", () => {
     expect(replenishMilitaryArmy(s, id, 50)).toBe(s);
     expect(() => replenishMilitaryArmy(s, id, 999999)).toThrow();
   });
-  it("最后AP保留紧急政务，不能用军事开支绕过", () => {
+  it("军职不再为旧的文职急件预留时段", () => {
     const s = commander();
     s.ap = 1;
     const expansion = s.expansion as unknown as {
@@ -119,7 +119,7 @@ describe("自由军职与授权战役", () => {
     expansion.government.dockets = [
       { urgent: true, status: "pending", month: s.month },
     ];
-    expect(() => requestMilitaryFunding(s, 100)).toThrow(/紧急/);
+    expect(requestMilitaryFunding(s, 100).ap).toBe(0);
   });
   it("独立小剧本只包含授权友军，军令包装拒绝未授权军团", () => {
     const s = ready(),

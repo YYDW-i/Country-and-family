@@ -1,30 +1,26 @@
 import { submitPaper } from "../src/career/origins";
 import { journey, plan, idle, admit } from "../src/career/journey";
-import { rain } from "../src/career/trials";
+import { survey } from "../src/career/riverTrial";
+import { rain, labyrinth, nextTo } from "../src/career/trials";
 import type { CareerState } from "../src/career/types";
-export const paths = [
-  [
-    [7, 14, 15, 16, 23, 30, 37, 38, 39, 40, 41],
-    [
-      7, 14, 15, 16, 23, 30, 29, 28, 35, 28, 29, 30, 23, 24, 25, 18, 11, 4, 5,
-      6, 13, 20, 27, 34, 41,
-    ],
-  ],
-  [
-    [7, 14, 15, 16, 9, 2, 3, 4, 11, 18, 19, 20, 27, 34, 41],
-    [
-      7, 14, 15, 16, 23, 30, 29, 28, 29, 30, 23, 16, 9, 2, 3, 4, 11, 18, 19, 20,
-      13, 6, 13, 20, 27, 34, 41,
-    ],
-  ],
-  [
-    [1, 2, 3, 10, 17, 18, 19, 26, 33, 40, 41],
-    [
-      7, 14, 15, 22, 29, 36, 35, 36, 37, 38, 31, 32, 33, 26, 19, 12, 5, 12, 19,
-      26, 33, 40, 41,
-    ],
-  ],
-];
+export function solveMaze(s: CareerState, full = true) {
+  const { width, cells } = labyrinth(s, []);
+  const todo = [{ n: 0, path: [] as number[], bits: 0 }];
+  const seen = new Set<number>();
+  for (const { n, path, bits } of todo) {
+    if (cells[n] === "E" && (!full || bits === 7)) return path;
+    for (const x of [n + 1, n - 1, n - width, n + width]) {
+      if (!cells[x] || cells[x] === "#" || !nextTo(n, x, width)) continue;
+      const bit = "ABC".indexOf(cells[x]);
+      const b = bits | (bit < 0 ? 0 : 1 << bit);
+      if (!seen.has(x * 8 + b)) {
+        seen.add(x * 8 + b);
+        todo.push({ n: x, path: [...path, x], bits: b });
+      }
+    }
+  }
+  throw Error("迷阵无解");
+}
 export function answer(
   s: CareerState,
   quality = 0,
@@ -40,8 +36,7 @@ export function answer(
   if (plan(s).remaining) s = journey(s, "wait");
   s = admit(s, plan(s).dest);
   const { i, kind } = plan(s);
-  if (kind === "寻印迷阵")
-    return submitPaper(s, null, paths[[1, 6, 8].indexOf(i)][quality ? 0 : 1]);
+  if (kind === "寻印迷阵") return submitPaper(s, null, solveMaze(s, !quality));
   if (kind === "九宫印谜")
     return submitPaper(
       s,
@@ -54,15 +49,29 @@ export function answer(
             [0, 2, 3, 4, 7],
           ][[2, 5, 9].indexOf(i)],
     );
-  if (kind === "墨雨守卷")
+  if (kind === "墨雨守卷") {
+    const g = rain(s, []);
     return submitPaper(
       s,
       null,
-      rain(s, []).waves.map((w) => w.gold),
+      g.waves
+        .flatMap((w) => Array(g.period).fill(w.gold * 20 + 10 + 88 * 101))
+        .concat(Array(50).fill(8888)),
     );
-  return submitPaper(
-    s,
-    null,
-    i === 10 ? [quality] : quality ? [3, 2, 1, 0] : [0, 1, 2, 3],
-  );
+  }
+  if (i === 9) {
+    const moves = [0];
+    for (let j = 0; j < 70; j++) {
+      const f = survey(s.seed, moves);
+      if (!f.opened.has(j) && !f.dangers.has(j)) moves.push(j);
+    }
+    return submitPaper(s, null, moves);
+  }
+  if (i === 10)
+    return submitPaper(
+      s,
+      null,
+      quality ? [0, 0, 0, 0, 0, 0] : [421, 32, 113, 410, 141, 114],
+    );
+  return submitPaper(s, null, quality ? [3, 2, 1, 0] : [0, 1, 2, 3]);
 }

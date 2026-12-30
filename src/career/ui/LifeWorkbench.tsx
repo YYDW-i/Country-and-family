@@ -94,9 +94,11 @@ function Family({ state: s, update, patchUI }: LifeUIProps) {
       </div>
       {encounter && (
         <article className="ink-encounter">
-          <PersonPortrait person={encounter} />
+          <PersonPortrait
+            person={s.people.find((p) => p.id === encounter.id) ?? encounter}
+          />
           <div>
-            <small>本月相逢 · {lifeLocation(s)} · 1 时段</small>
+            <small>本月相逢 · {lifeLocation(s)} · 一时段</small>
             <h3>
               {encounter.title} · {encounter.name}
             </h3>
@@ -120,13 +122,7 @@ function Family({ state: s, update, patchUI }: LifeUIProps) {
         </article>
       )}
       <div className="career-button-row">
-        <button
-          onClick={() =>
-            update((w) => relocateFamily(w, "together"), "家人迁居安排已登记")
-          }
-        >
-          携家迁居 · 每人5两 / 1行动
-        </button>
+        <button onClick={() => patchUI({ panel: "atlas" })}>地图搬家</button>
         <button
           onClick={() =>
             update(
@@ -172,7 +168,7 @@ function Family({ state: s, update, patchUI }: LifeUIProps) {
                     )
                   }
                 >
-                  陪伴 · 1行动
+                  陪伴 · 一时段
                   {r.location !== lifeLocation(s) ? " / 路费4两" : ""}
                 </button>
                 <button
@@ -180,7 +176,7 @@ function Family({ state: s, update, patchUI }: LifeUIProps) {
                     update((w) => familyAction(w, "care", r.id), "已请医照料")
                   }
                 >
-                  照料 · 1行动 / 5两
+                  照料 · 一时段 / 5两
                 </button>
                 <button
                   onClick={() =>
@@ -190,7 +186,7 @@ function Family({ state: s, update, patchUI }: LifeUIProps) {
                     )
                   }
                 >
-                  请假探望 · 1行动 / 8两
+                  请假探望 · 一时段 / 8两
                 </button>
               </div>
               {r.relation === "child" && r.age < 18 && (
@@ -226,7 +222,7 @@ function Family({ state: s, update, patchUI }: LifeUIProps) {
                               commerce: "经商",
                             }[k]
                           }{" "}
-                          · 1行动 / 3两
+                          · 一时段 / 3两
                         </button>
                       ),
                     )}
@@ -255,7 +251,7 @@ function Family({ state: s, update, patchUI }: LifeUIProps) {
                 <option value="">选择剧情中结识的女性</option>
                 {candidates.map((p) => (
                   <option value={p.id} key={p.id}>
-                    {p.name} · 好感{Math.round(p.affection)} / 信任
+                    {p.name} · {p.age} 岁 · 好感{Math.round(p.affection)} / 信任
                     {Math.round(p.trust)}
                   </option>
                 ))}
@@ -276,7 +272,7 @@ function Family({ state: s, update, patchUI }: LifeUIProps) {
                   )
                 }
               >
-                商议成婚 · 1行动 / 8两
+                商议成婚 · 一时段 / 8两
               </button>
               <button
                 onClick={() =>
@@ -308,19 +304,9 @@ function Family({ state: s, update, patchUI }: LifeUIProps) {
             <p>
               养育须伴侣同住、健康≥50、情谊≥60，并有亲属名额；不会强制生育。
             </p>
-            <button
-              disabled={Boolean(l.pregnancyDue)}
-              onClick={() =>
-                update(
-                  (w) => familyAction(w, "plan-child"),
-                  "双方商议养育，准备费用已登记",
-                )
-              }
-            >
-              {l.pregnancyDue
-                ? `预计第${Math.max(s.month + 1, l.pregnancyDue)}月添丁`
-                : "商议养育 · 1行动 / 6两"}
-            </button>
+            <p>
+              前往自宅后院的卧房，可与伴侣花前月下、陪伴游玩或商议和离。孩子住在童安居。
+            </p>
           </>
         )}
       </article>
@@ -418,7 +404,7 @@ function People({ state: s, update }: LifeUIProps) {
                   debate: "商议分歧",
                 }[k]
               }{" "}
-              · 1行动
+              · 一时段
             </button>
           ))}
         </div>
@@ -450,7 +436,7 @@ function People({ state: s, update }: LifeUIProps) {
                   )
                 }
               >
-                聘为幕僚 · 1行动 / 月酬{p.historical ? 6 : 3}两
+                聘为幕僚 · 一时段 / 月酬{p.historical ? 6 : 3}两
               </button>
             )}
             {s.expansion?.military.office?.role === "command" && (
@@ -463,7 +449,7 @@ function People({ state: s, update }: LifeUIProps) {
                   )
                 }
               >
-                推荐任将 · 1行动 / 月酬{p.historical ? 6 : 3}两
+                推荐任将 · 一时段 / 月酬{p.historical ? 6 : 3}两
               </button>
             )}
           </div>
@@ -532,6 +518,7 @@ function People({ state: s, update }: LifeUIProps) {
 }
 function Events({ state: s, update, patchUI }: LifeUIProps) {
   const l = getLife(s),
+    [reading, listen] = useState(""),
     [archive, setArchive] = useState(false),
     [last, setLast] = useState(""),
     shown = l.events.filter(
@@ -545,6 +532,28 @@ function Events({ state: s, update, patchUI }: LifeUIProps) {
       shown.find((e) => e.id === last) ??
       shown[0],
     t = selected && eventTemplate(selected.templateId);
+  const text = t?.description ?? "",
+    village = t?.id.startsWith("street-");
+  const speaker = s.people.find((x) => x.id === selected?.personId) ?? {
+    id: village ? "visitor" : "guard",
+    age: village ? 41 : 32,
+    name: village
+      ? /灯/.test(text)
+        ? "灯匠"
+        : /书|刻/.test(text)
+          ? "书商"
+          : "街坊"
+      : "来报人",
+  };
+  const scene = /雨|水|桥|堤|渡/.test(text)
+    ? art.backgrounds.river
+    : /军|营/.test(text)
+      ? art.backgrounds.camp
+      : /账|印|卷|书/.test(text)
+        ? art.portraits.archives
+        : village
+          ? art.backgrounds.town
+          : art.backgrounds.office;
   return (
     <div className="career-task-layout">
       <nav aria-label="生涯事件">
@@ -580,63 +589,84 @@ function Events({ state: s, update, patchUI }: LifeUIProps) {
               <h3>{t.title}</h3>
               <span className="career-stamp">截止第{selected.deadline}月</span>
             </div>
-            <p>{t.description}</p>
-            <blockquote className="career-meeting-line">
-              {t.dialogue}
-            </blockquote>
+            <section
+              key={selected.id}
+              className="event-scene"
+              style={{ backgroundImage: "url(" + scene + ")" }}
+            >
+              <div className="face-card">
+                <PersonPortrait person={speaker} />
+                <b>{speaker.name}</b>
+              </div>
+              <article>
+                <small>{t.description}</small>
+                <p>
+                  {selected.status === "open" ? t.dialogue : selected.result}
+                </p>
+                {selected.status === "open" && reading !== selected.id && (
+                  <button onClick={() => listen(selected.id)}>细问原委</button>
+                )}
+              </article>
+            </section>
             {selected.status === "open" ? (
-              t.choices.map((c) => {
-                const p = previewLifeChoice(s, selected.id, c.id),
-                  g = l.minigames.find(
-                    (g) => g.eventInstanceId === selected.id,
-                  );
-                return (
-                  <section className="career-offer event-choice" key={c.id}>
-                    <h4>{c.label}</h4>
-                    <p>{c.description}</p>
-                    <p className="career-consequence">
-                      {p.duty ? "公务 · 1 时段" : "1 时段"}{" "}
-                      {c.household > 0 && " · 家财 " + c.household + " 两"}
-                      {c.publicCost > 0 && " · 公款 " + c.publicCost + " 两"}
-                      {c.minRank ? ` · 至少${c.minRank + 1}级实权` : ""}
-                      {"　"}
-                      {p.reason || p.risk}
-                    </p>
-                    <div className="career-button-row">
-                      {c.game && (
+              reading !== selected.id ? null : (
+                t.choices.map((c) => {
+                  const p = previewLifeChoice(s, selected.id, c.id),
+                    g = l.minigames.find(
+                      (g) => g.eventInstanceId === selected.id,
+                    );
+                  return (
+                    <section className="career-offer event-choice" key={c.id}>
+                      <h4>{c.label}</h4>
+                      <p>{c.description}</p>
+                      <p className="career-consequence">
+                        {p.duty ? "公务 · 清晨同办" : "1 时段"}{" "}
+                        {c.household > 0 && " · 家财 " + c.household + " 两"}
+                        {c.publicCost > 0 && " · 公款 " + c.publicCost + " 两"}
+                        {c.minRank ? ` · 至少${c.minRank + 1}级实权` : ""}
+                        {"　"}
+                        {p.reason || p.risk}
+                      </p>
+                      <div className="career-button-row">
+                        {c.game && (
+                          <button
+                            onClick={() =>
+                              update(
+                                (w) => startMiniGame(w, selected.id, c.game!),
+                                "小游戏断点已打开",
+                              )
+                            }
+                          >
+                            {g
+                              ? `${games[g.kind]} · ${g.status === "completed" || g.status === "delegated" ? `完成${g.score}%` : "继续断点"}`
+                              : `可选：${games[c.game]}`}
+                            （附加收益≤20%）
+                          </button>
+                        )}
                         <button
-                          onClick={() =>
-                            update(
-                              (w) => startMiniGame(w, selected.id, c.game!),
-                              "小游戏断点已打开",
-                            )
-                          }
+                          disabled={!p.canAfford}
+                          onClick={() => {
+                            setLast(selected.id);
+                            update((w) => {
+                              const next = resolveLifeEvent(
+                                w,
+                                selected.id,
+                                c.id,
+                              );
+                              next.ui.draft.taskId = selected.id;
+                              return next;
+                            }, "");
+                          }}
                         >
-                          {g
-                            ? `${games[g.kind]} · ${g.status === "completed" || g.status === "delegated" ? `完成${g.score}%` : "继续断点"}`
-                            : `可选：${games[c.game]}`}
-                          （附加收益≤20%）
+                          采用此案
                         </button>
-                      )}
-                      <button
-                        disabled={!p.canAfford}
-                        onClick={() => {
-                          setLast(selected.id);
-                          update((w) => {
-                            const next = resolveLifeEvent(w, selected.id, c.id);
-                            next.ui.draft.taskId = selected.id;
-                            return next;
-                          }, "");
-                        }}
-                      >
-                        采用此案
-                      </button>
-                    </div>
-                  </section>
-                );
-              })
+                      </div>
+                    </section>
+                  );
+                })
+              )
             ) : (
-              <p className="career-result">{selected.result}</p>
+              <p className="career-result">此事已记入履历。</p>
             )}
             <p className="career-hint">
               小游戏可跳过或委托，不影响基础选项。关闭窗口、存读与跨月都保留同一事件；到期后进入记录。

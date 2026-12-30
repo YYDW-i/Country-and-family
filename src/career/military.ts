@@ -70,8 +70,7 @@ export const getMilitary = (s: CareerState): MilitaryState => {
 };
 const levelOf = (s: CareerState) =>
   RANKS.findIndex((r) => r.id === s.player.rankId);
-const limitFor = (level: number) =>
-  level < 2 ? 0 : Math.min(8, 1 + Math.floor((level - 2) / 2));
+import { makeRoster, authorizedIds, regularCount, raisedLimit } from "./roster";
 const titles = [
   "军需见习",
   "军需佐",
@@ -100,15 +99,14 @@ function log(s: CareerState, text: string) {
     text,
   });
 }
-import { reserveDutyPoint } from "./workday";
+import { boostFrom } from "./departments";
+import { inSession } from "./workday";
 function canAct(s: CareerState) {
   if (s.expansion?.life?.ending)
     throw new Error("生涯已经写成终章，不能再办理军务");
   if (getMilitary(s).pending)
     throw new Error("战役进行中，外层月历与军营事务已锁定");
-  if (s.ap < 1) throw new Error("本月行动点已用尽");
-  if (s.ap === 1 && reserveDutyPoint(s))
-    throw new Error("最后一点行动须留给紧急公务");
+  if (s.ap < 1) throw new Error("本月时段已用尽");
 }
 function office(s: CareerState, command = false) {
   if (s.expansion?.life?.ending)
@@ -132,42 +130,6 @@ function army(s: CareerState, id: string) {
   const a = getMilitary(s).armies.find((a) => a.id === id);
   if (!a) throw new Error("军团档案不存在");
   return a;
-}
-function makeRoster(seed: number): Army[] {
-  const template = createWorld("dongan", seed).armies.filter(
-    (a) => a.factionId === "sheng",
-  );
-  return template.map((a, i) => ({
-    ...a,
-    id: `free-army-${i}`,
-    name: [
-      "守隘营",
-      "长风营",
-      "穿云营",
-      "骁骑营",
-      "武卫营",
-      "虎贲营",
-      "镇远营",
-      "神策营",
-    ][i],
-    cohorts: [
-      {
-        id: `free-cohort-${i}`,
-        troopType: a.cohorts[0].troopType,
-        count: 600,
-        training: 45,
-        experience: 10,
-        equipment: 65,
-        engagement: 0,
-      },
-    ],
-    position: { x: 23, y: 70 },
-    initialStrength: 600,
-    formationStrength: 600,
-    food: 0,
-    history: [],
-    founded: "朝廷边军现役编制",
-  }));
 }
 export function initializeMilitary(state: CareerState): CareerState {
   if (state.expansion?.military?.version === 1) return state;
@@ -251,11 +213,11 @@ export function commissionSoldier(state: CareerState) {
         : ""),
   });
   delete s.prologue;
-  s.ui.scene = "office";
+  s.ui.scene = "town";
   s.player.rankId = RANKS[2].id;
   s.player.trust = 45;
   const next = installOffice(s, "command", true);
-  next.ui.panel = "military";
+  next.ui.panel = "";
   if (next.voyage) {
     next.voyage.city = next.expansion!.government.locationId;
     delete next.voyage.to;
@@ -288,20 +250,17 @@ function installOffice(
     role,
     level,
     appointedMonth: s.month,
-    authorizedArmyIds:
-      role === "command"
-        ? n.armies.slice(0, limitFor(level)).map((a) => a.id)
-        : [],
+    authorizedArmyIds: role === "command" ? authorizedIds(n, level) : [],
     monthlyBudget: role === "supply" ? 200 : 600 + level * 100,
   };
   if (seniorCivil(s)) {
-    s.ap--;
+    if (!inSession(s)) s.ap--;
     log(s, "奉诏兼领" + n.office.title + "，保留原任及本月政务，文武分账。");
     return s;
   }
   s.player.positionId = null;
   s.player.tenure = 0;
-  if (!commissioned) s.ap--;
+  if (!commissioned && !inSession(s)) s.ap--;
   s.appointments = [];
   s.budget = { relief: 0, works: 0, security: 0, school: 0, reserve: 0 };
   s.ui.draft.budget = { ...s.budget };
@@ -337,7 +296,7 @@ export function requestMilitaryFunding(
   if (state.treasury.national < amount)
     throw new Error("国库余额不足，不能凭空增发军费");
   const s = structuredClone(state);
-  s.ap--;
+  if (!inSession(s)) s.ap--;
   s.treasury.national -= amount;
   s.treasury.military += amount;
   getMilitary(s).grants.push({ id, month: s.month, amount, officeId: o.id });
@@ -357,7 +316,7 @@ export function procureMilitaryFood(
   const cost = militaryFoodCost(state, amount);
   if (state.treasury.military < cost) throw new Error("军费不足以采购粮草");
   const s = structuredClone(state);
-  s.ap--;
+  if (!inSession(s)) s.ap--;
   s.treasury.military -= cost;
   getMilitary(s).stores.food += amount;
   getMilitary(s).monthlyActions.push(key);
@@ -377,7 +336,7 @@ export function trainMilitaryArmy(state: CareerState, id: string): CareerState {
   if (!strength(a) || state.treasury.military < cost || m.stores.food < food)
     throw new Error("训练需要实际军费、粮草及在编兵员");
   const s = structuredClone(state);
-  s.ap--;
+  if (!inSession(s)) s.ap--;
   s.treasury.military -= cost;
   const n = getMilitary(s);
   n.stores.food -= food;
@@ -390,9 +349,12 @@ export function trainMilitaryArmy(state: CareerState, id: string): CareerState {
           ? effect(state, "cavalry", "cavalryTraining")
           : 0),
     );
-    c.training = Math.min(100, c.training + 4 * (1 + bonus / 100));
+    c.training = Math.min(
+      100,
+      c.training + boostFrom(s, "监军") + 4 * (1 + bonus / 100),
+    );
   }
-  log(s, `${a.name}操练：军费${cost}两、军粮${food}份、行动1；本月已登记`);
+  log(s, `${a.name}操练：军费${cost}两、军粮${food}份；本月已登记`);
   return s;
 }
 export function recoverMilitaryArmy(
@@ -413,7 +375,7 @@ export function recoverMilitaryArmy(
   const s = structuredClone(state),
     n = getMilitary(s),
     real = army(s, id);
-  s.ap--;
+  if (!inSession(s)) s.ap--;
   s.treasury.military -= cost;
   n.stores.food -= food;
   n.monthlyActions.push(key);
@@ -429,7 +391,7 @@ export function recoverMilitaryArmy(
   real.stamina = Math.min(100, real.stamina + 20);
   log(
     s,
-    `${a.name}付费休整：军费${cost}两、粮${food}份、行动1；只恢复组织士气体力，阵亡者与经验不变`,
+    `${a.name}付费休整：军费${cost}两、粮${food}份。只恢复组织士气体力，阵亡者与经验不变`,
   );
   return s;
 }
@@ -454,7 +416,7 @@ export function replenishMilitaryArmy(
   )
     throw new Error("军费、粮草或有限后备新兵不足");
   const s = structuredClone(state);
-  s.ap--;
+  if (!inSession(s)) s.ap--;
   s.treasury.military -= cost;
   const n = getMilitary(s);
   n.stores.recruits -= count;
@@ -524,7 +486,7 @@ export function beginCareerBattle(
     throw new Error(`出征需调拨真实军粮${food}份，请先采购`);
   const s = structuredClone(state),
     n = getMilitary(s);
-  s.ap--;
+  if (!inSession(s)) s.ap--;
   s.rng = (Math.imul(s.rng, 1664525) + 1013904223) >>> 0;
   if (s.expansion?.life?.version)
     for (const adviser of specialtyEffects(s, "command").filter(
@@ -1023,7 +985,7 @@ export function settleCareerBattle(
     o.appointedMonth = s.month;
     o.title = titles[o.level];
     o.monthlyBudget = 600 + o.level * 100;
-    o.authorizedArmyIds = n.armies.slice(0, limitFor(o.level)).map((a) => a.id);
+    o.authorizedArmyIds = authorizedIds(n, o.level);
     log(
       s,
       "论功晋为" +
@@ -1047,7 +1009,7 @@ export function releaseCommand(state: CareerState) {
   const s = structuredClone(state);
   getMilitary(s).office = null;
   s.player.rankId = POSITIONS.find((p) => p.id === s.player.positionId)!.rankId;
-  s.ap--;
+  if (!inSession(s)) s.ap--;
   log(s, "交还军令，仍守文职。");
   return s;
 }
@@ -1110,7 +1072,7 @@ export function returnToCivilOffice(
   }
   s.player.positionId = target.id;
   s.player.tenure = 0;
-  s.ap--;
+  if (!inSession(s)) s.ap--;
   s.appointments = [];
   log(
     s,
@@ -1419,7 +1381,8 @@ export function validateMilitary(value: unknown, state: CareerState): void {
   );
   ensure(
     Array.isArray(m.armies) &&
-      m.armies.length === 8 &&
+      m.armies.length >= regularCount &&
+      m.armies.length <= regularCount + raisedLimit(17) &&
       m.armies.every(
         (a, i) =>
           a.id === `free-army-${i}` &&
@@ -1457,9 +1420,8 @@ export function validateMilitary(value: unknown, state: CareerState): void {
         int(o.monthlyBudget, 1) &&
         o.monthlyBudget === (o.role === "supply" ? 200 : 600 + o.level * 100) &&
         strings(o.authorizedArmyIds) &&
-        o.authorizedArmyIds.length ===
-          (o.role === "supply" ? 0 : limitFor(o.level)) &&
-        o.authorizedArmyIds.every((id, i) => id === m.armies[i].id),
+        JSON.stringify(o.authorizedArmyIds) ===
+          JSON.stringify(o.role === "supply" ? [] : authorizedIds(m, o.level)),
       "军职与文武兼任资格或授权不符",
     );
   }

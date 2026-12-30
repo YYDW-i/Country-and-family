@@ -66,18 +66,23 @@ test("入城游学，陪伴父母、探访、街市和考历共享日期与家�
   await snap(p, "home");
   await btn(p, "回城").click();
   await btn(p, "街市").click();
-  await btn(p, "代写家书 · 家财 +4　交际 +1").click();
+  await btn(p, "代写家书 · 家财 +4").click();
   await expect(p.locator(".player-tablet")).toContainText("34 两");
-  await btn(p, "人物").click();
+  await expect(btn(p, "人物")).toHaveCount(0);
   await snap(p, "friend");
   await p.locator(".face-card").first().click();
   await btn(p, "对话").click();
   await btn(p, "听下去").click();
   await btn(p, "撑起书架").click();
+  await btn(p, "回城").click();
   await btn(p, "郊外").click();
   const tale = await p.locator(".story-pin b").innerText();
   await p.locator(".story-pin").click();
-  await p.locator(".street-room .place-actions button").first().click();
+  await btn(p, "上前询问").click();
+  await btn(p, "听下去").click();
+  await p.locator(".scene-dialogue button").first().click();
+  await btn(p, "办妥此事 · 一个时段").click();
+  await btn(p, "启程").click();
   await btn(p, "考历").click();
   await expect(p.locator(".sitting")).toContainText("本月开考");
   await btn(p, "返回城镇").click();
@@ -88,16 +93,16 @@ test("入城游学，陪伴父母、探访、街市和考历共享日期与家�
   await btn(p, "履历").click();
   await expect(p.getByRole("dialog")).toContainText(tale);
 });
-test("从军也能去街市与家中，入帐后仍可返回", async ({ page: p }) => {
+test("从军异地驻防时可去街市，入帐后仍可返回", async ({ page: p }) => {
   await p.setViewportSize({ width: 1120, height: 760 });
   await p.goto("/");
   await btn(p, "自由模式").click();
   await p.getByRole("button", { name: /从军/ }).click();
   await btn(p, "投身行伍").click();
   await snap(p, "barracks-town");
-  await btn(p, "自宅").click();
-  await p.locator(".face-card").first().click();
-  await btn(p, "寄家书").first().click();
+  await expect(btn(p, "自宅")).toHaveCount(0);
+  await btn(p, "街市").click();
+  await btn(p, "代写家书 · 家财 +4").click();
   await btn(p, "回城").click();
   await btn(p, "军营").click();
   await btn(p, "议事帐").click();
@@ -115,10 +120,11 @@ test("衙门上值、高官局势与军官营帐", async ({ page: p }) => {
   };
   await walkthrough(fullFixture(0));
   await expect(btn(p, "局势")).toHaveCount(0);
-  await btn(p, "跳过文字").click();
+  await btn(p, "衙门").click();
+  await p.locator(".face-card").first().click();
+  await btn(p, "升堂理事").click();
   await snap(p, "duty");
-  await btn(p, "县城").click();
-  await btn(p, "跳过文字").click();
+  await btn(p, "退").click();
   await snap(p, "official-town");
   await walkthrough(fullFixture(17));
   await btn(p, "局势").click();
@@ -130,8 +136,10 @@ test("衙门上值、高官局势与军官营帐", async ({ page: p }) => {
   await snap(p, "offices");
   await btn(p, "权柄").click();
   await expect(p.getByRole("dialog")).toContainText("政治支持");
-  await walkthrough(battleFixture("command"));
-  await btn(p, "跳过文字").click();
+  await walkthrough(battleFixture("camp-new"));
+  await btn(p, "军营").click();
+  await p.locator(".face-card").first().click();
+  await btn(p, "入帐议事").click();
   await snap(p, "tent");
 });
 test("训练军团按双方独立增减，兵力总数守恒且部署可回读", async ({

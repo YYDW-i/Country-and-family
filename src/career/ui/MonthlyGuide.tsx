@@ -1,4 +1,4 @@
-import { worldMonth } from "../journey";
+import { timeOf, worldMonth } from "../journey";
 import { useEffect, useRef, useState } from "react";
 import {
   Coins,
@@ -166,7 +166,7 @@ function GuideContents({ state: s, patchUI }: Props) {
     >
       <header>
         <small>
-          大 晟　 /　{dateLabel(worldMonth(s))}　·　行动 {s.ap} / 4
+          大 晟　 /　{dateLabel(worldMonth(s))}　·　{timeOf(s)}
         </small>
         <h2>
           {life.ending

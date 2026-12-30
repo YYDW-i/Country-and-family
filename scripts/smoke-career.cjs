@@ -33,11 +33,13 @@ const fs = require("node:fs");
         [...node.querySelectorAll("img")].map((img) => img.decode()),
       );
     });
-    await page.getByRole("button", { name: "跳过文字", exact: true }).click();
+    await page.getByRole("button", { name: "衙门", exact: true }).click();
+    await page.locator(".face-row button").first().click();
+    await page.getByRole("button", { name: "升堂理事" }).click();
     await page.screenshot({
       path: path.join(root, "test-results/F0.2-Windows离线县署.png"),
     });
-    await page.getByRole("button", { name: "核对粮册", exact: true }).click();
+    await page.getByRole("button", { name: "核验账册", exact: true }).click();
     await page.getByLabel("核实差额").fill("12");
     await page.keyboard.press("Control+s");
     await page
