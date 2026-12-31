@@ -212,7 +212,7 @@ export function OnlineLobby({ back }: { back: () => void }) {
           </div>
           <small className="duel-privacy">
             PeerJS Cloud 负责匹配，战况通过 WebRTC
-            传输。仅与信任的朋友分享房间码，直连可能向对方显示网络地址。退出或断线会结束本局。
+            传输。只与信任的朋友分享房间码，直连可能显示网络地址。战中确认退出即认输，断线无法重连。
           </small>
         </section>
       )}

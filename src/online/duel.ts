@@ -1,8 +1,11 @@
-import type { World, Faction, IntelContact } from "../core/types";
+import type { World, Faction, IntelContact, Observation } from "../core/types";
 import { observe, updateIntelligence } from "../systems/intelligence";
 import { visibleEconomy } from "../systems/economy";
 import { newBases } from "../systems/structures";
 import { advance } from "../core/engine";
+import { finishBattle } from "../systems/campaign";
+import { settleBattle } from "../systems/growth";
+import { recordReview } from "../systems/review";
 import { receiveAction, siteId } from "./actions";
 export const PREPARE_MS = 60000;
 export const SPEED = 2;
@@ -36,9 +39,9 @@ export function duelMission(w: World, east: boolean) {
 
 // Build both clients' views from the same limited intelligence. Never serialize
 // the simulation, enemy orders, economy, hidden troops or omniscient review.
-export function viewFor(w: World, side: Faction): World {
+export function viewFor(w: World, side: Faction, includeTerrain = true): World {
   const relative = (s: Faction): Faction => (s === side ? "sheng" : "shuo");
-  const v = observe(w, side);
+  const v = observe(w, side, includeTerrain);
   const intel: Record<string, IntelContact> = {};
   for (const a of v.armies) {
     a.factionId = "sheng";
@@ -137,7 +140,28 @@ export function viewFor(w: World, side: Faction): World {
     nextOrder: 0,
     campaignIndex: 0,
     campDays: 0,
-    settled: false,
+    settled: w.settled,
+    ...(w.result && w.duelReviews && { review: w.duelReviews[side] }),
+  };
+}
+
+// Both seats receive an immutable viewFor() snapshot. Reuse it for rendering
+// instead of observing again and copying up to 65,536 terrain cells per tick.
+export function seatObservation(w: World): Observation {
+  return {
+    identity: w.identity,
+    tick: w.tick,
+    scenarioId: w.scenarioId,
+    map: w.map,
+    armies: w.armies,
+    contacts: Object.values(w.intelligence.sheng).filter(
+      (c) => c.kind !== "facility" && !c.destroyed,
+    ),
+    events: w.events,
+    resources: w.resources.sheng,
+    phase: w.phase,
+    result: w.result,
+    difficulty: w.difficulty,
   };
 }
 
@@ -182,6 +206,15 @@ export class Duel {
       return { ok: false, message: "已确认部署，等待对方" };
     return receiveAction(this.world, side, input);
   }
+  concede(side: Faction) {
+    if (this.world.phase !== "battle" || this.world.result) return;
+    finishBattle(
+      this.world,
+      side === "sheng" ? "shuo" : "sheng",
+      (side === "sheng" ? "西军" : "东军") + "已退出对战，另一方获胜。",
+    );
+    settleBattle(this.world);
+  }
   pump(now: number) {
     if (!this.deadline || this.world.result) return;
     if (this.world.phase === "deployment") {
@@ -189,9 +222,12 @@ export class Duel {
       this.world.phase = "battle";
       this.last = Math.min(this.deadline, now);
       updateIntelligence(this.world);
+      this.world.duelReviews = { sheng: [], shuo: [] };
+      recordReview(this.world, "开战部署", "sample");
     }
     const dt = Math.min(1000, Math.max(0, now - this.last));
     this.last = now;
     advance(this.world, dt / 1000, SPEED, false);
+    if (this.world.result) settleBattle(this.world);
   }
 }

@@ -280,39 +280,31 @@ export function createFilm(
       const v = target(u);
       if (v) strike(u, v, ms);
     }
-    const occupied: Point[] = [];
     for (const u of actors) {
+      if (!u.count) continue;
+      const width = 62,
+        x = u.x - width / 2;
+      const y = u.y - (focus(u) || !clip.actor ? 58 : 43);
+      if (u.maxCount) {
+        c.fillStyle = ink;
+        c.fillRect(x, y, width, 6);
+        c.fillStyle = u.enemy ? "#ff8064" : "#55e2c9";
+        c.fillRect(
+          x + 1,
+          y + 1,
+          (width - 2) * Math.min(1, u.count / u.maxCount),
+          4,
+        );
+      }
+      c.font = "bold 18px" + font;
+      c.textAlign = "center";
+      c.lineJoin = "round";
+      c.lineWidth = 4;
+      c.strokeStyle = tint(u.enemy);
       const number =
-        u.count === null
-          ? ""
-          : u.count === 0
-            ? "  覆没"
-            : (u.routed ? "  溃 " : "  ") +
-              (u.approximate ? "约" : "") +
-              u.count;
-      const label = u.name + number;
-      c.font = "bold 23px" + font;
-      const width = Math.min(260, c.measureText(label).width + 32);
-      const x = clamp(u.x, width / 2 + 10, 950 - width / 2);
-      const y = [u.y - 101, u.y + 42, u.y - 145, u.y + 88].find(
-        (y) =>
-          y > 52 &&
-          y < 394 &&
-          !occupied.some(
-            (p) =>
-              Math.abs(p.y - y) < 44 && Math.abs(p.x - x) < (width + 240) / 2,
-          ),
-      );
-      if (y === undefined) continue;
-      occupied.push({ x, y });
-      c.fillStyle = u.count === 0 ? "#463c37ef" : tint(u.enemy) + "f5";
-      c.beginPath();
-      c.roundRect(x - width / 2, y, width, 39, 4);
-      c.fill();
-      c.strokeStyle = ivory;
-      c.lineWidth = 1.4;
-      c.stroke();
-      text(label, x, y + 28, ivory, c.font, width - 20, "center");
+        (u.approximate ? "≈" : "") + u.count.toLocaleString("zh-CN");
+      c.strokeText(number, u.x, y - 5, 74);
+      text(number, u.x, y - 5, ivory, c.font, 74, "center");
     }
     c.fillStyle = shade;
     c.fillRect(0, 0, 960, 540);

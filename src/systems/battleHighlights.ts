@@ -1,7 +1,7 @@
-import type { Army, Point, TroopType, World } from "../core/types";
+import type { Army, Faction, Point, TroopType, World } from "../core/types";
 import { strength } from "../core/world";
 import { isConcealed } from "./ambush";
-import { armyLosses } from "./rally";
+import { armyInitialStrength, armyLosses } from "./rally";
 import { reachedZone } from "../history/cartography";
 import units from "../../data/units.json";
 
@@ -18,6 +18,7 @@ export interface FilmUnit extends Point {
   enemy: boolean;
   type: TroopType | null;
   count: number | null;
+  maxCount?: number;
   approximate?: boolean;
   left: boolean;
   routed: boolean;
@@ -60,23 +61,23 @@ function tactic(c: NonNullable<Army["combat"]>) {
   return "接战";
 }
 
-function sample(w: World, prior?: Sample): Sample {
+function sample(w: World, side: Faction, prior?: Sample): Sample {
   const frame: Sample = {
     tick: w.tick,
     own: 0,
     enemy: 0,
     units: [],
-    sites: w.map.facilities.flatMap((f, i) => (f.owner === "sheng" ? [i] : [])),
+    sites: w.map.facilities.flatMap((f, i) => (f.owner === side ? [i] : [])),
     checkpoints: w.longMarch?.reachedObjectives?.length ?? 0,
   };
   const round = (v: number) => Math.floor(v * 100) / 100;
   for (const a of w.armies) {
-    const enemy = a.factionId === "shuo";
+    const enemy = a.factionId !== side;
     const n = strength(a);
     frame[enemy ? "enemy" : "own"] += armyLosses(a, n);
     // A missing contact can be hidden, out of sight or merged. Only a
     // confirmed casualty may appear as a destroyed enemy formation.
-    const seen = w.intelligence.sheng[a.id];
+    const seen = w.intelligence[side][a.id];
     if (
       enemy &&
       (!seen || isConcealed(a) || (!seen.current && !seen.destroyed))
@@ -94,6 +95,7 @@ function sample(w: World, prior?: Sample): Sample {
       name: p.name.slice(0, 36),
       enemy,
       count,
+      maxCount: enemy ? seen.maxCount : armyInitialStrength(a),
       type: enemy ? seen.type : a.cohorts[0].troopType,
       x: round(p.position.x),
       y: round(p.position.y),
@@ -243,13 +245,17 @@ function keep(reel: BattleFootage, m: Moment, tick: number) {
   }
 }
 
-export function captureFrame(w: World, ending?: string) {
-  const first = w.review?.[0];
-  if (!first || w.duel || w.result || w.phase !== "battle") return;
+export function captureFrame(
+  w: World,
+  ending?: string,
+  side: Faction = "sheng",
+) {
+  const first = w.duel ? w.duelReviews?.[side][0] : w.review?.[0];
+  if (!first || w.result || w.phase !== "battle") return;
   const reel: BattleFootage = (first.footage ??= { recent: [], clips: [] });
   const prior = reel.recent.at(-1);
   if (prior?.tick !== w.tick) {
-    const now = sample(w, prior);
+    const now = sample(w, side, prior);
     if (reel.recent.length >= PRE_ROLL) reel.recent.shift();
     reel.recent.push(now);
     for (const clip of reel.clips)
@@ -314,6 +320,7 @@ export function validFootage(reel: BattleFootage, w: World) {
               (u.type === null ||
                 (typeof u.type === "string" && Object.hasOwn(units, u.type))) &&
               (u.count === null || int(u.count)) &&
+              (u.maxCount === undefined || int(u.maxCount)) &&
               id(u.target) &&
               (u.approximate === undefined ||
                 typeof u.approximate === "boolean") &&

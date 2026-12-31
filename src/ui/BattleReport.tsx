@@ -15,6 +15,7 @@ import { HighlightPlayer } from "./HighlightPlayer";
 import { allScenarios } from "../history/catalog";
 import { campaignName } from "../kingdoms/realm";
 import { trainingMission } from "../systems/training";
+import { duelMission } from "../online/duel";
 import { armyLosses, returneeCount } from "../systems/rally";
 import units from "../../data/units.json";
 import "./report.css";
@@ -23,7 +24,7 @@ const num = (n: number) =>
   n.toLocaleString("zh-CN", { maximumFractionDigits: 1 });
 import { timeLabel as time } from "./timeLabel";
 const delta = (n: number) => (n > 0 ? "+" : "") + n;
-function analysis(w: World, last: ReviewPoint) {
+function analysis(w: World, last: ReviewPoint, east = false) {
   const { own: a, enemy: b } = last;
   const notes = [];
   const gap = b.losses - a.losses;
@@ -66,11 +67,12 @@ function analysis(w: World, last: ReviewPoint) {
       (!a.hq ? "我" : "敌") +
         "方主营失守，该营停止向原主提供收入、兵员和粮车。",
     );
-  if (w.training?.victory === "capture" && b.hq > 0)
+  if (w.training?.victory === "capture" && b.hq > 0 && !w.duel)
     notes.push("敌城尚余 " + b.hq + " 耐久，锁定攻城，破防后进驻城格。");
-  if (w.training?.victory === "annihilate" && b.men > 0)
+  if (w.training?.victory === "annihilate" && b.men > 0 && !w.duel)
     notes.push("敌军仍有 " + num(b.men) + " 人，溃兵也计入全歼目标。");
-  if (w.training?.victory === "defend")
+  if (w.duel) notes.push(duelMission(w, east).description);
+  else if (w.training?.victory === "defend")
     notes.push(
       "本战须守住" +
         w.map.facilities.find((f) => f.id === w.training?.target)?.name +
@@ -94,11 +96,13 @@ function Review({
   last,
   title,
   autoplay,
+  east,
 }: {
   w: World;
   last: ReviewPoint;
   title: string;
   autoplay: boolean;
+  east?: boolean;
 }) {
   const points = w.review?.length ? w.review : [last],
     end = points.length - 1;
@@ -178,7 +182,7 @@ function Review({
       )}
       <section className="review-verdict">
         <b>胜负分析</b>
-        {w.result?.reason} {analysis(w, last)}
+        {w.result?.reason} {analysis(w, last, east)}
       </section>
       <div className="replay-grid">
         <div>
@@ -346,9 +350,11 @@ function Review({
 
 export function BattleReport({
   w,
+  east = false,
   children,
 }: {
   w: World;
+  east?: boolean;
   children: ReactNode;
 }) {
   const [view, show] = useState<"result" | "review" | "play">("result");
@@ -363,17 +369,46 @@ export function BattleReport({
     allScenarios.find((s) => s.id === w.scenarioId)?.name ??
     w.scenarioId;
   const armies = w.armies.filter((a) => a.factionId === "sheng");
+  const draw = w.result?.draw;
+  const ResultIcon = draw ? Swords : won ? Flag : Shield;
+  const duel = w.duel ? duelMission(w, east) : null;
   return (
-    <section className={"battle-report " + (won ? "won" : "lost")}>
+    <section
+      className={"battle-report " + (draw ? "draw" : won ? "won" : "lost")}
+    >
       <header>
-        <div>{won ? <Flag size={32} /> : <Shield size={32} />}</div>
+        <div>
+          <ResultIcon size={32} />
+        </div>
         <div>
           <span>
-            {title} · {w.training ? trainingMission(w).name : "战役"} ·{" "}
+            {duel && (east ? "联机 · 东军　" : "联机 · 西军　")}
+            {title} ·{" "}
+            {duel?.name ?? (w.training ? trainingMission(w).name : "战役")} ·{" "}
             {time(w.tick)}
           </span>
-          <h2>{detail ? "战役报告" : won ? "山河告捷" : "整军再战"}</h2>
-          {!detail && <p>{w.result?.reason}</p>}
+          <h2>
+            {detail
+              ? "战役报告"
+              : draw
+                ? "和局"
+                : duel
+                  ? won
+                    ? "我军获胜"
+                    : "我军战败"
+                  : won
+                    ? "山河告捷"
+                    : "整军再战"}
+          </h2>
+          {!detail && (
+            <p
+              role={
+                duel && w.result?.reason.includes("退出") ? "alert" : undefined
+              }
+            >
+              {w.result?.reason}
+            </p>
+          )}
         </div>
         {detail && (
           <div className="final-ratio">
@@ -383,7 +418,13 @@ export function BattleReport({
       </header>
       <div className="report-scroll" key={String(detail)}>
         {detail ? (
-          <Review w={w} last={last} title={title} autoplay={view === "play"} />
+          <Review
+            w={w}
+            last={last}
+            title={title}
+            autoplay={view === "play"}
+            east={east}
+          />
         ) : (
           <>
             <div className="battle-totals">
@@ -404,8 +445,12 @@ export function BattleReport({
                 战损比（我∶敌）<strong>{ratio}</strong>
               </div>
               <div>
-                保存军团
-                <strong>{armies.filter((a) => strength(a)).length}</strong>
+                {duel ? "敌军幸存" : "保存军团"}
+                <strong>
+                  {duel
+                    ? num(last.enemy.men + (last.enemy.reserve ?? 0))
+                    : armies.filter((a) => strength(a)).length}
+                </strong>
               </div>
             </div>
             <h3>

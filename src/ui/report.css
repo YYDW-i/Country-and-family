@@ -73,6 +73,9 @@
 .battle-report.lost header {
   background: linear-gradient(115deg, #5c3931, #242f28);
 }
+.battle-report.draw header {
+  background: linear-gradient(115deg, #454e55, #233636);
+}
 .battle-report header > div:first-child {
   width: 63px;
   height: 63px;
@@ -135,6 +138,7 @@
 }
 .battle-report .final-ratio {
   margin-left: auto;
+  margin-right: 28px;
   padding-left: 28px;
   border-left: 1px solid #dfcb9259;
   text-align: center;

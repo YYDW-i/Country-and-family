@@ -11,6 +11,7 @@ import { updateIntelligence, observe } from "../src/systems/intelligence";
 import { template, placeSite } from "../src/systems/customMaps";
 import { serialize } from "../src/persistence/save";
 import { step } from "../src/core/engine";
+import { validateReview, finalReview } from "../src/systems/review";
 function setup(victory: Victory = "capture") {
   const w = createTraining("linchuan", victory, 128);
   w.map.cells.fill("plain");
@@ -223,4 +224,74 @@ it("自绘图双方据点和中立关隘在两种视角位置一致", () => {
     name: "东军分营1",
   });
   expect(east.map.facilities.find((f) => f.id === "site-2")?.owner).toBeNull();
+});
+
+it("两端仅在终局收到各自军令、实战高光和互为镜像的战损，和局不给胜方荣誉", () => {
+  const { w, d, a, b, start } = setup("annihilate");
+  a.name = "西军暗哨";
+  b.name = "东军暗哨";
+  a.position = { x: 6, y: 21 };
+  b.position = { x: 120, y: 45 };
+  w.training!.limit = 40;
+  start();
+  for (const u of [a, b]) {
+    expect(
+      d.submit(u.factionId, { op: "order", ids: [u.id], kind: "defend" }).ok,
+    ).toBe(true);
+    u.cohorts[0].engagement = 16;
+  }
+  d.pump(2500);
+  expect(viewFor(w, "sheng").review).toBeUndefined();
+  expect(viewFor(w, "shuo").review).toBeUndefined();
+  a.cohorts[0].count -= 21;
+  b.cohorts[0].count -= 9;
+  d.pump(3500);
+  const west = viewFor(w, "sheng"),
+    east = viewFor(w, "shuo");
+  expect(west.result?.draw).toBe(true);
+  expect(west.review?.[0].footage).not.toBe(east.review?.[0].footage);
+  for (const [v, other, friend, hidden] of [
+    [west, east, a, b],
+    [east, west, b, a],
+  ] as const) {
+    expect(v.settled).toBe(true);
+    expect(v.review?.[0]?.footage?.clips.length).toBeGreaterThan(0);
+    expect(
+      v.review?.some(
+        (p) => p.kind === "order" && p.label.includes(friend.name),
+      ),
+    ).toBe(true);
+    expect(JSON.stringify(v.review)).not.toContain(hidden.name);
+    expect(v.review?.at(-1)?.kind).toBe("end");
+    expect(finalReview(v).own).toEqual(finalReview(other).enemy);
+    expect(finalReview(v).chance + finalReview(other).chance).toBe(100);
+    expect(() => validateReview(v)).not.toThrow();
+    const row = v.armies.find((u) => u.id === friend.id)!;
+    expect(row.battlesWon).toBe(0);
+    expect(row.history).toHaveLength(1);
+    expect(row.honors).not.toContain("临阵不退");
+    expect(row.history[0].groups?.[0].experienceAfter).toBeGreaterThan(
+      row.history[0].groups![0].experienceBefore,
+    );
+  }
+  expect(finalReview(east).own.losses).toBe(9);
+  expect(finalReview(east).enemy.losses).toBe(21);
+});
+it("联机近战每步更新已发现敌军的位置，脱离视野后旧报不跟踪", () => {
+  const { w, d, a, b, start } = setup();
+  w.armies = [a, b];
+  a.position = { x: 20, y: 50 };
+  b.position = { x: 25, y: 50 };
+  start();
+  d.pump(1550);
+  b.position.x += 0.8;
+  d.pump(1600);
+  const contact = viewFor(w, "sheng").intelligence.sheng[b.id];
+  expect(contact.position).toEqual(b.position);
+  b.position.x = 110;
+  d.pump(1650);
+  expect(viewFor(w, "sheng").intelligence.sheng[b.id]).toMatchObject({
+    current: false,
+    position: contact.position,
+  });
 });

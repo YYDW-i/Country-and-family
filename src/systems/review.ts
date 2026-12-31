@@ -124,6 +124,9 @@ export function snapshot(
       (target?.owner === "shuo"
         ? -25
         : Math.min(0, (target?.capture ?? 0) / 12));
+  } else if (w.duel) {
+    // In a symmetric duel the clock runs down for both sides equally.
+    if (rule === "capture") goal = (12 * (own.hq - enemy.hq)) / HQ_HP;
   } else if (rule === "capture" && target) {
     const nearest = Math.min(
       w.map.size,
@@ -158,19 +161,49 @@ export function recordReview(
   w: World,
   label: string,
   kind: ReviewPoint["kind"] = "order",
+  side?: Faction,
 ) {
-  if (w.duel || w.phase !== "battle" || w.result) return;
+  if (w.phase !== "battle" || w.result) return;
+  if (w.duel) {
+    // Ordinary single-player logs can contain private names and locations.
+    // Only the authoritative duel may record per-seat orders and visible events.
+    if (!w.duelReviews || (!side && kind !== "sample" && kind !== "end"))
+      return;
+    const point = snapshot(w, label, kind);
+    for (const seat of ["sheng", "shuo"] as const) {
+      if (side && side !== seat) continue;
+      const points = w.duelReviews[seat];
+      if (kind === "sample" && points.at(-1)?.tick === w.tick) continue;
+      appendPoint(
+        points,
+        seat === "sheng"
+          ? { ...point }
+          : {
+              ...point,
+              own: point.enemy,
+              enemy: point.own,
+              chance: 100 - point.chance,
+            },
+      );
+      if (points.length === 1 || kind === "end")
+        captureFrame(w, kind === "end" ? label : undefined, seat);
+    }
+    return;
+  }
   const points = (w.review ??= []);
   if (!points.length)
     points.push(snapshot(w, w.tick ? "从此刻开始记录" : "开战部署", "sample"));
   if (kind === "sample" && points.at(-1)?.tick === w.tick) return;
+  appendPoint(points, snapshot(w, label, kind));
+  if (kind === "end") captureFrame(w, label);
+}
+function appendPoint(points: ReviewPoint[], point: ReviewPoint) {
   if (points.length >= REVIEW_LIMIT) {
     // 优先压缩定时采样，始终留下首帧和近期决策。
     const i = points.findIndex((p, i) => i > 0 && p.kind === "sample");
     points.splice(i > 0 ? i : 1, 1);
   }
-  points.push(snapshot(w, label, kind));
-  if (kind === "end") captureFrame(w, label);
+  points.push(point);
 }
 export function validateReview(w: World) {
   if (w.review === undefined) return;

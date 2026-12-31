@@ -169,3 +169,8 @@
     padding: 4px 8px;
   }
 }
+.army-card[data-pointed],
+.enemy-target[data-pointed] {
+  outline: 2px solid #eec678;
+  outline-offset: -2px;
+}

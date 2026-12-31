@@ -77,6 +77,29 @@ async function loadBattle(page: Page) {
   await expect(page.locator(".modal")).not.toBeVisible();
   await expect(page.locator("canvas")).toBeVisible();
 }
+test("地图军团与侧栏相互指示，滚轮切换远景兵力条和近景人数", async ({
+  page,
+}) => {
+  await loadBattle(page);
+  const canvas = page.locator(".battle-canvas canvas"),
+    box = (await canvas.boundingBox())!;
+  const zoom = Math.min(box.width / (128 * 0.9), box.height / (128 * 0.63));
+  const x = box.x + box.width / 2 + (38 - 64) * zoom,
+    y = box.y + box.height / 2 + (60 - 62) * zoom;
+  await page.mouse.move(x, y);
+  const enemy = page.getByRole("button", { name: "攻击 神臂营", exact: true });
+  await expect(enemy).toHaveAttribute("data-pointed", "true");
+  await page.mouse.wheel(0, -900);
+  await expect(canvas).toHaveAttribute("aria-description", /近景/);
+  await enemy.hover();
+  await page.waitForTimeout(250);
+  await page.screenshot({ path: "test-results/duel317-near.png" });
+  await page.mouse.move(x, y);
+  await page.mouse.wheel(0, 1450);
+  await expect(canvas).toHaveAttribute("aria-description", /远景/);
+  await page.mouse.move(1, 1);
+  await page.screenshot({ path: "test-results/duel317-far.png" });
+});
 test("点击地图敌军锁定具体目标，切换军团保持独立军令，双方兵力下降", async ({
   page,
 }) => {

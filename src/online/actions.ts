@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { recordReview, orderLabels } from "../systems/review";
 import type { Faction, World } from "../core/types";
 import {
   issueOrder,
@@ -164,7 +165,26 @@ export function receiveAction(w: World, side: Faction, input: unknown): Reply {
     return bad;
   if (a.op === "target" && !w.intelligence[side][a.id]?.current) return bad;
   try {
-    return executeAction(w, side, a);
+    const result = executeAction(w, side, a);
+    if (result.ok && w.phase === "battle") {
+      const ids = "ids" in a ? a.ids : "id" in a ? [a.id] : [];
+      const names = w.armies
+        .filter((u) => u.factionId === side && ids.includes(u.id))
+        .map((u) => u.name);
+      const who =
+        names.length > 2
+          ? names[0] + "等" + names.length + "军"
+          : names.join("、");
+      const detail =
+        a.op === "order"
+          ? orderLabels[a.kind]
+          : a.op === "target"
+            ? (a.kind === "ambushAttack" ? "伏击" : orderLabels[a.kind]) +
+              w.intelligence[side][a.id]?.name
+            : result.message;
+      recordReview(w, (who ? who + " · " : "") + detail, "order", side);
+    }
+    return result;
   } catch (err) {
     return {
       ok: false,
