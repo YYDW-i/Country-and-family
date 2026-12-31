@@ -36,7 +36,7 @@ import { average, strength, veterans } from "../core/world";
 import { advance } from "../core/engine";
 import { executeAction, type Submit } from "../online/actions";
 import type { OnlineGame } from "../online/match";
-import { duelMission } from "../online/duel";
+import { duelMission, seatObservation } from "../online/duel";
 import { SoundSettings } from "./SoundSettings";
 import { Passage } from "./Passage";
 import type { OrderKind, Point, World } from "../core/types";
@@ -45,6 +45,7 @@ import { useUI, type Layer, type OrderMode } from "../store/ui";
 import units from "../../data/units.json";
 import { observe } from "../systems/intelligence";
 import { Dialogs } from "./Dialogs";
+import { BattleReport } from "./BattleReport";
 import { playDrum } from "./audio";
 import { setMusicScene } from "./music";
 import { settleBattle } from "../systems/growth";
@@ -163,7 +164,7 @@ export function BattleDesk({
           ? "report"
           : "",
     );
-  const s = observe(world, "sheng"),
+  const s = online ? seatObservation(world) : observe(world, "sheng"),
     scenario = scenarios.find((c) => c.id === world.scenarioId)!,
     selected = s.armies.filter((a) => ui.selected.includes(a.id)),
     army = selected[0];
@@ -173,6 +174,13 @@ export function BattleDesk({
     ...selected.map((a) => (a.skill?.readyAt ?? 0) - s.tick),
   );
   const [board, setBoard] = useState(0);
+  const [highlighted, highlight] = useState<string>();
+  useEffect(() => {
+    if (highlighted)
+      document
+        .querySelector(".army-card[data-pointed], .enemy-target[data-pointed]")
+        ?.scrollIntoView({ block: "nearest" });
+  }, [highlighted]);
   const mission = online
     ? duelMission(world, online.east)
     : (session?.mission ?? (world.training && trainingMission(world)));
@@ -866,6 +874,9 @@ export function BattleDesk({
               <button
                 key={a.id}
                 className={`army-card ${ui.selected.includes(a.id) ? "selected" : ""}`}
+                data-pointed={highlighted === a.id || undefined}
+                onPointerEnter={() => highlight(a.id)}
+                onPointerLeave={() => highlight(undefined)}
                 onClick={(e) =>
                   ui.select(
                     e.shiftKey ? [...new Set([...ui.selected, a.id])] : [a.id],
@@ -1033,6 +1044,8 @@ export function BattleDesk({
             <Battlefield
               key={board}
               snapshot={s}
+              highlighted={highlighted}
+              onHover={highlight}
               deploymentSide={
                 online ? (online.east ? "east" : "west") : undefined
               }
@@ -1183,7 +1196,12 @@ export function BattleDesk({
               </div>
             )}
           </section>
-          <EnemyIntel s={s} onTarget={targetEnemy} />
+          <EnemyIntel
+            s={s}
+            onTarget={targetEnemy}
+            highlighted={highlighted}
+            onHover={highlight}
+          />
           <section className="journal">
             <div className="intel-heading">
               <ScrollText size={17} />
@@ -1540,28 +1558,33 @@ export function BattleDesk({
                 <SoundSettings />
                 <p>战局继续 · 固定 2×</p>
               </>
-            ) : online && (modal === "exit" || modal === "report") ? (
+            ) : online &&
+              world.result &&
+              (modal === "report" || modal === "exit") ? (
+              <BattleReport w={world} east={online.east}>
+                <button onClick={closeModal}>返回战场</button>
+                <button className="primary-button" onClick={onExit}>
+                  返回联机大厅
+                </button>
+              </BattleReport>
+            ) : online && modal === "exit" ? (
               <div className="duel-report">
                 <span className="eyebrow">
                   双人对战 · {online.east ? "东军" : "西军"}
                 </span>
-                <h2>
-                  {world.result
-                    ? world.result.draw
-                      ? "和局"
-                      : world.result.winner === "sheng"
-                        ? "我军获胜"
-                        : "我军战败"
-                    : "退出对战？"}
-                </h2>
+                <h2>退出对战？</h2>
                 <p>
-                  {world.result
-                    ? world.result.reason + " · " + timeLabel(s.tick)
-                    : "离开将结束双方的本场对战。确认期间计时继续。"}
+                  {world.phase === "battle"
+                    ? "确认退出将认输，双方进入战役结算。"
+                    : "部署时退出将解散房间。"}
+                  确认期间计时继续。
                 </p>
                 <div className="inline-actions">
-                  <button className="primary-button" onClick={onExit}>
-                    {world.result ? "返回联机大厅" : "确认退出"}
+                  <button
+                    className="primary-button"
+                    onClick={world.phase === "battle" ? online.concede : onExit}
+                  >
+                    确认退出
                   </button>
                   <button onClick={closeModal}>返回战场</button>
                 </div>

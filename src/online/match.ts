@@ -4,6 +4,8 @@ import { z } from "zod";
 import type { World, Terrain } from "../core/types";
 import { terrainNames } from "../systems/customMaps";
 import { Duel, viewFor } from "./duel";
+import { validateReview } from "../systems/review";
+import { applyChanges, changes } from "./delta";
 import type { Action, Reply, Submit } from "./actions";
 
 const terrain = Object.keys(terrainNames) as Terrain[];
@@ -23,6 +25,7 @@ export type OnlineGame = {
   opponentReady: boolean;
   submit: Submit;
   start: () => void;
+  concede: () => void;
   notice?: Reply;
 };
 type Screen = {
@@ -37,6 +40,14 @@ const frame = z.object({
       duel: z.literal(true),
       tick: z.int().nonnegative(),
       phase: z.enum(["deployment", "battle", "report"]),
+      result: z
+        .object({
+          winner: z.enum(["sheng", "shuo"]),
+          tick: z.int().nonnegative(),
+          reason: z.string().max(240),
+          draw: z.boolean().optional(),
+        })
+        .nullable(),
       scenarioId: z.enum(["linchuan", "cangling", "dongan"]),
       map: z
         .object({
@@ -111,6 +122,10 @@ export class Match {
   private started = false;
   private lastRx = 0;
   private lastFrame = 0;
+  private sent?: World;
+  private receivedWorld?: unknown;
+  private fullAt = 0;
+  private finalDelivered = false;
   private lastPing = 0;
   private deadline = 0;
   private notice?: Reply;
@@ -130,7 +145,7 @@ export class Match {
       status: this.duel ? "正在创建房间…" : "正在寻找房间 " + code + "…",
     });
     this.deadline = performance.now() + 24000;
-    this.timer ??= window.setInterval(() => this.pump(), 50);
+    this.timer ??= window.setInterval(() => this.pump(), 25);
     const peer = (this.peer = new Peer(
       this.duel ? roomId(code) : prefix + "guest-" + crypto.randomUUID(),
       { secure: true, host: "0.peerjs.com", port: 443, debug: 0 },
@@ -204,7 +219,7 @@ export class Match {
       }
     });
     c.on("data", (d) => {
-      if (this.closed) return;
+      if (this.closed && !this.duel?.world.result) return;
       try {
         if (typeof d !== "string" || d.length > (this.duel ? 32000 : 4000000))
           throw Error();
@@ -215,6 +230,12 @@ export class Match {
         }
         if (++this.received > 100) throw Error();
         const msg = JSON.parse(d);
+        if (msg.type === "receivedEnd" && this.duel?.world.result) {
+          this.finalDelivered = true;
+          if (this.closed) this.peer?.destroy();
+          return;
+        }
+        if (this.closed || this.game?.world.result) return;
         this.lastRx = now;
         if (msg.type === "leave") return this.fail("对方已退出对战。");
         if (msg.type === "ping") return;
@@ -228,6 +249,7 @@ export class Match {
           if (!this.started) return;
           this.duel.pump(now);
           if (msg.type === "ready") this.duel.start("shuo", now);
+          else if (msg.type === "concede") this.duel.concede("shuo");
           else if (msg.type === "action") {
             const result = this.duel.submit("shuo", msg.action);
             this.send({ type: "receipt", result });
@@ -261,14 +283,34 @@ export class Match {
               .parse(msg.result);
             return;
           }
-          if (msg.type !== "frame" || !this.cells) throw Error();
-          const parsed = frame.parse(msg);
+          if (!this.cells || (msg.type !== "frame" && msg.type !== "delta"))
+            throw Error();
+          const data =
+            msg.type === "delta"
+              ? applyChanges(this.receivedWorld, msg.delta)
+              : msg.world;
+          const parsed = frame.parse({ ...msg, world: data });
           const w = parsed.world as unknown as World;
           if (
             w.map.size ** 2 !== this.cells.length ||
-            w.tick < (this.game?.world.tick ?? 0)
+            w.tick < (this.game?.world.tick ?? 0) ||
+            (w.phase === "report") !== !!w.result ||
+            w.duelReviews !== undefined ||
+            (!w.result && w.review !== undefined)
           )
             throw Error();
+          if (w.result) {
+            validateReview(w);
+            if (
+              !w.settled ||
+              w.result.tick !== w.tick ||
+              w.review?.at(-1)?.kind !== "end" ||
+              w.review.at(-1)?.tick !== w.tick
+            )
+              throw Error();
+            this.send({ type: "receivedEnd" });
+          }
+          this.receivedWorld = data;
           w.map.cells = this.cells;
           this.started = true;
           this.show(w, parsed.remaining, parsed.ready, parsed.opponentReady);
@@ -292,6 +334,7 @@ export class Match {
       opponentReady,
       submit: this.submit,
       start: this.start,
+      concede: this.concede,
       notice: this.notice,
     };
     this.notice = undefined;
@@ -317,23 +360,39 @@ export class Match {
     else this.send({ type: "ready" });
     this.lastFrame = 0;
   };
+  private concede = () => {
+    if (this.closed || this.game?.world.phase !== "battle") return;
+    if (!this.duel) return this.send({ type: "concede" });
+    const now = performance.now();
+    this.duel.pump(now);
+    this.duel.concede("sheng");
+    this.publish(now);
+  };
   private publish(now: number) {
     const d = this.duel!;
     const remaining = d.remaining(now);
     this.lastFrame = now;
     if (
-      (this.link?.dataChannel.bufferedAmount ?? 0) < 262144 ||
+      (this.link?.dataChannel.bufferedAmount ?? 0) < 32768 ||
       d.world.result
     ) {
-      const remote = viewFor(d.world, "shuo");
-      remote.map.cells = [];
+      const remote = viewFor(d.world, "shuo", false);
+      const previous = this.sent;
+      const full =
+        !previous ||
+        previous.phase !== remote.phase ||
+        now - this.fullAt >= 2500 ||
+        !!remote.result;
+      if (full) this.fullAt = now;
       this.send({
-        type: "frame",
-        world: remote,
+        ...(full
+          ? { type: "frame", world: remote }
+          : { type: "delta", delta: changes(previous, remote) ?? {} }),
         remaining,
         ready: d.ready.shuo,
         opponentReady: d.ready.sheng,
       });
+      this.sent = remote;
     }
     this.show(
       viewFor(d.world, "sheng"),
@@ -361,8 +420,8 @@ export class Match {
     if (
       this.duel.world.result ||
       !this.lastFrame ||
-      now - this.lastFrame >=
-        (this.duel.world.phase === "deployment" ? 240 : 95) ||
+      this.game?.world.tick !== this.duel.world.tick ||
+      this.game?.remaining !== this.duel.remaining(now) ||
       this.game?.world.phase !== this.duel.world.phase
     )
       this.publish(now);
@@ -386,7 +445,12 @@ export class Match {
     if (leave && this.link?.open && !this.game?.world.result)
       this.send({ type: "leave" });
     const peer = this.peer;
-    if (leave && this.link?.open) window.setTimeout(() => peer?.destroy(), 200);
-    else peer?.destroy();
+    if (leave && this.link?.open) {
+      // A final report can span several WebRTC messages. Let the guest finish
+      // receiving it even if the host returns to the lobby immediately.
+      const wait =
+        this.duel?.world.result && !this.finalDelivered ? 15000 : 200;
+      window.setTimeout(() => peer?.destroy(), wait);
+    } else peer?.destroy();
   }
 }

@@ -120,7 +120,11 @@ export function updateIntelligence(w: World) {
     }
   }
 }
-export function observe(w: World, faction: Faction): Observation {
+export function observe(
+  w: World,
+  faction: Faction,
+  includeTerrain = true,
+): Observation {
   // Terrain consists solely of strings. Copy its flat array separately from
   // the mutable orders, contacts and facility data.
   const snapshot: Observation = structuredClone({
@@ -164,6 +168,6 @@ export function observe(w: World, faction: Faction): Observation {
     result: w.result,
     difficulty: w.difficulty,
   });
-  snapshot.map.cells = w.map.cells.slice();
+  if (includeTerrain) snapshot.map.cells = w.map.cells.slice();
   return snapshot;
 }

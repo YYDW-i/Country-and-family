@@ -19,9 +19,13 @@ const status: Record<ArmyStatus, string> = {
 export function EnemyIntel({
   s,
   onTarget,
+  highlighted,
+  onHover,
 }: {
   s: Observation;
   onTarget: (id: string) => void;
+  highlighted?: string;
+  onHover?: (id?: string) => void;
 }) {
   const selected = useUI((state) => state.selected);
   const current = s.contacts.filter((c) => c.current);
@@ -62,6 +66,9 @@ export function EnemyIntel({
               key={c.id}
               className={targeted ? "enemy-target targeted" : "enemy-target"}
               aria-label={`攻击 ${c.name}`}
+              data-pointed={highlighted === c.id || undefined}
+              onPointerEnter={() => onHover?.(c.id)}
+              onPointerLeave={() => onHover?.()}
               title={`点击指定${c.name}为目标${names && " · 交手 " + names}`}
               onClick={() => onTarget(c.id)}
             >

@@ -33,7 +33,7 @@ import balance from "../../data/balance.json";
 import { updateAmbush, isConcealed, flankApproach } from "../systems/ambush";
 export function step(w: World) {
   if (w.phase !== "battle" || w.result) return;
-  if (!w.review?.length) recordReview(w, "开战部署", "sample");
+  if (!w.duel && !w.review?.length) recordReview(w, "开战部署", "sample");
   if (!w.duel && !w.review?.[0].footage) captureFrame(w);
   w.tick++;
   if (
@@ -397,7 +397,7 @@ export function step(w: World) {
   const engaged = resolveCombat(w);
   updateControl(w, protectedSites);
   updateLogistics(w, moved, engaged, forced);
-  if (w.tick % 10 === 0) updateIntelligence(w);
+  if (w.duel || w.tick % 10 === 0) updateIntelligence(w);
   if (!w.duel) {
     if (
       w.tick %
@@ -410,9 +410,14 @@ export function step(w: World) {
   if (w.tick % 60 === 0) recordReview(w, "整点战况", "sample");
   checkOutcome(w);
   if (w.tick % FRAME_INTERVAL === 0 && !w.result) {
-    const clip = captureFrame(w);
-    if (clip && w.review?.at(-1)?.tick !== w.tick)
-      recordReview(w, clip.title + " · " + clip.detail, "event");
+    for (const side of w.duel
+      ? (["sheng", "shuo"] as const)
+      : (["sheng"] as const)) {
+      const clip = captureFrame(w, undefined, side);
+      const points = w.duel ? w.duelReviews?.[side] : w.review;
+      if (clip && points?.at(-1)?.tick !== w.tick)
+        recordReview(w, clip.title + " · " + clip.detail, "event", side);
+    }
   }
   w.events = w.events.slice(-100);
 }

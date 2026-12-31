@@ -256,6 +256,8 @@ export interface Resources {
 export interface World {
   theater?: import("../kingdoms/realm").Theater;
   duel?: boolean;
+  /** Authoritative simulation only. Each seat receives its own review at game end. */
+  duelReviews?: Record<Faction, import("../systems/review").ReviewPoint[]>;
   identity?: import("./identity").Identity;
   review?: import("../systems/review").ReviewPoint[];
   training?: {

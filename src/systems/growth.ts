@@ -177,13 +177,14 @@ export function transferVeterans(
 export function settleBattle(w: World) {
   if (!w.result || w.settled) return;
   for (const a of w.armies) {
+    const won = !w.result.draw && w.result.winner === a.factionId;
     const before = a.cohorts.map(
       (c) => c.battleStartExperience ?? c.experience,
     );
     const fought = a.cohorts.some((c) => c.engagement > 0);
     if (fought) {
       a.battlesParticipated++;
-      if (w.result.winner === a.factionId) a.battlesWon++;
+      if (won) a.battlesWon++;
       for (const c of a.cohorts)
         c.experience = clamp(
           c.experience +
@@ -205,16 +206,12 @@ export function settleBattle(w: World) {
         training: c.training,
       })),
       scenarioId: w.scenarioId,
-      won: w.result.winner === a.factionId,
+      won,
       losses: armyLosses(a),
       recruits: 0,
       training: average(a, "training"),
     });
-    if (
-      w.result.winner === a.factionId &&
-      fought &&
-      !a.honors.includes("临阵不退")
-    )
+    if (won && fought && !a.honors.includes("临阵不退"))
       a.honors.push("临阵不退");
   }
   w.settled = true;
