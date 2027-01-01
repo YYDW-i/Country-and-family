@@ -1,3 +1,6 @@
+import { fullOfficeName } from "../mandate";
+import { nextGrade, gradeGoal, grade, salaryFor } from "../grades";
+import { stamina, silver } from "../vitality";
 import { useState, useEffect } from "react";
 import { ChevronRight } from "lucide-react";
 import { POSITIONS, FOCUSES, nextCivil, RANKS } from "../catalog";
@@ -41,10 +44,7 @@ function goal(s: CareerState, overdue = 0) {
           promotionMerit(m.level) +
           "，清晨入帐整军。"
       : "在任用中查阅复职机会。";
-  const next =
-      POSITIONS[
-        nextCivil(POSITIONS.findIndex((x) => x.id === s.player.positionId))
-      ],
+  const next = nextGrade(s),
     g = s.expansion!.government;
   return (
     (g.locationId !== g.officeLocationId
@@ -53,8 +53,8 @@ function goal(s: CareerState, overdue = 0) {
         ? "有 " + overdue + " 件旧卷逾期，清晨先核阅奏疏。"
         : "清晨上值，查阅奏疏或接见来人。") +
     (next
-      ? "下任目标 " +
-        next.name +
+      ? "下阶目标 " +
+        gradeGoal(s) +
         " · 任期 " +
         s.player.tenure +
         "/" +
@@ -131,26 +131,88 @@ export function passages(old: CareerState, n: CareerState, base: CareerState) {
   }
   const oldLevel = POSITIONS.findIndex((p) => p.id === old.player.positionId),
     level = POSITIONS.findIndex((p) => p.id === n.player.positionId);
-  if (!p && !old.prologue && oldLevel >= 0 && level > oldLevel) {
+  if (
+    !p &&
+    !old.prologue &&
+    oldLevel >= 0 &&
+    level >= 0 &&
+    (level > oldLevel || grade(n) > grade(old))
+  ) {
     const post = POSITIONS[level];
+    if (n.expansion?.government.affairs?.praised === n.month)
+      beats.push({
+        type: "honour",
+        title: "一心为公",
+        eyebrow: "府台嘉奖　／　特旨加阶",
+        line: "库簿之上，有一笔俸银从私宅送来。上官合卷而叹，守土者肯先倾己囊，当为天下表。",
+        art: backgrounds.office,
+      });
     beats.push({
       type: "commission",
-      title: RANKS[level].name + " · " + post.name,
+      title: RANKS[grade(n)].name + " · " + fullOfficeName(n),
       eyebrow: "吏部奉敕　／　升迁委任书",
       line:
         "兹授 " +
         n.player.name +
         " 为" +
-        post.name +
+        fullOfficeName(n) +
         "，" +
         post.responsibilities.join("、") +
         "。月俸 " +
-        post.salary +
+        salaryFor(n) +
         " 两。望夙夜在公，不负所托。",
       art: backgrounds.court,
     });
   }
   for (const h of n.history.slice(old.history.length)) {
+    if (h.id.startsWith("rest-")) {
+      const stories: Record<string, [string, string, string, string]> = {
+        休息一会: [
+          "小庭听竹",
+          "茶烟拂案，竹影从窗纸上慢慢移过。小憩片刻，肩头也松快了。",
+          backgrounds.home,
+          "rest",
+        ],
+        睡一整天: [
+          "一枕春酣",
+          "掩了书卷，放下帐帘。梦里漏尽更残，醒时已闻邻家鸡鸣。",
+          backgrounds.home,
+          "sleep",
+        ],
+        用餐: [
+          "炉边新炊",
+          "跑堂端来一碗热汤，两碟时蔬。喝到碗底，风尘也散了。",
+          backgrounds.town,
+          "meal",
+        ],
+        住店: [
+          "客舍听雨",
+          "掌柜提灯领你上楼。夜雨敲瓦，一盏孤灯渐渐熄了。",
+          backgrounds.town,
+          "inn",
+        ],
+      };
+      const [title, line, art, type] = stories[h.text.split(" · ")[0]];
+      beats.push({ title, eyebrow: h.text, line, art, type });
+    }
+    if (h.text.startsWith("赈济"))
+      beats.push({
+        title: "四方驰援",
+        eyebrow: "灾情急报　／　拨银",
+        line: h.text + " 差役领命出城，第一批物资在日落前送到了。",
+        art: backgrounds.river,
+      });
+    if (h.text.startsWith("御史弹劾") || h.text.startsWith("上官保奏"))
+      beats.push({
+        title: n.expansion?.life.ending
+          ? "秋后问斩"
+          : n.player.positionId
+            ? "从宽议处"
+            : "革职归田",
+        eyebrow: "刑部结案",
+        line: h.text,
+        art: n.player.positionId ? backgrounds.court : backgrounds.home,
+      });
     const tag = h.text.match(/^【(有喜|喜脉|待产|添丁|游园|月下)】/);
     if (tag) {
       if (tag[1] === "添丁")
@@ -193,9 +255,9 @@ export function passages(old: CareerState, n: CareerState, base: CareerState) {
         change: n.player.health - base.player.health,
       },
       {
-        label: "压力",
-        value: n.player.stress,
-        change: n.player.stress - base.player.stress,
+        label: "体力",
+        value: stamina(n),
+        change: stamina(n) - stamina(base),
       },
     ];
     if (!p) {
@@ -260,6 +322,40 @@ export function passages(old: CareerState, n: CareerState, base: CareerState) {
       goal: goal(n, overdue),
       art: portraits["moon-calendar"],
     });
+  }
+  if (
+    n.history
+      .slice(old.history.length)
+      .some((h) => h.text.startsWith("正式平调"))
+  ) {
+    const office = fullOfficeName(n);
+    beats.push(
+      {
+        title: "奉旨平调",
+        eyebrow: "上官宣敕　／　委任状",
+        type: "commission",
+        line:
+          "奉吏部敕命，调 " +
+          n.player.name +
+          " 任 " +
+          office +
+          "，品秩照旧。交割清册，即日启行。",
+        art: backgrounds.court,
+      },
+      {
+        title: "领命谢恩",
+        eyebrow: n.player.name + "　／　拜领官印",
+        line: "臣谨领命。前任所托，已付案牍。此去必勤勉守土，不负所授。",
+        art: backgrounds.office,
+        type: "honour",
+      },
+      {
+        title: office,
+        eyebrow: "入境　／　履新",
+        line: "驿马穿过晨雾，新任的属吏在城门外迎候。官署库钥、辖境图册，皆已点交。",
+        art: backgrounds.town,
+      },
+    );
   }
   return beats;
 }
@@ -335,12 +431,12 @@ export function Passage({
               <div key={x.label}>
                 <dt>{x.label}</dt>
                 <dd>
-                  {x.value.toLocaleString()}
+                  {x.unit === "两" ? silver(x.value) : x.value.toLocaleString()}
                   <span>{x.unit}</span>
                   {!!x.change && (
                     <em className={x.change < 0 ? "debit" : ""}>
                       {x.change > 0 ? "+" : ""}
-                      {x.change}
+                      {x.unit === "两" ? silver(x.change) : x.change}
                     </em>
                   )}
                 </dd>

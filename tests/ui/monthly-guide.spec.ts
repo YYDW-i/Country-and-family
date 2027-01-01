@@ -57,11 +57,17 @@ test("从县试到升迁指引、相逢与次月回音", async ({ page }) => {
   await click("自宅");
   await click("家书与亲属");
   await capture(page, "encounter");
-  await click(/一起誊名/);
+  const encounter = (await page.locator(".ink-encounter h3").innerText())
+    .split("·")
+    .at(-1)!
+    .trim();
+  await click("前往相逢");
+  await click("听下去");
+  await click(/信任 \+8/);
   await expect(page.getByRole("combobox").last().locator("option")).toHaveCount(
     2,
   );
-  await expect(page.getByRole("combobox").last()).toContainText("宋明仪");
+  await expect(page.getByRole("combobox").last()).toContainText(encounter);
   await expect(page.getByTestId("career-ap")).toContainText("黄昏");
   await escape();
   await restUntilDawn(page);

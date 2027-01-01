@@ -1,3 +1,4 @@
+import { spendStrength } from "./vitality";
 import { validateParties } from "./parties";
 import {
   debit,
@@ -8,7 +9,16 @@ import {
 } from "./mandate";
 import { civilPath, nextCivil } from "./catalog";
 import { POSITIONS, RANKS } from "./catalog";
-import { applyStaff, bureauSchema } from "./departments";
+import { affairs, affairsSchema } from "./aid";
+import { grade } from "./grades";
+import { fullOfficeName } from "./mandate";
+import { travelCities } from "./journey";
+import {
+  applyStaff,
+  bureauSchema,
+  reconcileStaff,
+  validateBureau,
+} from "./departments";
 import { checkDuty, clockIn } from "./workday";
 import { specialtyEffects } from "./life";
 import type { Duty } from "./lifeTypes";
@@ -146,16 +156,21 @@ function refreshVacancies(s: CareerState) {
   g.lastVacancyQuarter = quarter;
   g.vacancies = POSITIONS.filter((_, i) => civilPath.includes(i))
     .flatMap((p) =>
-      (p.location === "京城" ? ["capital" as LocationId] : countyIds).map(
-        (locationId) => ({
-          id: `vacancy-${quarter}-${p.id}-${locationId}`,
-          positionId: p.id,
-          locationId,
-          month: quarter * 3 + 1,
-          expiresMonth: quarter * 3 + 3,
-          filled: false,
-        }),
-      ),
+      (p.location === "京城"
+        ? ["capital" as LocationId]
+        : p.id === "commissioner"
+          ? countyIds.slice(0, 2)
+          : p.id === "censor-general"
+            ? countyIds.slice(0, 1)
+            : countyIds
+      ).map((locationId) => ({
+        id: `vacancy-${quarter}-${p.id}-${locationId}`,
+        positionId: p.id,
+        locationId,
+        month: quarter * 3 + 1,
+        expiresMonth: quarter * 3 + 3,
+        filled: false,
+      })),
     )
     .filter(
       (v) =>
@@ -1163,6 +1178,7 @@ export function submitDocket(
     }
   }
   clockIn(s);
+  spendStrength(s, 4);
   d.status = "completed";
   d.draft = structuredClone(payload);
   d.result = result;
@@ -1399,6 +1415,8 @@ export function eligibleForOffice(
     );
   if (
     target !== nextCivil(current) ||
+    target > grade(s) + 1 ||
+    !!g.affairs?.transfer ||
     s.player.tenure < p.minTenure ||
     s.player.abilities.administration < p.minAbility ||
     s.player.trust < p.minTrust ||
@@ -1440,14 +1458,22 @@ export function promotionReports(s: CareerState, target: number) {
 export function promotionReportGap(s: CareerState, target: number) {
   return promotionReports(s, target).find((x) => !x.count)?.hint ?? "";
 }
+export const travelStop = (id: string) =>
+  GOVERNMENT_LOCATIONS.find((x) => x.id === id) ??
+  travelCities.map((c) => ({ ...c, fare: 10 })).find((c) => c.id === id);
 export function travelGovernment(
   state: CareerState,
-  destination: LocationId,
+  destination: string,
 ): CareerState {
-  const place = GOVERNMENT_LOCATIONS.find((l) => l.id === destination);
+  const place = travelStop(destination);
   if (!place) throw new Error("目的地点无效");
   if (governmentState(state).locationId === destination) return state;
-  if (state.prologue || state.voyage?.to) throw Error("请先确认或撤销已有行程");
+  if (
+    state.prologue ||
+    state.voyage?.to ||
+    governmentState(state).affairs?.transfer
+  )
+    throw Error("请先确认或撤销已有行程");
   checkAction(state);
   if (state.treasury.household < place.fare)
     throw new Error(`差旅需家财${place.fare}两`);
@@ -1512,6 +1538,7 @@ export function onGovernmentAppointment(
     s.county = { ...g.counties[g.activeCountyId].indicators };
   }
   installMandate(s, true);
+  reconcileStaff(s);
   return generateDocket(s);
 }
 export function transferGovernmentOffice(
@@ -1527,8 +1554,10 @@ export function transferGovernmentOffice(
         v.expiresMonth >= state.month,
     );
   if (
+    !!g0.affairs?.transfer ||
     !v0 ||
     v0.locationId === g0.officeLocationId ||
+    fullOfficeName(state, v0.locationId) === fullOfficeName(state) ||
     state.voyage?.to ||
     v0.positionId !== state.player.positionId ||
     !countyIds.includes(v0.locationId as CountyId) ||
@@ -1541,9 +1570,29 @@ export function transferGovernmentOffice(
   const place = GOVERNMENT_LOCATIONS.find((l) => l.id === v0.locationId)!;
   if (state.treasury.household < place.fare)
     throw new Error("家财不足以支付赴任差旅");
+  const s = structuredClone(state);
+  if (v0.locationId === "capital" || v0.locationId === "frontier")
+    throw Error("非地方任所");
+  affairs(s).transfer = {
+    month: s.month,
+    locationId: v0.locationId as CountyId,
+    fare: place.fare,
+  };
+  s.treasury.household -= place.fare;
+  log(
+    s,
+    "已递平调申请，预付差旅 " + place.fare + " 两。下月奉命赴任。",
+    "appointment",
+  );
+  return s;
+}
+export function completeTransfer(state: CareerState) {
   const s = structuredClone(state),
     g = governmentState(s),
-    v = g.vacancies.find((v) => v.id === vacancyId)!;
+    v = g.affairs?.transfer;
+  if (!v || v.month >= s.month) return state;
+  delete g.affairs!.transfer;
+  const place = GOVERNMENT_LOCATIONS.find((l) => l.id === v.locationId)!;
   syncCounty(s);
   const report = makeReport(
     s,
@@ -1564,7 +1613,11 @@ export function transferGovernmentOffice(
     task.resolvedMonth = s.month;
     task.result = "跨县平调，原县账册与复核责任已交接";
   }
-  v.filled = true;
+  const vacancy = g.vacancies.find(
+    (row) =>
+      row.locationId === v.locationId && row.positionId === s.player.positionId,
+  );
+  if (vacancy) vacancy.filled = true;
   g.activeCountyId = v.locationId as CountyId;
   g.officeLocationId = v.locationId;
   g.locationId = v.locationId;
@@ -1573,17 +1626,18 @@ export function transferGovernmentOffice(
   s.ui.panel = "";
   s.treasury.county = g.counties[g.activeCountyId].treasury;
   s.county = { ...g.counties[g.activeCountyId].indicators };
-  s.treasury.household -= place.fare;
-  s.ap--;
+  s.ap = 4;
+  if (s.voyage) delete s.voyage.to;
   s.player.tenure = 0;
   s.budget = { relief: 0, works: 0, security: 0, school: 0, reserve: 0 };
   s.ui.draft.budget = { ...s.budget };
   g.termStartMonth = s.month;
   log(
     s,
-    `正式平调${place.name}${office(s)!.name}，保留品秩；旧县钱粮封存，新县独立接账，家财差旅${place.fare}两`,
+    `正式平调${fullOfficeName(s)}，保留品秩。旧任钱粮封存，新任独立接账。`,
     "appointment",
   );
+  reconcileStaff(s);
   return generateDocket(s);
 }
 export function validateGovernment(value: unknown, state: CareerState): void {
@@ -1591,8 +1645,11 @@ export function validateGovernment(value: unknown, state: CareerState): void {
   if (state.expansion?.government.mandate)
     mandateSchema.parse(state.expansion.government.mandate);
   validateParties(state);
+  if (state.expansion?.government.affairs)
+    affairsSchema.parse(state.expansion.government.affairs);
   if (b) {
     bureauSchema.parse(b);
+    validateBureau(state);
     if (
       b.staff.some((x) => !state.people.some((p) => p.id === x.id)) ||
       new Set(b.staff.map((x) => x.id)).size !== b.staff.length
@@ -1607,7 +1664,7 @@ export function validateGovernment(value: unknown, state: CareerState): void {
   validateHearings(g.hearings, state.month);
   if (
     g.version !== 1 ||
-    !GOVERNMENT_LOCATIONS.some((l) => l.id === g.locationId) ||
+    !travelCities.some((l) => l.id === g.locationId) ||
     !GOVERNMENT_LOCATIONS.some((l) => l.id === g.officeLocationId) ||
     !countyIds.includes(g.activeCountyId)
   )

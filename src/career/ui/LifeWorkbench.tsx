@@ -1,3 +1,5 @@
+import { kinship } from "../household";
+import { silver, stamina } from "../vitality";
 import { PersonPortrait } from "./PersonPortrait";
 import { visitorFace } from "../visitors";
 import { officialStory, eventInOffice } from "../authority";
@@ -80,16 +82,71 @@ function Family({ state: s, update, patchUI }: LifeUIProps) {
   const l = getLife(s),
     [partner, setPartner] = useState(""),
     candidates = marriageCandidates(s),
-    encounter = localEncounter(s);
+    encounter = localEncounter(s),
+    [story, talk] = useState(0);
+  if (encounter && story) {
+    const person = s.people.find((p) => p.id === encounter.id)!;
+    return (
+      <section
+        className="official-story family-story"
+        style={{
+          backgroundImage:
+            "url(" +
+            (/笛|渡|船|河/.test(encounter.title)
+              ? art.backgrounds.river
+              : /书|册|卷|名/.test(encounter.title)
+                ? art.portraits.archives
+                : art.backgrounds.town) +
+            ")",
+        }}
+      >
+        <article key={story}>
+          <PersonPortrait person={person} />
+          <div>
+            <small>
+              {encounter.title} · {encounter.name} · {lifeLocation(s)}
+            </small>
+            <p>
+              {story === 1
+                ? "人群散去，" +
+                  encounter.name +
+                  "仍在原地张望，见你走近，轻轻唤了一声。"
+                : encounter.line}
+            </p>
+            {story === 1 ? (
+              <button onClick={() => talk(2)}>听下去</button>
+            ) : (
+              encounter.choices.map((v, i) => (
+                <button
+                  key={v}
+                  onClick={() => {
+                    update(
+                      (w) => playEncounter(w, encounter.id, i === 0 ? 0 : 1),
+                      v + " · 与" + encounter.name + "结缘",
+                    );
+                    talk(0);
+                  }}
+                >
+                  {v} · {i === 0 ? "信任 +8　好感 +4" : "好感 +10　信任 +3"}
+                </button>
+              ))
+            )}
+            <button onClick={() => talk(0)}>返回家书</button>
+          </div>
+        </article>
+      </section>
+    );
+  }
+
   const spouse = l.family.find((r) => r.relation === "spouse" && r.alive);
   return (
     <div>
       <div className="career-page-intro">
         <h3>一家灯火 · {l.familyHome}</h3>
         <p>
-          年 {s.player.age} · 健康 {Math.round(s.player.health)} · 压力{" "}
-          {Math.round(s.player.stress)} · 家财{" "}
-          {Math.round(s.treasury.household)} 两。亲属 {l.family.length}
+          年 {s.player.age} · 健康 {Math.round(s.player.health)} · 体力{" "}
+          {stamina(s)} · 家财 {silver(s.treasury.household)} 两。亲属{" "}
+          {l.family.length}
           /8，人生止于本代。
         </p>
       </div>
@@ -103,37 +160,13 @@ function Family({ state: s, update, patchUI }: LifeUIProps) {
             <h3>
               {encounter.title} · {encounter.name}
             </h3>
-            <p>“{encounter.line}”</p>
-            <div className="career-button-row">
-              {encounter.choices.map((v, i) => (
-                <button
-                  key={v}
-                  onClick={() =>
-                    update(
-                      (w) => playEncounter(w, encounter.id, i === 0 ? 0 : 1),
-                      v + " · 与" + encounter.name + "结缘",
-                    )
-                  }
-                >
-                  {v} · {i === 0 ? "信任 +8　好感 +4" : "好感 +10　信任 +3"}
-                </button>
-              ))}
-            </div>
+            <button onClick={() => talk(1)}>前往相逢</button>
           </div>
         </article>
       )}
       <div className="career-button-row">
         <button onClick={() => patchUI({ panel: "atlas" })}>地图搬家</button>
-        <button
-          onClick={() =>
-            update(
-              (w) => relocateFamily(w, "alone"),
-              "独自赴任，旧居照料已安排",
-            )
-          }
-        >
-          独自赴任 · 3两
-        </button>
+
         <button onClick={() => patchUI({ panel: "ending" })}>
           查看生涯去向
         </button>
@@ -144,12 +177,7 @@ function Family({ state: s, update, patchUI }: LifeUIProps) {
       {l.family.map((r) => (
         <article key={r.id} className="career-offer">
           <h4>
-            {r.name} ·{" "}
-            {
-              { father: "父亲", mother: "母亲", spouse: "伴侣", child: "子女" }[
-                r.relation
-              ]
-            }
+            {r.name} · {kinship(r)}
           </h4>
           <p>
             {r.age}岁 /{" "}
@@ -542,7 +570,10 @@ function Events({ state: s, update }: LifeUIProps) {
               ? art.backgrounds.town
               : art.backgrounds.office;
   return (
-    <div className="encounter-sheet">
+    <div
+      className="encounter-sheet"
+      style={{ "--encounter": "url(" + scene + ")" } as React.CSSProperties}
+    >
       <article>
         {selected && t ? (
           <>
@@ -563,9 +594,17 @@ function Events({ state: s, update }: LifeUIProps) {
                 <b>{speaker.name}</b>
               </div>
               <article>
-                <small>{t.description}</small>
+                <small>
+                  {reading === selected.id
+                    ? s.player.name + "　「还有何处不妥？且细细道来。」"
+                    : t.title}
+                </small>
                 <p>
-                  {selected.status === "open" ? t.dialogue : selected.result}
+                  {selected.status === "open"
+                    ? reading === selected.id
+                      ? t.dialogue
+                      : t.description
+                    : selected.result}
                 </p>
                 {selected.status === "open" && reading !== selected.id && (
                   <button onClick={() => listen(selected.id)}>细问原委</button>
@@ -635,7 +674,7 @@ function Events({ state: s, update }: LifeUIProps) {
               <p className="career-result">此事已记入履历。</p>
             )}
             <p className="career-hint">
-              游艺可以跳过或委托。关窗后可再点人像续谈，公务须在退堂前办妥。
+              可亲自体验，也可直接选择处置方式。关窗后可再点人像续谈，公务须在退堂前办妥。
             </p>
           </>
         ) : (
@@ -654,6 +693,15 @@ function FestivalPuzzle({
 }) {
   const { tiles, lights, open, matched, count, total } = puzzleBoard(g),
     lantern = g.kind === "lantern";
+  const [pictures, setPictures] = useState(true);
+  const tilesArt = [
+    art.backgrounds.court,
+    art.backgrounds.home,
+    art.backgrounds.river,
+    art.backgrounds.town,
+    art.backgrounds.camp,
+    art.portraits.archives,
+  ];
   return (
     <section className="festival">
       <div className={"festival-board " + g.kind}>
@@ -683,7 +731,20 @@ function FestivalPuzzle({
               aria-pressed={visible}
               onClick={() => update((w) => tapPuzzle(w, g.id, i), "")}
             >
-              {lantern ? "福" : visible ? tiles[i] : "◇"}
+              {lantern ? (
+                "福"
+              ) : visible ? (
+                pictures ? (
+                  <img
+                    src={tilesArt["梅兰竹菊松鹤".indexOf(tiles[i])]}
+                    alt={tiles[i]}
+                  />
+                ) : (
+                  tiles[i]
+                )
+              ) : (
+                "◇"
+              )}
             </button>
           );
         })}
@@ -703,6 +764,14 @@ function FestivalPuzzle({
             ? "轻点一盏，连同上下左右四邻一起明暗互换。再点同一盏可撤回，无须按顺序。"
             : "每次翻开两枚。相同的留下，不同的在下一次翻牌时盖回。记住每朵花的位置。"}
         </p>
+        {!lantern && (
+          <button
+            aria-pressed={pictures}
+            onClick={() => setPictures(!pictures)}
+          >
+            {pictures ? "切换字牌" : "切换画牌"}
+          </button>
+        )}
         <strong>
           {lantern
             ? "已点亮 " + count + " / 9"

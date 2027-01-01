@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import {
   BookOpen,
+  BedDouble,
   CalendarDays,
   Castle,
   ChevronDown,
@@ -32,20 +33,22 @@ import {
 } from "../journey";
 import { dispatch, roster } from "../campLife";
 import { missions, rankOf, ranks } from "../frontier";
-import { street, takeDay, type Outing } from "../streets";
+import { guestSite, street, takeDay, type Outing } from "../streets";
+import { stamina } from "../vitality";
 import { backgrounds, portraits } from "./assets";
 import type { Props } from "./OriginView";
 import { PersonPortrait } from "./PersonPortrait";
 import { SceneHeader } from "./PersonalScroll";
 
 import { RouteMap } from "./RouteMap";
-import { Estate } from "./House";
+import { Estate, Inn } from "./House";
 import { Hosts, StreetTale, Neighbours, Scenery, taleSpeaker } from "./Scenes";
 export type FocusRoom = "books" | "dates" | "exam" | "camp" | "practice";
 type Place =
   | "城镇"
   | "自宅"
   | "郊外"
+  | "客栈"
   | "街市"
   | "衙门"
   | "提学试院"
@@ -167,6 +170,7 @@ export function FirstTown({
 
     ["街市", ShoppingBasket],
     ["郊外", Waves],
+    ["客栈", BedDouble],
   ];
   if (atHome(s)) shop.splice(4, 0, ["自宅", House]);
   if (current.id === capital) shop.splice(5, 0, ["皇城", Castle]);
@@ -223,7 +227,7 @@ export function FirstTown({
             健康 <b>{s.player.health}</b>
           </span>
           <span>
-            压力 <b>{s.player.stress}</b>
+            体力 <b>{Math.round(stamina(s))}</b>
           </span>
           <span>
             {civil ? "距考" : "军功"}{" "}
@@ -352,7 +356,9 @@ export function FirstTown({
                   {!done("tale")
                     ? pin(tale[0], () => go("见闻"))
                     : encounter &&
-                      pin(encounter.title, () => go("郊外", encounter.id))}
+                      pin(encounter.title, () =>
+                        go(guestSite(s, encounter.id), encounter.id),
+                      )}
 
                   <nav className="place-tiles" aria-label="常去之处">
                     <button
@@ -399,6 +405,8 @@ export function FirstTown({
                     </button>
                   </nav>
                 </>
+              ) : scene === "客栈" ? (
+                <Inn s={s} commit={commit} />
               ) : scene === "郊外" ? (
                 <>
                   <div className="estate-ribbon">
@@ -415,7 +423,7 @@ export function FirstTown({
                     key={scene}
                     s={s}
                     backdrop={portrait}
-                    people={guests}
+                    people={guests.filter((g) => guestSite(s, g.id) === scene)}
                     commit={commit}
                     exit={exit}
                     outskirts={scene === "郊外"}
@@ -529,8 +537,9 @@ export function FirstTown({
                     <>
                       <Neighbours
                         s={s}
+                        initialGuest={guest}
                         people={guests.filter(
-                          (g, i) => i % 2 === 1 || g.id === encounter?.id,
+                          (g) => guestSite(s, g.id) === "街市",
                         )}
                         commit={commit}
                         exit={exit}

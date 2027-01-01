@@ -134,8 +134,6 @@ export function MilitaryWorkbench({
                     promotionMerit(m.office.level) +
                     " 时晋升。"}
               </>
-            ) : s.player.positionId === "commissioner" ? (
-              "巡抚负责征训与前线输送。请从衙门的兵司调度，升总督后可带兵出征。"
             ) : seniorCivil(s) ? (
               "正三品以上可奉诏兼任，文职与政务保留。领军须现职满六个月，统率达到 " +
               (40 +
@@ -165,7 +163,7 @@ export function MilitaryWorkbench({
               >
                 整备出征
               </button>
-            ) : s.player.positionId === "commissioner" ? null : (
+            ) : (
               <button
                 className="career-primary"
                 onClick={() =>

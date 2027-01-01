@@ -28,13 +28,17 @@ function clear(s: CareerState) {
   return s;
 }
 describe("人物家庭扩展", () => {
-  it("固定种子有14名臣和24普通人物，初期仅两名臣相识", async () => {
+  it("固定种子含14名臣、24普通人物及五城居民，初期仅两名臣相识", async () => {
     const a = await api(),
       s = a.initializeLife(start());
     expect(s).toEqual(a.initializeLife(start()));
     expect(s.people.filter((p: any) => p.historical)).toHaveLength(14);
-    expect(s.people.filter((p: any) => !p.historical)).toHaveLength(24);
-    expect(new Set(s.people.map((p: any) => p.name)).size).toBe(38);
+    expect(s.people.filter((p: any) => !p.historical)).toHaveLength(
+      24 + 5 * 12,
+    );
+    expect(new Set(s.people.map((p: any) => p.name)).size).toBe(
+      s.people.length,
+    );
     expect(s.people.filter((p: any) => p.historical && p.met)).toHaveLength(2);
     expect(s.people.find((p: any) => p.id === "guan-zhong").abilities).toEqual({
       learning: 90,

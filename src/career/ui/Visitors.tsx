@@ -1,3 +1,4 @@
+import { festivalMonth, festivals } from "../festivals";
 import type { CareerState } from "../types";
 import type { LifeEvent } from "../lifeTypes";
 import { eventTemplate } from "../eventCatalog";
@@ -43,6 +44,22 @@ export function Audience({ s, patch }: { s: CareerState; patch: Patch }) {
   return (
     <aside aria-label="今晨来人" className="callers">
       {audience(s).ids.map((id) => {
+        const fair = festivalMonth(s);
+        if (fair && id === fair)
+          return s.expansion!.government.affairs?.festival ===
+            s.month ? null : (
+            <button
+              key={id}
+              className="story-pin"
+              aria-label={festivals[fair]}
+              onClick={() => patch({ panel: fair })}
+            >
+              <PersonPortrait
+                person={{ id: "caller", name: "里正", age: 35 }}
+              />
+              <b>{festivals[fair]}</b>
+            </button>
+          );
         const e = s.expansion!.life.events.find((x) => x.id === id);
         if (e)
           return e.status === "open" ? (
@@ -126,5 +143,25 @@ export function Audience({ s, patch }: { s: CareerState; patch: Patch }) {
         );
       })}
     </aside>
+  );
+}
+
+export function TrailPin({ s, patch }: { s: CareerState; patch: Patch }) {
+  if (
+    s.expansion?.government.affairs?.explored === s.month ||
+    !s.ap ||
+    s.expansion?.life.ending
+  )
+    return null;
+  return (
+    <button
+      className="story-pin"
+      title="循着古道舆图，在山中寻找信物"
+      aria-label="古道寻珍"
+      onClick={() => patch({ panel: "treasure-trail" })}
+    >
+      <PersonPortrait person={{ id: "caller", age: 65, name: "采药翁" }} />
+      <b>古道寻珍</b>
+    </button>
   );
 }

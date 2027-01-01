@@ -100,10 +100,11 @@ export interface GovernmentFollowup {
 export interface GovernmentState {
   mandate?: import("./mandate").Mandate;
   parties?: import("./parties").Parties;
+  affairs?: import("./aid").Affairs;
   bureau?: import("./departments").Bureau;
   hearings?: import("./hearings").Hearing[];
   version: 1;
-  locationId: LocationId;
+  locationId: string;
   officeLocationId: LocationId;
   activeCountyId: CountyId;
   counties: Record<CountyId, CountyAccount>;

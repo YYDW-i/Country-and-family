@@ -1,3 +1,4 @@
+import { recover } from "../src/career/vitality";
 import {
   appointmentCandidates,
   declineAppointment,
@@ -103,12 +104,12 @@ it("只向本月接见者追责，退堂不自动办事，长期推进可抽到�
   for (let i = 0; i < 25; i++) {
     s = startDuty(s);
     const ids = audience(s).ids;
-    expect([1, 2]).toContain(ids.length);
+    expect([1, 2, 3, 4]).toContain(ids.length);
     for (const id of ids) types.add(id.split("-")[0]);
     const next = endDuty(s);
     expect(next.player).toEqual(s.player);
     expect(next.treasury).toEqual(s.treasury);
-    s = advanceFullMonth(next, s.month);
+    s = advanceFullMonth(recover(next, "睡一整天"), s.month);
     expect(
       s.monthlyLedger.at(-1)?.overdueTaskIds.every((id) => ids.includes(id)),
     ).toBe(true);
@@ -123,17 +124,19 @@ it("只向本月接见者追责，退堂不自动办事，长期推进可抽到�
   expect(types.has("hearing")).toBe(true);
   expect(types.has("docket")).toBe(true);
 });
-it("县库有银可连续动支超过旧限额，月底只统计一次", () => {
+it("每项施政每月一次，月底只统计一次", () => {
   let s = startDuty(appointed(5)),
     initial = s.treasury.county;
-  for (let i = 0; i < 14; i++)
-    s = issueDirective(s, { kind: i < 10 ? "垦荒" : "开市" });
-  expect(officeBudget(s).posted).toBe(350);
-  expect(s.treasury.county).toBe(initial - 350);
+  for (const kind of ["垦荒", "开市", "采矿", "兴学教化"] as const) {
+    s = issueDirective(s, { kind });
+    expect(() => issueDirective(s, { kind })).toThrow(/已经/);
+  }
+  expect(officeBudget(s).posted).toBe(95);
+  expect(s.treasury.county).toBe(initial - 95);
   s = round(advanceFullMonth(endDuty(s), s.month));
-  expect(s.monthlyLedger[0].publicPaid).toBe(350);
+  expect(s.monthlyLedger[0].publicPaid).toBe(95);
   expect(s.treasury.county).toBe(
-    initial - 350 + s.monthlyLedger[0].countyIncome,
+    initial - 95 + s.monthlyLedger[0].countyIncome,
   );
 });
 it("知州两县与巡抚一省，支出和属县变化可存读，越界无效", () => {
@@ -144,10 +147,10 @@ it("知州两县与巡抚一省，支出和属县变化可存读，越界无效"
   s = round(issueDecree(s, { kind: "兴修", district: old.id }));
   expect(districts(s)[1].data.waterworks).toBe(old.data.waterworks + 5);
   let p = startDuty(appointed(13));
-  expect(districts(p)).toHaveLength(3);
+  expect(districts(p)).toHaveLength(4);
   const id = districts(p).at(-1)!.id;
-  p = round(issueDecree(p, { kind: "赈济", district: id }));
-  expect(districts(p).at(-1)!.data.livelihood).toBe(53);
+  p = round(issueDecree(p, { kind: "兴修", district: id }));
+  expect(districts(p).at(-1)!.data.waterworks).toBe(47);
   expect(() => issueDecree(p, { kind: "输送" })).toThrow();
   p = round(issueDecree(issueDecree(p, { kind: "练兵" }), { kind: "输送" }));
   expect(p.expansion!.military.stores).toEqual({ food: 1100, recruits: 250 });
@@ -177,19 +180,28 @@ it("六职俸禄递增，月末自动升迁，平调不能越职", () => {
   s.player.abilities.administration = 95;
   for (const r of s.expansion!.government.reports) r.grade = "良";
   s.appointments = [];
+  for (let i = 6; i <= 10; i++) {
+    expect(appointmentCandidates(s).some((a) => a.kind === "promotion")).toBe(
+      false,
+    );
+    s = round(advanceFullMonth(s, s.month));
+    expect(s.player.rankId).toBe("rank-" + i);
+    expect(s.player.positionId).toBe("magistrate");
+  }
   const offer = appointmentCandidates(s)[0];
   expect(offer.positionId).toBe("governor");
   const declined = round(declineAppointment(s, offer.id));
-  expect(advanceFullMonth(declined, declined.month).player.positionId).toBe(
-    "magistrate",
+  expect(appointmentCandidates(declined).some((x) => x.id === offer.id)).toBe(
+    false,
   );
+  expect(declined.player.positionId).toBe("magistrate");
   s = round(advanceFullMonth(s, s.month));
   expect(s.player.positionId).toBe("governor");
   expect(s.player.tenure).toBe(0);
 });
 it("两省总督领军，尚书只能掌一部，宰相每季面圣一次", () => {
   const v = round(appointed(15));
-  expect(districts(v)).toHaveLength(6);
+  expect(districts(v)).toHaveLength(8);
   expect(v.expansion!.military.office?.role).toBe("command");
   const a = startDuty(appointed(16)),
     x = issueDecree(a, { kind: "领部", index: 5 });
@@ -222,6 +234,8 @@ it("两派竞争、亲授入社、拜访拉拢、廷议、跨月存读", () => {
   s = issueDirective(s, { kind: "请调官吏" });
   s = foundParty(s, "江社", "兴学");
   expect(partyStats(s).every((f) => f.list.length > 0)).toBe(true);
+  expect(() => issueDirective(s, { kind: "请调官吏" })).toThrow(/已经/);
+  s = startDuty(advanceFullMonth(endDuty(s), s.month));
   s = round(issueDirective(s, { kind: "请调官吏" }));
   expect(partyStats(s)[2].list).toHaveLength(2);
   const p = courtPeople(s).find((p) => allegiance(s, p) === 0)!;
@@ -231,7 +245,7 @@ it("两派竞争、亲授入社、拜访拉拢、廷议、跨月存读", () => {
   expect(allegiance(s, p)).toBe(3);
   s = courtAction(s, "议政");
   expect(() => courtAction(s, "议政")).toThrow();
-  s = round(advanceFullMonth(s, 1));
+  s = round(advanceFullMonth(s, s.month));
   expect(s.expansion!.government.parties?.actions).toBe(0);
   expect(allegiance(s, p)).toBe(3);
 });
@@ -267,7 +281,7 @@ it("同一旧县令卷逐任升到宰相，结社、军权和中枢任书随转�
         s = foundParty(s, "清议社", "兴学");
       if (before === "vice-chancellor" && getMandate(s).portfolio === -1)
         s = issueDecree(s, { kind: "领部", index: 2 });
-      s = endDuty(s);
+      s = recover(endDuty(s), "睡一整天");
     }
     s = advanceFullMonth(s, s.month);
     if (before !== s.player.positionId) {

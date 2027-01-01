@@ -1,0 +1,282 @@
+.career .season-fair {
+  position: fixed;
+  inset: 0;
+  z-index: 1100;
+  overflow: auto;
+  isolation: isolate;
+  background: #30464b center/cover;
+  color: #fff4d8;
+  animation: fairIn 0.45s both;
+  display: grid;
+  grid-template-rows: 64px 1fr;
+}
+@keyframes fairIn {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.career .season-fair header {
+  display: flex;
+  align-items: center;
+  background: linear-gradient(#170f10d9, transparent);
+  padding: 0 4vw;
+  gap: 24px;
+  z-index: 4;
+}
+.career .season-fair header h2 {
+  font: clamp(20px, 2.7vw, 36px) KaiTi;
+  letter-spacing: 0.2em;
+  margin: 0;
+  color: #ffdfa1;
+}
+.career .season-fair header button {
+  margin-left: auto;
+}
+.career .season-fair button {
+  padding: 10px 20px;
+  background: linear-gradient(#ac5335, #7a301f);
+  border: 1px solid #e7bc75;
+  color: #fff5d7;
+  line-height: 1.45;
+  font: 18px KaiTi;
+  min-height: 38px;
+  margin: 5px;
+  box-shadow:
+    inset 0 0 0 2px #74321c,
+    0 2px 8px #3517064d;
+}
+.career .season-fair button:hover:enabled {
+  filter: brightness(1.2);
+}
+.career .fair-letter {
+  display: flex;
+  align-items: end;
+  justify-content: center;
+  gap: 2vw;
+  margin: 0 auto 10vh;
+  width: min(90vw, 1080px);
+  animation: fairIn 0.55s both;
+}
+.career .fair-letter > div {
+  flex: 1;
+  padding: 3.2vw;
+  background: linear-gradient(110deg, #fff7e6, #f3e3c2ea);
+  color: #4a2d20;
+  font: clamp(19px, 2vw, 28px)/1.55 KaiTi;
+  border: 6px double #bb8146;
+  box-shadow: 0 8px 42px #1d0c08a6;
+}
+.career .fair-letter > :is(img, .local-portrait) {
+  width: 24%;
+  height: min(50vh, 380px);
+  object-fit: cover;
+  object-position: top;
+  border: 2px solid #dfb675;
+}
+.career .lantern-fair:before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at top, #772e2444, #140917dc);
+  z-index: -1;
+}
+.career .light-fair {
+  align-self: center;
+  text-align: center;
+  text-shadow: 0 3px 9px #28090a;
+}
+.career .light-fair i {
+  display: inline-grid;
+  place-items: center;
+  position: relative;
+  width: clamp(49px, 10vw, 142px);
+  aspect-ratio: 0.82;
+  border-radius: 43%;
+  margin: 0 2vw;
+  background: repeating-linear-gradient(90deg, #651117 0 11%, #7c2620 12% 13%);
+  border-block: 6px solid #cb984e;
+  opacity: 0.8;
+  color: #ffd686;
+  font: clamp(22px, 4vw, 62px) KaiTi;
+  transform-origin: 50% -40%;
+  animation: sway 3s infinite alternate ease-in-out;
+}
+.career .light-fair i:nth-child(even) {
+  animation-delay: -1.3s;
+  top: -3vh;
+}
+.career .light-fair i:after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  width: 9%;
+  height: 24%;
+  background: #da963b;
+}
+.career .light-fair i.lit {
+  opacity: 1;
+  background-image: radial-gradient(#ec6317, #d4371b 50%, #911b0b);
+  box-shadow: 0 0 55px #f98939;
+}
+@keyframes sway {
+  from {
+    transform: rotate(3deg);
+  }
+  to {
+    transform: rotate(-3deg);
+  }
+}
+.career .light-fair h3 {
+  margin: 8vh 0 3vh;
+  font: clamp(21px, 3vw, 48px) KaiTi;
+  color: #ffedbb;
+}
+.career .light-fair button {
+  min-width: 12vw;
+  font-size: clamp(19px, 2vw, 28px);
+}
+.career .dragon-course {
+  position: relative;
+  min-height: 360px;
+  overflow: hidden;
+}
+.career .regatta-bank {
+  display: flex;
+  position: absolute;
+  inset: 1% 12% auto;
+  justify-content: space-around;
+  align-items: center;
+  background: #0a292bdf;
+  z-index: 2;
+  border-block: 2px solid #eec47e;
+  font: clamp(15px, 1.7vw, 26px) KaiTi;
+  color: #ffe59e;
+}
+.career .channel {
+  position: absolute;
+  inset: 0 17%;
+  overflow: hidden;
+  background:
+    repeating-linear-gradient(173deg, #75d4ca2e 0 3px, transparent 4px 48px),
+    linear-gradient(90deg, #093c40cc, #2c9191d9, #134350cc);
+  border-inline: 5px double #d5c779;
+  animation: ripples 2s linear infinite;
+}
+@keyframes ripples {
+  to {
+    background-position:
+      0 48px,
+      0 0;
+  }
+}
+.career .channel > i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 33.33%;
+  border-left: 3px dashed #bfeec98c;
+}
+.career .channel > i + i {
+  left: 66.66%;
+}
+.career .gate-wave {
+  position: absolute;
+  width: 100%;
+}
+.career .gate-wave svg {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 9vmin;
+  height: 9vmin;
+  filter: drop-shadow(2px 5px 2px #162c32a6);
+}
+.career .reef {
+  fill: #3e4b4d;
+  color: #c4d7d1;
+}
+.career .pennant {
+  fill: #e54313;
+  color: #ffd470;
+}
+.career .dragon-hull {
+  position: absolute;
+  top: 78%;
+  height: 22%;
+  transform: translate(-50%, -50%);
+  transition: left 0.14s;
+  filter: drop-shadow(2px 4px 6px #254449);
+}
+.career .dragon-course button:is(.row-left, .row-right) {
+  position: absolute;
+  bottom: 12%;
+  left: 3%;
+  padding: 2vw;
+  border-radius: 50%;
+}
+.career .dragon-course button svg {
+  width: 5vw;
+  height: 5vw;
+}
+.career .dragon-course button.row-right {
+  left: auto;
+  right: 3%;
+}
+.career .trail-game {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 6px;
+  text-align: center;
+}
+.career .trail-game > div:first-child {
+  padding: 10px;
+  background: #291a11ca;
+  color: #fed098;
+}
+.career .trail-grid {
+  display: grid;
+  width: min(88vw, 87vh);
+  grid-template-columns: repeat(8, 1fr);
+  border: 4px double #b78342;
+  box-shadow: 0 6px 32px #090d0b9c;
+  background: #4c5b43;
+}
+.career .trail-grid button {
+  padding: 0;
+  display: grid;
+  place-items: center;
+  min-height: 0;
+  aspect-ratio: 1;
+  margin: 0;
+  opacity: 1;
+  background: #d0c496;
+  color: #536442;
+  border: 1px solid #958559;
+  box-shadow: none;
+}
+.career .trail-grid button:enabled {
+  outline: 3px solid #fbec93;
+  outline-offset: -4px;
+  cursor: pointer;
+}
+.career .trail-grid button[data-badge="fog"] {
+  background: #4e5749;
+  color: #9b9a77;
+}
+.career .trail-grid button[data-badge="you"] {
+  background: #8d2919;
+  color: white;
+}
+.career .trail-grid button[data-badge="visited"] {
+  background: #b99c65;
+  color: #754e31;
+}
+.career .trail-grid button[data-badge="treasure"] {
+  background: #f1ce62;
+  color: #912d15;
+}

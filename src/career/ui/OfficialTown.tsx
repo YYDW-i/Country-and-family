@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { CareerState } from "../types";
 import {
   Castle,
+  BedDouble,
   Landmark,
   BookOpen,
   House,
@@ -12,15 +13,16 @@ import {
   ArrowLeft,
 } from "lucide-react";
 import { Scenery, Neighbours, Hosts } from "./Scenes";
-import { Estate } from "./House";
+import { Estate, Inn } from "./House";
 import { BureauScene } from "./Bureau";
 import { startDuty, inSession } from "../workday";
-import { atHome, lifeLocation, localEncounter } from "../life";
+import { atHome, localEncounter } from "../life";
+import { localGuests, guestSite } from "../streets";
 import { here } from "../journey";
 import { courtAccess } from "./PersonalScroll";
 import { backgrounds } from "./assets";
 import { streetStories } from "../visitors";
-import { GuestPin } from "./Visitors";
+import { GuestPin, TrailPin } from "./Visitors";
 import { PersonPortrait } from "./PersonPortrait";
 import { bureau, officeHost } from "../departments";
 
@@ -52,12 +54,7 @@ export function OfficialTown({
     capital = city.id === "capital",
     home = atHome(s),
     meet = localEncounter(s);
-  const locals = s.people.filter(
-    (p) =>
-      p.location === lifeLocation(s) &&
-      p.availableMonth <= s.month &&
-      !e.life.family.some((r) => r.adultPersonId === p.id),
-  );
+  const locals = localGuests(s);
   const events = streetStories(s);
   const move = (to: string, id = "") => {
     invite(id);
@@ -137,6 +134,10 @@ export function OfficialTown({
               <Waves />
               郊外
             </button>
+            <button onClick={() => move("客栈")}>
+              <BedDouble />
+              客栈
+            </button>
             <button onClick={() => move("贡院")}>
               <BookOpen />
               贡院
@@ -154,14 +155,15 @@ export function OfficialTown({
             </button>
           </nav>
           <aside className="street-stories" aria-label="城中见闻">
+            <TrailPin s={s} patch={patch} />
             {events.map((e) => (
               <GuestPin s={s} key={e.id} e={e} patch={patch} />
             ))}
-            {meet && (
+            {meet && locals.some((p) => p.id === meet.id) && (
               <button
                 className="story-pin"
                 title={meet.line}
-                onClick={() => move("郊外", meet.id)}
+                onClick={() => move(guestSite(s, meet.id), meet.id)}
               >
                 <PersonPortrait
                   person={s.people.find((x) => x.id === meet.id) ?? meet}
@@ -173,19 +175,23 @@ export function OfficialTown({
         </>
       ) : (
         <>
-          <div className="estate-ribbon">
-            <small>
-              {city.name} · {s.player.name}
-            </small>
-            <h2>{site}</h2>
-          </div>
+          {site !== "客栈" && (
+            <div className="estate-ribbon">
+              <small>
+                {city.name} · {s.player.name}
+              </small>
+              <h2>{site}</h2>
+            </div>
+          )}
           <nav className="districts">
             <button onClick={exit}>
               <ArrowLeft />
               回城
             </button>
           </nav>
-          {site === "衙门" || site === "军营" ? (
+          {site === "客栈" ? (
+            <Inn s={s} commit={commit} />
+          ) : site === "衙门" || site === "军营" ? (
             <Hosts
               s={s}
               site={site}
@@ -263,11 +269,7 @@ export function OfficialTown({
               initialGuest={guest}
               s={s}
               backdrop={bk}
-              people={locals.filter((p) =>
-                site === "街市"
-                  ? p.historical || p.met
-                  : !p.historical || p.id === meet?.id,
-              )}
+              people={locals.filter((p) => guestSite(s, p.id) === site)}
               outskirts={site === "郊外"}
               commit={commit}
               exit={exit}

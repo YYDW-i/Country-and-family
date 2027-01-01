@@ -1,3 +1,8 @@
+import { recover } from "../src/career/vitality";
+import {
+  endDuty as retireCourt,
+  inSession as sitting,
+} from "../src/career/workday";
 // 仅在旧卷回归测试中模拟早期版本的批量操作。
 import {
   petitionFor,
@@ -151,7 +156,10 @@ export function previewRoutine(
         stop = "聘期或家事需要照看";
         break;
       }
-      const after = advanceFullMonth(next, next.month);
+      const after = advanceFullMonth(
+        recover(sitting(next) ? retireCourt(next) : next, "睡一整天"),
+        next.month,
+      );
       if (
         after.expansion!.life.hires.length < l.hires.length ||
         after.treasury.household === 0 ||

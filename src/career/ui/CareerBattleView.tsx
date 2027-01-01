@@ -62,14 +62,16 @@ export function CareerBattleView({
         date: dateLabel(worldMonth(live)),
         food: request.committedFood,
         mission: {
-          name: request.plan
-            ? { capture: "攻占", defend: "死守", annihilate: "全歼" }[
-                request.plan.victory
-              ] +
-              " · " +
-              request.plan.days +
-              "日"
-            : "苍梧守隘",
+          name: request.campaign
+            ? world.identity!.command + " · 讨" + world.identity!.shuo
+            : request.plan
+              ? { capture: "攻占", defend: "死守", annihilate: "全歼" }[
+                  request.plan.victory
+                ] +
+                " · " +
+                request.plan.days +
+                "日"
+              : "苍梧守隘",
           description: request.objective.text,
           limit: request.maxTicks,
           target: request.objective.facilityId,
@@ -90,7 +92,7 @@ export function CareerBattleView({
             <BattleReport w={fieldReport(world)}>
               <button onClick={save}>保存战报断点</button>
               <button className="primary-button" onClick={settle}>
-                结算并返回军营
+                {request.campaign ? "结算并继续月末" : "结算并返回军营"}
               </button>
             </BattleReport>
           ) : (
@@ -101,13 +103,18 @@ export function CareerBattleView({
                     ? "出征告捷"
                     : "出征失利"
                   : request.plan
-                    ? "自由军役 · 战场军令"
+                    ? request.campaign
+                      ? world.identity!.command + " · 讨" + world.identity!.shuo
+                      : "自由军役 · 战场军令"
                     : "自由军役 · 苍梧守隘"}
               </h2>
               <p>{world.result?.reason ?? request.objective.text}</p>
               <p>
                 {dateLabel(worldMonth(live))} · 已过 {world.tick} /{" "}
-                {request.maxTicks} 刻 · 调粮 {request.committedFood} 份
+                {request.maxTicks} 刻 ·{" "}
+                {request.campaign
+                  ? "随军携粮四日"
+                  : "调粮 " + request.committedFood + " 份"}
               </p>
               {request.initialArmies.map((a) => {
                 const real = homeArmy(world, a);
@@ -122,9 +129,11 @@ export function CareerBattleView({
               <p>
                 {world.result
                   ? "结算后将更新军功、军粮和各部兵员。"
-                  : request.plan
-                    ? "原营兵员按出身归建。战时新募与战场钱款只在本役使用。"
-                    : "奉令出征期间编制固定。存档会保留军团位置、军令队列和战役进度。"}
+                  : request.campaign
+                    ? "各部兵额按出征名册核定。军费仅供在大本营收拢本部溃兵，战后按幸存者归建。"
+                    : request.plan
+                      ? "原营兵员按出身归建。战时新募与战场钱款只在本役使用。"
+                      : "奉令出征期间编制固定。存档会保留军团位置、军令队列和战役进度。"}
               </p>
               <div className="inline-actions exit-actions">
                 {world.result ? (
@@ -148,7 +157,9 @@ export function CareerBattleView({
                       )
                         update(
                           () => withdrawFromField(snapshot()),
-                          "已收兵归营，战损已入册",
+                          request.campaign
+                            ? "已收兵，省图战损已入册"
+                            : "已收兵归营，战损已入册",
                         );
                     }}
                   >

@@ -26,6 +26,8 @@ export interface Hire {
 }
 export interface Relative {
   motherId?: string;
+  gender?: "male" | "female";
+  needsName?: boolean;
   id: string;
   name: string;
   relation: "father" | "mother" | "spouse" | "child";
@@ -152,6 +154,8 @@ export interface LifeEnding {
 }
 export interface LifeState {
   version: 1;
+  townsReady?: boolean;
+  inventory?: import("./inventory").Inventory;
   activeHistoricalIds: string[];
   historicalPoolOrder: string[];
   hires: Hire[];

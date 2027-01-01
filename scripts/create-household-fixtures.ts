@@ -29,6 +29,7 @@ advanced.expansion!.government.reports.forEach((r) => {
   r.completed = 30;
   r.average = 90;
 });
+advanced.player.rankId = "rank-10";
 write("ready-for-zhou", advanced);
 let s = fullFixture(5);
 const girl = s.people.find((x) => x.id === "person-6")!;

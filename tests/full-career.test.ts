@@ -19,7 +19,7 @@ it("完整新生涯生成不同公务、人物家庭与独立军务，每月四�
   expect(state.ap).toBe(4);
   expect(state.expansion?.government.dockets.length).toBeGreaterThanOrEqual(2);
   expect(state.people.filter((p) => p.historical)).toHaveLength(14);
-  expect(state.people.filter((p) => !p.historical)).toHaveLength(24);
+  expect(state.people.filter((p) => !p.historical)).toHaveLength(24 + 5 * 12);
   expect(state.expansion?.life.family.length).toBeGreaterThanOrEqual(2);
   expect(state.expansion?.military.office).toBeNull();
   expect(

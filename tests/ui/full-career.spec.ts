@@ -69,7 +69,7 @@ for (const viewport of [
   { width: 1440, height: 900 },
   { width: 1366, height: 768 },
 ]) {
-  test(`所有政务游戏家庭军营与终章窗口可达 ${viewport.width}x${viewport.height}`, async ({
+  test(`各类政务窗口可达 ${viewport.width}x${viewport.height}`, async ({
     page,
   }) => {
     test.setTimeout(120000);
@@ -96,73 +96,85 @@ for (const viewport of [
         ),
       ).toBe(true);
     }
-    for (const kind of [
-      "ledger",
-      "water",
-      "warehouse",
-      "documents",
-      "lantern",
-      "pairs",
-    ] as const) {
-      await loadFull(page, gameFixture(kind));
-      await expect(page.getByRole("dialog")).toBeVisible();
-      if (kind === "water")
-        await expect(page.getByRole("button", { name: /水路第/ })).toHaveCount(
-          20,
-        );
-      if (kind === "warehouse")
-        await expect(page.getByRole("button", { name: /仓位\d/ })).toHaveCount(
-          20,
-        );
-      await page.screenshot({
-        path: `test-results/V2-${viewport.width}-${kind}.png`,
-      });
-    }
-    for (const panel of [
-      "family",
-      "events",
-      "military",
-      "ending",
-      "appointments",
-    ] as const) {
-      const s = fullFixture();
-      s.ui.panel = panel;
-      await loadFull(page, s);
-      await expect(page.getByRole("dialog")).toBeVisible();
-      await page.screenshot({
-        path: `test-results/V2-${viewport.width}-${panel}.png`,
-      });
-    }
-    for (const scene of [
-      "office",
-      "town",
-      "river",
-      "people",
-      "home",
-    ] as const) {
-      const s = fullFixture();
-      s.ui.scene = scene;
-      await loadFull(page, s);
-      await page.locator(".career-stage").evaluate(async (el) => {
-        const img = new Image();
-        img.src = getComputedStyle(el).backgroundImage.slice(5, -2);
-        await img.decode();
-        await Promise.all(
-          [...el.querySelectorAll("img")].map((img) => img.decode()),
-        );
-      });
-      if (scene === "home")
-        await expect(page.locator(".residence")).toBeVisible();
-      else if (scene === "people")
-        await expect(
-          page.getByRole("button", { name: "人物", exact: true }),
-        ).toHaveCount(0);
-      await expect(page.locator(".career-stage")).toBeVisible();
-      await page.screenshot({
-        path: `test-results/V2-${viewport.width}-${scene}.png`,
-      });
-    }
   });
+  test(
+    "六项见闻游戏可达 " + viewport.width + "x" + viewport.height,
+    async ({ page }) => {
+      await page.setViewportSize(viewport);
+      for (const kind of [
+        "ledger",
+        "water",
+        "warehouse",
+        "documents",
+        "lantern",
+        "pairs",
+      ] as const) {
+        await loadFull(page, gameFixture(kind));
+        await expect(page.getByRole("dialog")).toBeVisible();
+        if (kind === "water")
+          await expect(
+            page.getByRole("button", { name: /水路第/ }),
+          ).toHaveCount(20);
+        if (kind === "warehouse")
+          await expect(
+            page.getByRole("button", { name: /仓位\d/ }),
+          ).toHaveCount(20);
+        await page.screenshot({
+          path: `test-results/V2-${viewport.width}-${kind}.png`,
+        });
+      }
+    },
+  );
+  test(
+    "家庭军营与终章窗口可达 " + viewport.width + "x" + viewport.height,
+    async ({ page }) => {
+      await page.setViewportSize(viewport);
+      for (const panel of [
+        "family",
+        "events",
+        "military",
+        "ending",
+        "appointments",
+      ] as const) {
+        const s = fullFixture();
+        s.ui.panel = panel;
+        await loadFull(page, s);
+        await expect(page.getByRole("dialog")).toBeVisible();
+        await page.screenshot({
+          path: `test-results/V2-${viewport.width}-${panel}.png`,
+        });
+      }
+      for (const scene of [
+        "office",
+        "town",
+        "river",
+        "people",
+        "home",
+      ] as const) {
+        const s = fullFixture();
+        s.ui.scene = scene;
+        await loadFull(page, s);
+        await page.locator(".career-stage").evaluate(async (el) => {
+          const img = new Image();
+          img.src = getComputedStyle(el).backgroundImage.slice(5, -2);
+          await img.decode();
+          await Promise.all(
+            [...el.querySelectorAll("img")].map((img) => img.decode()),
+          );
+        });
+        if (scene === "home")
+          await expect(page.locator(".residence")).toBeVisible();
+        else if (scene === "people")
+          await expect(
+            page.getByRole("button", { name: "人物", exact: true }),
+          ).toHaveCount(0);
+        await expect(page.locator(".career-stage")).toBeVisible();
+        await page.screenshot({
+          path: `test-results/V2-${viewport.width}-${scene}.png`,
+        });
+      }
+    },
+  );
 }
 
 test("自由战役部署和开战断点都可保存，读取不会退回战前", async ({ page }) => {

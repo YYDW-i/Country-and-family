@@ -36,11 +36,16 @@ it("中枢实际公务按任所结余支取，历史额度不再限支", () => {
     if (d) {
       s = startDuty(s);
       const counties = districts(s);
-      for (let i = 0; i < 100; i++)
+      const before = officeFunds(s);
+      for (let i = 0; i < counties.length; i++)
         s = issueDecree(s, {
           kind: "兴修",
-          district: counties[i % counties.length].id,
+          district: counties[i].id,
         });
+      expect(() =>
+        issueDecree(s, { kind: "兴修", district: counties[0].id }),
+      ).toThrow(/本月/);
+      expect(officeFunds(s)).toBe(before - counties.length * 30);
       expect(officeFunds(s)).toBeGreaterThanOrEqual(120);
       expect(officeFunds(submitDocket(s, d.id, { plan: "relief" }))).toBe(
         officeFunds(s) - 120,

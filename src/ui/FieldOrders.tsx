@@ -114,7 +114,7 @@ export function useFieldOrders({
   const via = editing ? draft!.via : one ? e?.routes[one.id] : undefined;
   const path = useMemo(
     () =>
-      inBattle && one && (ui.layer === "supply" || editing)
+      inBattle && !e.regroupOnly && one && (ui.layer === "supply" || editing)
         ? routePreview(w, "sheng", one.id, via)
         : [],
     [
@@ -380,30 +380,34 @@ export function useFieldOrders({
                   ? "断粮溃散"
                   : via?.length
                     ? via.length + " 个途经点"
-                    : "自动粮道"}
+                    : e.regroupOnly
+                      ? "随军携粮"
+                      : "自动粮道"}
         </span>
       </div>
-      <div>
-        <button disabled={!one} onClick={startRoute}>
-          <Waypoints size={16} />
-          规划粮道
-        </button>
-        <button
-          disabled={!one || !!wagon || !source || one.supplyPaused}
-          title={
-            one
-              ? "按现员一车可供 " +
-                delivery +
-                "，携粮上限 " +
-                days(e.rations.capacity)
-              : undefined
-          }
-          onClick={() => one && apply(send({ op: "cart", id: one.id }))}
-        >
-          <Truck size={16} />
-          {one?.supplyPaused ? "停运中" : "发车 " + (quote?.cost ?? "")}
-        </button>
-      </div>
+      {!e.regroupOnly && (
+        <div>
+          <button disabled={!one} onClick={startRoute}>
+            <Waypoints size={16} />
+            规划粮道
+          </button>
+          <button
+            disabled={!one || !!wagon || !source || one.supplyPaused}
+            title={
+              one
+                ? "按现员一车可供 " +
+                  delivery +
+                  "，携粮上限 " +
+                  days(e.rations.capacity)
+                : undefined
+            }
+            onClick={() => one && apply(send({ op: "cart", id: one.id }))}
+          >
+            <Truck size={16} />
+            {one?.supplyPaused ? "停运中" : "发车 " + (quote?.cost ?? "")}
+          </button>
+        </div>
+      )}
       <button onClick={openHQ}>
         {routed
           ? "收拢溃兵 " + total + " · 友军送粮"
@@ -513,17 +517,19 @@ export function useFieldOrders({
               修筑工事 · {COST.fort} 钱
             </button>
           )}
-          <button
-            disabled={!one}
-            onClick={() => {
-              startRoute();
-              addPoint(menu.target);
-            }}
-          >
-            <Waypoints size={16} />
-            粮道经此
-          </button>
-          {pauseSupply}
+          {!e.regroupOnly && (
+            <button
+              disabled={!one}
+              onClick={() => {
+                startRoute();
+                addPoint(menu.target);
+              }}
+            >
+              <Waypoints size={16} />
+              粮道经此
+            </button>
+          )}
+          {!e.regroupOnly && pauseSupply}
           <button onClick={openHQ}>
             <Tent size={16} />
             {routed ? "大本营收拢溃兵" : "大本营招募"}
@@ -547,9 +553,11 @@ export function useFieldOrders({
                   nearbyFort.hp +
                   "/" +
                   FORT_HP
-                : !engineering
-                  ? "军费仅可购粮和收拢溃兵"
-                  : "全图可筑垒 · 左键拖动定向"}
+                : e.regroupOnly
+                  ? "军费仅供收拢溃兵"
+                  : !engineering
+                    ? "军费仅可购粮和收拢溃兵"
+                    : "全图可筑垒 · 左键拖动定向"}
           </small>
         </div>
       )
@@ -580,13 +588,15 @@ export function useFieldOrders({
       </div>
       <p>
         每游戏小时收入 {account.income} 钱。
-        {source
-          ? "粮车仅从己方主营每 " +
-            deliveryInterval(e.rations) / 60 +
-            " 小时按需发车，每千人每天 " +
-            e.rations.price +
-            " 钱。"
-          : "主营失守，收复前不能发粮。"}
+        {e.regroupOnly
+          ? "军粮出发时一次配齐，军费仅供收拢溃兵。"
+          : source
+            ? "粮车仅从己方主营每 " +
+              deliveryInterval(e.rations) / 60 +
+              " 小时按需发车，每千人每天 " +
+              e.rations.price +
+              " 钱。"
+            : "主营失守，收复前不能发粮。"}
       </p>
       {home && (
         <button
@@ -747,14 +757,14 @@ export function useFieldOrders({
           >
             定位军团
           </button>
-          <p>
-            {wagon ? shipments.length + " 车在途共" : "每车"} {personDays}{" "}
-            人日，可供现员 {delivery}
-            ，仅本军可领。下次发车按现员 {strength(
-              one,
-            ).toLocaleString()} 人装载 {quote?.cargo} 人日，需 {quote?.cost}{" "}
-            钱。
-          </p>
+          {!e.regroupOnly && (
+            <p>
+              {wagon ? shipments.length + " 车在途共" : "每车"} {personDays}{" "}
+              人日，可供现员 {delivery}
+              ，仅本军可领。下次发车按现员 {strength(one).toLocaleString()}{" "}
+              人装载 {quote?.cargo} 人日，需 {quote?.cost} 钱。
+            </p>
+          )}
           <p>{!routed && "重整需有粮且脱战，"}友军送粮须在 6 格内可达。</p>
           {donors.length ? (
             donors.map((a) => (
@@ -774,7 +784,7 @@ export function useFieldOrders({
       )}
       <p>
         {engineering && "右键地图任意位置筑垒，拖动定向。"}
-        攻取敌营可接收军费和收入。粮车只从己方主营发出。
+        攻取敌营可接收军费和收入。{!e.regroupOnly && "粮车只从己方主营发出。"}
       </p>
     </section>
   );

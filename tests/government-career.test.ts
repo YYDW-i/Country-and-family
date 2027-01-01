@@ -1,3 +1,8 @@
+import { recover } from "../src/career/vitality";
+import {
+  endDuty as retireCourt,
+  inSession as sitting,
+} from "../src/career/workday";
 import { petitionFor } from "../src/career/petitions";
 import { expect, it } from "vitest";
 import { POSITIONS } from "../src/career/catalog";
@@ -128,7 +133,11 @@ it("从书办实际办理不同公务、逐年考绩与季度任命，县令至�
       reached.add(s.player.rankId);
     }
     validateGovernment(governmentState(s), s);
-    if (s.player.rankId !== "rank-17") s = advanceFullMonth(s, s.month);
+    if (s.player.rankId !== "rank-17")
+      s = advanceFullMonth(
+        recover(sitting(s) ? retireCourt(s) : s, "睡一整天"),
+        s.month,
+      );
   }
   expect(
     s.player.rankId,
@@ -136,7 +145,7 @@ it("从书办实际办理不同公务、逐年考绩与季度任命，县令至�
   ).toBe("rank-17");
   reached.add(s.player.rankId);
   expect([...reached]).toEqual(
-    [0, 1, 2, 3, 4, 5, 11, 13, 15, 16, 17].map((i) => "rank-" + i),
+    Array.from({ length: 18 }, (_, i) => i).map((i) => "rank-" + i),
   );
   expect(kinds.size).toBe(9);
   expect(

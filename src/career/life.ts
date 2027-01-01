@@ -1,7 +1,19 @@
+import { giveLoot } from "./inventory";
+import { spendStrength } from "./vitality";
 import { followPatron } from "./parties";
 import { debit, officeFunds } from "./mandate";
-import { here, worldMonth, atlas, officeCities, finishPhase } from "./journey";
+import {
+  here,
+  worldMonth,
+  atlas,
+  officeCities,
+  travelCities,
+  finishPhase,
+} from "./journey";
 import { pregnancyMonth, marriageAge, dueFor, familyChance } from "./household";
+import { setHousehold, settleResidents } from "./household";
+import { isStaff, visibleVisitor, validResident } from "./encounters";
+import { validateInventory } from "./inventory";
 import { eventInOffice, officialStory } from "./authority";
 import { heroines, storyWoman, encounterId, hasEncounter } from "./encounters";
 import { validateMiniGameSnapshot } from "./minigames";
@@ -39,18 +51,12 @@ const office = (s: CareerState) =>
 const officeLevel = (s: CareerState) =>
   RANKS.find((r) => r.id === office(s)?.rankId)?.level ?? -1;
 export const lifeLocation = (s: CareerState): string => {
-  // Use the five existing social circles in the new towns. A character's
-  // permanent home remains stable after appointment or a return trip.
   if (s.prologue && s.voyage) {
     const city = here(s);
-    if (city.id === "capital") return "京城";
-    if (city.id.startsWith("post-") && s.prologue.path !== "martial")
-      return "边镇";
-    if (city.id.startsWith("pref-")) return "临江县";
-    if (city.id.startsWith("seat-")) return "永安县";
-    return "临川县";
+    return city.id === "capital" ? "京城" : city.name;
   }
   const id = ext(s).government?.locationId;
+  if (atlas.some((a) => a.id === id) && id !== "capital") return here(s).name;
   return (
     (
       {
@@ -103,6 +109,7 @@ function checkSpending(
 function spend(s: CareerState, ap: number, cost = 0, emergency = false) {
   checkSpending(s, ap, cost, emergency);
   s.ap -= ap;
+  if (ap > 0) spendStrength(s, 5 * ap);
   s.treasury.household -= cost;
 }
 export function initializeLife(state: CareerState): CareerState {
@@ -219,6 +226,7 @@ export function initializeLife(state: CareerState): CareerState {
       companionMonth: s.month,
     },
   ];
+  settleResidents(s);
   createEvent(s, "public-ledger", null);
   createEvent(s, "xiao-he-0", null);
   createEvent(s, "street-lights", null);
@@ -382,6 +390,12 @@ export function resolveLifeEvent(
     }
   }
   spend(s, duty ? 0 : 1, c.household, Boolean(t.urgent));
+  if (duty) spendStrength(s, 4);
+  if (
+    !duty &&
+    (t.category === "民生" || (c.effect.county?.livelihood ?? 0) > 0)
+  )
+    s.player.completedTasks++;
   if (c.publicCost) debit(s, c.publicCost);
   if (c.publicCost) {
     l.publicLedger.push({
@@ -470,7 +484,13 @@ export function resolveLifeEvent(
   const extra =
     Math.floor((effect.merit ?? 0) * (1 + bonus)) - (effect.merit ?? 0);
   e.result =
-    c.outcome + (g && extra > 0 ? " 游艺另获 " + extra + " 点功绩。" : "");
+    c.outcome + (g && extra > 0 ? " 亲办另获 " + extra + " 点功绩。" : "");
+  if (g && g.status === "completed" && g.score > 0) {
+    s.player.abilities.social = clamp(s.player.abilities.social + 1);
+    e.result += " 交际 +1。";
+  }
+  if (e.seed % 4 === 0 || (g?.status === "completed" && g.score >= 60))
+    e.result += " 获得「" + giveLoot(s, e.seed + s.month) + "」，已入背包。";
   l.settledEventIds.push(e.id);
   if (c.followup && !createEvent(s, c.followup, e.id))
     e.result +=
@@ -510,6 +530,8 @@ export function hirePerson(
     throw new Error("聘期须为3至24个月，职责类别须合法");
   const l = getLife(state),
     p = state.people.find((p) => p.id === personId);
+  if (isStaff(state, personId))
+    throw new Error("此人已入衙任职，须先清退才能另行聘任。");
   if (
     !p ||
     !p.met ||
@@ -763,26 +785,31 @@ export function localEncounter(s: CareerState) {
         ))
   )
     return;
-  const local = heroines.filter(
-    (h) =>
-      s.people.some(
-        (p) =>
-          p.id === h.id &&
-          storyWoman(p) &&
-          p.age >= 18 &&
-          p.location === lifeLocation(s) &&
-          p.availableMonth <= s.month,
-      ) &&
+  const location = lifeLocation(s);
+  const present = s.people.filter(
+    (p) =>
+      visibleVisitor(s, p, location) &&
       !getLife(s).family.some(
-        (r) => r.adultPersonId === h.id && r.relation !== "spouse",
+        (r) => r.adultPersonId === p.id && r.relation !== "spouse",
       ),
   );
+  const local = [
+    ...heroines.filter((h) =>
+      present.some((p) => p.id === h.id && storyWoman(p)),
+    ),
+    ...present
+      .filter((p) => p.id.startsWith("resident-"))
+      .flatMap((p) => {
+        const h = storyWoman(p);
+        return h ? [h] : [];
+      }),
+  ];
   // 老卷宗可能已有配偶，优先补上她本人的相逢剧情。
   const spouse = spouseCharacter(s);
   if (spouse && !hasEncounter(s, spouse.id))
     return local.find((h) => h.id === spouse.id);
   for (let i = 0; i < local.length; i++) {
-    const h = local[(s.month - 1 + i) % local.length];
+    const h = local[(worldMonth(s) - 1 + i) % local.length];
     if (!hasEncounter(s, h.id)) return h;
   }
 }
@@ -813,6 +840,8 @@ export function marriageCandidates(s: CareerState) {
       hasEncounter(s, p.id) &&
       p.met &&
       marriageAge(s, p.age) &&
+      !isStaff(s, p.id) &&
+      !getLife(s).hires.some((h) => h.personId === p.id) &&
       p.availableMonth <= s.month &&
       p.location === lifeLocation(s) &&
       !getLife(s).family.some((r) => r.adultPersonId === p.id),
@@ -936,7 +965,7 @@ export function familyAction(
         s,
         "【游园】与" +
           r.name +
-          "携手放纸鸢，在桥边分食一包糖栗。亲情 +12，压力 −10。",
+          "携手放纸鸢，在桥边分食一包糖栗。亲情 +12，体力 +10。",
       );
       return s;
     }
@@ -986,8 +1015,7 @@ export function familyAction(
     );
     return s;
   }
-  const distant = r.location !== lifeLocation(s);
-  const cost = kind === "care" ? 5 : kind === "leave" ? 8 : distant ? 4 : 0;
+  const cost = kind === "care" ? 5 : kind === "leave" ? 8 : 0;
   spend(s, 1, cost);
   r.affection = clamp(r.affection + (kind === "care" ? 5 : 10));
   r.health = clamp(
@@ -999,37 +1027,14 @@ export function familyAction(
   if (kind === "leave") s.player.trust = clamp(s.player.trust - 1);
   log(
     s,
-    `${kind === "care" ? "请医照料" : kind === "leave" ? "请假探亲" : "陪伴"}${r.name}，支家财${cost}两，亲情与近况留档。`,
+    `${kind === "care" ? "请医照料" : kind === "leave" ? "请假探亲" : atHome(s) ? "陪伴" : "寄家书给"}${r.name}，支家财${cost}两，亲情与近况留档。`,
   );
   return s;
 }
-export function relocateFamily(state: CareerState, mode: "together" | "alone") {
-  if (!["together", "alone"].includes(mode)) throw new Error("迁居方式无效");
-  const s = copy(state),
-    l = getLife(s),
-    location = lifeLocation(s),
-    moving = l.family.filter((r) => r.alive && r.location !== location);
-  if (mode === "together") {
-    if (!moving.length) return state;
-    spend(s, 1, moving.length * 5);
-    for (const r of moving) {
-      r.location = location;
-      r.affection = clamp(r.affection + 4);
-      const person = s.people.find((p) => p.id === r.adultPersonId);
-      if (person) person.location = location;
-    }
-    l.familyHome = location;
-    l.residence = here(s).id;
-    log(
-      s,
-      `携家迁居${location}，路费${moving.length * 5}两；月度食宿按新住处核算。`,
-    );
-  } else {
-    spend(s, 1, 3);
-    for (const r of moving) r.affection = clamp(r.affection - 2);
-    log(s, `独自赴任${location}，安排旧居照料3两；异地月费另计。`);
-  }
-  return s;
+/** 兼容旧调用，统一经过地图搬家的费用和校验。 */
+export function relocateFamily(state: CareerState, mode: "together") {
+  if (mode !== "together") throw Error("请在地图选择新居");
+  return atHome(state) ? state : moveHome(state, here(state).id);
 }
 function importantOffice(s: CareerState): boolean {
   const m = ext(s).military?.office;
@@ -1137,7 +1142,7 @@ export function advanceLifeMonth(state: CareerState): CareerState {
     const alive = l.family.filter((r) => r.alive);
     let cost =
       alive.length +
-      alive.filter((r) => r.location !== lifeLocation(s)).length * 2 +
+      (atHome(s) ? 0 : alive.length * 2) +
       alive.filter((r) => r.relation === "child" && r.education && r.age < 18)
         .length *
         3;
@@ -1212,9 +1217,7 @@ export function advanceLifeMonth(state: CareerState): CareerState {
       }
     }
     pregnancyMonth(s, month);
-    s.player.stress = clamp(
-      s.player.stress + (paid < cost ? 3 : 0) + (rank(s) >= 12 ? 1 : 0),
-    );
+    if (paid < cost) spendStrength(s, 3);
     s.player.health = clamp(
       s.player.health -
         (s.player.age >= 60 && month % 2 === 0 ? 1 : 0) -
@@ -1315,6 +1318,12 @@ export function validateLife(value: unknown, state: CareerState): void {
   if (!obj(value)) return fail();
   const l = value as unknown as LifeState;
   if (
+    (l.townsReady !== undefined && typeof l.townsReady !== "boolean") ||
+    state.people.some((p) => p.id.startsWith("resident-") && !validResident(p))
+  )
+    return fail();
+  validateInventory(state);
+  if (
     l.version !== 1 ||
     !Array.isArray(l.family) ||
     l.family.length > 300 ||
@@ -1380,6 +1389,9 @@ export function validateLife(value: unknown, state: CareerState): void {
       !obj(r) ||
       !text(r.id, 100) ||
       !text(r.name, 30) ||
+      (r.gender !== undefined && !["male", "female"].includes(r.gender)) ||
+      (r.needsName !== undefined &&
+        (typeof r.needsName !== "boolean" || r.relation !== "child")) ||
       !["father", "mother", "spouse", "child"].includes(r.relation) ||
       !integer(r.age, 0, 120) ||
       !num(r.health, 0, 100) ||
@@ -1438,6 +1450,7 @@ export function validateLife(value: unknown, state: CareerState): void {
     if (
       !p ||
       !["adviser", "general"].includes(h.role) ||
+      isStaff(state, h.personId) ||
       !integer(h.since, 1, state.month) ||
       !integer(h.until, h.since + 3, h.since + 24) ||
       !integer(h.wage, 1, 20) ||
@@ -1663,7 +1676,9 @@ export function residence(s: CareerState) {
             (a.id === "capital" && l.familyHome === "京城"),
         )?.id);
   return (
-    [...officeCities, ...atlas].find((a) => a.id === id) ?? officeCities[0]
+    [...officeCities, ...atlas].find(
+      (a) => a.id === (!p && id === "county-8" ? "linchuan" : id),
+    ) ?? officeCities[0]
   );
 }
 export function atHome(s: CareerState) {
@@ -1672,25 +1687,13 @@ export function atHome(s: CareerState) {
 export const moveCost = (s: CareerState) =>
   10 + getLife(s).family.filter((x) => x.alive).length * 2;
 export function moveHome(state: CareerState, id: string) {
-  const town = (state.prologue ? atlas : officeCities).find((a) => a.id === id);
+  const town = (state.prologue ? atlas : travelCities).find((a) => a.id === id);
   if (!town || id === residence(state).id) throw Error("请另选新居");
   const s = copy(state),
     l = getLife(s),
     cost = moveCost(s);
   spend(s, 1, cost);
-  const probe = copy(s);
-  if (probe.prologue) probe.voyage!.city = id;
-  else
-    probe.expansion!.government.locationId =
-      id as import("./governmentTypes").LocationId;
-  l.residence = id;
-  l.familyHome = lifeLocation(probe);
-  for (const r of l.family)
-    if (r.alive) {
-      r.location = l.familyHome;
-      const person = s.people.find((p) => p.id === r.adultPersonId);
-      if (person) person.location = r.location;
-    }
+  setHousehold(s, town);
   log(s, "托人将家眷迁至" + town.name + "，家财支出" + cost + "两。");
   if (s.ui.scene === "home") s.ui.scene = "town";
   if (s.prologue) {

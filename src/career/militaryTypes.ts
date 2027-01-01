@@ -18,6 +18,7 @@ export interface FieldPlan {
   days: number;
 }
 export interface BattleRequest {
+  campaign?: { group: string; enemy: string };
   mode: "free";
   id: string;
   scenarioId: string;
@@ -33,6 +34,7 @@ export interface BattleRequest {
   committedFood: number;
 }
 export interface BattleResult {
+  campaign?: { group: string; enemy: string };
   plan?: FieldPlan;
   mode: "free";
   requestId: string;
@@ -55,6 +57,7 @@ export interface BattleResult {
   militaryMerit: number;
 }
 export interface MilitaryState {
+  campaign?: import("./militaryCampaign").ProvincialArmy;
   version: 1;
   office: MilitaryOffice | null;
   formerCivil: {

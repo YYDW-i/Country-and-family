@@ -69,8 +69,9 @@ it("同月只在退堂推进时辰，守住任免权限，实拨与修渠各归�
   expect(() => issueDirective(s, { kind: "请拨赈银" })).toThrow(/已经/);
   for (const kind of ["招募工匠", "水渠", "请调官吏"] as const)
     s = roundTrip(issueDirective(s, { kind }));
-  expect(districtOf(s).works).toEqual(["水渠"]);
-  expect(economy(s).income).toBe(income + 8);
+  expect(districtOf(s).works).toEqual([]);
+  expect(districtOf(s).projects?.水渠?.workers).toBe(2);
+  expect(economy(s).income).toBe(income);
   const id = bureau(s).staff[0].id;
   expect(() => issueDirective(s, { kind: "任命", id, post: "通判" })).toThrow(
     /品级/,
@@ -79,7 +80,7 @@ it("同月只在退堂推进时辰，守住任免权限，实拨与修渠各归�
   expect(boostFrom(s, "县丞")).toBeGreaterThan(0);
   expect(s.ap).toBe(4);
   const next = roundTrip(advanceFullMonth(endDuty(s), s.month));
-  expect(next.monthlyLedger.at(-1)?.countyIncome).toBe(income + 8);
+  expect(next.monthlyLedger.at(-1)?.countyIncome).toBe(income);
   expect(bureau(next).ledger).toHaveLength(0);
   expect(bureau(next).staff).toEqual(bureau(s).staff);
   expect(() => issueDirective(endDuty(s), { kind: "汇报政绩" })).toThrow(

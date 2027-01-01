@@ -1,3 +1,8 @@
+import { recover } from "../src/career/vitality";
+import {
+  endDuty as retireCourt,
+  inSession as sitting,
+} from "../src/career/workday";
 import { describe, it, expect } from "vitest";
 import { createFullCareer, advanceFullMonth } from "../src/career/fullCareer";
 import { resolveTask } from "../src/career/engine";
@@ -75,8 +80,10 @@ describe("文武实职", () => {
   });
   it("正三品可兼军需，月结和读档后可归还军令，不重置文职", () => {
     const s = seasoned(13);
-    expect(jointAppointment(s)).toBe(false);
-    expect(() => applyMilitaryOffice(s, "command")).toThrow(/总督/);
+    expect(jointAppointment(s)).toBe(true);
+    expect(
+      applyMilitaryOffice(s, "command").expansion!.military.office?.role,
+    ).toBe("command");
     const m = round(applyMilitaryOffice(s, "supply"));
     expect(jointAppointment(m)).toBe(true);
     expect(m.tasks).toEqual(s.tasks);
@@ -184,7 +191,7 @@ it("十篇请托按月轮换，选择改变指标并回访，代办与旧账册�
     }
     const auto = previewRoutine(s, 0).next;
     expect(auto.tasks.at(-1)?.status).toBe("completed");
-    s = advanceFullMonth(auto, i);
+    s = advanceFullMonth(recover(retireCourt(auto), "睡一整天"), i);
   }
   expect(seen.size).toBe(10);
   expect(round(s)).toEqual(s);

@@ -1,5 +1,12 @@
 import { useEffect, useState } from "react";
-import { ChevronRight, MapPin, ScrollText, Navigation, X } from "lucide-react";
+import {
+  ChevronRight,
+  MapPin,
+  ScrollText,
+  Navigation,
+  X,
+  House,
+} from "lucide-react";
 import type { CareerState } from "../types";
 import { MingAtlas } from "./MingAtlas";
 import {
@@ -12,14 +19,14 @@ import {
   landmarks,
   lands,
   officeCities,
+  travelCities,
   plan,
   seasonDate,
   worldMonth,
 } from "../journey";
-import { GOVERNMENT_LOCATIONS, travelGovernment } from "../government";
+import { travelStop, travelGovernment } from "../government";
 import { moveHome, moveCost, residence } from "../life";
 import { EXAMS } from "../origins";
-import type { LocationId } from "../governmentTypes";
 
 export function RouteMap({
   state: s,
@@ -32,7 +39,8 @@ export function RouteMap({
 }) {
   const early = !!s.prologue,
     current = here(s),
-    pool = early ? atlas : officeCities;
+    home = residence(s),
+    pool = early ? atlas : travelCities;
   const t =
     s.prologue?.path === "civil" && s.prologue.marks.length < 11
       ? plan(s)
@@ -44,10 +52,6 @@ export function RouteMap({
     [dest, set] = useState(start.id),
     [error, explain] = useState("");
   const pick = (r: number) => {
-    if (!early && !pool.some((a) => a.region === r)) {
-      explain("任内可去临川、临江、永安、边镇或京师。请在右侧选任内驿站。");
-      return;
-    }
     choose(r);
     set(
       (target?.region === r
@@ -67,18 +71,24 @@ export function RouteMap({
     window.addEventListener("keydown", esc, true);
     return () => window.removeEventListener("keydown", esc, true);
   }, [close]);
-  const options = early ? cities(region) : officeCities,
+  const options = early
+      ? cities(region)
+      : pool.filter(
+          (c) =>
+            officeCities.includes(c) ||
+            c.region === region ||
+            c.id === home.id ||
+            c.id === dest,
+        ),
     chosen = options.find((a) => a.id === dest);
-  const fee = GOVERNMENT_LOCATIONS.find((a) => a.id === dest)?.fare ?? 0;
+  const fee = travelStop(dest)?.fare ?? 0;
   const handle = () => {
     try {
       if (pending) {
         apply(cancelTrip(s));
         return;
       }
-      apply(
-        early ? bookTrip(s, dest) : travelGovernment(s, dest as LocationId),
-      );
+      apply(early ? bookTrip(s, dest) : travelGovernment(s, dest));
     } catch (e) {
       explain((e as Error).message);
     }
@@ -90,6 +100,7 @@ export function RouteMap({
         pick={pick}
         military={false}
         home={current.region}
+        residence={home.region}
         travel
         target={target?.region}
       />
@@ -100,9 +111,9 @@ export function RouteMap({
             <X size={19} />
           </button>
         </header>
-        <h2>{early ? lands[region][0] : "任内行旅"}</h2>
+        <h2>{early ? lands[region][0] : "任内行旅 · " + lands[region][0]}</h2>
         <p>
-          <MapPin size={15} /> 现居{current.name}　·　
+          <MapPin size={15} /> 当前在{current.name}　·　
           {early ? landmarks[region] : "任所及县库随任书"}
         </p>
         {t && target && (
@@ -129,6 +140,7 @@ export function RouteMap({
                 explain("");
               }}
             >
+              {a.id === home.id && <House aria-label="自宅" size={15} />}
               {a.name}
               <small>
                 {a.id === current.id
@@ -141,8 +153,7 @@ export function RouteMap({
                         ? "皇城"
                         : early
                           ? "驿站"
-                          : GOVERNMENT_LOCATIONS.find((o) => o.id === a.id)
-                              ?.fare + " 两"}
+                          : travelStop(a.id)?.fare + " 两"}
               </small>
             </button>
           ))}
@@ -178,9 +189,11 @@ export function RouteMap({
         )}
         <footer>
           <div className="move-home">
-            <span>自宅 · {residence(s).name}</span>
+            <span>
+              <House size={15} /> 自宅 · {home.name}
+            </span>
             <button
-              disabled={!chosen || !s.ap || residence(s).id === dest}
+              disabled={!chosen || !s.ap || home.id === dest}
               onClick={() => {
                 if (
                   !window.confirm(

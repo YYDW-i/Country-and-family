@@ -1,3 +1,4 @@
+import { completeTransfer } from "../src/career/government";
 import { officeFunds } from "../src/career/mandate";
 import { civilPath, previousCivil } from "../src/career/catalog";
 import { startDuty } from "../src/career/workday";
@@ -252,7 +253,10 @@ describe("十八品实权与多样案牍", () => {
       (v) => v.positionId === s.player.positionId && v.locationId === "yongan",
     )!;
     expect(vacancy).toBeDefined();
-    const t = transferGovernmentOffice(s, vacancy.id);
+    const pending = transferGovernmentOffice(s, vacancy.id);
+    expect(pending.expansion!.government.activeCountyId).toBe("linchuan");
+    expect(completeTransfer(pending)).toBe(pending);
+    const t = completeTransfer({ ...pending, month: pending.month + 1 });
     expect(governmentState(t).activeCountyId).toBe("yongan");
     expect(t.treasury.county).toBe(governmentState(s).counties.yongan.treasury);
     expect(t.player.tenure).toBe(0);
@@ -273,12 +277,16 @@ describe("十八品实权与多样案牍", () => {
       afterTransfer = submitDocket(
         afterTransfer,
         d.id,
-        d.kind === "priority"
-          ? {
-              order: ["flood", "register", "grant"],
-              assignments: { grant: "superior" },
-            }
-          : { selected: ["seal", "witness"], decision: "rehear" },
+        d.kind === "engineering"
+          ? { plan: "patch" }
+          : d.kind === "patrol"
+            ? { assignments: { market: "2", river: "1" } }
+            : d.kind === "priority"
+              ? {
+                  order: ["flood", "register", "grant"],
+                  assignments: { grant: "superior" },
+                }
+              : { selected: ["seal", "witness"], decision: "rehear" },
       );
     }
     expect(afterTransfer.ap).toBe(4);
@@ -293,7 +301,7 @@ describe("十八品实权与多样案牍", () => {
     expect(settleGovernmentMonth(s)).toBe(s);
     for (const level of civilPath.slice(1)) {
       s.player.positionId = POSITIONS[previousCivil(level)].id;
-      s.player.rankId = `rank-${previousCivil(level)}`;
+      s.player.rankId = `rank-${level - 1}`;
       s.player.tenure = 36;
       s.player.completedTasks = 200;
       s.player.trust = 100;

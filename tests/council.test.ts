@@ -58,7 +58,7 @@ describe("城中见闻与清晨接见", () => {
       expect(audience(next).month).toBe(2);
       expect(audience(next).ids).not.toContain(first.id);
     }
-    expect(counts).toEqual(new Set([1, 2]));
+    expect(counts).toEqual(new Set([1, 2, 3, 4]));
   });
   it("接引称谓随官职变化，县丞和通判也不会遇见另一个自己", () => {
     const s = county();
@@ -103,7 +103,7 @@ it("按人数收工钱，奇数向上取整，工坊上限、裁减和公账一�
   expect(() => issueDirective(reduced, { kind: "水渠" })).toThrow(/工匠/);
 });
 
-it("礼司教化同时计入民生、教育与农业，实支累计不设本月限额", () => {
+it("礼司教化同时计入民生、教育与农业，各项按月限次、分别入账", () => {
   const s = startDuty(advanceFullMonth(county(), 1));
   const n = issueDirective(issueDirective(s, { kind: "乡饮敬老" }), {
     kind: "刊印农书",
@@ -112,6 +112,8 @@ it("礼司教化同时计入民生、教育与农业，实支累计不设本月�
   expect(n.county.livelihood).toBe(s.county.livelihood + 3);
   expect(districtOf(n).farm).toBe(districtOf(s).farm + 3);
   expect(departmentSpent(n)).toBe(32);
-  expect(departmentSpent(issueDirective(n, { kind: "乡饮敬老" }))).toBe(44);
+  for (const kind of ["乡饮敬老", "刊印农书"] as const)
+    expect(() => issueDirective(n, { kind })).toThrow(/本月/);
+  expect(departmentSpent(issueDirective(n, { kind: "兴学教化" }))).toBe(52);
   expect(deserializeCareer(serializeCareer(n))).toEqual(n);
 });

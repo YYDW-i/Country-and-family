@@ -1,3 +1,8 @@
+import { recover } from "../src/career/vitality";
+import {
+  endDuty as retireCourt,
+  inSession as sitting,
+} from "../src/career/workday";
 import { it, expect } from "vitest";
 import {
   CASES,
@@ -32,7 +37,7 @@ it("八案依月轮换，询证草稿存读、呈案与回访仅一次", () => {
     expect(ruling(hearingFor(s))).toBe("据实采纳");
     expect(s.ap).toBe(4);
     expect(hearCase(s, { type: "file" })).toBe(s);
-    s = advanceFullMonth(s, s.month);
+    s = advanceFullMonth(recover(retireCourt(s), "睡一整天"), s.month);
     expect(s.history.filter((x) => x.text.includes(c.after))).toHaveLength(1);
   }
 });

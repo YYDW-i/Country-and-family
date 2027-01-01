@@ -1,3 +1,8 @@
+import { registerTown } from "./encounters";
+import { here } from "./journey";
+import { closeRelief } from "./aid";
+import { advanceGrade } from "./grades";
+import { settleCampaign, triggerCampaign } from "./campaign";
 import { closeAudience } from "./workday";
 import { settleParties } from "./parties";
 import { installMandate, levelOfOffice } from "./mandate";
@@ -15,6 +20,7 @@ import {
   initializeGovernment,
   generateDocket,
   settleGovernmentMonth,
+  completeTransfer,
 } from "./government";
 import { initializeLife, advanceLifeMonth } from "./life";
 import { initializeMilitary } from "./military";
@@ -38,6 +44,7 @@ export function upgradeCareer(state: CareerState): CareerState {
   if (state.expansion) {
     if (
       state.expansion.life.agesRevised &&
+      state.expansion.life.townsReady &&
       levelOfOffice(state) < 11 &&
       !Object.values(state.budget).some(Boolean) &&
       !state.expansion.government.vacancies.some(
@@ -82,7 +89,9 @@ export function upgradeCareer(state: CareerState): CareerState {
       );
       const first = s.month - ((s.month - 1) % 3);
       for (const id of ["commissioner", "censor-general"])
-        for (const place of ["linchuan", "linjiang", "yongan"] as const)
+        for (const place of id === "commissioner"
+          ? (["linchuan", "yongan"] as const)
+          : (["linchuan"] as const))
           if (id !== s.player.positionId || place !== g.officeLocationId)
             g.vacancies.push({
               id: "vacancy-" + first + "-" + id + "-" + place,
@@ -120,22 +129,28 @@ export function advanceFullMonth(
     throw new Error("生涯已经写成终章，可读取此前卷宗重走来路");
   const ready = structuredClone(state);
   closeAudience(ready);
+  closeRelief(ready);
   let s = advanceMonth(ready, expectedMonth);
   if (s === state) return state;
   if (!s.expansion) return s;
   const first = s.tasks.find((t) => t.month === s.month);
   s.tasks = s.tasks.filter((t) => t.month !== s.month || t === first);
   s = settleGovernmentMonth(s);
+  settleCampaign(s);
   if (s.voyage?.to) {
     const id = s.voyage.to as typeof s.expansion.government.locationId;
     s.expansion!.government.locationId = id;
     s.voyage.city = id;
     delete s.voyage.to;
+    registerTown(s, here(s));
     s.ui.scene = "town";
   }
   s = advanceLifeMonth(s);
   settleParties(s);
-  if (
+  if (s.expansion!.life.ending) return s;
+  if (s.expansion!.government.affairs?.transfer) s = completeTransfer(s);
+  else if (
+    state.expansion?.government.affairs?.praised !== state.month &&
     levelOfOffice(s) >= 5 &&
     !s.voyage?.to &&
     !state.voyage?.to &&
@@ -144,12 +159,17 @@ export function advanceFullMonth(
   ) {
     const offer = appointmentCandidates(s).find((o) => o.kind === "promotion");
     if (offer) s = acceptAppointment(s, offer.id);
+    else s = advanceGrade(s);
   }
   if (s.expansion?.military.office?.role === "command") {
     const stores = s.expansion.military.stores;
     stores.recruits = Math.min(300, stores.recruits + 100);
   }
   return s;
+}
+export function finishDay(state: CareerState) {
+  const n = triggerCampaign(state);
+  return n.expansion?.military.pending ? n : advanceFullMonth(n, n.month);
 }
 export function previewFullMonth(
   state: CareerState,

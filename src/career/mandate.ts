@@ -19,6 +19,7 @@ export const mandateSchema = z.strictObject({
   central: count,
   portfolio: z.int().min(-1).max(5),
   officeSince: count,
+  provinceCommand: z.boolean().optional(),
   lastReport: count,
   nextReport: count,
   sentFood: count,
@@ -32,7 +33,7 @@ export const mandateSchema = z.strictObject({
         amount: count,
       }),
     )
-    .max(90),
+    .max(240),
   districts: z.record(
     z.string().max(20),
     z.strictObject({
@@ -77,6 +78,8 @@ export const seatName = (s: CareerState) => {
             ? "州署"
             : "县";
 };
+export const officeHall = (s: CareerState) =>
+  seatName(s) === "县" ? "县署" : seatName(s);
 export const centralIncome = 240;
 const centralOffice = (s: CareerState) =>
   levelOfOffice(s) >= 16 ||
@@ -99,44 +102,107 @@ export function debit(s: CareerState, cost: number) {
     if (g?.counties) g.counties[g.activeCountyId].treasury = s.treasury.county;
   }
 }
-const extras = lands.flatMap(([province, county], i) =>
-  i === 8 ? ["南城县"] : i === 10 ? ["晋江县", "闽县"] : [county + "县"],
-);
-const regions = lands.flatMap(([province], i) =>
-  i === 10 ? [province, province] : [province],
-);
-export function districts(s: CareerState) {
-  const g = s.expansion!.government,
-    l = levelOfOffice(s),
-    mandate = getMandate(s);
-  const list = (["linchuan", "linjiang", "yongan"] as CountyId[]).map((id) => ({
-    id: id as string,
-    name: g.counties[id].name,
-    province: id === "yongan" ? "福建" : "江西",
-    data: id === g.activeCountyId ? s.county : g.counties[id].indicators,
-  }));
-  const home = list.find((r) => r.id === g.activeCountyId)!;
-  extras.forEach((name, i) =>
-    list.push({
-      id: "district-" + i,
-      name,
-      province: regions[i],
-      data: mandate.districts["district-" + i] ?? {
-        livelihood: 48,
-        security: 46,
-        education: 39,
-        waterworks: 42,
-      },
+// 每行两州，每州两县。既有县库与 district-* 编号均原样接续。
+const counties = [
+  ["通州", "大兴", "宛平", "蓟州", "玉田", "遵化"],
+  ["苏州", "常熟", "吴", "扬州", "江都", "仪真"],
+  ["兖州", "曲阜", "滋阳", "青州", "益都", "寿光"],
+  ["忻州", "祁", "定襄", "汾州", "介休", "孝义"],
+  ["郑州", "登封", "荥阳", "许州", "临颍", "郾城"],
+  ["凤州", "凤翔", "岐山", "华州", "华阴", "蒲城"],
+  ["绵州", "绵竹", "德阳", "嘉定州", "夹江", "峨眉"],
+  ["潭州", "湘潭", "长沙", "荆州", "江陵", "公安"],
+  ["抚州", "临川", "南城", "袁州", "临江", "宜春"],
+  ["绍兴州", "余姚", "山阴", "杭州", "钱塘", "仁和"],
+  ["泉州", "晋江", "闽", "延平州", "永安", "沙"],
+  ["广州", "香山", "南海", "潮州", "海阳", "揭阳"],
+  ["桂州", "阳朔", "临桂", "柳州", "马平", "雒容"],
+  ["大理州", "太和", "云南", "楚雄州", "楚雄", "广通"],
+  ["平越州", "湄潭", "瓮安", "安顺州", "普定", "镇宁"],
+];
+const ids: Record<string, string> = {
+  临川: "linchuan",
+  临江: "linjiang",
+  永安: "yongan",
+  南城: "district-8",
+  闽: "district-11",
+};
+export function allDistricts(s: CareerState) {
+  const g = s.expansion?.government;
+  return counties.flatMap(([a, b, c, d, e, f], i) =>
+    [b, c, e, f].map((county, j) => {
+      const id =
+        ids[county] ??
+        (j === 0
+          ? "district-" + (i > 10 ? i + 1 : i)
+          : "district-" + i + "-" + j);
+      const local = g?.counties?.[id as CountyId];
+      const data =
+        id === g?.activeCountyId
+          ? s.county
+          : (local?.indicators ??
+            g?.mandate?.districts[id] ?? {
+              livelihood: 48,
+              security: 46,
+              education: 39,
+              waterworks: 42,
+            });
+      return {
+        id,
+        name: local?.name ?? county + "县",
+        province: lands[i][0],
+        stateName: j < 2 ? a : d,
+        data,
+      };
     }),
   );
-  if (l >= 16) return list;
-  if (l === 15)
-    return list.filter((x) => x.province === "江西" || x.province === "福建");
-  const region = [
+}
+export function districts(s: CareerState) {
+  const list = allDistricts(s),
+    l = levelOfOffice(s),
+    home = list.find(
+      (x) => x.id === (s.expansion?.government?.activeCountyId ?? "linchuan"),
+    )!;
+  return [
     home,
-    ...list.filter((x) => x.province === home.province && x.id !== home.id),
+    ...list.filter(
+      (x) =>
+        x !== home &&
+        (l >= 16 ||
+          (l === 15
+            ? ["江西", "福建"].includes(x.province)
+            : l === 13
+              ? x.province === home.province
+              : l === 11 && x.stateName === home.stateName)),
+    ),
   ];
-  return l === 13 ? region : l === 11 ? region.slice(0, 2) : [home];
+}
+export function fullOfficeNameAt(s: CareerState, id: string) {
+  return fullOfficeName(s, id);
+}
+export function fullOfficeName(s: CareerState, at?: string) {
+  const l = levelOfOffice(s),
+    pos = POSITIONS[l];
+  if (!pos) return s.expansion?.military.office?.title ?? "在野";
+  const home =
+    allDistricts(s).find(
+      (row) =>
+        row.id ===
+        (at ?? s.expansion?.government?.activeCountyId ?? "linchuan"),
+    ) ?? districts(s)[0];
+  return l === 15
+    ? "江西福建总督"
+    : l === 13
+      ? home.province + "巡抚"
+      : l === 11
+        ? home.stateName + "知州"
+        : l === 5
+          ? home.name.replace(/县$/, "") + "县令"
+          : l === 16 &&
+              s.expansion?.government?.mandate &&
+              getMandate(s).portfolio >= 0
+            ? seatName(s) + "尚书"
+            : (at ? home.name : "") + pos.name;
 }
 export function scope(s: CareerState) {
   const l = levelOfOffice(s),
@@ -162,15 +228,17 @@ export function installMandate(s: CareerState, reset = false) {
     if (l === 16 && e.military.office) e.military.office = null;
   }
   if (
-    (l === 15 || l === 17) &&
+    [13, 15, 17].includes(l) &&
+    (reset || !a.provinceCommand) &&
     !e.military.pending &&
     (!e.military.office ||
       e.military.office.role !== "command" ||
       e.military.office.level < l)
   ) {
+    a.provinceCommand = true;
     e.military.office = {
       id: "mil-office-" + s.month + "-command-" + l,
-      title: l === 15 ? "两省督军" : "总领兵马",
+      title: l === 13 ? "一省督军" : l === 15 ? "两省督军" : "总领兵马",
       role: "command",
       level: l,
       appointedMonth: s.month,
@@ -200,7 +268,7 @@ export function settleMandate(s: CareerState) {
 }
 export type Decree =
   | { kind: "领部" | "颁行"; index: number }
-  | { kind: "兴修" | "赈济"; district: string }
+  | { kind: "兴修"; district: string }
   | { kind: "募兵" | "练兵" | "输送" | "筹粮" | "面圣" };
 export function issueDecree(state: CareerState, order: Decree) {
   const s = structuredClone(state),
@@ -251,17 +319,10 @@ export function issueDecree(state: CareerState, order: Decree) {
       life.politicalSupport = Math.min(100, life.politicalSupport + 2);
     }
   } else if ("district" in order) {
-    if (!["兴修", "赈济"].includes(order.kind))
-      throw Error("未识别的地方政令。");
-    if (l === 16) throw Error("尚书只执掌一部。");
-    cost = order.kind === "兴修" ? 30 : 20;
-    title =
-      improve(
-        order.district,
-        order.kind === "兴修" ? "waterworks" : "livelihood",
-        5,
-      ) + order.kind;
-    result = order.kind === "兴修" ? "河工 +5" : "民生 +5";
+    if (order.kind !== "兴修" || l === 16) throw Error("未持地方任书。");
+    cost = 30;
+    title = improve(order.district, "waterworks", 5) + order.kind;
+    result = "河工 +5";
   } else if (order.kind === "面圣") {
     if (l !== 17 || s.month < a.nextReport) throw Error("尚未到御前奏对之月。");
     a.lastReport = s.month;
@@ -305,7 +366,7 @@ export function issueDecree(state: CareerState, order: Decree) {
   }
   if (
     a.receipts.some((r) => r.month === s.month && r.title === title) &&
-    order.kind === "颁行"
+    ["颁行", "兴修"].includes(order.kind)
   )
     throw Error("本月已颁此令。");
   debit(s, cost);
