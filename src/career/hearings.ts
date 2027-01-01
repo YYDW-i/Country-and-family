@@ -1,3 +1,4 @@
+import { spendStrength } from "./vitality";
 import type { CareerState } from "./types";
 import { clockIn } from "./workday";
 
@@ -317,6 +318,7 @@ export function hearCase(state: CareerState, move: Move) {
   if (h.pins.length !== 2 || h.finding === null)
     throw Error("请选两份证据与一项意见");
   clockIn(s);
+  spendStrength(s, 4);
   h.filed = true;
   const result = ruling(h),
     good = result === "据实采纳",

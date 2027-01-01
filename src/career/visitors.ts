@@ -1,3 +1,4 @@
+import { festivalMonth } from "./festivals";
 import type { CareerState } from "./types";
 import type { LifeEvent } from "./lifeTypes";
 import { eventTemplate } from "./eventCatalog";
@@ -52,9 +53,18 @@ export function drawAudience(s: CareerState) {
       ...callers.slice(0, offset),
     );
   } else if (e.military.office) ids.push("quartermaster");
+  const festival = festivalMonth(s);
+  if (festival) ids.unshift(festival);
   return {
     month: s.month,
-    ids: ids.slice(0, reports[1]?.followupOf || (roll >>> 7) % 2 ? 2 : 1),
+    ids: ids.slice(
+      0,
+      Math.min(
+        4,
+        (festival ? 1 : 0) +
+          Math.max(reports[1]?.followupOf ? 2 : 1, 1 + ((roll >>> 7) % 4)),
+      ),
+    ),
   };
 }
 export function audience(s: CareerState) {

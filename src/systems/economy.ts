@@ -100,6 +100,8 @@ export interface Convoy {
 }
 export interface WarEconomy {
   recruitment?: Recruitment;
+  /** Provincial forces carry their entire supply for the sortie. */
+  regroupOnly?: true;
   rations: RationRules;
   bases: ReturnType<typeof newBases>;
   accounts: Record<Faction, { money: number; income: number }>;
@@ -341,7 +343,7 @@ export function headquarters(w: World, faction: Faction) {
 
 export function canAwaitFood(w: World, faction: Faction, army?: Army) {
   const e = w.economy;
-  if (!e) return false;
+  if (!e || e.regroupOnly) return false;
   const account = e.accounts[faction];
   const maySend = !!headquarters(w, faction);
   return (army ? [army] : w.armies).some(
@@ -479,6 +481,7 @@ export function dispatchConvoy(
 ) {
   const a = activeArmy(w, faction, armyId),
     e = w.economy;
+  if (e?.regroupOnly) return fail("本役随军携粮，军费仅供收拢溃兵");
   if (!a || !e) return noArmy();
   if (a.supplyPaused) return fail("本军已暂停发车，请恢复供粮");
   if (!headquarters(w, faction)) return noBase();
@@ -1031,10 +1034,12 @@ function spendForAI(w: World) {
     e = w.economy!;
   const own = w.armies.filter((a) => a.factionId === faction && strength(a));
   if (e.recruitment === "routed") {
-    const reserve = own.reduce(
-      (total, a) => total + convoyQuote(strength(a), e.rations).cost,
-      0,
-    );
+    const reserve = e.regroupOnly
+      ? 0
+      : own.reduce(
+          (total, a) => total + convoyQuote(strength(a), e.rations).cost,
+          0,
+        );
     for (const a of returningArmies(w, faction)) {
       const count = maxRecruitCount(
         e.accounts[faction].money - reserve,
@@ -1136,7 +1141,7 @@ export function updateEconomy(w: World) {
       );
     }
   }
-  if (w.tick % deliveryInterval(e.rations) === 0) {
+  if (!e.regroupOnly && w.tick % deliveryInterval(e.rations) === 0) {
     for (const faction of factions) {
       if (!headquarters(w, faction)) continue;
       const recipients = w.armies

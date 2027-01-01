@@ -1,6 +1,6 @@
 import {
   atlas,
-  officeCities,
+  travelCities,
   seasonDate,
   oldCalendar,
   resumeJourney,
@@ -13,6 +13,8 @@ import { gameStorage } from "../persistence/player";
 import { campName, ranks, rankOf } from "./frontier";
 import type { CareerState, CareerUI } from "./types";
 import { BACKGROUNDS, FOCUSES, POSITIONS, RANKS } from "./catalog";
+import { localPopulation } from "./encounters";
+import { fullOfficeName } from "./mandate";
 import { validateGovernment } from "./government";
 import { validateLife } from "./life";
 import { validateMilitary } from "./military";
@@ -135,12 +137,12 @@ function validateCareer(value: unknown): asserts value is CareerState {
       );
     else
       ensure(
-        v.admitted === undefined && officeCities.some((a) => a.id === v.city),
+        v.admitted === undefined && travelCities.some((a) => a.id === v.city),
         "任所行程无效",
       );
     if (v.to !== undefined)
       ensure(
-        (s.prologue ? atlas : officeCities).some((a) => a.id === v.to),
+        (s.prologue ? atlas : travelCities).some((a) => a.id === v.to),
         "目的地无效",
       );
   }
@@ -230,6 +232,7 @@ function validateCareer(value: unknown): asserts value is CareerState {
         ? s.people.length >= 38 &&
           s.people.length <=
             38 +
+              localPopulation +
               (s.expansion?.life.family.filter(
                 (r) => r.relation === "child" && r.adultPersonId,
               ).length ?? 0) +
@@ -675,10 +678,7 @@ export function archiveChapter(s: CareerState) {
       chapter: "领军在外 · " + (m.office?.title ?? "出征"),
       art: "military-camp",
     };
-  const role =
-    POSITIONS.find((v) => v.id === s.player.positionId)?.name ??
-    m?.office?.title ??
-    "在野";
+  const role = fullOfficeName(s);
   return {
     chapter:
       (RANKS.find((v) => v.id === s.player.rankId)?.name ?? "") + " " + role,

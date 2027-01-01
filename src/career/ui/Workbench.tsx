@@ -1,3 +1,7 @@
+import { Chronicle, useYear } from "./Years";
+import { stamina, silver } from "../vitality";
+import { nextGrade, gradeGoal, salaryFor } from "../grades";
+import { fullOfficeName, fullOfficeNameAt } from "../mandate";
 import { officeFunds, seatName, scope } from "../mandate";
 import { nextCivil, civilPath } from "../catalog";
 import {
@@ -326,26 +330,20 @@ export function AppointmentWorkbench({ state: s, update }: Props) {
   const current = POSITIONS.find((p) => p.id === s.player.positionId),
     rank = RANKS.find((r) => r.id === s.player.rankId),
     candidates = appointmentCandidates(s),
-    next =
-      !current && s.expansion?.military.office
-        ? null
-        : POSITIONS[nextCivil(current ? POSITIONS.indexOf(current) : -1)];
+    next = !current && s.expansion?.military.office ? null : nextGrade(s);
   return (
     <>
       <div className="career-page-intro">
         <h3>任书与升迁</h3>
         <p>
           当前品秩：{rank?.name} / 实际职务：
-          {current?.name ??
-            s.expansion?.military.office?.title ??
-            "在野待起用"}{" "}
-          / 任职{" "}
+          {fullOfficeName(s)} / 任职{" "}
           {!current && s.expansion?.military.office
             ? s.month - s.expansion.military.office.appointedMonth
             : s.player.tenure}{" "}
           月
           {current && s.expansion
-            ? "　·　月俸 " + current.salary + " 两　·　" + scope(s)
+            ? "　·　月俸 " + salaryFor(s) + " 两　·　" + scope(s)
             : ""}
         </p>
       </div>
@@ -419,7 +417,7 @@ export function AppointmentWorkbench({ state: s, update }: Props) {
       {next && current && (
         <div className="career-requirements">
           <h4>
-            下一阶候选条件 · {RANKS[POSITIONS.indexOf(next)].name} {next.name}
+            下一阶候选条件 · {gradeGoal(s)}
             　月俸 {next.salary} 两
           </h4>
           <div className="rank-steps">
@@ -460,12 +458,14 @@ export function AppointmentWorkbench({ state: s, update }: Props) {
           )}
         </div>
       )}
-      {current && s.expansion && POSITIONS.indexOf(current) < 16 && (
+      {current && s.expansion && POSITIONS.indexOf(current) < 15 && (
         <details>
           <summary>同职平调 · {current.name}</summary>
           <p>
-            任满六个月，处分少于三次，未安排出行时可申请。赴任消耗一时段与 6
-            两家财，交接后按新任所独立记账。
+            任满六个月，处分少于三次，未安排出行时可申请。预付路资，下月启程时宣读任书。自宅留在原地，搬家请在地图中办理。
+            {s.expansion.government.affairs?.transfer && (
+              <strong>申请已递，候下月宣调。</strong>
+            )}
           </p>
           <div className="career-button-row">
             {s.expansion.government.vacancies
@@ -476,7 +476,10 @@ export function AppointmentWorkbench({ state: s, update }: Props) {
                   v.month <= s.month &&
                   v.expiresMonth >= s.month &&
                   v.locationId !== s.expansion!.government.officeLocationId &&
-                  v.locationId !== "capital",
+                  v.locationId !== "capital" &&
+                  fullOfficeNameAt(s, v.locationId) !== fullOfficeName(s) &&
+                  (current.id !== "commissioner" ||
+                    v.locationId !== "linjiang"),
               )
               .map((v) => (
                 <button
@@ -485,21 +488,17 @@ export function AppointmentWorkbench({ state: s, update }: Props) {
                     s.player.tenure < 6 ||
                     s.player.discipline >= 3 ||
                     !s.ap ||
-                    !!s.voyage?.to
+                    !!s.voyage?.to ||
+                    !!s.expansion?.government.affairs?.transfer
                   }
                   onClick={() =>
                     update(
                       (w) => transferGovernmentOffice(w, v.id),
-                      "平调已准，任所账目交割完毕",
+                      "平调申请已递，静候下月宣调",
                     )
                   }
                 >
-                  申请平调 ·{" "}
-                  {
-                    GOVERNMENT_LOCATIONS.find((x) => x.id === v.locationId)
-                      ?.name
-                  }
-                  {current.name}
+                  申请平调 · {fullOfficeNameAt(s, v.locationId)}
                 </button>
               ))}
           </div>
@@ -665,19 +664,19 @@ export function RecordWorkbench({ state: s }: Props) {
         <p>
           年 {s.player.age} ·{" "}
           {RANKS.find((r) => r.id === s.player.rankId)?.name} ·{" "}
-          {current?.name ?? s.expansion?.military.office?.title ?? "在野"} /
-          政绩 {s.player.merit} / 军功 {s.player.militaryMerit}
+          {fullOfficeName(s)} / 政绩 {s.player.merit} / 军功{" "}
+          {s.player.militaryMerit}
         </p>
       </div>
       <div className="career-qualification">
         <span>
-          家财 <b>{s.treasury.household} 两</b>
+          家财 <b>{silver(s.treasury.household)} 两</b>
         </span>
         <span>
           健康 <b>{s.player.health}</b>
         </span>
         <span>
-          压力 <b>{s.player.stress}</b>
+          体力 <b>{stamina(s)}</b>
         </span>
       </div>
       <div className="career-abilities career-player-abilities">
@@ -697,39 +696,31 @@ export function RecordWorkbench({ state: s }: Props) {
             : "暂无正式职位，可在任用窗口申请起用。")}
       </p>
       <h4>纪年履历</h4>
-      <ol className="career-timeline">
-        {[...s.history]
-          .reverse()
-          .slice(0, 80)
-          .map((h) => (
-            <li key={h.id}>
-              <small>{dateLabel(worldMonth(s, h.month))}</small>
-              <p>{h.text}</p>
-            </li>
-          ))}
-      </ol>
+      <Chronicle s={s} />
     </>
   );
 }
 
 export function LedgerWorkbench({ state: s }: Props) {
+  const { tabs, entries } = useYear(s, s.monthlyLedger);
   return (
     <>
       <div className="career-balance-banner">
         <span>
-          家财 <b>{s.treasury.household} 两</b>
+          家财 <b>{silver(s.treasury.household)} 两</b>
         </span>
 
         {s.player.positionId && (
           <span>
             {s.expansion ? seatName(s) : "县"}库{" "}
-            <b>{s.expansion ? officeFunds(s) : s.treasury.county} 两</b>
+            <b>{silver(s.expansion ? officeFunds(s) : s.treasury.county)} 两</b>
           </span>
         )}
       </div>
       {s.player.positionId && s.expansion && (
         <p>本月实付公款 {officeBudget(s).posted} 两。签批即扣，月底仅汇总。</p>
       )}
+      {tabs}
       <table className="career-table">
         <thead>
           <tr>
@@ -739,14 +730,14 @@ export function LedgerWorkbench({ state: s }: Props) {
             {s.player.positionId && (
               <>
                 <th>任所收入</th>
-                <th>上级拨入</th>
+                <th>额外入库</th>
                 <th>公款实支</th>
               </>
             )}
           </tr>
         </thead>
         <tbody>
-          {s.monthlyLedger.map((l) => (
+          {entries.map((l) => (
             <tr key={l.month}>
               <td>{dateLabel(worldMonth(s, l.month))}</td>
               <td>{signed(l.salary)}</td>
@@ -754,12 +745,14 @@ export function LedgerWorkbench({ state: s }: Props) {
               {s.player.positionId && (
                 <>
                   <td>{signed(l.countyIncome)}</td>
-                  <td>{signed(l.publicReceived ?? 0)}</td>
+                  <td>+{silver(l.publicReceived ?? 0)}</td>
                   <td>
                     −
-                    {l.countyExpense +
-                      (l.nationalExpense ?? 0) +
-                      (l.publicPaid ?? 0)}
+                    {silver(
+                      l.countyExpense +
+                        (l.nationalExpense ?? 0) +
+                        (l.publicPaid ?? 0),
+                    )}
                   </td>
                 </>
               )}

@@ -1,5 +1,65 @@
 import type { CareerState } from "./types";
-import { storyWoman, heroines } from "./encounters";
+import type { Relative } from "./lifeTypes";
+import { storyWoman, heroines, registerTown } from "./encounters";
+import { atlas, officeCities, here, type City } from "./journey";
+
+export function setHousehold(s: CareerState, town: City) {
+  const l = s.expansion!.life;
+  l.residence = town.id;
+  l.familyHome = town.id === "capital" ? "京城" : town.name;
+  for (const r of l.family) {
+    if (!r.alive) continue;
+    r.location = l.familyHome;
+    const adult = s.people.find((p) => p.id === r.adultPersonId);
+    if (adult) adult.location = r.location;
+  }
+}
+
+export function settleResidents(s: CareerState) {
+  const l = s.expansion!.life;
+  for (const city of officeCities) registerTown(s, city);
+  if (s.prologue && s.voyage) registerTown(s, here(s));
+  l.townsReady = true;
+}
+
+export function childGender(r: Relative) {
+  return (
+    r.gender ?? (Number(r.id.split("-").at(-1)) % 2 === 0 ? "female" : "male")
+  );
+}
+export function kinship(r: Relative) {
+  if (r.relation === "child")
+    return childGender(r) === "female" ? "女儿" : "儿子";
+  return { father: "父亲", mother: "母亲", spouse: "伴侣" }[r.relation];
+}
+export function nameChild(state: CareerState, id: string, value: string) {
+  const name = value.trim();
+  if (!/^[\p{L}·]{1,8}$/u.test(name) || /^·|·$|··/.test(name))
+    throw Error("请取一至八字的姓名，可用间隔号。");
+  const s = structuredClone(state),
+    l = s.expansion!.life;
+  const child = l.family.find(
+    (r) => r.id === id && r.alive && r.relation === "child" && r.needsName,
+  );
+  if (!child) throw Error("这位孩子已入家谱。");
+  if (
+    s.player.name === name ||
+    l.family.some((r) => r.id !== id && r.name === name) ||
+    s.people.some((p) => p.id !== child.adultPersonId && p.name === name)
+  )
+    throw Error("名册上已有这位姓名，请另取一名。");
+  child.name = name;
+  delete child.needsName;
+  const adult = s.people.find((p) => p.id === child.adultPersonId);
+  if (adult) adult.name = name;
+  s.history.push({
+    id: "named-" + id,
+    month: s.month,
+    kind: "interaction",
+    text: "【入谱】为" + kinship(child) + "取名" + name + "，记入家谱。",
+  });
+  return s;
+}
 
 export function ageLabel(age: number) {
   return age < 3
@@ -32,6 +92,21 @@ export function expectant(s: CareerState) {
 }
 export function restoreAges(s: CareerState) {
   const life = s.expansion!.life;
+  if (!life.townsReady) {
+    const p = s.prologue;
+    const home =
+      life.residence ??
+      (p
+        ? "county-" + (p.path === "civil" ? p.calendar.home : p.camp.home)
+        : officeCities.find(
+            (c) =>
+              c.name === life.familyHome ||
+              (c.id === "capital" && life.familyHome === "京城"),
+          )?.id);
+    const city = [...atlas, ...officeCities].find((c) => c.id === home);
+    if (city) setHousehold(s, city);
+    settleResidents(s);
+  }
   if (life.agesRevised) return;
   for (const [i, h] of heroines.entries()) {
     const p = s.people.find((p) => p.id === h.id && storyWoman(p));
@@ -119,14 +194,27 @@ export function pregnancyMonth(
     }
     {
       const n = ++l.childSequence;
-      const name =
-        s.player.name.slice(0, 1) +
-        (["知礼", "知微", "知远", "知行", "知和", "知新"][n - 1] ??
-          "知安" + (n - 6));
+      const gender =
+        (Math.imul(s.seed ^ n, 2654435761) >>> 16) & 1 ? "female" : "male";
+      const given =
+        gender === "female"
+          ? ["知微", "知夏", "知秋", "知月", "知宁", "知予"]
+          : ["知礼", "知远", "知行", "知和", "知新", "知安"];
+      const surname = Array.from(s.player.name)[0];
+      let name = surname + given[(n - 1) % given.length];
+      const used = new Set([
+        s.player.name,
+        ...l.family.map((r) => r.name),
+        ...s.people.map((p) => p.name),
+      ]);
+      for (let i = 0; used.has(name); i++)
+        name = surname + "知" + String.fromCharCode(0x6600 + i);
       l.family.push({
         id: "child-" + n,
         name,
         relation: "child",
+        gender,
+        needsName: true,
         motherId: r.id,
         age: 0,
         health: 95,
@@ -142,7 +230,7 @@ export function pregnancyMonth(
         "【添丁】" +
           r.name +
           "平安生产。稳婆把襁褓轻轻放进摇篮，" +
-          name +
+          (gender === "female" ? "女儿" : "儿子") +
           "握住了母亲的手。孩子已住进后院的童安居。",
       );
     }

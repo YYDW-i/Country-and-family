@@ -1,5 +1,7 @@
 import type { CareerState } from "./types";
 
+import { spendStrength, stamina } from "./vitality";
+import { prepareRelief } from "./aid";
 import { drawAudience } from "./visitors";
 // ap is the v1 save encoding of the clock (4=dawn ... 0=month end).
 // An open sitting keeps the hands at dawn until the official actually leaves.
@@ -15,6 +17,8 @@ export function checkDuty(s: CareerState) {
   if (s.expansion?.military?.pending) throw new Error("战役期间不能办理公务");
   if (s.expansion?.life?.ending) throw new Error("生涯已结束");
   if (s.ap !== 4) throw new Error("官吏们已经下班了，请下月清晨再来。");
+  if (s.expansion?.government && !onDuty(s) && stamina(s) < 20)
+    throw Error("体力不足 20，请先回家或到客栈休息。");
   if (!s.player.positionId && !s.expansion?.military?.office)
     throw new Error("暂无任书");
   const g = s.expansion?.government;
@@ -30,6 +34,8 @@ export function clockIn(s: CareerState) {
     b.audience = drawAudience(s);
   }
   if (onDuty(s)) return;
+  spendStrength(s, 15);
+  prepareRelief(s);
   s.dutyMonth = s.month;
   s.history.push({
     id: "duty-" + s.month,

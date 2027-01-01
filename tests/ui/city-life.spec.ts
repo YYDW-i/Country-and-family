@@ -131,10 +131,12 @@ test("衙门上值、高官局势与军官营帐", async ({ page: p }) => {
   await expect(p.getByRole("dialog")).toContainText("王朝稳定");
   await snap(p, "court");
   await btn(p, "官职").click();
-  await expect(p.locator(".office-roll")).not.toContainText("npc-office");
-  await expect(p.locator(".office-roll")).toContainText("知府");
-  await expect(p.locator(".office-roll")).toContainText("兵部侍郎");
-  await expect(p.locator(".office-roll section")).toHaveCount(3);
+  await p
+    .locator(".court-lists nav")
+    .getByText("兵部", { exact: true })
+    .click();
+  await expect(p.locator(".official-cards")).toContainText("兵部左侍郎");
+  await expect(p.locator(".official-cards")).not.toContainText("npc-office");
   await snap(p, "offices");
   await btn(p, "权柄").click();
   await expect(p.getByRole("dialog")).toContainText("政治支持");

@@ -1,3 +1,6 @@
+import { fullOfficeName } from "../mandate";
+import { nextGrade, gradeGoal } from "../grades";
+import { stamina, silver } from "../vitality";
 import { timeOf, worldMonth } from "../journey";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -71,8 +74,7 @@ export function MonthlyGuide({ state: s, patchUI }: Props) {
       </button>
       {opened && <GuideContents state={s} patchUI={patchUI} />}
       <strong>
-        {rank?.name}　
-        {[pos?.name, army?.title].filter(Boolean).join(" · ") || "待起用"}
+        {rank?.name}　{fullOfficeName(s)}
       </strong>
       {FOCUSES.map((f) => (
         <span key={f.id}>
@@ -86,11 +88,11 @@ export function MonthlyGuide({ state: s, patchUI }: Props) {
         健康 <b>{Math.round(p.health)}</b>
       </span>
       <span>
-        压力 <b>{Math.round(p.stress)}</b>
+        体力 <b>{stamina(s)}</b>
       </span>
       <span>
         <Coins size={16} />
-        家财 <b>{s.treasury.household} 两</b>
+        家财 <b>{silver(s.treasury.household)} 两</b>
       </span>
     </div>
   );
@@ -100,7 +102,7 @@ function GuideContents({ state: s, patchUI }: Props) {
     { military: m, life } = s.expansion!,
     army = m.office;
   const pos = POSITIONS.findIndex((v) => v.id === p.positionId),
-    next = pos < 0 ? undefined : POSITIONS[nextCivil(pos)];
+    next = pos < 0 ? undefined : nextGrade(s);
   const promotion = appointmentCandidates(s).find(
     (o) => o.kind === "promotion",
   );
@@ -118,7 +120,7 @@ function GuideContents({ state: s, patchUI }: Props) {
         : { panel },
     );
   const echo = petitionEchoes(s);
-  const target = next ? promotionReportGap(s, nextCivil(pos)) : "";
+  const target = next ? promotionReportGap(s, POSITIONS.indexOf(next)) : "";
   const stats: [string, number, number][] = next
     ? [
         ["任期", p.tenure, next.minTenure],
@@ -161,7 +163,7 @@ function GuideContents({ state: s, patchUI }: Props) {
             ? "生涯已入终章"
             : pos >= 0
               ? next
-                ? "仕途 · " + RANKS[nextCivil(pos)].name + " " + next.name
+                ? "仕途 · " + gradeGoal(s)
                 : "官至宰相"
               : army
                 ? "军旅 · " + army.title

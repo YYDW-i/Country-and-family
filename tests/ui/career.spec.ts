@@ -113,9 +113,14 @@ test("保存写入失败不误报，书办越权签批被拒绝，工作窗焦�
   await openOffice(page);
   await page.getByRole("button", { name: "户", exact: true }).click();
   await expect(page.getByRole("button", { name: "治理预算" })).toHaveCount(0);
-  await page.getByRole("button", { name: "开仓赈济" }).click();
+  await expect(page.getByRole("button", { name: "开仓赈济" })).toHaveCount(0);
+  await page.getByRole("button", { name: "各地方针" }).click();
   await expect(
-    page.getByRole("dialog").getByRole("button", { name: "县丞起" }),
+    page
+      .getByRole("dialog")
+      .getByRole("row")
+      .filter({ hasText: "垦荒" })
+      .getByRole("button", { name: "县丞起" }),
   ).toBeDisabled();
   await page.keyboard.press("Tab");
   expect(
@@ -168,12 +173,14 @@ for (const viewport of [
     await sceneReady(page);
     await page.screenshot({ path: `test-results/F0.2-${label}-县城.png` });
     await page.getByRole("button", { name: "街市", exact: true }).click();
-    await page.locator(".face-card").filter({ hasText: "萧何" }).click();
+    const card = page.locator(".face-row .face-card").first();
+    const name = await card
+      .locator("b")
+      .evaluate((el) => el.firstChild!.textContent!.trim());
+    await card.click();
     await page.getByRole("button", { name: "查看", exact: true }).click();
     await expect(
-      page
-        .getByRole("dialog")
-        .getByRole("heading", { name: "萧何", exact: true }),
+      page.getByRole("dialog").getByRole("heading", { name, exact: true }),
     ).toBeVisible();
     await page.screenshot({ path: "test-results/F0.2-" + label + "-会面.png" });
     await page.getByRole("button", { name: "返回", exact: true }).click();

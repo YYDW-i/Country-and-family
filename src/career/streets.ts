@@ -15,6 +15,27 @@ import {
   worldMonth,
 } from "./journey";
 import { missions } from "./frontier";
+import { visibleVisitor } from "./encounters";
+import { stamina } from "./vitality";
+
+export function localGuests(s: CareerState) {
+  const town = lifeLocation(s),
+    l = getLife(s);
+  return s.people.filter(
+    (p) =>
+      visibleVisitor(s, p, town) &&
+      !l.family.some((r) => r.adultPersonId === p.id),
+  );
+}
+export function guestSite(s: CareerState, id: string): "街市" | "郊外" {
+  const index = Number(id.split("-").at(-1));
+  const parity = Number.isFinite(index)
+    ? index
+    : [...id].reduce((a, c) => a + c.charCodeAt(0), 0);
+  // 每四名居民按男女各一分到两个场景。相逢标记与人物卡使用同一地址。
+  const group = id.startsWith("resident-") ? Math.floor(parity / 2) : parity;
+  return (group + worldMonth(s) + (s.prologue ? 1 : 0)) % 2 ? "郊外" : "街市";
+}
 
 // Track each monthly activity in the same journal as the later career.
 const tales = [
@@ -139,14 +160,7 @@ export function street(s: CareerState) {
     tales.length;
   const done = (name: string) =>
     s.history.some((h) => h.id === key + "-" + name);
-  const guests = s.people.filter(
-    (x) =>
-      !x.historical &&
-      x.availableMonth <= s.month &&
-      x.location === lifeLocation(s) &&
-      x.age >= 18 &&
-      !getLife(s).family.some((r) => r.adultPersonId === x.id),
-  );
+  const guests = localGuests(s);
   return {
     date,
     place,
@@ -234,9 +248,7 @@ export function takeDay(state: CareerState, action: Outing) {
       bonus("learning", 1);
       s.player.stress = Math.max(0, s.player.stress - 4);
       log(
-        "花 2 两在茶楼听了一折旧事，学识 +1，压力减至 " +
-          s.player.stress +
-          "。",
+        "花 2 两在茶楼听了一折旧事，学识 +1，体力恢复至 " + stamina(s) + "。",
       );
       break;
   }

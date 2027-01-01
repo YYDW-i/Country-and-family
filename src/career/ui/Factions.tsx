@@ -1,3 +1,5 @@
+import { courtDirectory, categories, rankedPost } from "../courtDirectory";
+import { recruitChance, patronageCost, proteges } from "../parties";
 import { useState } from "react";
 import type { CareerState } from "../types";
 import {
@@ -30,16 +32,8 @@ export function Factions({
 }) {
   const [name, setName] = useState(s.player.name.slice(0, 1) + "氏学社");
   const [plank, setPlank] = useState<Plank>("兴农");
-  const [filter, choose] = useState(-1),
-    [query, search] = useState("");
+  const [filter, choose] = useState(1);
   const a = s.expansion!.government.parties;
-  const names = partyNames(s);
-  const all = courtPeople(s);
-  const visible = all.filter(
-    (p) =>
-      (filter < 0 || filter === allegiance(s, p)) &&
-      (p.name + courtPost(s, p) + p.location).includes(query.trim()),
-  );
   const stats = partyStats(s);
   const power = stats[2].power + s.player.abilities.social;
   const opp = Math.max(stats[0].power, stats[1].power);
@@ -105,7 +99,7 @@ export function Factions({
                 (w) => foundParty(w, name, plank),
                 "派系已立，亲自举荐的属员随同入社",
               );
-              choose(-1);
+              choose(3);
             }}
           >
             创建派系
@@ -147,63 +141,204 @@ export function Factions({
           </details>
         </>
       )}
+      <CourtOffices key={filter} s={s} update={update} faction={filter} />
+    </section>
+  );
+}
+
+export function CourtOffices({
+  s,
+  update,
+  faction,
+}: {
+  s: CareerState;
+  update: CourtUpdate;
+  faction?: number;
+}) {
+  const all = courtDirectory(s),
+    names = partyNames(s),
+    a = s.expansion!.government.parties;
+  const members = faction
+    ? all.filter((x) => x.person && allegiance(s, x.person) === faction)
+    : all;
+  const [section, choose] = useState(""),
+    [office, select] = useState(""),
+    [search, find] = useState(""),
+    [vacancy, setVacancy] = useState("");
+  const tabs = categories.filter((c) => members.some((x) => x.category === c));
+  const active = tabs.find((t) => t === section) ?? tabs[0];
+  const departments = Array.from(
+    new Set(
+      members.filter((x) => x.category === active).map((x) => x.department),
+    ),
+  );
+  const current = departments.includes(office) ? office : departments[0];
+  const rows = members.filter((x) =>
+    search.trim()
+      ? (
+          x.title +
+          x.location +
+          x.department +
+          (x.person?.name ?? (x.player ? s.player.name : "代理官员"))
+        ).includes(search.trim())
+      : x.category === active && x.department === current,
+  );
+  const allies = proteges(s, all),
+    can = a && eligibleLeader(s);
+  return (
+    <section className="court-book">
       <div className="party-bar party-filter">
-        {[-1, 0, 1, 2, 3].map((i) => (
-          <button key={i} onClick={() => choose(i)} aria-pressed={filter === i}>
-            {i === -1 ? "百官" : names[i]}
+        <strong>
+          {faction ? names[faction] + " · 成员" : "朝廷官职"}　{members.length}{" "}
+          席
+        </strong>
+        {tabs.map((t) => (
+          <button
+            key={t}
+            aria-pressed={t === active && !search}
+            onClick={() => {
+              choose(t);
+              select("");
+              find("");
+            }}
+          >
+            {t}
           </button>
         ))}
         <input
-          value={query}
           aria-label="搜寻百官"
           placeholder="姓名、职务、驻地"
-          onChange={(e) => search(e.target.value)}
+          value={search}
+          onChange={(e) => find(e.target.value)}
         />
       </div>
-      <div className="party-roster">
-        {visible.map((p) => {
-          const id = allegiance(s, p),
-            favor = favorOf(s, p),
-            target = targetOf(s, p);
-          return (
-            <div key={p.id}>
-              <PersonPortrait person={p} />
-              <span>
-                <strong>{p.name}</strong>　{courtPost(s, p)}
-                <small>
-                  {p.location}　·　{names[id]}
-                </small>
-              </span>
-              {a && id !== 3 && eligibleLeader(s) ? (
-                <>
-                  <span>
-                    交情 {favor} / {target}
-                  </span>
-                  <button
-                    disabled={a.actions >= 3 || a.resources < 5}
-                    onClick={() =>
-                      update(
-                        (w) =>
-                          courtAction(
-                            w,
-                            favor >= target ? "拉拢" : "拜访",
-                            p.id,
-                          ),
-                        "",
-                      )
-                    }
-                  >
-                    {favor >= target ? "拉拢" : "拜访"}
-                  </button>
-                </>
-              ) : (
-                <span>{p.stance}</span>
-              )}
-            </div>
-          );
-        })}
-        {!visible.length && <p>暂未找到相应官员。</p>}
+      {!faction && a && (
+        <p role="status">
+          朝堂资源 {a.resources}　交际 {3 - a.actions}/3　{a.record}
+        </p>
+      )}
+      <div className="court-lists">
+        <nav>
+          {departments.map((d) => (
+            <button
+              key={d}
+              aria-pressed={current === d && !search}
+              onClick={() => {
+                select(d);
+                find("");
+              }}
+            >
+              {d}
+            </button>
+          ))}
+        </nav>
+        <div className="official-cards">
+          {[true, false].map((core) => {
+            const tier = rows.filter((x) => x.core === core);
+            return tier.length ? (
+              <section key={String(core)} className="court-tier">
+                <h3>
+                  {core ? "核心职务" : "基础职务"}　·　
+                  {tier.filter((x) => x.person || x.player).length}/
+                  {tier.length} 在任
+                </h3>
+                {tier.map((seat) => {
+                  const p = seat.person,
+                    id = p ? allegiance(s, p) : 0,
+                    favor = p ? favorOf(s, p) : 0,
+                    target = p ? targetOf(s, p) : 0;
+                  return (
+                    <article key={(p?.id ?? "") + seat.title}>
+                      <PersonPortrait
+                        person={
+                          p ??
+                          (seat.player
+                            ? {
+                                id: "player",
+                                name: s.player.name,
+                                age: s.player.age,
+                              }
+                            : { id: "scribe", name: "代理官员", age: 41 })
+                        }
+                      />
+                      <div>
+                        <small>{rankedPost(seat)}</small>
+                        <h4>
+                          {p?.name ??
+                            (seat.player ? s.player.name : "代理官员")}
+                          　
+                          <em>{seat.player ? a?.name : id ? names[id] : ""}</em>
+                        </h4>
+                        {p && (
+                          <small>
+                            {seat.location}　交情 {favor} / {target}
+                          </small>
+                        )}
+                        {p && can && id !== 3 && (
+                          <button
+                            disabled={a.actions >= 3 || a.resources < 5}
+                            onClick={() =>
+                              update(
+                                (w) =>
+                                  courtAction(
+                                    w,
+                                    favor >= target ? "拉拢" : "拜访",
+                                    p.id,
+                                  ),
+                                "",
+                              )
+                            }
+                          >
+                            {favor >= target
+                              ? "拉拢 " + recruitChance(s, seat) + "%"
+                              : "拜访"}{" "}
+                            · 5
+                          </button>
+                        )}
+                        {!p &&
+                          !seat.player &&
+                          can &&
+                          seat.category !== "府属" && (
+                            <button
+                              disabled={
+                                a.resources < patronageCost || !allies.length
+                              }
+                              onClick={() => setVacancy(seat.title)}
+                            >
+                              扶植 · {patronageCost}
+                            </button>
+                          )}
+                      </div>
+                    </article>
+                  );
+                })}
+              </section>
+            ) : null;
+          })}
+          {!rows.length && <p>暂无相符官员。</p>}
+        </div>
       </div>
+      {vacancy && (
+        <div role="dialog" aria-label="扶植本派官员" className="court-nominate">
+          <h3>出任{vacancy}</h3>
+          <p>消耗 {patronageCost} 点朝堂资源，原职将交由代理官员接任。</p>
+          <button onClick={() => setVacancy("")}>取消</button>
+          {allies.map((p) => (
+            <button
+              key={p.id}
+              onClick={() => {
+                update(
+                  (w) => courtAction(w, "扶植", p.id, vacancy),
+                  "已颁任书",
+                );
+                setVacancy("");
+              }}
+            >
+              {p.name} · {all.find((x) => x.person?.id === p.id)?.title}
+            </button>
+          ))}
+        </div>
+      )}
     </section>
   );
 }

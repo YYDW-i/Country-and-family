@@ -1,6 +1,11 @@
+import { Backpack } from "lucide-react";
+import { Bag } from "./Bag";
+import { kinship } from "../household";
+import { stamina, silver } from "../vitality";
+import { fullOfficeName } from "../mandate";
+import { Chronicle } from "./Years";
 import { officeFunds, seatName } from "../mandate";
-import { Factions, type CourtUpdate } from "./Factions";
-import { courtPeople, courtPost } from "../parties";
+import { Factions, CourtOffices, type CourtUpdate } from "./Factions";
 import { timeOf, phases, worldMonth } from "../journey";
 import { useState, type ReactNode } from "react";
 import {
@@ -49,7 +54,7 @@ export function identityOf(s: CareerState) {
     ? p.path === "civil"
       ? degrees(p.marks).replace("生员", "秀才").split(" · ").at(-1)
       : ranks[rankOf(p.stage)]
-    : [rank, pos?.name ?? army?.title ?? "待起用"].filter(Boolean).join(" · ");
+    : [rank, fullOfficeName(s)].filter(Boolean).join(" · ");
   const martial = p ? p.path === "martial" : !!army && !pos;
   const portrait =
     portraits[
@@ -99,7 +104,7 @@ export function SceneHeader({
             <span>{identity}</span>
             <b>
               <Coins size={15} />
-              {Math.round(s.treasury.household)} 两
+              {silver(s.treasury.household)} 两
             </b>
           </div>
         </div>
@@ -153,9 +158,11 @@ const relation = {
 export function PersonalScroll({
   state: s,
   family = false,
+  commit,
 }: {
   state: CareerState;
   family?: boolean;
+  commit: (s: CareerState) => void;
 }) {
   const [page, tab] = useState(family ? 1 : 0);
   const p = s.player,
@@ -177,7 +184,7 @@ export function PersonalScroll({
             ?.replace("生员", "秀才") ?? "无"),
     ],
     ["出身", BACKGROUNDS.find((v) => v.id === p.background)?.name],
-    ["家财", s.treasury.household + " 两"],
+    ["家财", silver(s.treasury.household) + " 两"],
     [
       o ? "籍贯" : "任期",
       o
@@ -188,7 +195,7 @@ export function PersonalScroll({
   const record = [
     ["信任", p.trust],
     ["健康", Math.round(p.health)],
-    ["压力", Math.round(p.stress)],
+    ["体力", stamina(s)],
     ["政绩", p.merit],
     ["军功", p.militaryMerit],
     ["过失", p.discipline],
@@ -198,6 +205,7 @@ export function PersonalScroll({
     ["家人", Heart],
     ["履历", ScrollText],
     ["任职", Flag],
+    ["背包", Backpack],
   ] as const;
   return (
     <section className="personal-scroll">
@@ -210,7 +218,9 @@ export function PersonalScroll({
         ))}
       </nav>
       <article>
-        {page === 0 ? (
+        {page === 4 ? (
+          <Bag s={s} commit={commit} />
+        ) : page === 0 ? (
           <>
             <h3>基本资料</h3>
             <div className="profile-facts">
@@ -253,7 +263,7 @@ export function PersonalScroll({
             {l?.family.map((r) => (
               <p key={r.id}>
                 <b>
-                  {relation[r.relation]} · {r.name}
+                  {kinship(r)} · {r.name}
                 </b>
                 　
                 {r.alive
@@ -289,10 +299,7 @@ export function PersonalScroll({
               </p>
             )}
             {s.history.length ? (
-              [...s.history]
-                .reverse()
-                .slice(0, 40)
-                .map((h) => <p key={h.id}>{h.text}</p>)
+              <Chronicle s={s} />
             ) : (
               <p>新卷初开，等待落笔。</p>
             )}
@@ -308,9 +315,7 @@ export function PersonalScroll({
               </p>
             ) : (
               <>
-                <p>
-                  文职　{pos?.name ?? "未授文职"}　{pos?.location}
-                </p>
+                <p>文职　{pos ? fullOfficeName(s) : "未授文职"}</p>
                 <p>武职　{army?.title ?? "未授军职"}</p>
                 <p>办结公务　{p.completedTasks} 件</p>
                 <p>授令军团　{army?.authorizedArmyIds.length ?? 0} 支</p>
@@ -375,7 +380,7 @@ export function CourtSituation({
       detail:
         seatName(s) +
         "库银 " +
-        officeFunds(s) +
+        silver(officeFunds(s)) +
         " 两，已办结 " +
         p.completedTasks +
         " 件公务。",
@@ -406,7 +411,6 @@ export function CourtSituation({
     ["权柄", Crown],
     ["派系", Landmark],
   ] as const;
-  const offices = courtPeople(s);
   const requirements = [
     [
       "正二品及以上要职",
@@ -433,7 +437,7 @@ export function CourtSituation({
       </nav>
       <article>
         <header
-          className={page === 3 ? "party-head" : ""}
+          className={page === 3 || page === 1 ? "party-head" : ""}
           style={{
             backgroundImage:
               "linear-gradient(90deg,#291916d4,#29191647,#291916d4),url(" +
@@ -486,37 +490,7 @@ export function CourtSituation({
           </>
         ) : page === 1 ? (
           <>
-            <h3>在任职掌</h3>
-            <p>
-              {p.name}　{[pos?.name, army?.title].filter(Boolean).join(" · ")}
-            </p>
-            <div className="office-roll">
-              {["京城", "州县", "边镇"].map((place) => {
-                const officials = offices.filter(
-                  (v) =>
-                    (["京城", "边镇"].includes(v.location)
-                      ? v.location
-                      : "州县") === place,
-                );
-                return (
-                  <section key={place}>
-                    <h4>
-                      {place}　{officials.length} 人
-                    </h4>
-                    {officials.map((v) => (
-                      <div key={v.id}>
-                        <PersonPortrait person={v} />
-                        <span>
-                          <b>{v.name}</b>
-                          {courtPost(s, v)} · {v.location}
-                        </span>
-                      </div>
-                    ))}
-                  </section>
-                );
-              })}
-            </div>
-            {!offices.length && <p>本月尚无其他在任官员登记。</p>}
+            <CourtOffices s={s} update={update} />
             <button onClick={() => open(pos ? "appointments" : "military")}>
               查阅任书与升迁
             </button>

@@ -1,0 +1,418 @@
+.career .campaign-stage {
+  position: fixed;
+  inset: 0;
+  z-index: 1050;
+  overflow: auto;
+  background: #172e29;
+  pointer-events: auto;
+}
+.career .campaign-stage .campaign-close {
+  position: absolute;
+  top: 14px;
+  right: 18px;
+  z-index: 1200;
+  border-radius: 50%;
+  border: 1px solid #c39a63;
+  background: #1d2924;
+  color: #f8e5ba;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+}
+.career .campaign-stage .campaign-close:hover {
+  background: #813827;
+}
+.career .expedition {
+  --brush: KaiTi, STKaiti, SimSun, serif;
+  --cinnabar: #85331f;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 520px;
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  color: #382c1c;
+  text-align: left;
+  font: 600 clamp(15px, 1.27vw, 21px)/1.5 var(--brush);
+  background: radial-gradient(ellipse at 20% 10%, #486052, #192e2a 75%);
+}
+.career .expedition button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 7px 12px;
+  border: 1px solid #a28759;
+  border-radius: 2px;
+  color: #4e331c;
+  background: #f0dfba;
+  font: inherit;
+  line-height: 1.25;
+}
+.career .expedition button:disabled {
+  opacity: 0.52;
+}
+.career .expedition button:hover:not(:disabled),
+.career .expedition button[aria-pressed="true"] {
+  background: #844022;
+  border-color: #dbaf70;
+  color: #fff4cf;
+}
+.career .expedition small {
+  font: 500 0.86em/1.4 var(--brush);
+}
+.career .expedition h2,
+.career .expedition h3 {
+  margin: 0;
+  font: 600 clamp(21px, 1.8vw, 30px)/1.25 var(--brush);
+  letter-spacing: 0.07em;
+}
+.career .expedition h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.exp-crest {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 66px;
+  padding: 8px 78px 9px 3vw;
+  color: #ffefcc;
+  background-size: cover;
+  background-position: center 46%;
+}
+.exp-crest small {
+  color: #ebc58c;
+}
+.exp-crest span {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+}
+.exp-crest b {
+  font:
+    600 1.23em Georgia,
+    serif;
+  color: #f8d692;
+}
+.career .expedition > nav {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  background: linear-gradient(#42321f, #30251b);
+  padding: 0 2vw;
+  border-block: 1px solid #b28a4d;
+}
+.career .expedition > nav button {
+  padding: clamp(8px, 1.35vh, 14px);
+  min-height: 38px;
+  border: 0;
+  color: #edd9af;
+  background: transparent;
+  letter-spacing: 0.08em;
+  border-inline-end: 1px solid #f3d29626;
+}
+.career .expedition > nav button[aria-pressed="true"] {
+  background: linear-gradient(100deg, #6e2918, #a44527 65%, #792e1a);
+  box-shadow: inset 0 -3px #d2a65d;
+}
+.exp-work {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(365px, 34vw, 580px);
+  min-height: 0;
+  gap: clamp(8px, 1.1vw, 22px);
+  padding: clamp(10px, 1.6vw, 30px);
+}
+.exp-map,
+.exp-command {
+  min-width: 0;
+  min-height: 0;
+  border: 5px double #947544;
+  box-shadow:
+    inset 0 0 32px #79431922,
+    0 8px 20px #110a023d;
+}
+.exp-map {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  background: radial-gradient(ellipse, #eee3b9 14%, #dbd4a7 64%, #c4b784);
+}
+.exp-map-head,
+.exp-map-key {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-inline: 3%;
+  padding-block: 10px;
+}
+.exp-map-head {
+  border-bottom: 1px solid #7356306e;
+}
+.exp-map-key {
+  border-top: 1px solid #7356306e;
+  color: #4f422b;
+}
+.exp-map-key span,
+.exp-map-head label {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.career .expedition select,
+.career .expedition input {
+  padding: 8px 10px;
+  min-width: 0;
+  font: inherit;
+  border: 1px solid #b19561;
+  color: #3b301f;
+  background: #fff7df;
+}
+.career .exp-map-head select {
+  padding: 4px;
+  max-width: 25vw;
+}
+.exp-atlas {
+  position: relative;
+  overflow: hidden;
+}
+.expanse {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.exp-place {
+  position: absolute;
+  display: grid;
+  justify-items: center;
+  transform: translate(-50%, -50%);
+}
+.career .exp-place button {
+  white-space: nowrap;
+}
+.career .exp-place .exp-town {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: 8px;
+  row-gap: 0;
+  padding: 5px 9px;
+  border: 3px double #856739;
+  background: #f6e5bb;
+  color: #533819;
+  box-shadow: 0 3px 9px #64341138;
+}
+.exp-town svg {
+  grid-row: span 2;
+}
+.exp-town b {
+  font-size: 1.12em;
+}
+.career .exp-place .exp-town[aria-pressed="true"] {
+  color: #fff2cf;
+  background: #245246;
+  outline: 1px solid #2b5245;
+  outline-offset: 3px;
+}
+.career .exp-place .exp-town[data-occupied="true"] {
+  background: #682718;
+  color: #fff0c3;
+}
+.career .exp-place .exp-army,
+.career .exp-place .exp-enemy {
+  position: absolute;
+  background: #194439;
+  color: #fff5d6;
+  gap: 3px;
+  font-size: 0.9em;
+  border: 1px solid #ddb772;
+  box-shadow: 0 2px 8px #1e1a1059;
+  border-radius: 18px;
+}
+.career .exp-place .exp-army {
+  right: calc(100% + 8px);
+  top: 50%;
+  transform: translateY(-50%);
+  padding: 2px 9px 2px 2px;
+}
+.career .exp-place .exp-enemy {
+  top: calc(100% + 13px);
+  background: #933c26;
+  padding: 4px 12px;
+}
+.career .exp-place .exp-enemy[aria-pressed="true"] {
+  background: #81321b;
+  outline: 2px solid #943119;
+  outline-offset: 2px;
+}
+.career .exp-place .exp-enemy:hover {
+  filter: brightness(1.2);
+}
+.exp-command {
+  position: relative;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: clamp(14px, 1.65vw, 32px);
+  scrollbar-color: #a28557 #dfcfac;
+  scrollbar-width: thin;
+  background: linear-gradient(140deg, #f9edcf, #ebdabe);
+}
+.career .exp-command h3 {
+  color: var(--cinnabar);
+  padding-bottom: 10px;
+  border-bottom: 3px double #b39360;
+  margin-bottom: 14px;
+}
+.career .exp-command p {
+  line-height: 1.7;
+  margin: 13px 0;
+  font-size: 0.97em;
+}
+.career .exp-command label {
+  display: grid;
+  grid-template-columns: 4.5em 1fr;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 12px;
+}
+.exp-regiments {
+  display: grid;
+  gap: 6px;
+  margin: 15px 0 9px;
+}
+.exp-columns {
+  display: grid;
+  grid-template-columns: 1fr 31% 24% 27px;
+  gap: 5px;
+}
+.career .exp-columns > :is(input, select, button) {
+  width: 100%;
+  padding: 6px 3px;
+}
+.exp-command dl {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+  padding-block: 12px;
+  border-block: 1px solid #98784977;
+}
+.exp-command dl div {
+  display: contents;
+}
+.exp-command dt {
+  overflow-wrap: anywhere;
+}
+.exp-command dd {
+  margin: 0;
+  color: #24513d;
+  text-align: right;
+}
+.exp-row,
+.exp-directives {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.career .exp-row button,
+.career .exp-directives button {
+  flex: auto;
+  padding-inline: 6px;
+}
+.career .exp-directives {
+  margin-block: 20px;
+}
+.career .exp-command button.exp-sign {
+  width: 100%;
+  margin: 9px 0;
+  min-height: 46px;
+  background: linear-gradient(110deg, #1b433b, #326458);
+  color: #fff4ca;
+  border: 3px double #b0955a;
+  letter-spacing: 0.09em;
+  font-size: 1.08em;
+}
+.career .exp-command button.exp-scout {
+  display: grid;
+  width: 100%;
+  margin: 11px 0;
+  grid-template-columns: 1fr auto;
+  text-align: left;
+  padding: 12px;
+}
+.exp-scout small {
+  grid-column: 1/-1;
+}
+.exp-notice {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 9px 12px;
+  background: #4e3320;
+  color: #ffeaca;
+  margin-bottom: 14px;
+  font-size: 0.93em;
+  line-height: 1.4;
+}
+.exp-warning {
+  color: var(--cinnabar);
+}
+@media (max-width: 1100px) {
+  .career .exp-place .exp-army {
+    flex-direction: column;
+    gap: 0;
+    padding: 2px 4px;
+  }
+  .exp-work {
+    padding: 10px;
+  }
+  .exp-map-head,
+  .exp-map-key {
+    padding-block: 6px;
+  }
+  .exp-crest {
+    padding-left: 14px;
+  }
+}
+@media (max-height: 660px) {
+  .career .expedition {
+    font-size: 15px;
+  }
+  .exp-work {
+    padding-block: 9px;
+  }
+  .exp-map-head,
+  .exp-map-key {
+    padding-block: 5px;
+  }
+  .career .exp-place .exp-enemy {
+    top: calc(100% + 7px);
+    min-height: 27px;
+  }
+  .exp-command {
+    padding: 12px;
+  }
+}
+@media (max-width: 820px) {
+  .career .expedition {
+    height: auto;
+    min-height: 100%;
+    grid-template-rows: auto auto auto;
+  }
+  .exp-crest {
+    flex-wrap: wrap;
+    gap: 4px 12px;
+  }
+  .career .expedition > nav {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .exp-work {
+    grid-template-columns: 1fr;
+    grid-template-rows: 410px auto;
+  }
+  .exp-command {
+    overflow: visible;
+  }
+}

@@ -1,3 +1,16 @@
+import { Campaign } from "./Campaign";
+import { Purse } from "./Purse";
+import { silver } from "../vitality";
+import { staffLimit } from "../departments";
+import { fullOfficeName } from "../mandate";
+const operations = [
+  "征召士兵",
+  "解甲归田",
+  "组建军团",
+  "军团情报",
+  "调兵遣将",
+  "侦察前线",
+];
 import { useState, useEffect } from "react";
 import {
   Landmark,
@@ -71,6 +84,7 @@ export function BureauScene({ s, open, patch, commit }: Props) {
     ],
     吏: [
       ...(civil ? ["推荐人才"] : []),
+      "官职表",
       "属员任免",
       "调离下属",
       "任职说明",
@@ -80,13 +94,16 @@ export function BureauScene({ s, open, patch, commit }: Props) {
     户: [
       "收支表",
       ...(level >= 11 ? ["辖地治理"] : []),
-      ...(level === 16 ? [] : ["各地方针", "开仓赈济"]),
+      ...(level === 16 ? [] : ["各地方针"]),
       "历月账本",
     ],
     礼: ["延师兴学", "乡里教化"],
     兵: [
-      ...([13, 15, 17].includes(level) ? ["前线军需"] : []),
-      ...(command(s) ? ["征募与裁军", "请饷备粮", "另立新营", "操练出征"] : []),
+      ...([13, 15, 17].includes(level)
+        ? [...operations, "前线军需", ...(command(s) ? ["操练出征"] : [])]
+        : command(s)
+          ? ["征募与裁军", "请饷备粮", "另立新营", "操练出征"]
+          : []),
     ],
     工: ["安排建造", "招募工匠", "裁减工匠"],
   };
@@ -139,7 +156,7 @@ export function BureauScene({ s, open, patch, commit }: Props) {
       const next = issueDirective(s, a);
       commit(next);
       info(next.history.at(-1)!.text);
-      if (a.kind === "请调官吏" || a.kind === "请调武官") show("属员任免");
+      if (a.kind === "请调官吏" || a.kind === "请调武官") show("官职表");
       return true;
     } catch (e) {
       info((e as Error).message);
@@ -150,16 +167,19 @@ export function BureauScene({ s, open, patch, commit }: Props) {
   return (
     <>
       <div className="estate-ribbon">
-        <small>清晨 · {POSITIONS[level]?.name ?? m.office?.title}</small>
+        <small>清晨 · {fullOfficeName(s)}</small>
         <h2>{civil ? "升堂理事" : "中军帐"}</h2>
       </div>
       <div inert={!!page}>
         {civil && (
-          <div className="office-purse" aria-label="衙门库银">
+          <button
+            className="office-purse"
+            aria-label="衙门库银"
+            onClick={() => visit("公库")}
+          >
             <Coins size={20} />
-            {seatName(s)}库 <strong>{officeFunds(s).toLocaleString()}</strong>{" "}
-            两
-          </div>
+            {seatName(s)}库 <strong>{silver(officeFunds(s))}</strong> 两
+          </button>
         )}
         {level === 17 && s.month >= getMandate(s).nextReport && (
           <button className="royal-call" onClick={() => visit("御前奏对")}>
@@ -182,9 +202,9 @@ export function BureauScene({ s, open, patch, commit }: Props) {
           {seals
             .filter(([name]) =>
               name === "兵"
-                ? level === 13 || command(s)
+                ? [13, 15, 17].includes(level) || command(s)
                 : level === 16
-                  ? ["奏", "户", "退"].includes(name)
+                  ? ["奏", "吏", "户", "退"].includes(name)
                   : civil || ["奏", "吏", "退"].includes(name),
             )
             .map(([name, sub, Icon]) => (
@@ -220,57 +240,74 @@ export function BureauScene({ s, open, patch, commit }: Props) {
             ))}
         </nav>
       </div>
-      {page && (
-        <div
-          className="desk-veil"
-          onMouseDown={(e) => {
-            if (e.currentTarget === e.target) close();
-          }}
-        >
-          <section
-            className="council"
-            role="dialog"
-            aria-label={page}
-            data-page={page}
-          >
-            <header>
-              <small>{POSITIONS[level]?.name ?? m.office?.title}</small>
-              <h2>{page}</h2>
-              <span>
-                {military ? "军费" : seatName(s) + "库"}{" "}
-                {(military
-                  ? s.treasury.military
-                  : officeFunds(s)
-                ).toLocaleString()}{" "}
-                两
-              </span>
-              <button aria-label="合卷" onClick={close} autoFocus>
-                <X size={18} />
-              </button>
-            </header>
-            <div className="desk-body">
-              <OfficeDesk
-                key={page}
-                s={s}
-                page={page}
-                visit={visit}
-                act={act}
-                commit={commit}
-                patch={patch}
-              />
-            </div>
-            <footer role="status">
-              {hint ||
-                (page === "属员任免"
-                  ? "在册 " +
-                    b.staff.length +
-                    " / 12 人，选中属员后按任书授职。"
-                  : page === "奏疏"
-                    ? "各房实录与回执在此呈阅。清晨来人请在堂上接见。"
-                    : "清晨同办，合卷后可继续理事。")}
-            </footer>
-          </section>
+      {operations.includes(page) ? (
+        <div className="campaign-stage">
+          <Campaign key={page} s={s} page={page} commit={commit} />
+          <button className="campaign-close" aria-label="合卷" onClick={close}>
+            <X />
+          </button>
         </div>
+      ) : (
+        page && (
+          <div
+            className="desk-veil"
+            onMouseDown={(e) => {
+              if (e.currentTarget === e.target) close();
+            }}
+          >
+            <section
+              className="council"
+              role="dialog"
+              aria-label={page}
+              data-page={page}
+            >
+              <header>
+                <small>{fullOfficeName(s)}</small>
+                <h2>{page}</h2>
+                <span>
+                  {military ? "军费" : seatName(s) + "库"}{" "}
+                  {silver(military ? s.treasury.military : officeFunds(s))} 两
+                </span>
+                <button aria-label="合卷" onClick={close} autoFocus>
+                  <X size={18} />
+                </button>
+              </header>
+              <div className="desk-body">
+                {page === "公库" ? (
+                  <Purse
+                    s={s}
+                    commit={(n) => {
+                      commit(n);
+                      close();
+                    }}
+                  />
+                ) : (
+                  <OfficeDesk
+                    key={page}
+                    s={s}
+                    page={page}
+                    visit={visit}
+                    act={act}
+                    commit={commit}
+                    patch={patch}
+                  />
+                )}
+              </div>
+              <footer role="status">
+                {hint ||
+                  (page === "属员任免"
+                    ? "在册 " +
+                      b.staff.length +
+                      " / " +
+                      staffLimit(s) +
+                      " 人，点岗位右侧「调换」，从候调册委任。"
+                    : page === "奏疏"
+                      ? "各房实录与回执在此呈阅。清晨来人请在堂上接见。"
+                      : "清晨同办，合卷后可继续理事。")}
+              </footer>
+            </section>
+          </div>
+        )
       )}
     </>
   );

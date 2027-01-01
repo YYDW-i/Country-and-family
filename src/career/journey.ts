@@ -1,4 +1,5 @@
-import { pregnancyMonth } from "./household";
+import { pregnancyMonth, setHousehold } from "./household";
+import { registerTown } from "./encounters";
 import { z } from "zod";
 import type { CareerState } from "./types";
 import type { Scholar } from "./origins";
@@ -172,10 +173,16 @@ export function examCity(r: number, site: number) {
   if (site === 0) return "county-" + r;
   return (site === 3 && lands[r][2] !== lands[r][3] ? "seat-" : "pref-") + r;
 }
+export const travelCities = [
+  ...officeCities,
+  ...atlas.filter(
+    (c) => !officeCities.some((o) => o.id === c.id) && c.id !== "county-8",
+  ),
+];
 export function here(s: CareerState): City {
   if (!s.prologue)
     return (
-      officeCities.find((a) => a.id === s.expansion?.government?.locationId) ??
+      travelCities.find((a) => a.id === s.expansion?.government?.locationId) ??
       officeCities[0]
     );
   return atlas.find((a) => a.id === s.voyage?.city)!;
@@ -211,6 +218,23 @@ export function resumeJourney(s: CareerState) {
       city: "post-" + p.camp.post,
     };
     s.ap = 4 - ((p.camp.day - 1) % 4);
+  }
+  const life = s.expansion?.life;
+  if (life) {
+    const home =
+      "county-" + (p.path === "civil" ? p.calendar.home : p.camp.home);
+    const town = atlas.find((c) => c.id === (life.residence ?? home));
+    if (town) setHousehold(s, town);
+    registerTown(s, here(s));
+    // 启程时的补书人随玩家选定的开局地点落籍，此后不再跟随旅途。
+    const first = s.people.find((person) => person.id === "person-6");
+    if (
+      first &&
+      !first.met &&
+      !s.voyage.elapsed &&
+      !life.family.some((r) => r.adultPersonId === first.id)
+    )
+      first.location = here(s).name;
   }
 }
 export function plan(s: CareerState) {
@@ -273,6 +297,7 @@ function nextMonth(s: CareerState) {
   pregnancyMonth(s, s.month, true);
   if (v.to) {
     v.city = v.to;
+    registerTown(s, here(s));
     delete v.to;
     s.ui.scene = "town";
     p.feedback += " 抵达" + here(s).name + "。";
@@ -314,6 +339,7 @@ export function idle(state: CareerState, month = false) {
     throw Error("请先完成当前场次");
   p.feedback = month ? "收拾行囊，静候下月。" : "稍作休息，养精蓄锐。";
   s.player.stress = Math.max(0, s.player.stress - 2);
+  s.player.health = Math.min(100, s.player.health + 1);
   if (month) s.ap = 1;
   finishPhase(s);
   return s;

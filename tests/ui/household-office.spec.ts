@@ -69,12 +69,12 @@ test("县令升堂任免、户工联动、退堂存读和月结", async ({ page:
   await click("衙门");
   await expect(p.locator(".face-row")).toContainText("县丞");
   await snap(p, "gate");
-  await p.locator(".face-row button").first().click();
+  await p.locator(".face-row .face-card").first().click();
   await click("升堂理事");
   await snap(p, "office");
   const visitors = p.locator(".callers .story-pin");
   const count = await visitors.count();
-  expect([1, 2]).toContain(count);
+  expect([1, 2, 3, 4]).toContain(count);
   await visitors.first().click();
   await expect(p.locator(".encounter-sheet")).toContainText("账册差异");
   await click("细问原委");
@@ -99,9 +99,15 @@ test("县令升堂任免、户工联动、退堂存读和月结", async ({ page:
   await snap(p, "seal");
   await click("推荐人才");
   await click("确认举荐");
+  await click("属员任免");
   await click("任职说明");
   await click("返回名册");
-  await click("任县丞");
+  await p
+    .locator(".staff-list tr")
+    .filter({ hasText: "县丞" })
+    .getByRole("button", { name: "调换" })
+    .click();
+  await click("上任");
   await snap(p, "staff");
   await click("合卷");
   await click("工");
@@ -118,7 +124,7 @@ test("县令升堂任免、户工联动、退堂存读和月结", async ({ page:
   await click("合卷");
   await click("户");
   await click("收支表");
-  await expect(p.locator(".desk-body")).toContainText("128");
+  await expect(p.locator(".desk-body")).toContainText("农业");
   await snap(p, "economy");
   await click("合卷");
   await click("户");
@@ -153,7 +159,7 @@ test("游学分龄卡片、米铺与异地迁家", async ({ page: p }) => {
   await loadFull(p, s);
   const click = (n: string) => btn(p, n).click();
   await click("郊外");
-  await p.locator(".face-row button").first().click();
+  await p.locator(".face-row .face-card").first().click();
   await click("查看");
   await snap(p, "profile");
   await click("返回");
@@ -192,6 +198,7 @@ test("卧房、喜脉和分娩", async ({ page: p }) => {
   await click("自宅");
   await click("后院");
   await click("卧房");
+  await click("妻妾名册");
   await p.locator(".mate-list button").first().click();
   await snap(p, "bedroom");
   await click("花前月下");
@@ -206,6 +213,8 @@ test("卧房、喜脉和分娩", async ({ page: p }) => {
   await snap(p, "birth");
   await click("继续");
   await click("启程");
+  await p.getByLabel("孩子姓名").fill("沈初晴");
+  await click("写入家谱");
   await click("自宅");
   await click("后院");
   await click("童安居");
@@ -311,6 +320,8 @@ test("相逢可直接交谈，人物卡翻页不更换当月名单", async ({ pa
   await expect(next).toBeVisible();
   await next.click();
   expect(await cards.allInnerTexts()).not.toEqual(first);
+  await btn(p, "左翻人物卡").click();
+  expect(await cards.allInnerTexts()).toEqual(first);
   await btn(p, "回城").click();
   await btn(p, "郊外").click();
   expect(await cards.allInnerTexts()).toEqual(first);

@@ -1,3 +1,4 @@
+import { silver } from "../vitality";
 import { worldMonth } from "../journey";
 import {
   ArrowLeft,
@@ -824,9 +825,11 @@ export function GovernmentWorkbench({
                     </th>
                     <td style={line}>{g.counties[id].grain}</td>
                     <td style={line}>
-                      {id === g.activeCountyId
-                        ? s.treasury.county
-                        : g.counties[id].treasury}
+                      {silver(
+                        id === g.activeCountyId
+                          ? s.treasury.county
+                          : g.counties[id].treasury,
+                      )}
                     </td>
                     <td style={line}>{g.counties[id].indicators.livelihood}</td>
                     <td style={line}>{g.counties[id].indicators.security}</td>
@@ -836,7 +839,7 @@ export function GovernmentWorkbench({
               </tbody>
             </table>
           )}
-          <p>家财 {s.treasury.household} 两 · 差旅从家财支出。</p>
+          <p>家财 {silver(s.treasury.household)} 两 · 差旅从家财支出。</p>
         </details>
       )}
       {position && s.ui.panel !== "travel" && (

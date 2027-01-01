@@ -110,7 +110,7 @@ test("长奏疏列表不挤字、实支与衙门余额同步", async ({ page: p 
     expect(
       dims.every(([y, , a, b], i) => a <= b + 1 && (!i || dims[i - 1][1] <= y)),
     ).toBe(true);
-    await rows.nth(4).click();
+    await rows.filter({ hasText: "城西义仓" }).click();
     await expect(p.locator(".report-landscape")).toContainText(
       "城西义仓移交帐册与清点回报",
     );
@@ -142,7 +142,7 @@ test("核对门槛、接任知州并施政两县", async ({ page: p }) => {
   await office(p);
   await press(p, "户", "辖地治理");
   await expect(p.locator(".desk-body tbody tr")).toHaveCount(2);
-  await p.getByRole("button", { name: "赈济" }).last().click();
+  await p.getByRole("button", { name: "兴修" }).last().click();
   await shot(p, "districts");
 });
 test("巡抚训练运兵、创立派系、任命入社与议政", async ({ page: p }) => {
@@ -156,16 +156,28 @@ test("巡抚训练运兵、创立派系、任命入社与议政", async ({ page:
   await press(p, "创建派系");
   await expect(p.locator(".party-news")).toContainText("开社");
   await p.keyboard.press("Escape");
-  await press(p, "吏", "推荐人才", "确认举荐", "任县丞");
-  const name = await p.locator(".post-actions strong").textContent();
-  await press(p, "合卷", "局势", "派系");
-  await p.locator(".party-filter button").last().click();
-  await expect(p.locator(".party-roster")).toContainText(name!);
-  await press(p, "百官");
-  await p.locator(".party-roster button").first().click();
-  await expect(p.locator(".party-news")).toContainText("拜访");
+  await press(p, "吏", "推荐人才", "确认举荐", "属员任免");
   await p
-    .locator(".court-situation article")
+    .locator(".staff-list tbody tr")
+    .first()
+    .getByRole("button", { name: "调换" })
+    .click();
+  const name = await p.locator(".staff-list tbody td").first().innerText();
+  await press(p, "上任", "合卷", "局势", "派系");
+  await p.locator(".party-tiles button").last().click();
+  await p.getByLabel("搜寻百官").fill(name);
+  await expect(p.locator(".official-cards")).toContainText(name);
+  await press(p, "官职");
+  await p
+    .locator(".official-cards button")
+    .filter({ hasText: "拜访" })
+    .first()
+    .click();
+  await expect(p.locator(".court-book")).toContainText("拜访");
+  await press(p, "派系");
+  await p
+    .locator(".court-situation > article")
+    .first()
     .evaluate((el) => (el.scrollTop = 0));
   await shot(p, "parties");
   await press(p, "提议兴农 · 15");
@@ -175,7 +187,7 @@ test("总督两省、尚书择部与宰相御前奏对", async ({ page: p }) => 
   await loadFull(p, fullFixture(15));
   await office(p);
   await press(p, "户", "辖地治理");
-  await expect(p.locator(".desk-body tbody tr")).toHaveCount(6);
+  await expect(p.locator(".desk-body tbody tr")).toHaveCount(8);
   await loadFull(p, fullFixture(16));
   await office(p);
   await press(p, "奏", "中枢施政");

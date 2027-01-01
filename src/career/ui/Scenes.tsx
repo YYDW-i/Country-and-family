@@ -1,3 +1,6 @@
+import { recruitGuest } from "../departments";
+import { biography } from "../biographies";
+import { Bag } from "./Bag";
 import { useState } from "react";
 import { ChevronRight, MessageCircle } from "lucide-react";
 import { PersonPortrait } from "./PersonPortrait";
@@ -55,6 +58,7 @@ export function Neighbours({
     [line, setLine] = useState(initialGuest ? 0 : -1),
     [notice, tell] = useState(""),
     [page, turn] = useState(0),
+    [seller, shop] = useState(""),
     [profile, view] = useState(false);
   const ordered = [...people].sort(
     (a, b) => Number(b.id === meeting?.id) - Number(a.id === meeting?.id),
@@ -180,6 +184,15 @@ export function Neighbours({
     <section className="people-nearby">
       {!npc && (
         <nav className="face-row" aria-label="附近人物">
+          {ordered.length > size && (
+            <button
+              className="next-face prev-face"
+              aria-label="左翻人物卡"
+              onClick={() => turn((currentPage + pageCount - 1) % pageCount)}
+            >
+              ◀
+            </button>
+          )}
           {ordered
             .slice(currentPage * size, (currentPage + 1) * size)
             .map((v) => (
@@ -216,7 +229,13 @@ export function Neighbours({
           )}
         </nav>
       )}
-      {npc && (
+      {npc && seller === npc.id && (
+        <div role="dialog" aria-label="购买物资" className="market-bag">
+          <Bag s={s} commit={commit} seller={npc} />
+          <button onClick={() => shop("")}>返回</button>
+        </div>
+      )}
+      {npc && !seller && (
         <div className="conversation">
           <div className="face-card">
             <PersonPortrait person={npc} />
@@ -224,6 +243,23 @@ export function Neighbours({
           </div>
           <nav>
             <button onClick={() => view(true)}>查看</button>
+            <button onClick={() => shop(npc.id)}>购买</button>
+            {!s.prologue && !!s.player.positionId && (
+              <button
+                onClick={() => {
+                  try {
+                    const n = recruitGuest(s, npc.id);
+                    choose("");
+                    tell(n.history.at(-1)!.text);
+                    commit(n);
+                  } catch (e) {
+                    tell((e as Error).message);
+                  }
+                }}
+              >
+                招入衙门
+              </button>
+            )}
             {meet && <button onClick={() => meet(npc.id)}>共事与聘任</button>}
             <button
               onClick={() => {
@@ -301,6 +337,11 @@ export function CharacterSheet({
         <p>
           信任 {npc.trust}　好感 {npc.affection}
         </p>
+        <div className="bio-box">
+          <strong>人物简介</strong>
+          <p>{biography(npc).text}</p>
+          <small>{biography(npc).source}</small>
+        </div>
         <button onClick={close}>返回</button>
       </article>
     </div>

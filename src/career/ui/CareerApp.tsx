@@ -1,4 +1,10 @@
-import { worldMonth, officeCities } from "../journey";
+import { PrologueScene } from "./PrologueScene";
+import { NamingDialog } from "./House";
+import { finishDay } from "../fullCareer";
+import { Inquiry } from "./Purse";
+import { fullOfficeName } from "../mandate";
+import { FestivalView } from "./Festivals";
+import { worldMonth, travelCities } from "../journey";
 import { RouteMap } from "./RouteMap";
 import { Scenery } from "./Scenes";
 import { courtAccess } from "./PersonalScroll";
@@ -25,7 +31,7 @@ import { Passage, passages, type Beat } from "./Passages";
 import { advanceFullMonth, upgradeCareer } from "../fullCareer";
 import { startPath } from "../origins";
 import { OriginView } from "./OriginView";
-import { onGovernmentAppointment, GOVERNMENT_LOCATIONS } from "../government";
+import { onGovernmentAppointment, travelStop } from "../government";
 import { GovernmentWorkbench } from "./GovernmentWorkbench";
 import { LifeWorkbench } from "./LifeWorkbench";
 import { MilitaryWorkbench } from "./MilitaryWorkbench";
@@ -54,6 +60,7 @@ import "./seasons.css";
 import "./lantern.css";
 import "./almanac.css";
 import "./council.css";
+import "./civil.css";
 
 const panelNames: Record<string, string> = {
   relatives: "家中名册",
@@ -74,7 +81,7 @@ const panelNames: Record<string, string> = {
   travel: "行旅与任书",
   family: "家书与灯火",
   events: "人物与世事",
-  minigames: "案头游艺",
+  minigames: "亲历其境",
   military: "出将入相",
   "military-orders": "军令与战报",
   ending: "生涯终章",
@@ -172,7 +179,14 @@ export function CareerApp({ onExit }: { onExit: () => void }) {
         !next.expansion?.military.pending &&
         !next.expansion?.life.ending
       ) {
-        month(advanceFullMonth(next, next.month));
+        const ended = finishDay(next);
+        if (ended.expansion?.military.pending) {
+          setBeats([]);
+          stateRef.current = ended;
+          setState(ended);
+          return;
+        }
+        month(ended);
         return;
       }
       showPassage(live, next);
@@ -190,7 +204,11 @@ export function CareerApp({ onExit }: { onExit: () => void }) {
   }, [toast]);
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if (stateRef.current?.expansion?.military.pending) return;
+      if (
+        stateRef.current?.expansion?.military.pending ||
+        stateRef.current?.expansion?.government.affairs?.inquiry
+      )
+        return;
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
         e.preventDefault();
         if (stateRef.current) patchUI({ panel: "save" });
@@ -246,7 +264,7 @@ export function CareerApp({ onExit }: { onExit: () => void }) {
       !safe.expansion?.military.pending &&
       !safe.expansion?.life.ending
     ) {
-      const n = advanceFullMonth(safe, safe.month);
+      const n = finishDay(safe);
       restored = { ...n, ui: { ...n.ui, panel: "" } };
       showPassage(safe, restored);
     } else if (
@@ -315,6 +333,9 @@ export function CareerApp({ onExit }: { onExit: () => void }) {
     return (
       <div className="career">
         {film}
+        {!beats.length && (
+          <NamingDialog s={state} commit={(n) => update(() => n, "")} />
+        )}
         <OriginView
           state={state}
           key={battleEpoch.current}
@@ -345,6 +366,7 @@ export function CareerApp({ onExit }: { onExit: () => void }) {
             {state.ui.panel === "profile" || state.ui.panel === "relatives" ? (
               <PersonalScroll
                 state={state}
+                commit={(n) => update(() => n, "")}
                 family={state.ui.panel === "relatives"}
               />
             ) : state.ui.panel === "save" ? (
@@ -394,8 +416,7 @@ export function CareerApp({ onExit }: { onExit: () => void }) {
   const s = state,
     position = POSITIONS.find((p) => p.id === s.player.positionId);
   const location = s.expansion?.government.locationId ?? "linchuan";
-  const placeName =
-    GOVERNMENT_LOCATIONS.find((p) => p.id === location)?.name ?? "临川县";
+  const placeName = travelStop(location)?.name ?? "临川县";
   const armyOffice = s.expansion?.military.office;
   const armyOnly = !!armyOffice && !position;
   const inCamp = armyOnly && inSession(s);
@@ -477,6 +498,12 @@ export function CareerApp({ onExit }: { onExit: () => void }) {
       className={`career career-game life-frame official-life scene-${s.ui.scene} season-${season}${inCamp ? " camp-scene in-red" : ""}`}
     >
       {film}
+      {!beats.length && (
+        <NamingDialog s={s} commit={(n) => update(() => n, "")} />
+      )}
+      {s.expansion?.government.affairs?.inquiry && (
+        <Inquiry s={s} commit={(n) => update(() => n, "")} />
+      )}
       <SceneHeader
         state={s}
         open={open}
@@ -489,7 +516,7 @@ export function CareerApp({ onExit }: { onExit: () => void }) {
               <Map />
               地图
               {s.voyage?.to
-                ? " · " + officeCities.find((a) => a.id === s.voyage?.to)?.name
+                ? " · " + travelCities.find((a) => a.id === s.voyage?.to)?.name
                 : ""}
             </button>
             <button
@@ -512,10 +539,7 @@ export function CareerApp({ onExit }: { onExit: () => void }) {
       />
       <footer className="career-footer" inert={!!s.ui.panel}>
         <span>
-          <i /> {s.player.name}{" "}
-          <small>
-            {position?.name ?? s.expansion?.military.office?.title ?? "在野"}
-          </small>
+          <i /> {s.player.name} <small>{fullOfficeName(s)}</small>
         </span>
         <nav aria-label="生涯常用">
           {!inSession(s) && (
@@ -562,9 +586,24 @@ export function CareerApp({ onExit }: { onExit: () => void }) {
             )
           }
         />
+      ) : ["lantern-fair", "boat-fair", "treasure-trail"].includes(
+          s.ui.panel,
+        ) ? (
+        <FestivalView s={s} update={update} close={close} />
       ) : (
         s.ui.panel && (
           <WorkWindow
+            immersive={
+              [
+                "hearing",
+                "tasks",
+                "government",
+                "events",
+                "minigames",
+              ].includes(s.ui.panel)
+                ? s.ui.panel
+                : undefined
+            }
             key={s.ui.panel}
             title={
               s.ui.panel === "tasks" && petition
@@ -573,7 +612,7 @@ export function CareerApp({ onExit }: { onExit: () => void }) {
                   ? "五地行旅"
                   : (panelNames[s.ui.panel] ?? "政务工作窗")
             }
-            subtitle={`${dateLabel(worldMonth(s))} / ${s.player.name} · ${position?.name ?? armyOffice?.title ?? "在野"}`}
+            subtitle={`${dateLabel(worldMonth(s))} / ${s.player.name} · ${fullOfficeName(s)}`}
             onClose={close}
             wide={[
               "profile",
@@ -628,7 +667,7 @@ export function CareerApp({ onExit }: { onExit: () => void }) {
                 )}
               </section>
             ) : s.ui.panel === "profile" ? (
-              <PersonalScroll state={s} />
+              <PersonalScroll state={s} commit={(n) => update(() => n, "")} />
             ) : s.ui.panel === "court" ? (
               <CourtSituation state={s} open={open} update={update} />
             ) : !panelInOffice(s, s.ui.panel) ? (
@@ -651,9 +690,13 @@ export function CareerApp({ onExit }: { onExit: () => void }) {
                 </div>
               </div>
             ) : s.ui.panel === "hearing" ? (
-              <HearingRoom {...props} />
+              <PrologueScene s={s}>
+                <HearingRoom {...props} />
+              </PrologueScene>
             ) : ["government", "travel"].includes(s.ui.panel) ? (
-              <GovernmentWorkbench {...props} />
+              <PrologueScene s={s}>
+                <GovernmentWorkbench {...props} />
+              </PrologueScene>
             ) : [
                 "family",
                 "events",
@@ -666,7 +709,9 @@ export function CareerApp({ onExit }: { onExit: () => void }) {
             ) : ["military", "military-orders"].includes(s.ui.panel) ? (
               <MilitaryWorkbench {...props} />
             ) : s.ui.panel === "tasks" ? (
-              <TaskWorkbench {...props} />
+              <PrologueScene s={s}>
+                <TaskWorkbench {...props} />
+              </PrologueScene>
             ) : s.ui.panel === "appointments" ? (
               <AppointmentWorkbench {...props} />
             ) : s.ui.panel === "record" ? (
@@ -718,7 +763,7 @@ export function CareerApp({ onExit }: { onExit: () => void }) {
                   <li>
                     每年十二月，每月清晨、晌午、黄昏、深夜各可行动一次。
                     {position
-                      ? "清晨到衙门升堂，同堂可连办多件，点「退」下班便到晌午。署内可委托常务或安度一季。"
+                      ? "清晨到衙门升堂，同堂可连办多件，点「退」下班便到晌午。体力不足二十时，先回家或去客栈休息。"
                       : "每月最多出征一次。"}
                     出行请在地图安排，下月清晨抵达。
                   </li>
@@ -734,7 +779,7 @@ export function CareerApp({ onExit }: { onExit: () => void }) {
                   </li>
                 </ol>
                 <p className="career-notice">
-                  公务包含核验、排序、听证、巡查、工程与朝议；家财、公款、军费分账。右上角接见来人，左下角呈阅奏疏。点城中圆形人像听取见闻，细问原委后可游艺或直接答复。名臣特长须合法聘任并分派职责后才生效；军职、战役与终章入口遵照任书和局势开放。
+                  公务包含核验、排序、听证、巡查、工程与朝议；家财、公款、军费分账。右上角接见来人，左下角呈阅奏疏。点城中圆形人像听取见闻，细问原委后可亲自体验或直接答复。名臣特长须合法聘任并分派职责后才生效；军职、战役与终章入口遵照任书和局势开放。
                 </p>
               </>
             )}

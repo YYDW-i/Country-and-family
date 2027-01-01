@@ -1,4 +1,4 @@
-import { Compass, MapPin, Flag } from "lucide-react";
+import { Compass, MapPin, Flag, House } from "lucide-react";
 import { lands } from "../journey";
 import { regiments, unit } from "../campLife";
 
@@ -87,6 +87,7 @@ export function MingAtlas({
   home,
   travel,
   target,
+  residence,
 }: {
   index: number;
   pick: (n: number) => void;
@@ -94,6 +95,7 @@ export function MingAtlas({
   home: number;
   travel?: boolean;
   target?: number;
+  residence?: number;
 }) {
   const region = lands[index],
     Icon = military ? Flag : MapPin;
@@ -247,6 +249,23 @@ export function MingAtlas({
                 </g>
               ) : null,
             )}
+          {travel && residence !== undefined && areas[residence] && (
+            <g
+              role="img"
+              aria-label={"自宅位于" + lands[residence][0]}
+              transform={
+                "translate(" +
+                (areas[residence][0] +
+                  (residence === home || residence === target ? 33 : 0)) +
+                "," +
+                (areas[residence][1] - 31) +
+                ")"
+              }
+            >
+              <circle r={15} fill="#833d29" stroke="#ffe4ac" strokeWidth={2} />
+              <House x={-10} y={-10} width={20} height={20} color="#ffe7b2" />
+            </g>
+          )}
           <rect width="735" height="614" filter="url(#grain31)" opacity=".11" />
           {(travel || military) && index !== home && (
             <path

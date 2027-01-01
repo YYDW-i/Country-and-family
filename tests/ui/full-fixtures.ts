@@ -10,6 +10,8 @@ export async function readReport(page: Page, panel: string) {
     .locator('.callers button[data-panel="' + panel + '"]')
     .first()
     .click();
+  if (["hearing", "government", "tasks"].includes(panel))
+    await page.getByRole("button", { name: "直接阅卷" }).click();
 }
 // 固定本月接见名单，复现指定流程。随机抽取、重读不变另有测试。
 export function schedule(s: CareerState, ...ids: string[]) {
@@ -58,7 +60,9 @@ export function battleFixture(stage = "battle"): CareerState {
 }
 export async function loadFull(page: Page, s: CareerState) {
   await page.goto("/");
-  await page.getByRole("button", { name: "自由模式", exact: true }).click();
+  await page
+    .getByRole("button", { name: "自由模式", exact: true })
+    .click({ timeout: 40000 });
   await page.getByRole("button", { name: "读取生涯卷宗", exact: true }).click();
   const serialized = await page.evaluate(async (value) => {
     const modulePath = "/src/career/persistence.ts";

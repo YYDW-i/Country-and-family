@@ -1,3 +1,4 @@
+import { spendStrength } from "./vitality";
 import { centralIncome, levelOfOffice } from "./mandate";
 import { jointLevel } from "./authority";
 import {
@@ -15,7 +16,8 @@ import {
   POSITIONS,
   RANKS,
 } from "./catalog";
-import { economy } from "./departments";
+import { salaryFor } from "./grades";
+import { economy, artisanWages } from "./departments";
 import { clockIn } from "./workday";
 import { eligibleForOffice, onGovernmentAppointment } from "./government";
 import { specialtyEffects } from "./life";
@@ -378,6 +380,7 @@ export function resolveTask(
   const s = clone(state),
     t = s.tasks.find((t) => t.id === taskId)!;
   clockIn(s);
+  spendStrength(s, 4);
   t.attempts++;
   t.resolvedMonth = s.month;
   if (choice === "petition") {
@@ -469,11 +472,9 @@ export function resolveTask(
   return s;
 }
 export function previewMonth(state: CareerState): MonthPreview {
-  const salary =
-      currentPosition(state)?.salary ??
-      (state.expansion?.military.office
-        ? (POSITIONS.find((p) => p.rankId === state.player.rankId)?.salary ?? 8)
-        : 0),
+  const wages = state.expansion ? artisanWages(state) : 0,
+    a = state.expansion?.government.affairs;
+  const salary = salaryFor(state),
     householdCost = Math.min(state.treasury.household + salary, 6);
   const inMinistry = !!state.expansion && levelOfOffice(state) >= 16;
   const countyIncome = inMinistry
@@ -517,6 +518,8 @@ export function previewMonth(state: CareerState): MonthPreview {
     ...(state.expansion
       ? {
           publicPaid:
+            wages +
+            (a?.month === state.month ? a.paid : 0) +
             (state.expansion.government.mandate?.receipts ?? [])
               .filter((r) => r.month === state.month)
               .reduce((n, r) => n + r.amount, 0) +
@@ -531,9 +534,13 @@ export function previewMonth(state: CareerState): MonthPreview {
             state.expansion.life.publicLedger
               .filter((r) => r.month === state.month)
               .reduce((n, r) => n + r.amount, 0),
-          publicReceived: (state.expansion.government.bureau?.ledger ?? [])
-            .filter((r) => r.month === state.month && r.account !== "military")
-            .reduce((n, r) => n + r.grant, 0),
+          publicReceived:
+            (a?.month === state.month ? a.received : 0) +
+            (state.expansion.government.bureau?.ledger ?? [])
+              .filter(
+                (r) => r.month === state.month && r.account !== "military",
+              )
+              .reduce((n, r) => n + r.grant, 0),
         }
       : {}),
     delegationCost: 0,
@@ -541,7 +548,10 @@ export function previewMonth(state: CareerState): MonthPreview {
     countyEffects: effects,
     householdAfter: state.treasury.household + salary - householdCost,
     countyAfter:
-      state.treasury.county + (inMinistry ? 0 : countyIncome) - countyExpense,
+      state.treasury.county +
+      (inMinistry ? 0 : countyIncome) -
+      countyExpense -
+      (inMinistry || capital ? 0 : wages),
     warnings: overdueTaskIds.length
       ? [
           `${overdueTaskIds.length}件公务未办，月结后登记逾期并复查，不会立即终结生涯`,

@@ -1,9 +1,11 @@
 import { useState } from "react";
 import { ScrollText } from "lucide-react";
 import type { CareerState } from "../types";
-import { POSITIONS, FOCUSES } from "../catalog";
+import { POSITIONS } from "../catalog";
 import {
-  allowedJobs,
+  doneThisMonth,
+  staffLimit,
+  artisanWages,
   bureau,
   civilLevel,
   districtOf,
@@ -22,6 +24,7 @@ import {
   getMandate,
   officeFunds,
   seatName,
+  fullOfficeName,
   scope,
   districts,
   policies,
@@ -29,6 +32,20 @@ import {
   type Decree,
 } from "../mandate";
 import { raisedCount, raisedLimit } from "../roster";
+import { reliefReports, relieve } from "../aid";
+import { campaignReports } from "../campaign";
+import { silver } from "../vitality";
+import { Personnel } from "./Personnel";
+import {
+  allocated,
+  builtLevel,
+  buildingEffect,
+  construction,
+  developmentCap,
+  plans,
+  sitePay,
+  retainer,
+} from "../publicWorks";
 import { PersonPortrait } from "./PersonPortrait";
 import { portraits, backgrounds } from "./assets";
 import units from "../../../data/units.json";
@@ -51,7 +68,13 @@ function Facts({ title, rows }: { title: string; rows: Metric[] }) {
           <div key={key}>
             <dt>{key}</dt>
             <dd>
-              {typeof value === "number" ? value.toLocaleString() : value}
+              {typeof value === "number"
+                ? /家财|库|收入|收支|拨入|支出|实存|实付|可用|月入|工钱/.test(
+                    key,
+                  )
+                  ? silver(value)
+                  : value.toLocaleString()
+                : value}
             </dd>
           </div>
         ))}
@@ -64,11 +87,13 @@ function Finance({ s }: { s: CareerState }) {
     county = g.counties[g.activeCountyId],
     d = districtOf(s),
     p = POSITIONS[civilLevel(s)],
-    { income, population } = economy(s);
+    { income, population, workIncome, populationGain } = economy(s);
   const { posted, available } = officeBudget(s);
-  const grant = bureau(s)
-    .ledger.filter((r) => r.month === s.month && r.office === p.id)
-    .reduce((a, r) => a + r.grant, 0);
+  const grant =
+    (g.affairs?.month === s.month ? g.affairs.received : 0) +
+    bureau(s)
+      .ledger.filter((r) => r.month === s.month && r.office === p.id)
+      .reduce((a, r) => a + r.grant, 0);
   if (civilLevel(s) >= 16)
     return (
       <>
@@ -76,7 +101,8 @@ function Finance({ s }: { s: CareerState }) {
           title={scope(s)}
           rows={[
             ["在册属县", districts(s).length],
-            ["月入", centralIncome],
+            ["月入", silver(centralIncome)],
+            ["月末工钱", silver(artisanWages(s))],
             ["本月拨入", grant],
             ["已支公款", posted],
             ["家财", s.treasury.household],
@@ -97,6 +123,9 @@ function Finance({ s }: { s: CareerState }) {
         title={county.name + " · 户籍"}
         rows={[
           ["在籍人口", population],
+          ["本月新增", populationGain],
+          ["文教", d.school ?? s.county.education],
+          ["上工", allocated(d) + " 人"],
           ["工匠", d.crafts + " 人"],
           ["县仓", county.grain + " 石"],
           ["农业", d.farm],
@@ -108,7 +137,8 @@ function Finance({ s }: { s: CareerState }) {
         title="钱粮往来 · 两"
         rows={[
           ["地方月入", income],
-          ["其中营造增收", d.works.length * 8],
+          ["其中营造增收", silver(workIncome)],
+          ["月末工钱", silver(artisanWages(s))],
           ["本月拨入", grant],
           ["已支公款", posted],
           ["家财", s.treasury.household],
@@ -122,21 +152,33 @@ function Finance({ s }: { s: CareerState }) {
           ["治安", s.county.security],
           ["河工", s.county.waterworks],
           ["教育", s.county.education],
-          [seatName(s) + "库", officeFunds(s) + " 两"],
-          ["已建", d.works.join("、") || "尚无"],
+          [seatName(s) + "库", silver(officeFunds(s)) + " 两"],
+          [
+            "已建",
+            d.works.map((n) => n + builtLevel(d, n) + "级").join("、") ||
+              "尚无",
+          ],
         ]}
       />
     </>
   );
 }
-function Memorials({ s }: Props) {
+function Memorials({ s, commit }: Props) {
+  const [response, reply] = useState("");
   const g = s.expansion!.government,
     c = g.counties[g.activeCountyId],
     a = getMandate(s);
   const [idx, select] = useState(0);
   const { income, population } = economy(s);
   const office = seatName(s) + "库";
-  const records = [
+  const records: {
+    title: string;
+    author: string;
+    body: string;
+    disasterId?: string;
+  }[] = [
+    ...reliefReports(s),
+    ...campaignReports(s),
     ...g.dockets
       .filter(
         (d) =>
@@ -197,7 +239,7 @@ function Memorials({ s }: Props) {
       body:
         office +
         "实存 " +
-        officeFunds(s).toLocaleString() +
+        silver(officeFunds(s)) +
         " 两。本月已支 " +
         officeBudget(s).posted +
         " 两，预计月底收入 " +
@@ -297,6 +339,22 @@ function Memorials({ s }: Props) {
           {r.author}　谨呈
         </div>
         <p>{r.body}</p>
+        {r.disasterId && (
+          <button
+            onClick={() => {
+              try {
+                const next = relieve(s, r.disasterId!);
+                commit(next);
+                reply(next.history.at(-1)?.text ?? "赈济办妥");
+              } catch (e) {
+                reply((e as Error).message);
+              }
+            }}
+          >
+            赈济
+          </button>
+        )}
+        {response && <p role="status">{response}</p>}
       </div>
       <nav aria-label="各房呈报">
         {records.map((x, i) => (
@@ -304,170 +362,16 @@ function Memorials({ s }: Props) {
             key={i}
             title={x.title}
             aria-pressed={i === idx}
-            onClick={() => select(i)}
+            onClick={() => {
+              select(i);
+              reply("");
+            }}
           >
             <span>{x.title}</span>
           </button>
         ))}
       </nav>
     </div>
-  );
-}
-function Personnel({ s, page, visit, act }: Props) {
-  const staff = bureau(s).staff,
-    discharge = page === "调离下属";
-  const [id, pick] = useState(staff.at(-1)?.id ?? ""),
-    [query, find] = useState(""),
-    [sort, order] = useState("");
-  const posts = [...allowedJobs(s, false), ...allowedJobs(s, true)];
-  const rows = staff
-    .map((r) => ({ ...r, p: s.people.find((x) => x.id === r.id)! }))
-    .filter(
-      (r) =>
-        r.p &&
-        [r.p.name, r.job, r.martial ? "武官" : "文官"].some((v) =>
-          v.includes(query.trim()),
-        ),
-    );
-  const focus = FOCUSES.find((f) => f.id === sort);
-  if (focus)
-    rows.sort((a, b) => b.p.abilities[focus.id] - a.p.abilities[focus.id]);
-  const selected = rows.find((r) => r.id === id) ?? rows[0];
-  if (page === "任职说明")
-    return (
-      <>
-        <p>
-          一人一职，任内每满 20 点对应能力取得一级加成。任书变动后按新权限核定。
-        </p>
-        <table>
-          <thead>
-            <tr>
-              <th>职位</th>
-              <th>考察</th>
-              <th>每级加成</th>
-              <th>现任</th>
-            </tr>
-          </thead>
-          <tbody>
-            {posts.map((j) => (
-              <tr key={j.name}>
-                <td>{j.name}</td>
-                <td>{FOCUSES.find((f) => f.id === j.ability)?.name}</td>
-                <td>
-                  {j.effect} +{j.name === "粮官" ? 10 : 1}
-                </td>
-                <td>{rows.find((r) => r.job === j.name)?.p.name ?? "空缺"}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        {!posts.length && <p>尚无属员任免权，主簿佐起可任书吏。</p>}
-        <div className="desk-actions">
-          <button onClick={() => visit("属员任免")}>返回名册</button>
-        </div>
-      </>
-    );
-  return (
-    <>
-      <div className="desk-actions staff-search">
-        <input
-          type="search"
-          aria-label="搜索属员"
-          placeholder="姓名或职务"
-          value={query}
-          onChange={(e) => find(e.target.value)}
-        />
-        <select
-          value={sort}
-          aria-label="按能力排序"
-          onChange={(e) => order(e.target.value)}
-        >
-          <option value="">到任先后</option>
-          {FOCUSES.map((f) => (
-            <option key={f.id} value={f.id}>
-              {f.name}从高到低
-            </option>
-          ))}
-        </select>
-        <button onClick={() => visit("任职说明")}>任职说明</button>
-      </div>
-      <table className="staff-list">
-        <thead>
-          <tr>
-            <th>姓名</th>
-            <th>年岁</th>
-            <th>官职</th>
-            {FOCUSES.map((f) => (
-              <th key={f.id}>{f.name}</th>
-            ))}
-            <th>选择</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((r) => (
-            <tr
-              key={r.id}
-              aria-selected={r === selected}
-              onClick={() => pick(r.id)}
-            >
-              <td>{r.p.name}</td>
-              <td>{r.p.age}</td>
-              <td>{r.job || (r.martial ? "武官候调" : "文官候调")}</td>
-              {FOCUSES.map((f) => (
-                <td key={f.id}>{r.p.abilities[f.id]}</td>
-              ))}
-              <td>
-                <input
-                  type="radio"
-                  aria-label={"选中" + r.p.name}
-                  name="staff"
-                  checked={selected === r}
-                  onChange={() => pick(r.id)}
-                />
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      {!selected ? (
-        <p>{query ? "未查到属员。" : "名册尚空，可先请人举荐。"}</p>
-      ) : (
-        <div className="desk-actions post-actions">
-          <PersonPortrait person={selected.p} />
-          <strong>{selected.p.name}</strong>
-          {discharge ? (
-            <button onClick={() => act({ kind: "清退", id: selected.id })}>
-              确认调离
-            </button>
-          ) : selected.job ? (
-            <button onClick={() => act({ kind: "免职", id: selected.id })}>
-              免职
-            </button>
-          ) : (
-            allowedJobs(s, selected.martial).map((j) => (
-              <button
-                key={j.name}
-                disabled={staff.some((r) => r.job === j.name)}
-                onClick={() =>
-                  act({ kind: "任命", id: selected.id, post: j.name })
-                }
-              >
-                任{j.name}
-              </button>
-            ))
-          )}
-        </div>
-      )}
-      {!selected && !query && (
-        <div className="desk-actions">
-          <button
-            onClick={() => visit(s.player.positionId ? "推荐人才" : "请调武官")}
-          >
-            请人举荐
-          </button>
-        </div>
-      )}
-    </>
   );
 }
 function View({ index }: { index: number }) {
@@ -494,9 +398,8 @@ export function OfficeDesk(props: Props) {
   const [count, set] = useState(2),
     [chosen, select] = useState(0),
     [army, choose] = useState(m.office?.authorizedArmyIds[0] ?? "");
-  const done = (kind: Order) =>
-    !orders[kind][0] &&
-    b.ledger.some((r) => r.month === s.month && r.action === kind);
+  const done = (kind: Order) => doneThisMonth(s, kind);
+  const { growth, population, populationGain } = economy(s);
   const sign = (
     kind: Order,
     label: string = kind,
@@ -551,7 +454,7 @@ export function OfficeDesk(props: Props) {
       return (
         <>
           <Facts
-            title="任内考课"
+            title={fullOfficeName(s) + " · 任内考课"}
             rows={[
               ["累计办结", s.player.completedTasks],
               ["上级信任", s.player.trust],
@@ -559,7 +462,7 @@ export function OfficeDesk(props: Props) {
             ]}
           />
           {entries([
-            ["汇报政绩", "呈报地方实绩，信任 +1"],
+            ["汇报政绩", "呈报" + scope(s) + "政绩，信任 +1"],
             ...(g.officeLocationId === "capital"
               ? []
               : [
@@ -567,12 +470,15 @@ export function OfficeDesk(props: Props) {
                     "请拨赈银",
                     "请上级拨银 " +
                       (40 + Math.floor(s.player.trust / 2)) +
-                      " 两入县库",
+                      " 两入" +
+                      seatName(s) +
+                      "库，信任 −10",
                   ] as [Order, string],
                 ]),
           ])}
         </>
       );
+    case "官职表":
     case "属员任免":
     case "调离下属":
     case "任职说明":
@@ -592,15 +498,16 @@ export function OfficeDesk(props: Props) {
           <div>
             <h3>{military ? "帐下校尉" : "吏房书吏"}　禀</h3>
             <p>
-              现有属员 {b.staff.length} 人，尚有 {12 - b.staff.length}{" "}
+              现有属员 {b.staff.length} 人，尚有{" "}
+              {Math.max(0, staffLimit(s) - b.staff.length)}{" "}
               个名额。可支银十两，举荐一位{military ? "武官" : "文官"}
-              来署候调。若两类人选俱在，四次中约有一次能访得名臣。
+              来署候调。文武每月共可举荐一次，若名臣与普通人选俱在，四次中约有一次能访得名臣。
             </p>
             <div className="desk-actions">
               {sign(
                 military ? "请调武官" : "请调官吏",
                 "确认举荐",
-                b.staff.length >= 12,
+                b.staff.length >= staffLimit(s),
               )}
               <button onClick={() => visit("属员任免")}>查看名册</button>
             </div>
@@ -631,33 +538,24 @@ export function OfficeDesk(props: Props) {
       return (
         <>
           <Facts
-            title="因地制宜"
+            title={scope(s) + " · 各业发展"}
             rows={[
-              ["农业", d.farm],
-              ["商业", d.market],
-              ["矿业", d.mine],
+              ["农业", d.farm + "（每月 +" + growth.farm / 10 + "）"],
+              ["商业", d.market + "（每月 +" + growth.market / 10 + "）"],
+              ["矿业", d.mine + "（每月 +" + growth.mine / 10 + "）"],
+              ["在籍人口", population],
+              ["预计新增", populationGain + " 人"],
+              ["发展上限", developmentCap],
             ]}
           />
           {entries([
-            ["垦荒", "开辟农田，农业 +5"],
-            ["开市", "定期开集，商业 +5"],
-            ["采矿", "勘察矿脉，矿业 +5"],
+            ["垦荒", "开辟农田，农业 +2"],
+            ["开市", "定期开集，商业 +2"],
+            ["采矿", "勘察矿脉，矿业 +2"],
           ])}
-          <p>每业上限一百，每提高一点，地方月入增加一两。</p>
-        </>
-      );
-    case "开仓赈济":
-      return (
-        <>
-          <Facts
-            title={g.counties[g.activeCountyId].name}
-            rows={[
-              ["民生", s.county.livelihood],
-              [seatName(s) + "库", officeFunds(s) + " 两"],
-              ["人口", economy(s).population],
-            ]}
-          />
-          {entries([["拨款赈灾", "设粥棚安置灾民，民生 +6"]])}
+          <p>
+            每项方针每月可施行一次。每业每升一点，月入增加一两。民生、治安和农田影响迁入人口，人口增加也能增收。工司可营造农具坊、商埠、冶炼坊，加快各业发展。
+          </p>
         </>
       );
     case "延师兴学":
@@ -666,7 +564,10 @@ export function OfficeDesk(props: Props) {
           <View index={3} />
           <h3>延师入乡</h3>
           <p>
-            现有教育 {s.county.education}。支银二十两，请塾师入学授课，教育 +6。
+            文教 {d.school ?? s.county.education} / {developmentCap}，每月 +
+            {growth.school / 10}。支银二十两，延师授课，文教
+            +2，每月一次。文教每满十点，地方教育 +1，当前教育{" "}
+            {s.county.education} / 100。建书院可加快发展。
           </p>
           <div className="desk-actions">{sign("兴学教化")}</div>
         </>
@@ -674,7 +575,7 @@ export function OfficeDesk(props: Props) {
     case "招募工匠":
     case "裁减工匠": {
       const hire = page === "招募工匠",
-        max = hire ? maxCrafts(s) : d.crafts,
+        max = hire ? maxCrafts(s) : d.crafts - allocated(d),
         n = Math.min(count, max);
       if (done(page))
         return (
@@ -695,7 +596,9 @@ export function OfficeDesk(props: Props) {
           <p>
             工坊现有 <b>{d.crafts}</b> 人，额定十二人。
             {hire ? "每两人十五两，零数向上取整。" : "工匠返乡，已成工程保留。"}
-            每项工程须有两人在籍。
+            待命每月 {retainer} 两，施工每月 {sitePay} 两，均由{seatName(s)}
+            库支给。现有 {allocated(d)}{" "}
+            人施工，须先停工或调减人手方可裁减。招募、裁减每月各一次。
             {hire &&
               "本月可支 " +
                 officeBudget(s).available +
@@ -729,7 +632,8 @@ export function OfficeDesk(props: Props) {
           <p>
             本次{hire ? "招募" : "裁减"} {n} 人　共需{" "}
             <b>{hire ? craftsCost(n) : 0} 两</b>　办后{" "}
-            {d.crafts + (hire ? n : -n)} 人
+            {d.crafts + (hire ? n : -n)} 人，月末支工钱{" "}
+            {artisanWages(s) + (hire ? n : -n) * retainer} 两
           </p>
           <div className="desk-actions">
             {sign(page, "确认" + (hire ? "招募" : "裁减"), !max, n)}
@@ -738,45 +642,139 @@ export function OfficeDesk(props: Props) {
       );
     }
     case "安排建造": {
-      const building = buildingNames[chosen],
-        built = d.works.includes(building);
+      const name = buildingNames[chosen],
+        plan = plans[name];
+      const { available } = construction(d, name, count);
+      const n = Math.min(count, available);
+      const {
+        current,
+        level: target,
+        project,
+        labor,
+        cost,
+        progress,
+        months,
+      } = construction(d, name, n);
+      const active = project?.workers ?? 0;
+      const pay = artisanWages(s) + (n - active) * (sitePay - retainer);
+      const adjust = (v: number) =>
+        set(Math.max(1, Math.min(Math.round(v), available)));
+      const locked =
+        level < orders[name][1] ||
+        !n ||
+        n === active ||
+        cost > officeBudget(s).available;
       return (
-        <div className="desk-split">
+        <div className="desk-split works-plan">
           <div>
-            <View index={chosen} />
+            <View index={plan.art} />
             <h3>
-              {building}　·　{["河工 +10", "民生 +5", "治安 +5"][chosen]}
+              {name} · {current ? current + " 级" : "待建"}
             </h3>
             <p>
-              {
-                [
-                  "引水入田，疏通河道。",
-                  "聚货通商，便利舟行。",
-                  "勘矿设坊，派役巡守。",
-                ][chosen]
-              }
-              竣工当月起月入 +8 两。
+              {plan.description}
+              {current > 0 &&
+                "现有成效为" + buildingEffect(name, current).detail + "。"}
             </p>
-            <div className="desk-actions">
-              <b>需银 60 两　工匠 {d.crafts} / 2</b>
-              {sign(
-                building,
-                built ? "已竣工" : d.crafts < 2 ? "匠人不足" : "确认建造",
-                built || d.crafts < 2,
-              )}
-            </div>
+            {current === 4 ? (
+              <p>已建至四级。</p>
+            ) : (
+              <>
+                <div className="work-rates">
+                  <strong>
+                    {target} 级 · {buildingEffect(name, target).detail}
+                  </strong>
+                  <span>
+                    {progress} / {labor} 人月
+                  </span>
+                </div>
+                <progress max={labor} value={progress} aria-label="工程进度" />
+                <p>
+                  工坊 {d.crafts} 人，空闲 {d.crafts - allocated(d)}{" "}
+                  人，本项在建 {active} 人。每人每月完成一人月。
+                </p>
+                <div className="craft-select">
+                  <label htmlFor="craft-allocation">调派人数</label>
+                  <input
+                    type="range"
+                    min={available ? 1 : 0}
+                    max={available}
+                    value={n}
+                    disabled={!available}
+                    aria-label="调节工程人数"
+                    onChange={(e) => adjust(+e.target.value)}
+                  />
+                  <input
+                    id="craft-allocation"
+                    type="number"
+                    min={available ? 1 : 0}
+                    max={available}
+                    disabled={!available}
+                    value={n}
+                    onChange={(e) => adjust(+e.target.value)}
+                  />
+                </div>
+                <p>
+                  预计工期 <b>{months ? months + " 个月" : "待调派"}</b>　备料{" "}
+                  {cost} 两　全坊月工钱 {pay} 两
+                </p>
+                <div className="desk-actions">
+                  <button
+                    disabled={locked}
+                    onClick={() => act({ kind: name, count: n })}
+                  >
+                    {level < orders[name][1]
+                      ? "县丞起"
+                      : !n
+                        ? "匠人不足"
+                        : cost > officeBudget(s).available
+                          ? "库银不足"
+                          : project
+                            ? active
+                              ? "调整人手"
+                              : "复工"
+                            : current
+                              ? "确认升级"
+                              : "确认建造"}
+                  </button>
+                  {!!active && (
+                    <button
+                      onClick={() => act({ kind: "停工", building: name })}
+                    >
+                      停工
+                    </button>
+                  )}
+                </div>
+                {project && <small>停工保留进度，复工无需再付材料费。</small>}
+              </>
+            )}
           </div>
           <nav aria-label="工程图册">
-            {buildingNames.map((name, i) => (
-              <button
-                key={name}
-                onClick={() => select(i)}
-                aria-pressed={chosen === i}
-              >
-                <small>{d.works.includes(name) ? "已建" : "待建"}</small>
-                {name}
-              </button>
-            ))}
+            {buildingNames.map((title, i) => {
+              const level = builtLevel(d, title),
+                p = d.projects?.[title];
+              return (
+                <button
+                  key={title}
+                  onClick={() => {
+                    select(i);
+                    set(p?.workers || 2);
+                  }}
+                  aria-pressed={chosen === i}
+                >
+                  {title}
+                  <small>
+                    {p
+                      ? p.workers
+                        ? p.workers + " 人施工"
+                        : "已停工"
+                      : level
+                        ? level + " 级"
+                        : "待建"}
+                  </small>
+                </button>
+              );
+            })}
             <button onClick={() => visit("招募工匠")}>招募工匠</button>
           </nav>
         </div>
@@ -859,7 +857,7 @@ function MandatePage({ s, page, commit }: Props) {
         }}
       >
         <small>
-          {POSITIONS[l].name}　·　{scope(s)}
+          {fullOfficeName(s)}　·　{scope(s)}
         </small>
         <strong>
           {page === "御前奏对"
@@ -878,13 +876,14 @@ function MandatePage({ s, page, commit }: Props) {
           <p>
             {l === 16
               ? "各县分册记录，领印后可在「奏 → 中枢施政」颁行本部政令。"
-              : "各县分册记录。赈济支银 20 两，民生 +5。兴修支银 30 两，河工 +5。"}
+              : "各县分册记录。兴修支银 30 两，河工 +5。请在奏疏中查阅灾情并赈济。"}
           </p>
           <table>
             <thead>
               <tr>
                 {[
                   "省",
+                  "州",
                   "属县",
                   "民生",
                   "治安",
@@ -897,32 +896,29 @@ function MandatePage({ s, page, commit }: Props) {
               </tr>
             </thead>
             <tbody>
-              {districts(s).map(({ id, name, province, data: d }) => (
-                <tr key={id}>
-                  <td>{province}</td>
-                  <td>{name}</td>
-                  <td>{d.livelihood}</td>
-                  <td>{d.security}</td>
-                  <td>{d.waterworks}</td>
-                  <td>{d.education}</td>
-                  {l !== 16 && (
-                    <td>
-                      <button
-                        disabled={d.livelihood === 100}
-                        onClick={() => run({ kind: "赈济", district: id })}
-                      >
-                        赈济
-                      </button>{" "}
-                      <button
-                        disabled={d.waterworks === 100}
-                        onClick={() => run({ kind: "兴修", district: id })}
-                      >
-                        兴修
-                      </button>
-                    </td>
-                  )}
-                </tr>
-              ))}
+              {districts(s).map(
+                ({ id, name, province, stateName, data: d }) => (
+                  <tr key={id}>
+                    <td>{province}</td>
+                    <td>{stateName}</td>
+                    <td>{name}</td>
+                    <td>{d.livelihood}</td>
+                    <td>{d.security}</td>
+                    <td>{d.waterworks}</td>
+                    <td>{d.education}</td>
+                    {l !== 16 && (
+                      <td>
+                        <button
+                          disabled={d.waterworks === 100}
+                          onClick={() => run({ kind: "兴修", district: id })}
+                        >
+                          兴修
+                        </button>
+                      </td>
+                    )}
+                  </tr>
+                ),
+              )}
             </tbody>
           </table>
         </>

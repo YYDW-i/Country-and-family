@@ -1,0 +1,256 @@
+.career .baby-name,
+.career .market-bag,
+.career .court-nominate {
+  position: fixed;
+  inset: 0;
+  z-index: 2090;
+  display: grid;
+  place-content: center;
+  background: #241b18a6;
+  backdrop-filter: blur(5px);
+  color: #51301e;
+}
+.career .baby-name form,
+.career .market-bag .item-grid,
+.career .inn-stay article,
+.career .child-book,
+.career .court-nominate {
+  padding: clamp(15px, 3vw, 45px);
+  border: 5px double #b38b4d;
+  border-radius: 6px;
+  background: linear-gradient(120deg, #fffaeb, #efd9b5);
+  box-shadow: 0 18px 76px #20140985;
+  line-height: 1.65;
+  color: #5d321d;
+  overflow: auto;
+  max-height: 85vh;
+}
+.career .baby-name input,
+.career .purse-sheet input {
+  background: #fff9ea;
+  color: #6d311b;
+  font-size: 18px;
+  padding: 10px;
+  border: 1px solid #b08145;
+  max-width: 48%;
+}
+.career .child-book,
+.career .inn-stay article {
+  position: absolute;
+  inset: 20% 24% auto 12%;
+  z-index: 3;
+  max-height: 57%;
+}
+.career .inn-stay article {
+  width: min(54vw, 510px);
+  inset: 23% auto auto 15%;
+  text-align: center;
+}
+.career
+  :is(
+    .inn-stay,
+    .market-bag,
+    .baby-name,
+    .child-book,
+    .court-nominate,
+    .item-grid,
+    .court-book,
+    .year-tabs,
+    .purse-sheet
+  )
+  button {
+  background: linear-gradient(#fffaf0, #f3d8ac);
+  color: #744323;
+  padding: 8px 15px;
+  border: 1px solid #a26e39;
+  border-radius: 3px;
+  line-height: 1.3;
+  margin: 4px;
+  min-height: 32px;
+  height: auto;
+  white-space: normal;
+}
+.career
+  :is(
+    .inn-stay,
+    .market-bag,
+    .baby-name,
+    .child-book,
+    .court-nominate,
+    .item-grid,
+    .court-book,
+    .year-tabs,
+    .purse-sheet
+  )
+  button:is(:hover:enabled, [aria-pressed="true"]) {
+  background: #883926;
+  color: #ffedbf;
+}
+.career .child-book button {
+  width: 100%;
+}
+.career .market-bag {
+  justify-items: center;
+}
+.career .market-bag .item-grid {
+  width: min(760px, 86vw);
+}
+.career .item-grid > div {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(125px, 100%), 1fr));
+  gap: 7px;
+}
+.career .item-grid > div button {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 6px;
+  margin: 0;
+  min-height: 125px;
+  box-shadow: inset 0 0 0 3px #fff2d6;
+  background-image: radial-gradient(#fffaf0, #e9cc9b);
+  font-family: KaiTi, serif;
+  font-size: 17px;
+}
+.career .item-grid > div button :is(small, b) {
+  font:
+    13px SimSun,
+    serif;
+  color: inherit;
+}
+.career .item-grid p {
+  min-height: 1.5em;
+  color: #72452d;
+}
+.career .face-row .next-face {
+  flex: none;
+  width: 32px;
+  min-width: 24px;
+  padding: 4px;
+  margin: 0;
+}
+.career .face-row {
+  max-width: calc(100% - 42px);
+  overflow-x: auto;
+}
+.career .character-sheet[role="dialog"] {
+  inset: 50% auto auto 45%;
+  transform: translate(-50%, -50%);
+  display: grid;
+  grid-template-columns: 36% 1fr;
+  align-items: stretch;
+  max-height: 83%;
+  height: auto;
+  width: min(830px, 77%);
+  padding: 18px;
+  gap: 22px;
+  overflow: auto;
+  background: linear-gradient(105deg, #e9c693, #fffae7 50%, #f7e8c4);
+  border: 5px double #a47437;
+  box-shadow: 0 20px 80px #33180080;
+}
+.career .character-sheet[role="dialog"] > .face-card {
+  width: 100%;
+  height: 100%;
+  min-height: 285px;
+  overflow: hidden;
+  box-shadow: 0 2px 15px #7d4b2c50;
+}
+.career .character-sheet article {
+  max-height: none;
+  overflow: visible;
+}
+.career .character-sheet article p {
+  margin: 6px 0;
+  line-height: 1.5;
+  font-size: 15px;
+}
+.career .bio-box {
+  border-top: 1px solid #b8894a;
+  margin: 10px 0;
+  padding: 10px 0 0;
+  color: #5f3019;
+}
+.career .bio-box small {
+  opacity: 0.8;
+}
+.career .year-tabs {
+  display: flex;
+  align-items: center;
+  overflow-x: auto;
+  gap: 7px;
+  padding: 4px;
+  margin: 10px 0;
+  max-width: 100%;
+}
+.career .year-tabs button {
+  flex: 0 0 auto;
+}
+.career .court-lists {
+  display: grid;
+  grid-template-columns: clamp(110px, 14%, 200px) 1fr;
+  gap: 12px;
+  margin-top: 10px;
+}
+.career .court-lists nav {
+  display: flex;
+  flex-direction: column;
+  max-height: 45vh;
+  overflow: auto;
+}
+.career .court-lists nav button {
+  flex: none;
+  margin: 2px;
+}
+.career .official-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(235px, 100%), 1fr));
+  align-content: start;
+  gap: 10px;
+}
+.career .official-cards article {
+  display: grid;
+  grid-template-columns: 30% 1fr;
+  gap: 10px;
+  background: #fff8e6;
+  color: #4a321f;
+  border: 1px solid #c6945d;
+  padding: 8px;
+  min-height: 120px;
+}
+.career .official-cards article > img,
+.career .official-cards article > .local-portrait {
+  width: 100%;
+  height: 100%;
+  min-height: 94px;
+  object-fit: cover;
+  object-position: top;
+}
+.career .official-cards article :is(h4, small) {
+  display: block;
+  margin: 4px 0;
+  color: inherit;
+}
+.career .official-cards em {
+  font-size: 12px;
+  color: #a32e21;
+}
+.career .court-nominate {
+  inset: 16vh 25vw;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  align-items: stretch;
+}
+.career .court-nominate button {
+  flex: none;
+}
+.career .court-book .party-filter {
+  flex-wrap: wrap;
+}
+.career .court-book .party-filter input {
+  width: 160px;
+}
+.career .personal-scroll > article {
+  min-width: 0;
+}

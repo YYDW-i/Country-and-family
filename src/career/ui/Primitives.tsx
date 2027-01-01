@@ -8,12 +8,14 @@ export function WorkWindow({
   onClose,
   children,
   wide = false,
+  immersive,
 }: {
   title: string;
   subtitle?: string;
   onClose: () => void;
   children: ReactNode;
   wide?: boolean;
+  immersive?: string;
 }) {
   const painting = title.includes("卷宗")
     ? portraits.archives
@@ -76,6 +78,7 @@ export function WorkWindow({
   return (
     <div
       className="career-shade"
+      data-immersive={immersive}
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}

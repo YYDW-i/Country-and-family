@@ -1,3 +1,5 @@
+import { recover } from "../vitality";
+import { kinship, nameChild } from "../household";
 import { useState } from "react";
 import type { CareerState } from "../types";
 import { getLife, familyAction } from "../life";
@@ -26,6 +28,7 @@ export function Estate({
   exit: () => void;
   open: (k: string) => void;
 }) {
+  const [list, show] = useState("");
   const [room, walk] = useState<Room>("自宅"),
     [id, choose] = useState(""),
     [note, say] = useState("");
@@ -50,13 +53,14 @@ export function Estate({
       ? spouses[0]?.id === r.id
         ? "妻"
         : "妾"
-      : { father: "父亲", mother: "母亲", child: "子女" }[r.relation];
+      : kinship(r);
   const face = (r: (typeof relative)[number]) => (
     <PersonPortrait
       person={s.people.find((x) => x.id === r.adultPersonId) ?? r}
     />
   );
   const move = (next: Room) => {
+    show("");
     walk(next);
     choose("");
     say("");
@@ -103,8 +107,32 @@ export function Estate({
       </div>
       <nav className="districts house-rail" aria-label="宅中去处">
         {room === "卧房" && (
+          <button
+            onClick={() => {
+              show(list ? "" : "妻妾");
+              choose(list ? "" : (spouses[0]?.id ?? ""));
+            }}
+          >
+            <Heart />
+            妻妾名册
+          </button>
+        )}
+        {room === "童安居" &&
+          ["儿子", "女儿"].map((t) => (
+            <button
+              key={t}
+              onClick={() => {
+                show(t);
+                choose("");
+              }}
+            >
+              <Baby />
+              {t}列表
+            </button>
+          ))}
+        {room === "卧房" && list && (
           <div className="mate-list">
-            <strong>妻妾名册</strong>
+            <strong>在册 {spouses.length} 人</strong>
             {spouses.map((r) => (
               <button
                 key={r.id}
@@ -143,6 +171,7 @@ export function Estate({
         )}
         {room === "自宅" && (
           <>
+            <Stay s={s} commit={commit} home />
             <button onClick={() => open(s.prologue ? "relatives" : "family")}>
               <Users />
               {s.prologue ? "家中名册" : "家书与亲属"}
@@ -160,7 +189,23 @@ export function Estate({
           回城
         </button>
       </nav>
-      {!who && (
+      {room === "童安居" && list && !who && (
+        <section className="child-book">
+          <h2>{list}列表</h2>
+          {relative.filter((r) => kinship(r) === list).length === 0 && (
+            <p>尚无记录</p>
+          )}
+          {relative
+            .filter((r) => kinship(r) === list)
+            .map((r) => (
+              <button key={r.id} onClick={() => choose(r.id)}>
+                {r.name}　{r.age} 岁　健康 {Math.round(r.health)}　亲情{" "}
+                {r.affection}　受教 {r.educationMonths} 月
+              </button>
+            ))}
+        </section>
+      )}
+      {!who && !list && (
         <div className="estate-caption">
           {note ||
             (room === "自宅"
@@ -267,7 +312,7 @@ export function Estate({
           </button>
         </section>
       )}
-      {room !== "卧房" && (
+      {room !== "卧房" && !list && (
         <nav className="face-row" aria-label="亲人">
           {relative.map((r) => (
             <button
@@ -286,6 +331,94 @@ export function Estate({
           ))}
         </nav>
       )}
+    </section>
+  );
+}
+
+type PlaceProps = { s: CareerState; commit: (n: CareerState) => void };
+function Stay({ s, commit, home }: PlaceProps & { home?: boolean }) {
+  const [hint, note] = useState("");
+  return (
+    <>
+      {(home
+        ? (["休息一会", "睡一整天"] as const)
+        : (["用餐", "住店"] as const)
+      ).map((key, i) => (
+        <button
+          title={
+            i ? "体力 +90、健康 +25，直接换月" : "体力 +25、健康 +7，用一时段"
+          }
+          key={key}
+          onClick={() => {
+            try {
+              commit(recover(s, key));
+              note("");
+            } catch (e) {
+              note((e as Error).message);
+            }
+          }}
+        >
+          {key}
+          {home ? "" : " · " + (i ? 6 : 2) + " 两"}
+        </button>
+      ))}
+      {hint && <p role="alert">{hint}</p>}
+    </>
+  );
+}
+export function Inn(props: PlaceProps) {
+  return (
+    <section className="inn-stay">
+      <Scenery area={5} />
+      <article>
+        <small>客舍　／　远来是客</small>
+        <h2>归雁客栈</h2>
+        <p>一份热饭，歇一时段。体力 +25，健康 +7。</p>
+        <p>上房留宿，醒来即为下月。体力 +90，健康 +25。</p>
+        <Stay {...props} />
+      </article>
+    </section>
+  );
+}
+export function NamingDialog({ s, commit }: PlaceProps) {
+  const baby = s.expansion?.life.family.find((r) => r.needsName && r.alive),
+    [msg, say] = useState("");
+  if (!baby) return null;
+  return (
+    <section className="baby-name" role="dialog" aria-label="为孩子取名">
+      <form
+        key={baby.id}
+        onSubmit={(e) => {
+          e.preventDefault();
+          try {
+            commit(
+              nameChild(
+                s,
+                baby.id,
+                String(new FormData(e.currentTarget).get("name") ?? ""),
+              ),
+            );
+            say("");
+          } catch (ex) {
+            say((ex as Error).message);
+          }
+        }}
+      >
+        <small>家谱　／　新添一笔</small>
+        <h2>为{kinship(baby)}取名</h2>
+        <p>愿阿儿安康。请写下名字，连姓一至八字。</p>
+        <input
+          aria-label="孩子姓名"
+          name="name"
+          required
+          autoFocus
+          maxLength={8}
+          defaultValue={baby.name}
+          onFocus={(e) => e.target.select()}
+        />
+        <button type="submit">写入家谱</button>
+        <p role="alert">{msg}</p>
+      </form>
     </section>
   );
 }
