@@ -1,6 +1,8 @@
+import { HistoricalText } from "./HistoricalName";
 import { useState } from "react";
 import type { CareerState } from "../types";
 import { displayMonth, worldMonth } from "../journey";
+import { useListSort } from "../../ui/SortableTable";
 export function useYear<T extends { month: number }>(
   s: CareerState,
   rows: T[],
@@ -32,14 +34,22 @@ export function useYear<T extends { month: number }>(
 }
 export function Chronicle({ s }: { s: CareerState }) {
   const { tabs, entries } = useYear(s, s.history);
+  const records = useListSort(
+    entries,
+    { 月份: (h) => h.month, 事由: (h) => h.text },
+    "履历",
+  );
   return (
     <>
       {tabs}
+      {records.controls}
       <ol className="career-timeline">
-        {entries.map((h, j) => (
-          <li key={j + "-" + h.id}>
+        {records.rows.map((h) => (
+          <li key={h.id}>
             <small>{displayMonth(worldMonth(s, h.month))}</small>
-            <p>{h.text}</p>
+            <p>
+              <HistoricalText text={h.text} />
+            </p>
           </li>
         ))}
       </ol>

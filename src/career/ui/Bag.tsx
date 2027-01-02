@@ -1,8 +1,10 @@
+import { HistoricalName } from "./HistoricalName";
 import { useState } from "react";
 import { Swords, Shield, Apple, FlaskRound } from "lucide-react";
 import type { CareerState, CareerPerson } from "../types";
 import { buyItem, goodsFor, inventory, useItem, goods } from "../inventory";
 import { silver } from "../vitality";
+import { useListSort } from "../../ui/SortableTable";
 export function Bag({
   s,
   commit,
@@ -19,11 +21,32 @@ export function Bag({
     : goods
         .filter((x) => bag.counts[x.name])
         .map((x) => ({ ...x, sold: false }));
+  const items = useListSort(
+    list,
+    {
+      名称: (x) => x.name,
+      类别: (x) => x.kind,
+      [seller ? "价格" : "数量"]: (x) =>
+        seller ? x.price : bag.counts[x.name],
+      体力: (x) => ("stamina" in x ? x.stamina || null : null),
+      健康: (x) => ("health" in x ? x.health || null : null),
+      加成: (x) => ("bonus" in x ? x.bonus : null),
+    },
+    seller ? "商品" : "背包",
+    seller?.id,
+  );
   return (
-    <section className="item-grid">
+    <section className="item-sheet">
       <h3>
-        {seller ? seller.name + "的行囊" : "随身背包"}　·　家财{" "}
-        {silver(s.treasury.household)} 两
+        {seller ? (
+          <>
+            <HistoricalName person={seller} />
+            的行囊
+          </>
+        ) : (
+          "随身背包"
+        )}
+        　·　家财 {silver(s.treasury.household)} 两
       </h3>
       <p role="status">
         {msg ||
@@ -31,8 +54,9 @@ export function Bag({
             ? "每月换货，每格一件。点物品即可购入。"
             : "点物品食用、穿戴或卸下。换装会扣回原有加成。")}
       </p>
-      <div>
-        {list.map((x) => {
+      {items.controls}
+      <div className="item-grid">
+        {items.rows.map((x) => {
           const Icon = {
             武器: Swords,
             护具: Shield,

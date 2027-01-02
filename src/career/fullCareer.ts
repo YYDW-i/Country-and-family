@@ -2,10 +2,20 @@ import { registerTown } from "./encounters";
 import { here } from "./journey";
 import { closeRelief } from "./aid";
 import { advanceGrade } from "./grades";
-import { settleCampaign, triggerCampaign } from "./campaign";
+import {
+  provincialArmy,
+  reconcileGroups,
+  settleCampaign,
+  triggerCampaign,
+} from "./campaign";
 import { closeAudience } from "./workday";
 import { settleParties } from "./parties";
-import { installMandate, levelOfOffice } from "./mandate";
+import {
+  fundOffice,
+  officeFunds,
+  installMandate,
+  levelOfOffice,
+} from "./mandate";
 import {
   acceptAppointment,
   appointmentCandidates,
@@ -43,6 +53,7 @@ function initialize(state: CareerState): CareerState {
 export function upgradeCareer(state: CareerState): CareerState {
   if (state.expansion) {
     if (
+      !state.treasury.military &&
       state.expansion.life.agesRevised &&
       state.expansion.life.townsReady &&
       levelOfOffice(state) < 11 &&
@@ -57,6 +68,16 @@ export function upgradeCareer(state: CareerState): CareerState {
       return state;
     const s = structuredClone(state);
     restoreAges(s);
+    if (s.treasury.military) {
+      fundOffice(s, s.treasury.military);
+      s.history.push({
+        month: s.month,
+        id: "funds-migrated-" + s.history.length,
+        kind: "month",
+        text: "旧军费 " + s.treasury.military + " 两转入任所府库。",
+      });
+      s.treasury.military = 0;
+    }
     const g = s.expansion!.government;
     const level = levelOfOffice(s);
     // 旧存档保留原职至下次升迁，修复旧驻地，避免州县在京城上值。
@@ -103,6 +124,7 @@ export function upgradeCareer(state: CareerState): CareerState {
             });
     }
     installMandate(s);
+    reconcileGroups(s);
     return s;
   }
   const s = initialize(state);
@@ -128,6 +150,8 @@ export function advanceFullMonth(
   if (state.expansion?.life.ending)
     throw new Error("生涯已经写成终章，可读取此前卷宗重走来路");
   const ready = structuredClone(state);
+  if (ready.expansion && [13, 15, 17].includes(levelOfOffice(ready)))
+    ready.expansion.military.campaign ??= provincialArmy(ready);
   closeAudience(ready);
   closeRelief(ready);
   let s = advanceMonth(ready, expectedMonth);
@@ -181,7 +205,7 @@ export function previewFullMonth(
   return {
     ...base,
     householdAfter: next.treasury.household,
-    countyAfter: next.treasury.county,
+    countyAfter: officeFunds(next),
     familyCost:
       next.expansion?.life.familyLedger
         .filter((l) => l.month === next.month)

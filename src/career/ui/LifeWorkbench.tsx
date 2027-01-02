@@ -1,3 +1,5 @@
+import { HistoricalName } from "./HistoricalName";
+import { SortableTable, useListSort } from "../../ui/SortableTable";
 import { kinship } from "../household";
 import { silver, stamina } from "../vitality";
 import { PersonPortrait } from "./PersonPortrait";
@@ -84,6 +86,28 @@ function Family({ state: s, update, patchUI }: LifeUIProps) {
     candidates = marriageCandidates(s),
     encounter = localEncounter(s),
     [story, talk] = useState(0);
+  const relatives = useListSort(
+    l.family,
+    {
+      姓名: (r) => r.name,
+      年龄: (r) => r.age,
+      健康: (r) => (r.alive ? Math.round(r.health) : null),
+      情谊: (r) => (r.alive ? Math.round(r.affection) : null),
+      受教: (r) => (r.relation === "child" ? r.educationMonths : null),
+    },
+    "亲属",
+    story,
+  );
+  const familyLedger = useListSort(
+    l.familyLedger.slice(-6).reverse(),
+    {
+      月份: (r) => r.month,
+      支出: (r) => r.cost,
+      事由: (r) => r.description,
+    },
+    "家用记录",
+    story,
+  );
   if (encounter && story) {
     const person = s.people.find((p) => p.id === encounter.id)!;
     return (
@@ -104,7 +128,8 @@ function Family({ state: s, update, patchUI }: LifeUIProps) {
           <PersonPortrait person={person} />
           <div>
             <small>
-              {encounter.title} · {encounter.name} · {lifeLocation(s)}
+              {encounter.title} · <HistoricalName name={encounter.name} /> ·{" "}
+              {lifeLocation(s)}
             </small>
             <p>
               {story === 1
@@ -158,7 +183,7 @@ function Family({ state: s, update, patchUI }: LifeUIProps) {
           <div>
             <small>本月相逢 · {lifeLocation(s)} · 一时段</small>
             <h3>
-              {encounter.title} · {encounter.name}
+              {encounter.title} · <HistoricalName name={encounter.name} />
             </h3>
             <button onClick={() => talk(1)}>前往相逢</button>
           </div>
@@ -174,10 +199,11 @@ function Family({ state: s, update, patchUI }: LifeUIProps) {
       <p className="career-hint">
         每月亲属赡养每人1两；异地另加2两，子女教育另加3两。家财不足会影响健康与亲情。探亲、照料均用家财。
       </p>
-      {l.family.map((r) => (
+      {relatives.controls}
+      {relatives.rows.map((r) => (
         <article key={r.id} className="career-offer">
           <h4>
-            {r.name} · {kinship(r)}
+            <HistoricalName name={r.name} /> · {kinship(r)}
           </h4>
           <p>
             {r.age}岁 /{" "}
@@ -279,7 +305,11 @@ function Family({ state: s, update, patchUI }: LifeUIProps) {
               >
                 <option value="">选择剧情中结识的女性</option>
                 {candidates.map((p) => (
-                  <option value={p.id} key={p.id}>
+                  <option
+                    value={p.id}
+                    key={p.id}
+                    className={p.historical ? "historical-name" : undefined}
+                  >
                     {p.name} · {p.age} 岁 · 好感{Math.round(p.affection)} / 信任
                     {Math.round(p.trust)}
                   </option>
@@ -340,15 +370,13 @@ function Family({ state: s, update, patchUI }: LifeUIProps) {
         )}
       </article>
       <h4>家用记录</h4>
+      {familyLedger.controls}
       <ul>
-        {l.familyLedger
-          .slice(-6)
-          .reverse()
-          .map((row) => (
-            <li key={row.month}>
-              第{row.month}月 · {row.cost}两 · {row.description}
-            </li>
-          ))}
+        {familyLedger.rows.map((row) => (
+          <li key={row.month}>
+            第{row.month}月 · {row.cost}两 · {row.description}
+          </li>
+        ))}
       </ul>
     </div>
   );
@@ -382,7 +410,9 @@ function People({ state: s, update }: LifeUIProps) {
       <PersonPortrait person={p} />
       <article>
         <small>{p.historical ? "跨时代架空同世 · 历史原型" : "大晟人物"}</small>
-        <h3>{p.name}</h3>
+        <h3>
+          <HistoricalName name={p.name} />
+        </h3>
         {p.met ? (
           <>
             <p>
@@ -591,7 +621,9 @@ function Events({ state: s, update }: LifeUIProps) {
             >
               <div className="face-card">
                 <PersonPortrait person={speaker} />
-                <b>{speaker.name}</b>
+                <b>
+                  <HistoricalName name={speaker.name} />
+                </b>
               </div>
               <article>
                 <small>
@@ -865,7 +897,7 @@ function MiniGames(props: LifeUIProps) {
         {g.kind === "ledger" && (
           <>
             <p>对照原簿与凭证，标出3至5处差错，再提交。误标会扣准确度。</p>
-            <table className="career-table">
+            <SortableTable className="career-table">
               <thead>
                 <tr>
                   <th>差错标记</th>
@@ -896,7 +928,7 @@ function MiniGames(props: LifeUIProps) {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </SortableTable>
           </>
         )}
         {g.kind === "water" && <Water {...props} game={g} />}{" "}
@@ -996,7 +1028,11 @@ function MiniGames(props: LifeUIProps) {
                   p.location === lifeLocation(s),
               )
               .map((p) => (
-                <option key={p.id} value={p.id}>
+                <option
+                  key={p.id}
+                  value={p.id}
+                  className={p.historical ? "historical-name" : undefined}
+                >
                   {p.name} · 政务{p.abilities.administration}
                 </option>
               ))}

@@ -280,7 +280,7 @@ export function registerTown(s: CareerState, city: City) {
 }
 
 // 当月轮休一组陌生面孔。熟人一直能在当地回访，地点分配只取月份和身份，
-// 结识、买卖或招募其他人均不会使其在街市与郊外之间跳转。
+// 结识、买卖或招募其他人均不会使其在街市、郊外与客栈之间跳转。
 export function outThisMonth(s: CareerState, id: string) {
   const n = residentNumber(id);
   if (n === undefined) return true;

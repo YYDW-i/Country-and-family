@@ -99,6 +99,7 @@ test("县令升堂任免、户工联动、退堂存读和月结", async ({ page:
   await snap(p, "seal");
   await click("推荐人才");
   await click("确认举荐");
+  await click("确认招募");
   await click("属员任免");
   await click("任职说明");
   await click("返回名册");
@@ -199,7 +200,7 @@ test("卧房、喜脉和分娩", async ({ page: p }) => {
   await click("后院");
   await click("卧房");
   await click("妻妾名册");
-  await p.locator(".mate-list button").first().click();
+  await p.locator(".register-names button").first().click();
   await snap(p, "bedroom");
   await click("花前月下");
   await expect(p.locator(".career-film h1")).toHaveText("有喜");
@@ -219,6 +220,7 @@ test("卧房、喜脉和分娩", async ({ page: p }) => {
   await click("后院");
   await click("童安居");
   await p.locator(".face-card").first().click();
+  await expect(p.locator(".register-record h2")).toContainText("沈初晴");
   await snap(p, "child");
 });
 test("武官按令整军", async ({ page: p }) => {

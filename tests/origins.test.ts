@@ -197,7 +197,11 @@ describe("领军与训练营共用规则", () => {
       startCareerBattle(beginCareerBattle(commander())),
       20,
     );
+    const bank = s.treasury.county;
+    const wallet = getMilitary(s).pending!.world.economy!.accounts.sheng;
+    wallet.money -= 17;
     const n = reload(withdrawFromField(s));
+    expect(n.treasury.county).toBe(bank - 17);
     expect(getMilitary(n).reports[0]).toMatchObject({
       won: false,
       militaryMerit: 0,
@@ -219,7 +223,14 @@ describe("领军与训练营共用规则", () => {
       days: 2,
     });
     const w = getMilitary(reload(s)).pending!.world;
-    expect(w.training).toEqual(trainingRules(scenario, victory, 2));
+    expect(w.training).toEqual({
+      ...trainingRules(scenario, victory, 2),
+      opening: {
+        sheng: { money: 1000, income: 0 },
+        shuo: { money: 1000, income: 60 },
+      },
+    });
+    expect(w.economy?.accounts).toEqual(w.training!.opening);
     expect(w.map.size).toBe(size);
     expect(w.economy?.accounts.sheng.money).toBe(1000);
     expect(w.difficulty).toBe("easy");

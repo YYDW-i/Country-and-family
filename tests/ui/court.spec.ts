@@ -38,6 +38,7 @@ for (const viewport of [
     await shot("公署");
     await click("合卷");
     await click("击鼓鸣冤");
+    await click("直接阅卷");
     await click(/询问船娘/);
     await click(/采信 · 船尾竹牌/);
     await click(/询问栈丁/);

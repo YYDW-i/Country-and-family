@@ -24,6 +24,7 @@ import { backgrounds } from "./assets";
 import { streetStories } from "../visitors";
 import { GuestPin, TrailPin } from "./Visitors";
 import { PersonPortrait } from "./PersonPortrait";
+import { HistoricalName } from "./HistoricalName";
 import { bureau, officeHost } from "../departments";
 
 export function OfficialTown({
@@ -71,6 +72,8 @@ export function OfficialTown({
     });
   };
   const exit = () => move("城镇");
+  const visit = (id: string) =>
+    patch({ selectedPersonId: id, panel: "person-life" });
   const enter = () => {
     try {
       const n = startDuty(s);
@@ -84,15 +87,17 @@ export function OfficialTown({
   const away =
     !army && e.government.locationId !== e.government.officeLocationId;
   const bk =
-    site === "郊外"
-      ? backgrounds.river
-      : site === "皇城"
-        ? backgrounds.court
-        : ["署内", "衙门", "军营"].includes(site)
-          ? army
-            ? backgrounds.camp
-            : backgrounds.office
-          : backgrounds.town;
+    site === "客栈"
+      ? backgrounds.inn
+      : site === "郊外"
+        ? backgrounds.river
+        : site === "皇城"
+          ? backgrounds.court
+          : ["署内", "衙门", "军营"].includes(site)
+            ? army
+              ? backgrounds.camp
+              : backgrounds.office
+            : backgrounds.town;
   const key = site + city.id;
   return (
     <div
@@ -168,30 +173,37 @@ export function OfficialTown({
                 <PersonPortrait
                   person={s.people.find((x) => x.id === meet.id) ?? meet}
                 />
-                <b>相逢 · {meet.name}</b>
+                <b>
+                  相逢 · <HistoricalName name={meet.name} />
+                </b>
               </button>
             )}
           </aside>
         </>
+      ) : site === "客栈" ? (
+        <Inn
+          s={s}
+          initialGuest={guest}
+          people={locals.filter((p) => guestSite(s, p.id) === site)}
+          commit={commit}
+          exit={exit}
+          meet={visit}
+        />
       ) : (
         <>
-          {site !== "客栈" && (
-            <div className="estate-ribbon">
-              <small>
-                {city.name} · {s.player.name}
-              </small>
-              <h2>{site}</h2>
-            </div>
-          )}
+          <div className="estate-ribbon">
+            <small>
+              {city.name} · {s.player.name}
+            </small>
+            <h2>{site}</h2>
+          </div>
           <nav className="districts">
             <button onClick={exit}>
               <ArrowLeft />
               回城
             </button>
           </nav>
-          {site === "客栈" ? (
-            <Inn s={s} commit={commit} />
-          ) : site === "衙门" || site === "军营" ? (
+          {site === "衙门" || site === "军营" ? (
             <Hosts
               s={s}
               site={site}
@@ -273,9 +285,7 @@ export function OfficialTown({
               outskirts={site === "郊外"}
               commit={commit}
               exit={exit}
-              meet={(id) =>
-                patch({ selectedPersonId: id, panel: "person-life" })
-              }
+              meet={visit}
             />
           )}
         </>

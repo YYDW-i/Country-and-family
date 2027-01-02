@@ -1,3 +1,5 @@
+import { HistoricalName, HistoricalText } from "./HistoricalName";
+import { SortableTable, useListSort } from "../../ui/SortableTable";
 import { useState } from "react";
 import {
   Castle,
@@ -17,6 +19,8 @@ import {
   availableCommanders,
   campaignPages,
   chief,
+  stationOf,
+  enemyTier,
   issueCampaign,
   levyPrice,
   provincialArmy,
@@ -25,6 +29,7 @@ import {
 } from "../campaign";
 import {
   headCount,
+  commandSeat,
   intelligenceActions,
   troopKinds,
   troopList,
@@ -308,7 +313,7 @@ function Conscription({
         </button>
       </div>
       <dl>
-        <dt>本地人口</dt>
+        <dt>辖区人口</dt>
         <dd>
           {pop}
           {valid && !used && " → " + (pop + (recruit ? -count : count))}
@@ -360,6 +365,22 @@ function Mobilize({
   const change = (i: number, patch: Partial<Regiment>) =>
     setRows(rows.map((r, index) => (index === i ? { ...r, ...patch } : r)));
   const remain = c.reserve - headCount(rows);
+  const busy = c.groups.find(
+    (g) => stationOf(g) === commandSeat(s, province)?.id,
+  );
+  if (busy)
+    return (
+      <>
+        <h3>
+          <Flag />
+          组建军团
+        </h3>
+        <p className="exp-warning">
+          {province}治所已有{busy.name}
+          驻扎。请先在调兵遣将中令其移师或回城，腾出驻地后再组军。
+        </p>
+      </>
+    );
   return (
     <>
       <h3>
@@ -377,7 +398,7 @@ function Mobilize({
       </label>
       <h4>候调官员表 · 遴选主将</h4>
       <div className="exp-candidates">
-        <table>
+        <SortableTable>
           <thead>
             <tr>
               <th>姓名</th>
@@ -390,7 +411,9 @@ function Mobilize({
           <tbody>
             {people.map((p) => (
               <tr key={p.id}>
-                <td>{p.name}</td>
+                <td data-sort-value={p.name}>
+                  <HistoricalName person={p} />
+                </td>
                 <td>{p.abilities.leadership}</td>
                 <td>{p.abilities.administration}</td>
                 <td>{p.abilities.insight}</td>
@@ -405,12 +428,10 @@ function Mobilize({
               </tr>
             ))}
           </tbody>
-        </table>
+        </SortableTable>
       </div>
       {!people.length && (
-        <p className="exp-warning">
-          请先到吏部推荐人才、请调武官或将属员免职候调。
-        </p>
+        <p className="exp-warning">请先到吏部推荐人才或将属员免职候调。</p>
       )}
       <div className="exp-regiments">
         <div className="exp-columns">
@@ -501,10 +522,21 @@ function Mobilize({
 function Registry({ group, issue }: { group: CampaignGroup; issue: Issue }) {
   const [id, pick] = useState(""),
     [name, setName] = useState(group.name);
+  const divisions = useListSort(
+    group.divisions,
+    {
+      分军团: (d) => d.name,
+      兵种: (d) => units[d.troopType].name,
+      人数: (d) => d.count,
+      经验: (d) => Math.floor(d.experience),
+    },
+    "分军团",
+  );
   return (
     <>
+      {divisions.controls}
       <dl>
-        {group.divisions.map((d) => (
+        {divisions.rows.map((d) => (
           <div key={d.id}>
             <dt>{d.name}</dt>
             <dd>
@@ -527,7 +559,7 @@ function Registry({ group, issue }: { group: CampaignGroup; issue: Issue }) {
           }}
         >
           <option value="">集团军 · {group.name}</option>
-          {group.divisions.map((d) => (
+          {divisions.rows.map((d) => (
             <option key={d.id} value={d.id}>
               分军团 · {d.name}
             </option>
@@ -572,13 +604,14 @@ function Intelligence({
         侦察前线
       </h3>
       <p>
-        {lead
-          ? "主事 " +
-            lead.name +
-            " · 统率 " +
-            lead.abilities.leadership +
-            "，成功率已加成。"
-          : "兵部主官空缺。委任统率高的主官可提高成功率。"}
+        {lead ? (
+          <>
+            主事 <HistoricalName person={lead} /> · 统率{" "}
+            {lead.abilities.leadership}，成功率已加成。
+          </>
+        ) : (
+          "兵部主官空缺。委任统率高的主官可提高成功率。"
+        )}
       </p>
       {!e ? (
         <p>点选图中的红色敌营查探敌情。</p>
@@ -651,6 +684,9 @@ export function Campaign({
   const station = local.find((r) => r.id === group?.station);
   const destination = local.find((r) => r.id === group?.move);
   const county = local.find((r) => r.id === countyId) ?? station ?? local[0];
+  const mergeWith = localGroups.find(
+    (a) => a !== group && stationOf(a) === county.id,
+  );
   const foe = c.enemies.find((e) => e.county === county.id);
   const notice = (n: string) => {
     notify(n);
@@ -662,12 +698,14 @@ export function Campaign({
   };
   const pick = (g: CampaignGroup) => {
     chooseGroup(g.id);
-    chooseCounty(g.station);
+    chooseCounty(stationOf(g));
     notice("");
   };
   const send: Issue = (order) => {
     try {
       const n = issueCampaign(s, order);
+      if (order.kind === "行动")
+        pick(provincialArmy(n).groups.find((a) => stationOf(a) === order.to)!);
       if (order.kind === "组建军团") {
         visit("调兵遣将");
         pick(provincialArmy(n).groups.at(-1)!);
@@ -785,7 +823,7 @@ export function Campaign({
                   />
                   {part.map((r, i) => {
                     const enemy = c.enemies.find((e) => e.county === r.id);
-                    const here = c.groups.filter((a) => a.station === r.id);
+                    const here = c.groups.filter((a) => stationOf(a) === r.id);
                     const occupied = enemy?.kind === "叛军";
                     const [x, y] = sites[i];
                     return (
@@ -809,19 +847,28 @@ export function Campaign({
                         {!!here.length && (
                           <button
                             className="exp-army"
+                            data-moved={!!here[0].move}
                             aria-label={
                               r.name +
                               "驻军 " +
                               here.map((g) => g.name).join("、")
                             }
                             onClick={() => {
+                              if (
+                                intent === "行动" &&
+                                province === region &&
+                                here[0] !== group
+                              ) {
+                                mapClick(r);
+                                return;
+                              }
                               visit("调兵遣将");
                               chooseProvince(region);
                               pick(here.find((a) => a !== group) ?? here[0]);
                             }}
                           >
                             <Helmet />
-                            <span>{here.length} 军</span>
+                            <span>{here[0].move ? "已行" : "驻军"}</span>
                           </button>
                         )}
                         {enemy && (
@@ -834,7 +881,7 @@ export function Campaign({
                             onClick={() => mapClick(r, true)}
                           >
                             <Tent size={20} />
-                            {enemy.kind}
+                            {enemy.kind}·{enemyTier(enemy)}级
                             {enemy.known && " " + headCount(enemy.troops)}
                           </button>
                         )}
@@ -860,10 +907,21 @@ export function Campaign({
             </span>
           </div>
         </section>
-        <aside key={tab} className="exp-command">
+        <aside
+          key={tab}
+          className="exp-command"
+          data-merging={
+            isOrders &&
+            !!mergeWith &&
+            !!group &&
+            !group.attack &&
+            !group.move &&
+            station !== county
+          }
+        >
           {info && (
             <div className="exp-notice" role="status">
-              {info}
+              <HistoricalText text={info} />
             </div>
           )}
           {(tab === "征召士兵" || tab === "解甲归田") && (
@@ -911,11 +969,12 @@ export function Campaign({
                     </select>
                   </label>
                   <p>
-                    主帅 {commander?.name} · 统率{" "}
+                    主帅 <HistoricalName person={commander} /> · 统率{" "}
                     {commander?.abilities.leadership}
                     <br />
-                    驻地 {station?.name} · 辖 {group.divisions.length} 军 ·{" "}
-                    {headCount(group.divisions)} 人
+                    驻地 {(destination ?? station)?.name} · 辖{" "}
+                    {group.divisions.length} 军 · {headCount(group.divisions)}{" "}
+                    人
                   </p>
                   {!isOrders ? (
                     <Registry key={group.id} group={group} issue={send} />
@@ -958,13 +1017,15 @@ export function Campaign({
                                 station?.name +
                                 "敌军，本月末开战。军费仅供收拢溃兵。"}{" "}
                           </p>
-                          <button
-                            onClick={() =>
-                              send({ kind: "撤令", group: group.id })
-                            }
-                          >
-                            撤令
-                          </button>
+                          {group.attack && (
+                            <button
+                              onClick={() =>
+                                send({ kind: "撤令", group: group.id })
+                              }
+                            >
+                              撤令
+                            </button>
+                          )}
                         </>
                       ) : intent === "回城" ? (
                         <>
@@ -998,7 +1059,43 @@ export function Campaign({
                                 : "敌情不明，可派斥候查探。"}{" "}
                             </p>
                           )}
-                          {station !== county ? (
+                          {station !== county && mergeWith ? (
+                            <section className="exp-merge">
+                              <h4>两军合编 · 选择主帅</h4>
+                              <p>
+                                {county.name}已有{mergeWith.name}
+                                。落选主将回署，合编后本月不可再行动。
+                                {group.divisions.length +
+                                  mergeWith.divisions.length >
+                                  8 &&
+                                  "超出八营的兵力优先并入同兵种，余者归后备。"}
+                              </p>
+                              {[group, mergeWith].map((g) => {
+                                const p = s.people.find(
+                                  (p) => p.id === g.commander,
+                                )!;
+                                return (
+                                  <button
+                                    key={g.id}
+                                    onClick={() =>
+                                      send({
+                                        kind: "行动",
+                                        group: group.id,
+                                        to: county.id,
+                                        commander: g.commander,
+                                      })
+                                    }
+                                  >
+                                    <HistoricalName person={p} /> · 统率{" "}
+                                    {p.abilities.leadership} · {g.name}
+                                  </button>
+                                );
+                              })}
+                              <button onClick={() => pick(group)}>
+                                取消合编
+                              </button>
+                            </section>
+                          ) : station !== county ? (
                             <button
                               className="exp-sign"
                               onClick={() =>

@@ -148,7 +148,7 @@ test("核对门槛、接任知州并施政两县", async ({ page: p }) => {
 test("巡抚训练运兵、创立派系、任命入社与议政", async ({ page: p }) => {
   await loadFull(p, fullFixture(13));
   await office(p);
-  await press(p, "兵", "前线军需", "训练五十 · 15 两", "押运前线");
+  await press(p, "兵", "前线军需", "调仓百石", "训练五十 · 15 两", "押运前线");
   await expect(p.locator(".edict-answer")).toContainText("前线收讫");
   await shot(p, "supply");
   await press(p, "合卷", "局势", "派系");
@@ -156,7 +156,7 @@ test("巡抚训练运兵、创立派系、任命入社与议政", async ({ page:
   await press(p, "创建派系");
   await expect(p.locator(".party-news")).toContainText("开社");
   await p.keyboard.press("Escape");
-  await press(p, "吏", "推荐人才", "确认举荐", "属员任免");
+  await press(p, "吏", "推荐人才", "确认举荐", "确认招募", "属员任免");
   await p
     .locator(".staff-list tbody tr")
     .first()

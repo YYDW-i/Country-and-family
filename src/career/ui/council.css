@@ -109,7 +109,6 @@
 }
 .council:is(
   [data-page="推荐人才"],
-  [data-page="请调武官"],
   [data-page="封印交接"],
   [data-page="招募工匠"],
   [data-page="裁减工匠"],
@@ -192,7 +191,7 @@
   opacity: 0.56;
   cursor: default;
 }
-.career .council header button {
+.career .council > header > button {
   position: absolute;
   right: -11px;
   top: -10px;
@@ -380,14 +379,6 @@
 .career.life-frame .house-rail,
 .career .life-frame .house-rail {
   width: clamp(138px, 10vw, 165px);
-}
-.career.life-frame .house-rail:has(.mate-list),
-.career .life-frame .house-rail:has(.mate-list) {
-  width: clamp(178px, 14vw, 211px);
-}
-.career .house-rail .mate-list button {
-  white-space: normal;
-  font-size: 15px;
 }
 @media (max-height: 700px) {
   .council .desk-body {

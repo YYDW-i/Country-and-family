@@ -7,7 +7,8 @@ import home from "../../../assets/career/family-home.png";
 import camp from "../../../assets/career/military-camp.png";
 import court from "../../../assets/career/imperial-court.png";
 import river from "../../../assets/career/river-works.png";
-export const backgrounds = { office, town, home, camp, court, river };
+import inn from "../../../assets/career/travellers-inn.png";
+export const backgrounds = { office, town, home, camp, court, river, inn };
 export const portraits: Record<string, string> = {
   "xiao-he": xiao,
   "zhuge-liang": zhuge,

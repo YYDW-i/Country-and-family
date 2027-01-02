@@ -1,0 +1,7 @@
+.career .historical-name {
+  color: var(--historical-ink, #b01616) !important;
+  font-weight: 700;
+  text-shadow:
+    0 0 3px #fff4de,
+    0 0 1px #fff4de;
+}

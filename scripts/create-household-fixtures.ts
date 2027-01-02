@@ -64,3 +64,18 @@ for (let i = 0; i <= 10; i++) {
   }
   s = answer(s);
 }
+
+import {
+  field319,
+  double319,
+  office319,
+  addForce,
+} from "../tests/provinceFixture";
+import { issueCampaign } from "../src/career/campaign";
+write(
+  "province-board",
+  addForce(issueCampaign(office319(), { kind: "征召士兵", count: 6000 })),
+);
+write("province-live", field319("live"));
+write("province-report", field319());
+write("province-second", double319());

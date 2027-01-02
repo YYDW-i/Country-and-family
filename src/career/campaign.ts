@@ -1,6 +1,12 @@
 import type { CareerState } from "./types";
 import { adjustPopulation, economy } from "./departments";
-import { allDistricts, districts, debit, getMandate } from "./mandate";
+import {
+  allDistricts,
+  districts,
+  debit,
+  getMandate,
+  levelOfOffice,
+} from "./mandate";
 import { beginCampaignBattle } from "./military";
 import { inSession, checkDuty } from "./workday";
 import {
@@ -13,6 +19,7 @@ import {
   troopKinds,
   troopList,
   type ProvincialArmy,
+  type CampaignGroup,
   type CampaignEnemy,
   type IntelAction,
   type Region,
@@ -37,7 +44,7 @@ export type CampaignOrder =
       province?: string;
     }
   | { kind: "更名"; group: string; name: string; division?: string }
-  | { kind: "行动"; group: string; to: string }
+  | { kind: "行动"; group: string; to: string; commander?: string }
   | { kind: "回城" | "撤令"; group: string }
   | { kind: "进攻"; group: string; enemy: string }
   | { kind: "侦察前线"; enemy: string; action: IntelAction };
@@ -78,21 +85,37 @@ export const spyQuote = (s: CareerState, action: IntelAction) => {
     ),
   };
 };
+export const stationOf = (a: CampaignGroup) => a.move ?? a.station;
+export const banditSizes = [1000, 2000, 4000, 8000, 10000] as const;
+export function banditTier(livelihood: number, roll: number): number {
+  const shift = (50 - livelihood) * 0.6;
+  const score = roll + shift;
+  return score < 33 ? 1 : score < 63 ? 2 : score < 84 ? 3 : score < 96 ? 4 : 5;
+}
+export function enemyTier(e: CampaignEnemy) {
+  const n = headCount(e.troops);
+  return e.tier ?? (banditSizes.filter((x) => x <= n).length || 1);
+}
 function enemy(
   c: ProvincialArmy,
   r: Region,
   value: number,
   kind: CampaignEnemy["kind"],
 ): CampaignEnemy {
+  const tier = banditTier(r.data.livelihood, value % 100),
+    n = banditSizes[tier - 1];
   const troops: CampaignEnemy["troops"] = [
-    { troopType: troopKinds[value % 3], count: 120 + (value % 9) * 20 },
+    { troopType: troopKinds[value % 3], count: n * 0.7 },
+    { troopType: value % 4 ? "archers" : "lightCavalry", count: n * 0.3 },
   ];
-  if (kind === "叛军" || value % 2)
-    troops.push({
-      troopType: value % 4 ? "archers" : "lightCavalry",
-      count: 60 + (value % 7) * 10,
-    });
-  return { id: "enemy-" + c.next++, county: r.id, troops, known: false, kind };
+  return {
+    tier,
+    id: "enemy-" + c.next++,
+    county: r.id,
+    troops,
+    known: false,
+    kind,
+  };
 }
 export function provincialArmy(s: CareerState): ProvincialArmy {
   const current = s.expansion!.military.campaign;
@@ -110,6 +133,7 @@ export function provincialArmy(s: CareerState): ProvincialArmy {
   };
   // A read-only preview and a first order in the same month must refer to the same enemy.
   const rows = districts(s);
+  if (!canCampaign(s)) return c;
   for (const province of new Set(rows.map((r) => r.province))) {
     const options = rows.filter((r) => r.province === province).slice(1);
     if (!options.length) continue;
@@ -163,7 +187,7 @@ export function issueCampaign(
       throw Error("请填写正整数人数。");
     if (kind === "征召士兵") {
       if (c.recruited === s.month) throw Error("本月已经征召过士兵。");
-      if (count > economy(s).population) throw Error("本地人口不足。");
+      if (count > economy(s).population) throw Error("辖区在籍人口不足。");
       const cost = levyPrice(count);
       expense(s, kind, cost);
       adjustPopulation(s, -count);
@@ -186,6 +210,9 @@ export function issueCampaign(
       (p) => p.id === order.commander,
     );
     if (!commander) throw Error("主将须从候调官员中遴选。");
+    if (c.groups.some((a) => stationOf(a) === seat.id))
+      throw Error("治所已有驻军，请先移师或回城。");
+    if (c.groups.length >= 12) throw Error("最多可辖十二支集团军。");
     const name = nameOf(
       order.name,
       c.groups.map((a) => a.name),
@@ -280,6 +307,7 @@ export function issueCampaign(
     );
     return report(old + "更名为" + unit.name + "。");
   }
+  if (a.move) throw Error("本月已行动，下月再调遣。");
   if (order.kind === "撤令") {
     if (!a.move && !a.attack) throw Error("并无待行军令。");
     a.move = a.attack = null;
@@ -298,6 +326,28 @@ export function issueCampaign(
       (r) => r.id === order.to && r.province === from.province,
     );
     if (!dest || dest.id === from.id) throw Error("请选择同省的另一县。");
+    const other = c.groups.find((g) => stationOf(g) === dest.id);
+    if (other) {
+      if (other.attack) throw Error("驻军已锁定敌军，请先撤销进攻令。");
+      if (
+        !order.commander ||
+        ![a.commander, other.commander].includes(order.commander)
+      )
+        throw Error("当地已有驻军，请选定合并后的主帅。");
+      const [keep, leave] =
+        order.commander === a.commander ? [a, other] : [other, a];
+      const extra = mergeGroups(c, keep, leave);
+      keep.station = from.id;
+      keep.move = dest.id;
+      return report(
+        "两军合编为" +
+          keep.name +
+          "，" +
+          s.people.find((p) => p.id === keep.commander)!.name +
+          "任主帅，原部主将回署候调。" +
+          (extra ? "超编 " + extra + " 人归后备。" : ""),
+      );
+    }
     a.move = dest.id;
     return report(
       a.name + "由" + from.name + "开拔，下月抵达" + dest.name + "。",
@@ -373,10 +423,30 @@ function scoutResults(s: CareerState, c: ProvincialArmy) {
   }
   c.scouts = [];
 }
+function raid(s: CareerState, row: Region, e: CampaignEnemy) {
+  const tier = enemyTier(e);
+  if (row.data.livelihood < 55) {
+    const t = e.troops[0];
+    t.count = Math.min(
+      100000,
+      t.count +
+        Math.ceil((headCount(e.troops) * (55 - row.data.livelihood)) / 500),
+    );
+  }
+  adjustDistrict(s, row, -1 - tier, -Math.ceil(tier / 2));
+}
 /** Called once after the calendar advances. Battles consume orders before that change. */
 export function settleCampaign(s: CareerState): void {
   const m = s.expansion?.military;
-  if (!m || m.pending || (!m.campaign && !canCampaign(s))) return;
+  const localOnly = [5, 11].includes(levelOfOffice(s));
+  if (!m || m.pending || (!m.campaign && !canCampaign(s) && !localOnly)) return;
+  reconcileGroups(s);
+  if (
+    !m.campaign &&
+    localOnly &&
+    !districts(s).some((r) => r.data.livelihood < 35)
+  )
+    return;
   const first = !m.campaign;
   const c = (m.campaign ??= provincialArmy(s));
   if (c.settled >= s.month) return;
@@ -401,9 +471,42 @@ export function settleCampaign(s: CareerState): void {
       );
     }
   }
+  if (localOnly) {
+    for (const row of districts(s)) {
+      const foe = c.enemies.find((e) => e.county === row.id);
+      if (foe && row.data.livelihood >= 45) {
+        c.enemies = c.enemies.filter((e) => e !== foe);
+        adjustDistrict(s, row, 5, 0);
+        news(s, row.name + "复安", "巡检", "民生恢复，省军已平乱，恢复征税。");
+      } else if (foe?.kind !== "叛军" && row.data.livelihood <= 20) {
+        c.enemies = c.enemies.filter((t) => t !== foe);
+        c.enemies.push(enemy(c, row, random(s, 1000), "叛军"));
+        adjustDistrict(s, row, -10, 0);
+        news(
+          s,
+          row.name + "失守",
+          "巡检",
+          "该县暂停征税。减税安民，民生恢复至四十五，省军将协助平乱。",
+        );
+      } else if (foe?.kind === "山匪") raid(s, row, foe);
+      else if (foe) {
+        adjustDistrict(s, row, -2, -1);
+      } else if (row.data.livelihood < 35 && random(s, 100) < 30) {
+        c.enemies.push(enemy(c, row, random(s, 1000), "山匪"));
+        news(
+          s,
+          row.name + "匪患",
+          "巡检",
+          "民心低落，山匪聚众，民生恢复至四十五可由省军清剿。",
+        );
+      }
+    }
+    return;
+  }
   if (!rows.length) return;
   for (const row of rows) {
     const e = c.enemies.find((e) => e.county === row.id);
+    if (e?.kind === "山匪") raid(s, row, e);
     if (e?.kind === "叛军") {
       adjustDistrict(s, row, -3, -1);
       continue;
@@ -443,6 +546,79 @@ export function settleCampaign(s: CareerState): void {
       place.name + "匪情",
       "巡检",
       province + place.name + "郊外出现山匪，可先遣斥候查探虚实。",
+    );
+  }
+}
+
+// 满编时同兵种优先并队，按人数加权保留经验。仍超编的人员回后备。
+function mergeGroups(
+  c: ProvincialArmy,
+  keep: CampaignGroup,
+  leave: CampaignGroup,
+) {
+  const slots = keep.divisions;
+  let extra = 0;
+  for (const d of leave.divisions) {
+    if (slots.length === 8) {
+      for (const same of slots.filter((t) => t.troopType === d.troopType)) {
+        const n = Math.min(d.count, 100000 - same.count);
+        same.experience =
+          (same.experience * same.count + d.experience * n) / (same.count + n);
+        same.count += n;
+        d.count -= n;
+      }
+      extra += d.count;
+      continue;
+    }
+    let name = d.name,
+      i = 2;
+    while (slots.some((t) => t.name === name))
+      name = d.name.slice(0, 7) + "·" + i++;
+    slots.push({ ...d, name });
+  }
+  slots.forEach((t, i) => (t.id = keep.id + "-" + i));
+  c.reserve += extra;
+  c.groups = c.groups.filter((t) => t !== leave);
+  return extra;
+}
+// 旧存档允许几军同驻。优先保留已下达进攻令的部队，其他军团移驻本省空县。
+export function reconcileGroups(s: CareerState) {
+  const m = s.expansion!.military,
+    c = m.campaign;
+  if (!c || m.pending) return;
+  const reserved = new Set(c.groups.map(stationOf)),
+    seen = new Set<string>();
+  for (const a of [...c.groups].sort(
+    (a, b) => Number(!!b.attack) - Number(!!a.attack),
+  )) {
+    const at = stationOf(a);
+    if (!seen.has(at)) {
+      seen.add(at);
+      continue;
+    }
+    const rows = allDistricts(s),
+      province = rows.find((r) => r.id === at)?.province;
+    const spare = rows.find(
+      (r) => r.province === province && !reserved.has(r.id),
+    );
+    if (spare) {
+      reserved.add(spare.id);
+      if (a.move && a.station !== spare.id) a.move = spare.id;
+      else {
+        a.station = spare.id;
+        a.move = null;
+      }
+    } else {
+      c.reserve += headCount(a.divisions);
+      c.groups = c.groups.filter((x) => x !== a);
+    }
+    news(
+      s,
+      a.name + "移防",
+      "兵房",
+      spare
+        ? "旧驻地重叠，移驻" + spare.name + "。"
+        : "本省无空驻地，官兵归入后备，主将候调。",
     );
   }
 }

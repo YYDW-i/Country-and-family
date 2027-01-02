@@ -218,33 +218,6 @@
 .character-sheet meter::-webkit-meter-optimum-value {
   background: #a15c33;
 }
-.career .relative-detail.spouse-detail {
-  top: 51%;
-  left: 45%;
-  width: min(64vw, 860px);
-  max-height: 90%;
-  padding: 32px;
-}
-.career .spouse-detail .relative-art {
-  width: 16vw;
-  height: 35vh;
-}
-.mate-list {
-  display: grid;
-  gap: 4px;
-  padding: 8px 0;
-  border-block: 1px solid var(--rim);
-  background: #2f1d18cf;
-  text-align: center;
-  color: #ffe6b4;
-}
-.career .mate-list button {
-  font-size: 16px;
-  letter-spacing: 0;
-  gap: 5px;
-  justify-content: center;
-  padding: 4px;
-}
 .career .market-actions {
   position: absolute;
   right: var(--sp);

@@ -1,3 +1,4 @@
+import { officeFunds } from "../src/career/mandate";
 import { describe, expect, it } from "vitest";
 import { createCareer } from "../src/career/engine";
 import { createWorld, strength } from "../src/core/world";
@@ -75,12 +76,12 @@ describe("自由军职与授权战役", () => {
     s.ap = 3;
     const n = requestMilitaryFunding(s, 300);
     expect(n.treasury.national).toBe(s.treasury.national - 300);
-    expect(n.treasury.military).toBe(s.treasury.military + 300);
+    expect(officeFunds(n)).toBe(officeFunds(s) + 300);
     expect(n.treasury.household).toBe(s.treasury.household);
     expect(n.ap).toBe(2);
     expect(requestMilitaryFunding(n, 300)).toBe(n);
-    expect(requestMilitaryFunding(s, 3000).treasury.military).toBe(
-      s.treasury.military + 3000,
+    expect(officeFunds(requestMilitaryFunding(s, 3000))).toBe(
+      officeFunds(s) + 3000,
     );
     expect(() => requestMilitaryFunding(s, 999999)).toThrow(/国库/);
     s.treasury.national = 1;
@@ -89,14 +90,14 @@ describe("自由军职与授权战役", () => {
   it("训练和补员真实消耗钱粮及AP，每军团每月各一次，不读取训练营", () => {
     let s = commander();
     s.ap = 3;
-    s.treasury.military = 1000;
+    s.treasury.county = 1000;
     const id = getMilitary(s).office!.authorizedArmyIds[0],
       a = getMilitary(s).armies.find((a) => a.id === id)!;
     a.cohorts[0].count -= 100;
     const before = structuredClone(s);
     s = trainMilitaryArmy(s, id);
     expect(s.ap).toBe(2);
-    expect(s.treasury.military).toBeLessThan(before.treasury.military);
+    expect(officeFunds(s)).toBeLessThan(officeFunds(before));
     expect(getMilitary(s).stores.food).toBeLessThan(
       getMilitary(before).stores.food,
     );
@@ -219,4 +220,13 @@ describe("自由军职与授权战役", () => {
     expect(getMilitary(n).formerCivil?.positionId).toBe("warehouse-assistant");
     expect(n.history.length).toBeGreaterThan(s.history.length);
   });
+});
+
+it("自由军职战场由任所府库承付，空库不会领到训练营的初始钱款", () => {
+  const s = commander();
+  s.treasury.county = 37;
+  const p = getMilitary(beginCareerBattle(s)).pending!;
+  expect(p.world.economy!.accounts.sheng).toEqual({ money: 37, income: 0 });
+  expect(p.world.training!.opening!.sheng.money).toBe(37);
+  expect(officeFunds(s)).toBe(37);
 });

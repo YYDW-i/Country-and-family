@@ -109,7 +109,9 @@ it("赈济凭当月灾报，只收一次任所库银，拖延会扣民生", () =
     const a = round(relieve(s, r.id));
     expect(officeFunds(a)).toBe(2500 - r.cost);
     expect(() => relieve(a, r.id)).toThrow();
-    expect(advanceFullMonth(a, 1).monthlyLedger[0].publicPaid).toBe(r.cost);
+    expect(advanceFullMonth(a, 1).monthlyLedger[0].publicPaid).toBe(
+      r.cost + 50,
+    );
     expect(advanceFullMonth(s, 1).county.livelihood).toBeLessThan(
       a.county.livelihood,
     );
@@ -200,7 +202,9 @@ it("地方人物互斥，货物可购可装备，路人入署后不再刷新", (
   const s = official(),
     guests = localGuests(s),
     n = guests.find((x) => x.id.startsWith("resident-"))!;
-  expect(new Set(guests.map((p) => guestSite(s, p.id))).size).toBe(2);
+  expect(new Set(guests.map((p) => guestSite(s, p.id)))).toEqual(
+    new Set(["街市", "郊外", "客栈"]),
+  );
   const item = goodsFor(s, n.id)[0],
     bought = round(buyItem(s, n.id, item.name));
   expect(inventory(bought).counts[item.name]).toBe(

@@ -1,3 +1,5 @@
+import { HistoricalText } from "./HistoricalName";
+import { SortableTable } from "../../ui/SortableTable";
 import { silver } from "../vitality";
 import { worldMonth } from "../journey";
 import {
@@ -403,7 +405,7 @@ function DocketForm({
               );
             })}
           </div>
-          <table className="career-table">
+          <SortableTable className="career-table">
             <caption>临江请粮 120 石　·　来源仓须保留 80 石</caption>
             <thead>
               <tr>
@@ -416,7 +418,7 @@ function DocketForm({
             <tbody>
               {transfers.map((t, index) => (
                 <tr key={index}>
-                  <td style={line}>
+                  <td style={line} data-sort-value={g.counties[t.from].name}>
                     <select
                       aria-label={`第${index + 1}单来源仓`}
                       value={t.from}
@@ -437,7 +439,7 @@ function DocketForm({
                       ))}
                     </select>
                   </td>
-                  <td style={line}>
+                  <td style={line} data-sort-value={g.counties[t.to].name}>
                     <select
                       aria-label={`第${index + 1}单接收仓`}
                       value={t.to}
@@ -492,7 +494,7 @@ function DocketForm({
                 </tr>
               ))}
             </tbody>
-          </table>
+          </SortableTable>
           <button
             type="button"
             disabled={transfers.length >= 6}
@@ -517,7 +519,7 @@ function DocketForm({
       return (
         <>
           {responsibility}
-          <table className="career-table">
+          <SortableTable className="career-table">
             <caption>该官实际履职记录 · 不凭空生成考绩</caption>
             <thead>
               <tr>
@@ -539,8 +541,10 @@ function DocketForm({
                       onChange={() => choose(r.id)}
                     />
                   </td>
-                  <td style={line}>{dateLabel(worldMonth(s, r.month))}</td>
-                  <td style={line}>
+                  <td style={line} data-sort-value={r.month}>
+                    {dateLabel(worldMonth(s, r.month))}
+                  </td>
+                  <td style={line} data-sort-value={r.score}>
                     {r.score} / {r.onTime ? "按期" : "逾期"}
                   </td>
                   <td style={line}>{r.cost}两</td>
@@ -548,7 +552,7 @@ function DocketForm({
                 </tr>
               ))}
             </tbody>
-          </table>
+          </SortableTable>
           {!records.length && (
             <p>尚无该官履职证据，可留任待考；不得直接举优。</p>
           )}
@@ -704,7 +708,9 @@ function Witness({ d }: { d: GovernmentDocket }) {
         alt=""
       />
       <div>
-        <b>{d.speaker}</b>
+        <b>
+          <HistoricalText text={d.speaker} />
+        </b>
         <p>
           {d.status === "completed"
             ? "批文已经送出去了。下回有了消息，我再来回禀。"
@@ -805,7 +811,7 @@ export function GovernmentWorkbench({
             ))}
           </nav>
           {position && (
-            <table className="career-table">
+            <SortableTable className="career-table">
               <thead>
                 <tr>
                   <th style={line}>地点</th>
@@ -837,7 +843,7 @@ export function GovernmentWorkbench({
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </SortableTable>
           )}
           <p>家财 {silver(s.treasury.household)} 两 · 差旅从家财支出。</p>
         </details>

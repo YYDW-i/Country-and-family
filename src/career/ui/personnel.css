@@ -1,0 +1,115 @@
+.career .council:has(.staff-effect) {
+  height: auto;
+  max-height: 90dvh;
+}
+.career .council .desk-body .staff-effect {
+  text-align: center;
+  margin: 0 auto 8px;
+}
+.career .council:has(.staff-effect) .staff-list :is(th, td) {
+  padding: 3px 5px;
+}
+.career .council:has(.staff-effect) .staff-list tbody button {
+  padding: 3px 12px;
+  min-height: 30px;
+}
+.career .council .job-ability,
+.career .council .staff-list th.job-ability button {
+  font-weight: 800;
+  color: #114e9c;
+}
+.career .council .staff-list th.job-ability {
+  background: #d9e8f9;
+}
+.career .council .staff-list td.job-ability {
+  background: #d7e8ff88;
+}
+.career .council[data-page="本月荐册"] {
+  width: min(900px, 89vw);
+}
+.candidate-row,
+.candidate-detail dl {
+  display: grid;
+  gap: clamp(6px, 1vw, 16px);
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+.career .council .candidate-row button {
+  position: relative;
+  padding: 3px;
+  background: #f4e2bc;
+  border: 3px double #ae824c;
+  color: #593421;
+  line-height: 1.45;
+  font-size: clamp(16px, 1.5vw, 22px);
+}
+.career .council .candidate-row button:hover:not(:disabled),
+.career .council .candidate-row button[aria-pressed="true"] {
+  background: #fff5dc;
+  border-color: #803317;
+  color: #512818;
+}
+.career .council .candidate-row button[aria-pressed="true"] {
+  box-shadow:
+    0 0 0 2px #873a20,
+    0 4px 9px #623b2440;
+}
+.candidate-row :is(img, .local-portrait) {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4/5;
+  object-fit: cover;
+  object-position: center 20%;
+}
+.candidate-row .notable-seal {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  background: #9d1c12;
+  border: 1px solid #ffdb9c;
+  padding: 3px 1px;
+  writing-mode: vertical-rl;
+  color: #fff0d4;
+  font: 700 15px KaiTi;
+  letter-spacing: 2px;
+}
+.candidate-label {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 3px;
+  margin-top: 4px;
+}
+.career .council .candidate-detail h3 {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1em;
+  margin: clamp(12px, 2.4vh, 22px) 0 12px;
+}
+.candidate-detail h3 > span:not(.historical-name) {
+  font:
+    500 clamp(14px, 1.17vw, 18px) "Microsoft YaHei",
+    sans-serif;
+  color: #603c26;
+  letter-spacing: normal;
+}
+.candidate-detail dl {
+  margin: 0 0 clamp(12px, 2.5vh, 22px);
+  padding-block: 10px;
+  border-block: 1px solid #b89866;
+  color: #6b3d22;
+  background: #f0d9ae66;
+}
+.candidate-detail dl div {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.65em;
+}
+.candidate-detail dd {
+  margin: 0;
+  color: #3e2a1e;
+  font-size: 1.22em;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}

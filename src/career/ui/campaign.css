@@ -416,3 +416,33 @@
     overflow: visible;
   }
 }
+
+.career .exp-place .exp-army[data-moved="true"] {
+  background: #575953;
+  filter: grayscale(1);
+  border-color: #d7d2bd;
+  color: #fff;
+}
+.career .exp-command .exp-merge {
+  display: grid;
+  gap: 0.35rem;
+  border-top: 1px solid #97703e80;
+  margin-top: 0.6rem;
+}
+.exp-merge h4 {
+  margin: 0.45rem 0 0;
+}
+
+.career .exp-command[data-merging="true"] .exp-directives {
+  margin-block: 0.55rem;
+}
+.career .exp-command[data-merging="true"] p {
+  margin: 0.3em auto;
+  line-height: 1.45;
+}
+.career .exp-command[data-merging="true"] .exp-directives + p {
+  display: none;
+}
+.career .exp-command[data-merging="true"] .exp-merge h4 {
+  margin: 0.35rem 0;
+}

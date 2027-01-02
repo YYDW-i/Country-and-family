@@ -1,3 +1,4 @@
+import { officeFunds } from "../src/career/mandate";
 import { describe, expect, it } from "vitest";
 import { createFullCareer } from "../src/career/fullCareer";
 import { hirePerson, assignDuty } from "../src/career/life";
@@ -38,7 +39,7 @@ function hired(personId: string, duty: Duty | null) {
   p.trust = 85;
   p.affection = 80;
   s.treasury.household = 500;
-  s.treasury.military = 1000;
+  s.treasury.county = 1000;
   s = hirePerson(s, personId, "general", 12);
   s = assignDuty(s, personId, duty);
   s.ap = 3;
@@ -93,17 +94,17 @@ describe("名将只在合法实际军务职责下生效", () => {
         .training,
     ).toBe(49);
     expect(active.ap).toBe(s.ap - 1);
-    expect(active.treasury.military).toBeLessThan(s.treasury.military);
+    expect(officeFunds(active)).toBeLessThan(officeFunds(s));
   });
   it("萧何军需效率、李靖整备折减降低实际成本，库存和AP仍守恒", () => {
     const s = hired("xiao-he", "supply"),
       n = procureMilitaryFood(s, 1000);
-    expect(n.treasury.military).toBe(s.treasury.military - 182);
+    expect(officeFunds(n)).toBe(officeFunds(s) - 182);
     expect(getMilitary(n).stores.food).toBe(getMilitary(s).stores.food + 1000);
     expect(n.ap).toBe(s.ap - 1);
     const li = hired("li-jing", "readiness"),
       trained = trainMilitaryArmy(li, getMilitary(li).armies[0].id);
-    expect(trained.treasury.military).toBe(li.treasury.military - 28);
+    expect(officeFunds(trained)).toBe(officeFunds(li) - 28);
   });
   it("韩信按军团ID一次提高初始组织，重复出征不会反复领取", () => {
     let s = hired("han-xin", "command");
@@ -143,7 +144,7 @@ describe("名将只在合法实际军务职责下生效", () => {
     expect(getMilitary(next).armies[0].organization).toBeCloseTo(56.5);
     expect(getMilitary(next).armies[0].cohorts).toEqual(a.cohorts);
     expect(next.ap).toBe(yue.ap - 1);
-    expect(next.treasury.military).toBeLessThan(yue.treasury.military);
+    expect(officeFunds(next)).toBeLessThan(officeFunds(yue));
     expect(recoverMilitaryArmy(next, a.id)).toBe(next);
     const guo = hired("guo-ziyi", "morale");
     getMilitary(guo).armies[0].morale = 40;

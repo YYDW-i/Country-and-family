@@ -1,12 +1,6 @@
 import { z } from "zod";
 import type { CareerState } from "./types";
-import {
-  debit,
-  getMandate,
-  levelOfOffice,
-  officeFunds,
-  districts,
-} from "./mandate";
+import { debit, fundOffice, officeFunds, districts } from "./mandate";
 import { residence } from "./life";
 import { grantGrades } from "./grades";
 import { onGovernmentAppointment } from "./government";
@@ -153,15 +147,6 @@ export function closeRelief(s: CareerState) {
   s.county.livelihood = Math.max(0, s.county.livelihood - r.severity * 4);
   record(s, r.type + "未赈，民生 −" + r.severity * 4 + "。");
 }
-function credit(s: CareerState, n: number) {
-  const g = s.expansion!.government;
-  if (levelOfOffice(s) >= 16 || g.officeLocationId === "capital")
-    (g.mandate ??= getMandate(s)).central += n;
-  else {
-    s.treasury.county += n;
-    g.counties[g.activeCountyId].treasury = s.treasury.county;
-  }
-}
 export const risk = (total: number) => Math.min(100, Math.ceil(3 + total / 10));
 export function moveSilver(
   state: CareerState,
@@ -177,7 +162,7 @@ export function moveSilver(
     if (n > s.treasury.household || officeFunds(s) + n > 100000000)
       throw Error("请核对家财与库容。");
     s.treasury.household -= n;
-    credit(s, n);
+    fundOffice(s, n);
     a.received += n;
     record(s, "支援公库 · 家财转入 " + silver(n) + " 两。");
     if (a.donation !== s.month && !a.transfer) {
@@ -207,7 +192,7 @@ export function sentence(state: CareerState, pay: boolean) {
     if (s.player.trust <= 95 || s.treasury.household < q.fine)
       throw Error("须信任超过 95，且有足额家财。");
     s.treasury.household -= q.fine;
-    credit(s, q.fine);
+    fundOffice(s, q.fine);
     a.received += q.fine;
     s.player.trust -= 20;
     record(s, "上官保奏 · 退赔 " + silver(q.fine) + " 两入库，免于夺职。");
@@ -234,7 +219,7 @@ export function sentence(state: CareerState, pay: boolean) {
     );
     const seized = Math.min(s.treasury.household, q.amount);
     s.treasury.household -= seized;
-    credit(s, seized);
+    fundOffice(s, seized);
     a.received += seized;
     if (fatal) {
       s.expansion!.life.ending = {

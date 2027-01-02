@@ -134,9 +134,9 @@ it("每项施政每月一次，月底只统计一次", () => {
   expect(officeBudget(s).posted).toBe(95);
   expect(s.treasury.county).toBe(initial - 95);
   s = round(advanceFullMonth(endDuty(s), s.month));
-  expect(s.monthlyLedger[0].publicPaid).toBe(95);
+  expect(s.monthlyLedger[0].publicPaid).toBe(95 + 50);
   expect(s.treasury.county).toBe(
-    initial - 95 + s.monthlyLedger[0].countyIncome,
+    initial - 95 - 50 + s.monthlyLedger[0].countyIncome,
   );
 });
 it("知州两县与巡抚一省，支出和属县变化可存读，越界无效", () => {
@@ -217,10 +217,12 @@ it("两省总督领军，尚书只能掌一部，宰相每季面圣一次", () =
   expect(() => issueDecree(n, { kind: "颁行", index: 5 })).toThrow();
   const settled = round(advanceFullMonth(endDuty(n), n.month));
   expect(settled.monthlyLedger.at(-1)).toMatchObject({
-    countyIncome: 240,
-    publicPaid: 90,
+    countyIncome: expect.any(Number),
+    publicPaid: 90 + 493,
   });
-  expect(officeFunds(settled)).toBe(officeFunds(x) - 90 + 240);
+  const collected = settled.monthlyLedger.at(-1)!.countyIncome;
+  expect(collected).toBeGreaterThan(240);
+  expect(officeFunds(settled)).toBe(officeFunds(x) - 90 - 493 + collected);
   expect(settled.treasury.county).toBe(x.treasury.county);
   let c = appointed(17);
   c = startDuty(advanceFullMonth(advanceFullMonth(c, 1), 2));

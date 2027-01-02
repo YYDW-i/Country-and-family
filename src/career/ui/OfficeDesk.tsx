@@ -1,10 +1,12 @@
+import { HistoricalText } from "./HistoricalName";
+import { FiscalDesk } from "./FiscalDesk";
+import { SortableTable } from "../../ui/SortableTable";
 import { useState } from "react";
 import { ScrollText } from "lucide-react";
 import type { CareerState } from "../types";
 import { POSITIONS } from "../catalog";
 import {
   doneThisMonth,
-  staffLimit,
   artisanWages,
   bureau,
   civilLevel,
@@ -20,13 +22,13 @@ import {
 } from "../departments";
 import { petitionFor } from "../petitions";
 import {
-  centralIncome,
   getMandate,
   officeFunds,
   seatName,
   fullOfficeName,
   scope,
   districts,
+  provision,
   policies,
   issueDecree,
   type Decree,
@@ -46,7 +48,7 @@ import {
   sitePay,
   retainer,
 } from "../publicWorks";
-import { PersonPortrait } from "./PersonPortrait";
+import { Nomination, Recommendations } from "./Recommendations";
 import { portraits, backgrounds } from "./assets";
 import units from "../../../data/units.json";
 
@@ -82,94 +84,20 @@ function Facts({ title, rows }: { title: string; rows: Metric[] }) {
     </section>
   );
 }
-function Finance({ s }: { s: CareerState }) {
-  const g = s.expansion!.government,
-    county = g.counties[g.activeCountyId],
-    d = districtOf(s),
-    p = POSITIONS[civilLevel(s)],
-    { income, population, workIncome, populationGain } = economy(s);
-  const { posted, available } = officeBudget(s);
-  const grant =
-    (g.affairs?.month === s.month ? g.affairs.received : 0) +
-    bureau(s)
-      .ledger.filter((r) => r.month === s.month && r.office === p.id)
-      .reduce((a, r) => a + r.grant, 0);
-  if (civilLevel(s) >= 16)
-    return (
-      <>
-        <Facts
-          title={scope(s)}
-          rows={[
-            ["在册属县", districts(s).length],
-            ["月入", silver(centralIncome)],
-            ["月末工钱", silver(artisanWages(s))],
-            ["本月拨入", grant],
-            ["已支公款", posted],
-            ["家财", s.treasury.household],
-            [seatName(s) + "库实存", available],
-          ]}
-        />
-        <Facts
-          title="本月政令"
-          rows={getMandate(s)
-            .receipts.filter((r) => r.month === s.month)
-            .map((r) => [r.title, r.amount + " 两"])}
-        />
-      </>
-    );
-  return (
-    <>
-      <Facts
-        title={county.name + " · 户籍"}
-        rows={[
-          ["在籍人口", population],
-          ["本月新增", populationGain],
-          ["文教", d.school ?? s.county.education],
-          ["上工", allocated(d) + " 人"],
-          ["工匠", d.crafts + " 人"],
-          ["县仓", county.grain + " 石"],
-          ["农业", d.farm],
-          ["商业", d.market],
-          ["矿业", d.mine],
-        ]}
-      />
-      <Facts
-        title="钱粮往来 · 两"
-        rows={[
-          ["地方月入", income],
-          ["其中营造增收", silver(workIncome)],
-          ["月末工钱", silver(artisanWages(s))],
-          ["本月拨入", grant],
-          ["已支公款", posted],
-          ["家财", s.treasury.household],
-          [seatName(s) + "库实存", available],
-        ]}
-      />
-      <Facts
-        title="风土民生"
-        rows={[
-          ["民生", s.county.livelihood],
-          ["治安", s.county.security],
-          ["河工", s.county.waterworks],
-          ["教育", s.county.education],
-          [seatName(s) + "库", silver(officeFunds(s)) + " 两"],
-          [
-            "已建",
-            d.works.map((n) => n + builtLevel(d, n) + "级").join("、") ||
-              "尚无",
-          ],
-        ]}
-      />
-    </>
-  );
-}
 function Memorials({ s, commit }: Props) {
   const [response, reply] = useState("");
   const g = s.expansion!.government,
-    c = g.counties[g.activeCountyId],
     a = getMandate(s);
   const [idx, select] = useState(0);
-  const { income, population } = economy(s);
+  const {
+    income,
+    population,
+    grain,
+    livelihood,
+    security,
+    education,
+    waterworks,
+  } = economy(s);
   const office = seatName(s) + "库";
   const records: {
     title: string;
@@ -243,21 +171,21 @@ function Memorials({ s, commit }: Props) {
         " 两。本月已支 " +
         officeBudget(s).posted +
         " 两，预计月底收入 " +
-        (civilLevel(s) >= 16 ? centralIncome : income) +
+        income +
         " 两。分项账目见户司收支表。",
     },
     {
-      title: c.name + "户粮册",
+      title: scope(s) + "户粮册",
       author: "仓房书吏",
       body:
         "在册 " +
         population.toLocaleString() +
         " 人，仓廪实存 " +
-        c.grain +
+        grain +
         " 石。民生 " +
-        s.county.livelihood +
+        livelihood +
         "，治安 " +
-        s.county.security +
+        security +
         "。",
     },
     {
@@ -265,7 +193,7 @@ function Memorials({ s, commit }: Props) {
       author: "河工书办",
       body:
         "河工现为 " +
-        s.county.waterworks +
+        waterworks +
         "。" +
         (districtOf(s).works.includes("水渠")
           ? "新渠已通，田间水路畅顺。"
@@ -276,9 +204,9 @@ function Memorials({ s, commit }: Props) {
       author: "教谕",
       body:
         "文教 " +
-        s.county.education +
+        education +
         "。" +
-        (s.county.education < 60
+        (education < 60
           ? "乡塾还缺先生，宜延师讲学，多印农书分送各里。"
           : "乡塾书声不断，今岁可多办几场乡讲。"),
     },
@@ -336,9 +264,12 @@ function Memorials({ s, commit }: Props) {
         </div>
         <div className="report-sign">
           <ScrollText size={20} />
-          {r.author}　谨呈
+          <HistoricalText text={r.author} />
+          　谨呈
         </div>
-        <p>{r.body}</p>
+        <p>
+          <HistoricalText text={r.body} />
+        </p>
         {r.disasterId && (
           <button
             onClick={() => {
@@ -392,14 +323,24 @@ function View({ index }: { index: number }) {
 export function OfficeDesk(props: Props) {
   const { s, page, act, visit, commit } = props;
   const { government: g, military: m } = s.expansion!,
-    b = bureau(s),
     d = districtOf(s),
     level = civilLevel(s);
   const [count, set] = useState(2),
     [chosen, select] = useState(0),
     [army, choose] = useState(m.office?.authorizedArmyIds[0] ?? "");
   const done = (kind: Order) => doneThisMonth(s, kind);
-  const { growth, population, populationGain } = economy(s);
+  const {
+    rows: territory,
+    farm,
+    market,
+    mine,
+    school,
+    education,
+    population,
+    populationGain,
+  } = economy(s);
+  const growth = (key: "farm" | "market" | "mine" | "school") =>
+    territory.reduce((n, r) => n + r.growth[key], 0) / 10;
   const sign = (
     kind: Order,
     label: string = kind,
@@ -421,7 +362,7 @@ export function OfficeDesk(props: Props) {
     );
   };
   const entries = (rows: [Order, string][]) => (
-    <table>
+    <SortableTable>
       <thead>
         <tr>
           <th>名目</th>
@@ -440,7 +381,7 @@ export function OfficeDesk(props: Props) {
           </tr>
         ))}
       </tbody>
-    </table>
+    </SortableTable>
   );
   switch (page) {
     case "辖地治理":
@@ -484,39 +425,19 @@ export function OfficeDesk(props: Props) {
     case "任职说明":
       return <Personnel {...props} />;
     case "推荐人才":
-    case "请调武官": {
-      const military = page === "请调武官";
-      return (
-        <div className="nomination">
-          <PersonPortrait
-            person={{
-              id: military ? "guard" : "examiner",
-              age: 42,
-              name: "举荐人",
-            }}
-          />
-          <div>
-            <h3>{military ? "帐下校尉" : "吏房书吏"}　禀</h3>
-            <p>
-              现有属员 {b.staff.length} 人，尚有{" "}
-              {Math.max(0, staffLimit(s) - b.staff.length)}{" "}
-              个名额。可支银十两，举荐一位{military ? "武官" : "文官"}
-              来署候调。文武每月共可举荐一次，若名臣与普通人选俱在，四次中约有一次能访得名臣。
-            </p>
-            <div className="desk-actions">
-              {sign(
-                military ? "请调武官" : "请调官吏",
-                "确认举荐",
-                b.staff.length >= staffLimit(s),
-              )}
-              <button onClick={() => visit("属员任免")}>查看名册</button>
-            </div>
-          </div>
-        </div>
-      );
-    }
+      return <Nomination {...props} />;
+    case "本月荐册":
+      return <Recommendations {...props} />;
     case "收支表":
-      return <Finance s={s} />;
+    case "税率调整":
+      return (
+        <FiscalDesk
+          s={s}
+          tax={page === "税率调整"}
+          commit={commit}
+          visit={visit}
+        />
+      );
     case "乡里教化":
       return (
         <>
@@ -525,7 +446,7 @@ export function OfficeDesk(props: Props) {
             rows={[
               ["民生", s.county.livelihood],
               ["教育", s.county.education],
-              ["农业", d.farm],
+              ["农业", farm],
             ]}
           />
           {entries([
@@ -540,12 +461,12 @@ export function OfficeDesk(props: Props) {
           <Facts
             title={scope(s) + " · 各业发展"}
             rows={[
-              ["农业", d.farm + "（每月 +" + growth.farm / 10 + "）"],
-              ["商业", d.market + "（每月 +" + growth.market / 10 + "）"],
-              ["矿业", d.mine + "（每月 +" + growth.mine / 10 + "）"],
+              ["农业", farm + "（每月 +" + growth("farm") + "）"],
+              ["商业", market + "（每月 +" + growth("market") + "）"],
+              ["矿业", mine + "（每月 +" + growth("mine") + "）"],
               ["在籍人口", population],
               ["预计新增", populationGain + " 人"],
-              ["发展上限", developmentCap],
+              ["辖区各业上限", developmentCap * territory.length],
             ]}
           />
           {entries([
@@ -554,7 +475,7 @@ export function OfficeDesk(props: Props) {
             ["采矿", "勘察矿脉，矿业 +2"],
           ])}
           <p>
-            每项方针每月可施行一次。每业每升一点，月入增加一两。民生、治安和农田影响迁入人口，人口增加也能增收。工司可营造农具坊、商埠、冶炼坊，加快各业发展。
+            每项方针每月可施行一次。方针对辖区各县分别生效，实际税入取决于产值、税率与匪患。民生、治安和农田影响迁入人口，人口增加也能增收。工司可营造农具坊、商埠、冶炼坊，加快各业发展。
           </p>
         </>
       );
@@ -564,10 +485,10 @@ export function OfficeDesk(props: Props) {
           <View index={3} />
           <h3>延师入乡</h3>
           <p>
-            文教 {d.school ?? s.county.education} / {developmentCap}，每月 +
-            {growth.school / 10}。支银二十两，延师授课，文教
-            +2，每月一次。文教每满十点，地方教育 +1，当前教育{" "}
-            {s.county.education} / 100。建书院可加快发展。
+            文教 {school} / {developmentCap * territory.length}，每月 +
+            {growth("school")}。支银二十两，延师授课，各县文教
+            +2，每月一次。文教每满十点，地方教育 +1，当前教育 {education} /
+            100。建书院可加快发展。
           </p>
           <div className="desk-actions">{sign("兴学教化")}</div>
         </>
@@ -878,7 +799,7 @@ function MandatePage({ s, page, commit }: Props) {
               ? "各县分册记录，领印后可在「奏 → 中枢施政」颁行本部政令。"
               : "各县分册记录。兴修支银 30 两，河工 +5。请在奏疏中查阅灾情并赈济。"}
           </p>
-          <table>
+          <SortableTable>
             <thead>
               <tr>
                 {[
@@ -920,7 +841,7 @@ function MandatePage({ s, page, commit }: Props) {
                 ),
               )}
             </tbody>
-          </table>
+          </SortableTable>
         </>
       ) : page === "前线军需" ? (
         <>
@@ -930,13 +851,14 @@ function MandatePage({ s, page, commit }: Props) {
               ["在营", m.recruits + " / 300"],
               ["已练精兵", Math.min(m.recruits, g.trained)],
               ["军粮", m.food],
+              ["可调仓粮", provision(s) + " 石"],
               ["累计运兵", g.sentMen],
               ["已交军粮", g.sentFood],
             ]}
           />
           <p>
-            每批押运精兵 50 人与军粮 100 份。交割后从营中扣除，功绩 +4，信任
-            +2。
+            每县留民粮八十石，余粮可调入军营。每批押运精兵 50 人与军粮 100
+            份。交割后从营中扣除，功绩 +4，信任 +2。
           </p>
           <div className="desk-actions">
             <button
@@ -947,6 +869,12 @@ function MandatePage({ s, page, commit }: Props) {
             </button>
             <button onClick={() => run({ kind: "练兵" })}>
               训练五十 · 15 两
+            </button>
+            <button
+              disabled={provision(s) < 100}
+              onClick={() => run({ kind: "调仓" })}
+            >
+              调仓百石
             </button>
             <button onClick={() => run({ kind: "筹粮" })}>
               筹粮百份 · 25 两
@@ -988,14 +916,22 @@ function MandatePage({ s, page, commit }: Props) {
               ? "本任只领一部，选定后任内不变。"
               : "每道部令支银 90 两，施及两京十三省的在册各县，每部每月可颁一次。"}
           </p>
-          <table>
+          <SortableTable>
+            <thead>
+              <tr>
+                <th>部门</th>
+                <th>政令</th>
+                <th>成效</th>
+                <th>操作</th>
+              </tr>
+            </thead>
             <tbody>
               {policies.map(([name, title, key, n], i) =>
                 l === 16 && g.portfolio >= 0 && g.portfolio !== i ? null : (
                   <tr key={name}>
                     <td>{name}</td>
                     <td>{title}</td>
-                    <td>
+                    <td data-sort-value={n}>
                       {
                         {
                           livelihood: "民生",
@@ -1024,7 +960,7 @@ function MandatePage({ s, page, commit }: Props) {
                 ),
               )}
             </tbody>
-          </table>
+          </SortableTable>
         </>
       )}
       {message && (

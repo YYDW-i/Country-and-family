@@ -1,0 +1,68 @@
+:is(.career, body) table thead th button.column-sort,
+:is(.career, body) table thead th button.column-sort:hover:enabled {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-width: 0;
+  min-height: 1.5em;
+  margin: 0;
+  padding: 0;
+  gap: 1px;
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+  cursor: pointer;
+  font: inherit;
+  color: inherit;
+  letter-spacing: inherit;
+  text-align: inherit;
+  white-space: nowrap;
+  filter: none;
+}
+:is(.career, body)
+  table
+  thead
+  th[aria-sort]:not([aria-sort="none"])
+  .column-sort,
+:is(.career, body) table thead th button.column-sort:hover:enabled {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.career .list-sort {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  align-items: center;
+  margin: 6px 0;
+}
+.career section.list-sort button[aria-pressed] {
+  display: inline-flex;
+  align-items: center;
+  min-height: 27px;
+  min-width: 0;
+  gap: 2px;
+  padding: 4px 8px;
+  border: 1px solid #b88a50;
+  border-radius: 3px;
+  margin: 0;
+  background: #f6e5c6;
+  color: #59351d;
+  font:
+    14px/1.25 "Microsoft YaHei",
+    sans-serif;
+  cursor: pointer;
+}
+.career section.list-sort button:is(:hover:enabled, [aria-pressed="true"]) {
+  background: #853e29;
+  color: #fff2d4;
+}
+:is(.career, body) :is(.column-sort, .list-sort button) svg {
+  flex: none;
+  width: 13px;
+  height: 13px;
+}
+:is(.career, body) :is(th .column-sort, .list-sort button):focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 1px;
+}

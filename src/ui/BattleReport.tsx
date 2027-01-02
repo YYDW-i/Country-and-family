@@ -1,3 +1,4 @@
+import { SortableTable } from "./SortableTable";
 import { useRef, useState, type ReactNode } from "react";
 import {
   ChartNoAxesCombined,
@@ -321,7 +322,7 @@ function Review({
             <p>此存档没有过程记录，仅展示终局数据。</p>
           )}
         </div>
-        <table>
+        <SortableTable>
           <thead>
             <tr>
               <th>所选时刻</th>
@@ -334,6 +335,8 @@ function Review({
               <td>战损比（我∶敌）</td>
               <td colSpan={2}>{lossRatio(p.own.losses, p.enemy.losses)}</td>
             </tr>
+          </tbody>
+          <tbody>
             {rows.map(([key, label]) => (
               <tr key={key}>
                 <td>{label}</td>
@@ -342,7 +345,7 @@ function Review({
               </tr>
             ))}
           </tbody>
-        </table>
+        </SortableTable>
       </div>
     </div>
   );
@@ -461,7 +464,7 @@ export function BattleReport({
                 </button>
               )}
             </h3>
-            <table>
+            <SortableTable>
               <thead>
                 <tr>
                   <th>番号</th>
@@ -475,7 +478,7 @@ export function BattleReport({
                 {armies.map((a) => (
                   <tr key={a.id}>
                     <td>{a.name}</td>
-                    <td>
+                    <td data-sort-value={strength(a) + returneeCount(a)}>
                       {num(strength(a) + returneeCount(a))}
                       {returneeCount(a) > 0 && <small>（归营待收拢）</small>}
                     </td>
@@ -494,7 +497,7 @@ export function BattleReport({
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </SortableTable>
             <details>
               <summary>分组战损与经验明细</summary>
               {armies.map((a) => (

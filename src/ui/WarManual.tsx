@@ -1,3 +1,4 @@
+import { SortableTable } from "./SortableTable";
 import { version } from "../../package.json";
 import { useRef, useState, useEffect } from "react";
 import { BookOpen, Search, ChevronRight, Shield, Flag } from "lucide-react";
@@ -577,7 +578,7 @@ export function WarManual({
               <p className="manual-lead">{highlight(c.lead, needle)}</p>
               {c.id === "units" && (
                 <div className="manual-table-wrap">
-                  <table aria-label="兵种属性">
+                  <SortableTable aria-label="兵种属性">
                     <thead>
                       <tr>
                         <th>兵种</th>
@@ -590,7 +591,9 @@ export function WarManual({
                     <tbody>
                       {Object.values(units).map((u) => (
                         <tr key={u.name}>
-                          <td>{highlight(u.name, needle)}</td>
+                          <td data-sort-value={u.name}>
+                            {highlight(u.name, needle)}
+                          </td>
                           <td>{u.attack}</td>
                           <td>{u.defense}</td>
                           <td>{u.mobility}</td>
@@ -598,7 +601,7 @@ export function WarManual({
                         </tr>
                       ))}
                     </tbody>
-                  </table>
+                  </SortableTable>
                 </div>
               )}
               {c.rules.map((r) => (

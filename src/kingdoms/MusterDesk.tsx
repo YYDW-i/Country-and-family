@@ -1,3 +1,4 @@
+import { SortableTable } from "../ui/SortableTable";
 import { useState } from "react";
 import { ArrowLeftRight, Flag, Shield } from "lucide-react";
 import { holdings, type Realm } from "./realm";
@@ -93,7 +94,7 @@ export function MusterDesk({
         民口 {number(local.people)}　季入 {output(r, town)} 金　可征{" "}
         {number(limit)} 人
       </small>
-      <table>
+      <SortableTable>
         <thead>
           <tr>
             <th>兵籍</th>
@@ -118,7 +119,7 @@ export function MusterDesk({
             );
           })}
         </tbody>
-      </table>
+      </SortableTable>
       {r.threat ? (
         <p>敌军已至，处理军情后可再征调。</p>
       ) : (

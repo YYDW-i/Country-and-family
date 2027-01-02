@@ -36,6 +36,7 @@ import { endDuty } from "../workday";
 import { officeFunds, seatName, getMandate } from "../mandate";
 import { Audience } from "./Visitors";
 import { OfficeDesk } from "./OfficeDesk";
+import { HistoricalText } from "./HistoricalName";
 
 const seals = [
   ["奏", "上呈", ScrollText],
@@ -61,8 +62,6 @@ export function BureauScene({ s, open, patch, commit }: Props) {
     [hint, info] = useState("");
   const level = civilLevel(s),
     b = bureau(s);
-  const military =
-    !civil || ["请调武官", "征募与裁军", "另立新营"].includes(page);
 
   const routes: Record<string, string> = {
     我的任书: "appointments",
@@ -83,16 +82,17 @@ export function BureauScene({ s, open, patch, commit }: Props) {
       ...(m.office ? ["请饷备粮"] : []),
     ],
     吏: [
-      ...(civil ? ["推荐人才"] : []),
+      "推荐人才",
       "官职表",
       "属员任免",
       "调离下属",
       "任职说明",
       ...(civil ? ["我的任书"] : []),
-      ...(m.office ? ["请调武官"] : level === 13 ? ["请领军职"] : []),
+      ...(!m.office && level === 13 ? ["请领军职"] : []),
     ],
     户: [
       "收支表",
+      "税率调整",
       ...(level >= 11 ? ["辖地治理"] : []),
       ...(level === 16 ? [] : ["各地方针"]),
       "历月账本",
@@ -155,8 +155,13 @@ export function BureauScene({ s, open, patch, commit }: Props) {
     try {
       const next = issueDirective(s, a);
       commit(next);
-      info(next.history.at(-1)!.text);
-      if (a.kind === "请调官吏" || a.kind === "请调武官") show("官职表");
+      if (a.kind === "查阅荐册") {
+        visit("本月荐册");
+        info("点击画像查阅属性。每月限选一人，确认招募后支银十两。");
+      } else {
+        info(next.history.at(-1)!.text);
+        if (a.kind === "请调官吏") show("官职表");
+      }
       return true;
     } catch (e) {
       info((e as Error).message);
@@ -265,8 +270,7 @@ export function BureauScene({ s, open, patch, commit }: Props) {
                 <small>{fullOfficeName(s)}</small>
                 <h2>{page}</h2>
                 <span>
-                  {military ? "军费" : seatName(s) + "库"}{" "}
-                  {silver(military ? s.treasury.military : officeFunds(s))} 两
+                  {seatName(s) + "库"} {silver(officeFunds(s))} 两
                 </span>
                 <button aria-label="合卷" onClick={close} autoFocus>
                   <X size={18} />
@@ -294,16 +298,19 @@ export function BureauScene({ s, open, patch, commit }: Props) {
                 )}
               </div>
               <footer role="status">
-                {hint ||
-                  (page === "属员任免"
-                    ? "在册 " +
-                      b.staff.length +
-                      " / " +
-                      staffLimit(s) +
-                      " 人，点岗位右侧「调换」，从候调册委任。"
-                    : page === "奏疏"
-                      ? "各房实录与回执在此呈阅。清晨来人请在堂上接见。"
-                      : "清晨同办，合卷后可继续理事。")}
+                {hint ? (
+                  <HistoricalText text={hint} />
+                ) : page === "属员任免" ? (
+                  "在册 " +
+                  b.staff.length +
+                  " / " +
+                  staffLimit(s) +
+                  " 人，点岗位右侧「调换」，从候调册委任。"
+                ) : page === "奏疏" ? (
+                  "各房实录与回执在此呈阅。清晨来人请在堂上接见。"
+                ) : (
+                  "清晨同办，合卷后可继续理事。"
+                )}
               </footer>
             </section>
           </div>

@@ -37,12 +37,14 @@
   isolation: isolate;
   padding: 2vh 4vw;
   overflow: auto;
-  background:
-    linear-gradient(90deg, #fff5e0ee, #fbebcfd9),
-    var(--painting) center/cover;
+}
+/* 全屏保留原有工作窗衬景。结案回执的小字也要能在最亮的窗景处阅读。 */
+.career .career-window-body .hearing-room .case-ruling {
+  background: linear-gradient(113deg, #23433ff5, #132e2ef5);
 }
 .career .career-shade[data-immersive="events"] .career-window-body {
   background: #241f1a;
+  color: var(--silk);
   padding: 0;
 }
 .career .career-window .encounter-sheet {
@@ -61,7 +63,7 @@
   inset: 0;
   z-index: -1;
   background:
-    linear-gradient(#26180c81, transparent 35%, #130e09b8),
+    linear-gradient(#201507d9, #26180c35 38%, #130e09dc),
     var(--encounter) center/cover;
   animation: inkDrift 22s alternate infinite ease-in-out;
 }
@@ -145,6 +147,15 @@
   align-items: end;
   gap: 2vw;
   animation: fairIn 0.45s both;
+}
+.career .career-window-body .official-story article > div > small {
+  color: #714227;
+}
+.career .career-window-body .encounter-sheet > article > p:only-child {
+  color: #fff0c5;
+  background: #21170fd9;
+  padding: 1em;
+  align-self: center;
 }
 .career .official-story article > :is(img, .local-portrait) {
   width: 21%;
@@ -366,6 +377,13 @@
   display: block;
   min-width: 0;
 }
+.career
+  .court-situation
+  :is(.party-tiles, .party-news, .court-book > p)
+  .historical-name {
+  --historical-ink: #ff9489;
+  text-shadow: none;
+}
 .career .court-tier {
   display: grid;
   gap: 7px;
@@ -489,11 +507,11 @@
 .career .dual .exp-place .exp-town {
   column-gap: 3px;
 }
-.career .market-bag .item-grid > div {
+.career .market-bag .item-grid {
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 @media (max-width: 900px) {
-  .career .market-bag .item-grid > div {
+  .career .market-bag .item-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }

@@ -1,3 +1,4 @@
+import { HistoricalText } from "./HistoricalName";
 import { fullOfficeName } from "../mandate";
 import { nextGrade, gradeGoal, grade, salaryFor } from "../grades";
 import { stamina, silver } from "../vitality";
@@ -182,13 +183,13 @@ export function passages(old: CareerState, n: CareerState, base: CareerState) {
         用餐: [
           "炉边新炊",
           "跑堂端来一碗热汤，两碟时蔬。喝到碗底，风尘也散了。",
-          backgrounds.town,
+          backgrounds.inn,
           "meal",
         ],
         住店: [
           "客舍听雨",
           "掌柜提灯领你上楼。夜雨敲瓦，一盏孤灯渐渐熄了。",
-          backgrounds.town,
+          backgrounds.inn,
           "inn",
         ],
       };
@@ -421,11 +422,15 @@ export function Passage({
           <header>
             <div>
               <small>{beat.period}</small>
-              <h1>{beat.title}</h1>
+              <h1>
+                <HistoricalText text={beat.title} />
+              </h1>
             </div>
             <strong>{"春夏秋冬"[k]}</strong>
           </header>
-          <p>{beat.line}</p>
+          <p>
+            <HistoricalText text={beat.line} />
+          </p>
           <dl>
             {beat.stats.map((x) => (
               <div key={x.label}>
@@ -448,7 +453,7 @@ export function Passage({
             <p>{beat.goal}</p>
           </aside>
           <footer>
-            {beat.eyebrow}
+            <HistoricalText text={beat.eyebrow} />
             <button onClick={next}>
               启程 <ChevronRight size={16} />
             </button>
@@ -487,9 +492,15 @@ export function Passage({
             之宝
           </span>
         )}
-        <small>{beat.eyebrow}</small>
-        <h1>{beat.title}</h1>
-        <p>{beat.line}</p>
+        <small>
+          <HistoricalText text={beat.eyebrow} />
+        </small>
+        <h1>
+          <HistoricalText text={beat.title} />
+        </h1>
+        <p>
+          <HistoricalText text={beat.line} />
+        </p>
         <button onClick={next}>
           {i + 1 < beats.length ? "继续" : "收下"}
           <ChevronRight size={17} />

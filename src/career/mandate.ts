@@ -17,6 +17,23 @@ export const policies = [
 ] as const;
 export const mandateSchema = z.strictObject({
   central: count,
+  granaries: z.record(z.string().max(20), count).optional(),
+  outlyingFunds: z
+    .record(z.string().regex(/^district-\d+(?:-\d+)?$/), count)
+    .optional(),
+  taxation: z
+    .record(
+      z.string().max(50),
+      z.union([
+        z.literal(2),
+        z.literal(10),
+        z.literal(15),
+        z.literal(25),
+        z.literal(40),
+      ]),
+    )
+    .optional(),
+  arrears: z.record(z.string().max(50), count).optional(),
   portfolio: z.int().min(-1).max(5),
   officeSince: count,
   provinceCommand: z.boolean().optional(),
@@ -80,12 +97,54 @@ export const seatName = (s: CareerState) => {
 };
 export const officeHall = (s: CareerState) =>
   seatName(s) === "县" ? "县署" : seatName(s);
-export const centralIncome = 240;
-const centralOffice = (s: CareerState) =>
+
+export const centralOffice = (s: CareerState) =>
   levelOfOffice(s) >= 16 ||
   s.expansion?.government?.officeLocationId === "capital";
-export const officeFunds = (s: CareerState) =>
-  centralOffice(s) ? getMandate(s).central : s.treasury.county;
+// 账本始终按县保存。治所沿用旧档实时余额，其余实县和代表县分别记账，交印时不重复入库。
+export function storedGrain(s: CareerState, id: string) {
+  const g = s.expansion!.government;
+  return g.counties[id as CountyId]?.grain ?? g.mandate?.granaries?.[id] ?? 200;
+}
+export function provision(s: CareerState) {
+  return districts(s).reduce(
+    (n, r) => n + Math.max(0, storedGrain(s, r.id) - 80),
+    0,
+  );
+}
+export function localFunds(s: CareerState, id: string) {
+  const g = s.expansion!.government;
+  return id === g.activeCountyId
+    ? s.treasury.county
+    : (g.counties[id as CountyId]?.treasury ??
+        g.mandate?.outlyingFunds?.[id] ??
+        600);
+}
+function writeFunds(s: CareerState, id: string, money: number) {
+  const g = s.expansion!.government;
+  if (id === g.activeCountyId) s.treasury.county = money;
+  const county = g.counties[id as CountyId];
+  if (county) county.treasury = money;
+  else ((g.mandate ??= getMandate(s)).outlyingFunds ??= {})[id] = money;
+}
+export function officeFunds(s: CareerState) {
+  if (!s.expansion?.government?.counties) return s.treasury.county;
+  if (centralOffice(s)) return getMandate(s).central;
+  return districts(s).reduce((n, r) => n + localFunds(s, r.id), 0);
+}
+export function fundOffice(s: CareerState, money: number, id?: string) {
+  const g = s.expansion!.government;
+  if (!Number.isSafeInteger(money) || money < 0) throw Error("入库银两无效");
+  if (!g?.counties) {
+    s.treasury.county += money;
+    return;
+  }
+  if (centralOffice(s)) (g.mandate ??= getMandate(s)).central += money;
+  else {
+    const k = id ?? g.activeCountyId;
+    writeFunds(s, k, localFunds(s, k) + money);
+  }
+}
 export function debit(s: CareerState, cost: number) {
   const g = s.expansion!.government;
   const reserve =
@@ -96,10 +155,20 @@ export function debit(s: CareerState, cost: number) {
     cost + reserve > officeFunds(s)
   )
     throw Error("任所库银不足");
-  if (centralOffice(s)) (g.mandate ??= getMandate(s)).central -= cost;
-  else {
+  if (!g?.counties) {
     s.treasury.county -= cost;
-    if (g?.counties) g.counties[g.activeCountyId].treasury = s.treasury.county;
+    return;
+  }
+  if (centralOffice(s)) {
+    (g.mandate ??= getMandate(s)).central -= cost;
+    return;
+  }
+  for (const r of districts(s)) {
+    if (!cost) break;
+    const balance = localFunds(s, r.id),
+      taken = Math.min(cost, balance);
+    writeFunds(s, r.id, balance - taken);
+    cost -= taken;
   }
 }
 // 每行两州，每州两县。既有县库与 district-* 编号均原样接续。
@@ -253,7 +322,7 @@ export function settleMandate(s: CareerState) {
   if (l < 11) return;
   const a = (g.mandate ??= getMandate(s));
   a.receipts = a.receipts.filter((r) => r.month >= s.month - 1);
-  if (l >= 16) a.central += centralIncome;
+  // 税入和固定开支由月末统一清算。
   a.trained = Math.min(a.trained, s.expansion!.military?.stores.recruits ?? 0);
   if (l === 17 && s.month > a.nextReport) {
     a.nextReport += 3;
@@ -269,7 +338,7 @@ export function settleMandate(s: CareerState) {
 export type Decree =
   | { kind: "领部" | "颁行"; index: number }
   | { kind: "兴修"; district: string }
-  | { kind: "募兵" | "练兵" | "输送" | "筹粮" | "面圣" };
+  | { kind: "募兵" | "练兵" | "输送" | "筹粮" | "调仓" | "面圣" };
 export function issueDecree(state: CareerState, order: Decree) {
   const s = structuredClone(state),
     { government: g, military: m, life } = s.expansion!,
@@ -331,7 +400,7 @@ export function issueDecree(state: CareerState, order: Decree) {
     result = "御览百司章奏，所陈皆允，信任 +4";
   } else {
     if (
-      !["募兵", "练兵", "输送", "筹粮"].includes(order.kind) ||
+      !["募兵", "练兵", "输送", "筹粮", "调仓"].includes(order.kind) ||
       (l !== 13 && l !== 15 && l !== 17)
     )
       throw Error("须奉命执掌军需。");
@@ -341,6 +410,21 @@ export function issueDecree(state: CareerState, order: Decree) {
       cost = 60;
       t.recruits += 50;
       result = "新兵五十入营";
+    } else if (order.kind === "调仓") {
+      let remaining = 100;
+      for (const r of districts(s)) {
+        const stock = storedGrain(s, r.id);
+        const draw = Math.min(remaining, Math.max(0, stock - 80));
+        if (!draw) continue;
+        const county = g.counties[r.id as CountyId];
+        if (county) county.grain -= draw;
+        else (a.granaries ??= {})[r.id] = stock - draw;
+        remaining -= draw;
+        if (!remaining) break;
+      }
+      if (remaining) throw Error("各县须留民粮八十石，可调仓粮不足百石。");
+      t.food += 100;
+      result = "属县仓粮一百石入营，军粮 +100";
     } else if (order.kind === "筹粮") {
       cost = 25;
       t.food += 100;

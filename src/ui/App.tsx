@@ -103,6 +103,7 @@ interface CampaignSession {
   date: string;
   food: number;
   blocked: boolean;
+  settleOnClose?: boolean;
   begin: () => void;
   advance: (seconds: number, speed: number) => void;
   save: () => void;
@@ -481,7 +482,7 @@ export function BattleDesk({
   };
   function saveSession() {
     ui.setPaused(true);
-    setModal("");
+    if (!world.result || !session?.settleOnClose) setModal("");
     session?.save();
   }
   const openMenu = () => {
@@ -493,6 +494,14 @@ export function BattleDesk({
     setModal(session ? "orders" : "menu");
   };
   const closeModal = () => {
+    if (
+      session?.settleOnClose &&
+      world.result &&
+      (modal === "report" || modal === "orders")
+    ) {
+      onExit();
+      return;
+    }
     if (modal === "camp" && world.training && deployRef.current) {
       deployRef.current.click();
       return;
