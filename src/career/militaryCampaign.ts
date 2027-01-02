@@ -44,6 +44,7 @@ const hostile = z.strictObject({
   id: key,
   county: key,
   kind: z.enum(["山匪", "叛军"]),
+  tier: z.int().min(1).max(5).optional(),
   troops: z.array(soldiers).min(1).max(2),
   known: z.boolean(),
 });

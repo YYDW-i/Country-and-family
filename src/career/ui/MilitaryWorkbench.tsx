@@ -1,3 +1,6 @@
+import { officeFunds } from "../mandate";
+import { silver } from "../vitality";
+import { SortableTable, useListSort } from "../../ui/SortableTable";
 import { jointAppointment, seniorCivil } from "../authority";
 import { useState } from "react";
 import { POSITIONS, RANKS } from "../catalog";
@@ -44,6 +47,30 @@ export function MilitaryWorkbench({
   const ids = chosen.filter((id) => m.office?.authorizedArmyIds.includes(id));
   const commanded = m.armies.filter((a) =>
     m.office?.authorizedArmyIds.includes(a.id),
+  );
+  const armies = useListSort(
+    commanded,
+    {
+      军团: (a) => a.name,
+      人数: (a) => strength(a),
+      训练: (a) => average(a, "training"),
+      经验: (a) => average(a, "experience"),
+      出战: (a) => a.battlesParticipated,
+      胜场: (a) => a.battlesWon,
+    },
+    "军团整备",
+    tab,
+  );
+  const reports = useListSort(
+    [...m.reports].reverse(),
+    {
+      月份: (r) => r.month,
+      军功: (r) => r.militaryMerit,
+      消耗: (r) => r.foodUsed,
+      归还: (r) => r.foodReturned,
+    },
+    "战后军档",
+    tab,
   );
   const ration = commanded
     .filter((a) => ids.includes(a.id))
@@ -111,7 +138,7 @@ export function MilitaryWorkbench({
           </div>
           <div className="career-balance-banner">
             <span>
-              军费 <b>{s.treasury.military} 两</b>
+              府库 <b>{silver(officeFunds(s))} 两</b>
             </span>
             <span>
               军粮 <b>{m.stores.food.toFixed(0)} 份</b>
@@ -182,7 +209,7 @@ export function MilitaryWorkbench({
               <p className="career-hint">
                 任书：{m.office.id} · 自第{m.office.appointedMonth}月任职 · 授权
                 {m.office.authorizedArmyIds.length}
-                支军团。军费取自上级存银，每月只呈请一次。
+                支军团。军需由府库支付。请拨每月一次，消耗 10 信任。
               </p>
               <div className="career-button-row">
                 <label>
@@ -200,7 +227,7 @@ export function MilitaryWorkbench({
                   onClick={() =>
                     update(
                       (w) => requestMilitaryFunding(w, amount),
-                      "军费已拨入军营",
+                      "军费已拨入府库",
                     )
                   }
                 >
@@ -294,7 +321,8 @@ export function MilitaryWorkbench({
               当前任书未授领军权。军需职不得指挥军团。
             </p>
           )}
-          {commanded.map((a) => (
+          {armies.controls}
+          {armies.rows.map((a) => (
             <article className="career-offer" key={a.id}>
               <h3>
                 {a.name} <span>{strength(a)} / 600 人</span>
@@ -328,7 +356,7 @@ export function MilitaryWorkbench({
                   disabled={
                     strength(a) >= 600 ||
                     m.stores.recruits <= 0 ||
-                    s.treasury.military < 2 ||
+                    officeFunds(s) < 2 ||
                     m.stores.food < 1 ||
                     m.monthlyActions.includes("recruit-" + s.month + "-" + a.id)
                   }
@@ -342,7 +370,7 @@ export function MilitaryWorkbench({
                             300,
                             600 - strength(a),
                             m.stores.recruits,
-                            Math.floor(w.treasury.military / 2),
+                            Math.floor(officeFunds(w) / 2),
                             Math.floor(m.stores.food),
                           ),
                         ),
@@ -370,7 +398,7 @@ export function MilitaryWorkbench({
               </div>
               <details>
                 <summary>兵员与历次战役档案</summary>
-                <table className="career-table">
+                <SortableTable className="career-table">
                   <thead>
                     <tr>
                       <th>兵员组</th>
@@ -389,12 +417,25 @@ export function MilitaryWorkbench({
                       </tr>
                     ))}
                   </tbody>
-                </table>
-                {a.history.map((h, i) => (
-                  <p key={i}>
-                    {h.won ? "告捷" : "失利"} · 损失{h.losses}人
-                  </p>
-                ))}
+                </SortableTable>
+                {!!a.history.length && (
+                  <SortableTable className="career-table">
+                    <thead>
+                      <tr>
+                        <th>战果</th>
+                        <th>损失人数</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {a.history.map((h, i) => (
+                        <tr key={i}>
+                          <td>{h.won ? "告捷" : "失利"}</td>
+                          <td>{h.losses}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </SortableTable>
+                )}
               </details>
             </article>
           ))}
@@ -482,7 +523,8 @@ export function MilitaryWorkbench({
                 </div>
                 <p>
                   每营调粮为现员人数加 200 份，合计 {ration}{" "}
-                  份。战时钱款单列，可征兵、筑垒、运粮和拆合军团。战后原兵归建，临时兵与战场钱款不带回。
+                  份。本役最多可用府库 {silver(Math.min(1000, officeFunds(s)))}{" "}
+                  两，战后按实际用款结账。可征兵、筑垒、运粮和拆合军团。战后原兵归建，临时兵不带回。
                 </p>
                 <small>
                   {plan.days >= 1 && plan.days <= 365
@@ -519,9 +561,10 @@ export function MilitaryWorkbench({
           )}
         </>
       )}
+      {tab === "reports" && reports.controls}
       {tab === "reports" &&
         (m.reports.length ? (
-          [...m.reports].reverse().map((r) => (
+          reports.rows.map((r) => (
             <article className="career-offer" key={r.requestId}>
               <small>
                 第{r.month}月 · {r.requestId}
@@ -533,14 +576,26 @@ export function MilitaryWorkbench({
                 军功{r.militaryMerit} · 军粮消耗{r.foodUsed} / 归还
                 {r.foodReturned}份
               </p>
-              <ul>
-                {r.armies.map((a) => (
-                  <li key={a.id}>
-                    {m.armies.find((b) => b.id === a.id)?.name}：战前{a.before}
-                    ，幸存{a.survivors}，战损{a.losses}
-                  </li>
-                ))}
-              </ul>
+              <SortableTable className="career-table">
+                <thead>
+                  <tr>
+                    <th>军团</th>
+                    <th>战前</th>
+                    <th>幸存</th>
+                    <th>战损</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {r.armies.map((a) => (
+                    <tr key={a.id}>
+                      <td>{m.armies.find((b) => b.id === a.id)?.name}</td>
+                      <td>{a.before}</td>
+                      <td>{a.survivors}</td>
+                      <td>{a.losses}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </SortableTable>
               <p>{r.meritFacts.join("；")}</p>
               <details>
                 <summary>真实战场纪要</summary>

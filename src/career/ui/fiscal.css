@@ -1,0 +1,202 @@
+.fiscal-desk {
+  font-variant-numeric: tabular-nums;
+}
+.fiscal-desk header,
+.fiscal-metrics span {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+.fiscal-desk header {
+  justify-content: space-between;
+  margin-bottom: 0.55rem;
+}
+.council .desk-body .fiscal-desk h3 {
+  margin: 0;
+}
+.fiscal-metrics,
+.fiscal-balance,
+.tax-options {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: clamp(6px, 1vw, 18px);
+}
+.fiscal-metrics > div {
+  color: #63381f;
+  background: linear-gradient(125deg, #faefd4, #f0d4a6);
+  padding: 0.7em 1em;
+  border: 1px solid #c9a06c;
+}
+.fiscal-metrics > div:last-child {
+  background: linear-gradient(125deg, #28544a, #153831);
+  color: #ffedbd;
+  border-color: #324c3c;
+}
+.fiscal-metrics strong {
+  display: block;
+  font-size: 1.45em;
+  margin-top: 0.2em;
+  white-space: nowrap;
+}
+.fiscal-balance {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 0.8em auto;
+}
+.fiscal-balance > div {
+  padding: 0 0.65em;
+}
+.fiscal-balance > div + div {
+  border-left: 1px solid #b9965e;
+}
+.fiscal-balance h4 {
+  margin: 0;
+  color: #863f23;
+  letter-spacing: 0.12em;
+  font:
+    600 1.22em KaiTi,
+    serif;
+}
+.fiscal-balance dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.3em;
+  margin: 0.55em 0 0;
+}
+.fiscal-balance dd {
+  margin: 0;
+  text-align: right;
+  font-weight: 600;
+}
+.fiscal-counties {
+  overflow: auto;
+  max-height: 30vh;
+  margin-bottom: 0.55em;
+}
+.career .fiscal-counties table {
+  white-space: nowrap;
+  width: 100%;
+  border-collapse: collapse;
+  color: #472d1e;
+  text-align: right;
+  font-size: 0.98em;
+}
+.career .fiscal-counties :is(td, th) {
+  border-bottom: 1px solid #c9a970;
+  padding: 0.4em;
+  text-align: right;
+}
+.career .fiscal-counties th {
+  position: sticky;
+  top: 0;
+  background: #ecd3a7;
+  color: #613b26;
+  z-index: 1;
+}
+.career .fiscal-counties :is(td, th):first-child {
+  text-align: left;
+}
+.fiscal-counties tbody tr:nth-child(even) {
+  background: #b17c3920;
+}
+.career .desk-body .fiscal-desk small {
+  color: #705033;
+}
+.tax-options {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  margin: 2em 0;
+}
+.career .tax-options button {
+  display: grid;
+  gap: 0.75em;
+  place-content: center;
+  background: linear-gradient(#fff6e1, #f1d8ad);
+  color: #65371d;
+  min-height: 23vh;
+  font-size: 1.08em;
+  padding: 1em 0.1em;
+  box-shadow: 0 3px 6px #552b1f28;
+}
+.career .tax-options button[aria-pressed="true"] {
+  background: #21493d;
+  color: #fff3d4;
+}
+.career .tax-options button:hover {
+  background: #813e25;
+  color: #fff3d4;
+}
+.tax-options strong {
+  font-size: 1.65em;
+}
+.tax-options span:first-child {
+  font:
+    600 1.48em KaiTi,
+    serif;
+}
+@media (max-width: 1050px) {
+  .fiscal-metrics > div {
+    padding: 0.55em;
+  }
+  .fiscal-balance > div {
+    padding: 0 0.25em;
+  }
+  .fiscal-balance {
+    font-size: 0.93em;
+  }
+  .fiscal-metrics strong {
+    font-size: 1.2em;
+  }
+}
+
+.career .council:is([data-page="收支表"], [data-page="税率调整"]) {
+  width: min(1090px, 92vw);
+}
+.career .council[data-page="收支表"] .desk-body {
+  padding: 0.55em 1.35em;
+}
+.career .council .fiscal-desk header button {
+  padding: 0.25em 0.8em;
+  min-height: 26px;
+}
+.career .council .fiscal-desk .fiscal-balance h4 {
+  margin: 0;
+}
+.career .council .fiscal-desk .fiscal-counties table {
+  margin: 0;
+}
+.career .council .fiscal-counties thead button.column-sort {
+  border: none;
+  background: none;
+  box-shadow: none;
+  padding: 0;
+  color: inherit;
+  text-align: inherit;
+}
+.career .council .fiscal-counties td,
+.career .council .fiscal-counties th {
+  padding: 0.23em 0.58em;
+}
+@media (max-height: 850px) {
+  .fiscal-desk header {
+    margin-bottom: 0.35em;
+  }
+  .fiscal-metrics > div {
+    padding: 0.35em 0.85em;
+  }
+  .fiscal-metrics strong {
+    margin-top: 0;
+    font-size: 1.27em;
+  }
+  .fiscal-balance {
+    margin: 0.5em auto;
+  }
+  .fiscal-balance dl {
+    gap: 0.12em;
+    margin-top: 0.22em;
+  }
+  .fiscal-counties {
+    margin-bottom: 0.15em;
+  }
+  .career .council .fiscal-counties :is(th, td) {
+    padding: 0.16em 0.4em;
+  }
+}

@@ -73,7 +73,7 @@ export function FirstTown({
   const current = here(s),
     pending = atlas.find((a) => a.id === s.voyage?.to);
   const encounter = localEncounter(s),
-    face = guests.find((g) => g.id === encounter?.id) ?? guests[0];
+    face = guests.find((g) => g.id === encounter?.id);
   const go = (where: Place, id = "") => {
     invite(id);
     move(where);
@@ -82,15 +82,20 @@ export function FirstTown({
   const exit = () => go("城镇");
   useEffect(() => {
     const escape = (ev: KeyboardEvent) => {
-      if (!s.ui.panel && ev.key === "Escape" && (map || scene !== "城镇")) {
+      if (
+        !ev.defaultPrevented &&
+        !s.ui.panel &&
+        ev.key === "Escape" &&
+        (map || scene !== "城镇")
+      ) {
         ev.preventDefault();
         ev.stopPropagation();
         if (map) showMap(false);
         else exit();
       }
     };
-    window.addEventListener("keydown", escape, true);
-    return () => window.removeEventListener("keydown", escape, true);
+    document.addEventListener("keydown", escape);
+    return () => document.removeEventListener("keydown", escape);
   });
   const commit = (n: typeof s) => {
     if (worldMonth(n) !== worldMonth(s) || (scene === "自宅" && !atHome(n)))
@@ -153,15 +158,17 @@ export function FirstTown({
   const hall = ["衙门", "提学试院", "贡院"].includes(scene);
   const rightHall = scene === building && trip && !trip.travel;
   const portrait =
-    scene === "郊外" || scene === "见闻"
-      ? backgrounds.river
-      : scene === "军营"
-        ? backgrounds.camp
-        : scene === "皇城"
-          ? backgrounds.court
-          : hall
-            ? backgrounds.office
-            : backgrounds.town;
+    scene === "客栈"
+      ? backgrounds.inn
+      : scene === "郊外" || scene === "见闻"
+        ? backgrounds.river
+        : scene === "军营"
+          ? backgrounds.camp
+          : scene === "皇城"
+            ? backgrounds.court
+            : hall
+              ? backgrounds.office
+              : backgrounds.town;
   const shop: [Place | "书斋", typeof Castle][] = [
     civil ? ["书斋", BookOpen] : ["军营", Flag],
     ["衙门", Landmark],
@@ -254,6 +261,14 @@ export function FirstTown({
           <div className="watch-sky" />
           {scene === "自宅" ? (
             <Estate s={s} commit={commit} open={open} exit={exit} />
+          ) : scene === "客栈" ? (
+            <Inn
+              s={s}
+              initialGuest={guest}
+              people={guests.filter((g) => guestSite(s, g.id) === scene)}
+              commit={commit}
+              exit={exit}
+            />
           ) : (
             <>
               <nav className="districts" aria-label="城镇去处">
@@ -356,6 +371,7 @@ export function FirstTown({
                   {!done("tale")
                     ? pin(tale[0], () => go("见闻"))
                     : encounter &&
+                      face &&
                       pin(encounter.title, () =>
                         go(guestSite(s, encounter.id), encounter.id),
                       )}
@@ -405,8 +421,6 @@ export function FirstTown({
                     </button>
                   </nav>
                 </>
-              ) : scene === "客栈" ? (
-                <Inn s={s} commit={commit} />
               ) : scene === "郊外" ? (
                 <>
                   <div className="estate-ribbon">

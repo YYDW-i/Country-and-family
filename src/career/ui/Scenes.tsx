@@ -1,9 +1,10 @@
 import { recruitGuest } from "../departments";
 import { biography } from "../biographies";
 import { Bag } from "./Bag";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ChevronRight, MessageCircle } from "lucide-react";
 import { PersonPortrait } from "./PersonPortrait";
+import { HistoricalName, HistoricalText } from "./HistoricalName";
 import { identityOf } from "./PersonalScroll";
 import { backgrounds, portraits } from "./assets";
 import type { CareerState, CareerPerson } from "../types";
@@ -19,6 +20,26 @@ import { here } from "../journey";
 import { takeDay, type Outing } from "../streets";
 import { FOCUSES } from "../catalog";
 import { ageLabel } from "../household";
+
+// 过场和地图先在 window 捕获按键，内层场景再逐级返回。
+export function useSceneBack(s: CareerState, back: () => void) {
+  useEffect(() => {
+    if (
+      s.ui.panel ||
+      s.expansion?.life.family.some((r) => r.alive && r.needsName)
+    )
+      return;
+    function escape(event: KeyboardEvent) {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      event.preventDefault();
+      event.stopPropagation();
+      back();
+    }
+    document.addEventListener("keydown", escape, true);
+    return () => document.removeEventListener("keydown", escape, true);
+  }, [s, back]);
+}
+
 export function Scenery({ area }: { area: number }) {
   return (
     <div
@@ -73,9 +94,17 @@ export function Neighbours({
   const choose = (id: string) => {
     see(id);
     view(false);
+    shop("");
     setLine(-1);
     tell("");
   };
+  useSceneBack(s, () => {
+    if (!npc) exit();
+    else if (profile) view(false);
+    else if (seller) shop("");
+    else if (line >= 0) setLine(-1);
+    else choose("");
+  });
   const act = (a: Outing) => {
     try {
       const n = s.prologue
@@ -125,11 +154,14 @@ export function Neighbours({
       >
         <div className={"face-card" + (!line ? " listening" : "")}>
           <PersonPortrait person={npc} />
-          <b>{npc.name}</b>
+          <b>
+            <HistoricalName person={npc} />
+          </b>
         </div>
         <article>
           <small>
-            {line ? npc.name : s.player.name}　·　{here(s).name}
+            {line ? <HistoricalName person={npc} /> : s.player.name}　·　
+            {here(s).name}
           </small>
           <p>
             {line
@@ -172,7 +204,11 @@ export function Neighbours({
             )}
             <button onClick={() => setLine(-1)}>告辞</button>
           </div>
-          {notice && <small>{notice}</small>}
+          {notice && (
+            <small>
+              <HistoricalText text={notice} />
+            </small>
+          )}
         </article>
         <div className={"face-card" + (line ? " listening" : "")}>
           <img alt="" src={identityOf(s).portrait} />
@@ -206,7 +242,7 @@ export function Neighbours({
                   {v.id === meeting?.id ? "相逢" : v.met ? "故交" : "路人"}
                 </small>
                 <b>
-                  {v.name}
+                  <HistoricalName person={v} />
                   <em>
                     {ageLabel(v.age)} · {v.age} 岁
                   </em>
@@ -239,7 +275,9 @@ export function Neighbours({
         <div className="conversation">
           <div className="face-card">
             <PersonPortrait person={npc} />
-            <b>{npc.name}</b>
+            <b>
+              <HistoricalName person={npc} />
+            </b>
           </div>
           <nav>
             <button onClick={() => view(true)}>查看</button>
@@ -287,21 +325,28 @@ export function Neighbours({
               {story?.title ?? npc.specialty} · {npc.personality}
             </small>
             <h3>
-              {npc.name}　{npc.age} 岁
+              <HistoricalName person={npc} />　{npc.age} 岁
             </h3>
             <p>
               好感 {npc.affection}　信任 {npc.trust}
             </p>
             <p>
-              {notice ||
-                (partner
-                  ? "婚约需好感 65、信任 45 和 8 两家财。"
-                  : "请教、探访或完成对话均占一个时段。")}
+              {notice ? (
+                <HistoricalText text={notice} />
+              ) : partner ? (
+                "婚约需好感 65、信任 45 和 8 两家财。"
+              ) : (
+                "请教、探访或完成对话均占一个时段。"
+              )}
             </p>
           </div>
         </div>
       )}
-      {!npc && notice && <div className="estate-caption">{notice}</div>}
+      {!npc && notice && (
+        <div className="estate-caption">
+          <HistoricalText text={notice} />
+        </div>
+      )}
     </section>
   );
 }
@@ -323,7 +368,9 @@ export function CharacterSheet({
           {npc.location}　·　{ageLabel(npc.age)} {npc.age} 岁　·　
           {npc.personality}
         </small>
-        <h2>{npc.name}</h2>
+        <h2>
+          <HistoricalName person={npc} />
+        </h2>
         <p>
           {npc.specialty}　／　{npc.stance}
         </p>
@@ -339,7 +386,9 @@ export function CharacterSheet({
         </p>
         <div className="bio-box">
           <strong>人物简介</strong>
-          <p>{biography(npc).text}</p>
+          <p>
+            <HistoricalText text={biography(npc).text} />
+          </p>
           <small>{biography(npc).source}</small>
         </div>
         <button onClick={close}>返回</button>
@@ -426,7 +475,12 @@ export function Hosts({
             <small>{v.action ? "有事" : "问候"}</small>
             <b>
               {v.name}
-              {v.officer && " · " + v.officer.name}
+              {v.officer && (
+                <>
+                  {" "}
+                  · <HistoricalName person={v.officer} />
+                </>
+              )}
               <em>{face(v, i).age} 岁</em>
             </b>
           </button>
@@ -471,13 +525,18 @@ export function Talk({
     <div className="scene-dialogue" role="dialog" aria-label={title}>
       <div className={"face-card" + (player ? " listening" : "")}>
         <PersonPortrait person={npc} />
-        <b>{npc.name}</b>
+        <b>
+          <HistoricalName person={npc} />
+        </b>
       </div>
       <article>
         <small>
-          {player ? s.player.name : npc.name}　／　{title}
+          {player ? s.player.name : <HistoricalName person={npc} />}　／　
+          {title}
         </small>
-        <p key={line}>{line}</p>
+        <p key={line}>
+          <HistoricalText text={line} />
+        </p>
         <div className="place-actions">{children}</div>
       </article>
       <div className={"face-card" + (!player ? " listening" : "")}>

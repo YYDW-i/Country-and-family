@@ -21,6 +21,7 @@ import {
 } from "../persistence";
 import { dateLabel } from "./Primitives";
 import { backgrounds, portraits } from "./assets";
+import { useListSort } from "../../ui/SortableTable";
 
 export function SavePanel({
   state,
@@ -46,6 +47,18 @@ export function SavePanel({
       };
     }
   }, [revision]);
+  const archive = useListSort(
+    slots.filter((slot) => slot.kind === tab),
+    {
+      卷号: (x) => Number(x.id.split("-")[1]),
+      卷名: (x) => (x.empty ? null : x.name),
+      姓名: (x) => x.playerName,
+      月份: (x) => (x.empty || x.corrupt ? null : x.month),
+      保存时间: (x) => x.savedAt,
+    },
+    "卷宗",
+    tab,
+  );
   const run = (fn: () => void) => {
     try {
       fn();
@@ -95,118 +108,116 @@ export function SavePanel({
             {error}
           </p>
         )}
+        {archive.controls}
         <div className="folio-list">
-          {slots
-            .filter((slot) => slot.kind === tab)
-            .map((slot) => (
-              <div className="folio" key={slot.id} data-empty={slot.empty}>
-                <em>{slot.id.split("-")[1].padStart(2, "0")}</em>
-                {slot.empty ? (
-                  <Feather size={24} />
-                ) : (
-                  <img
-                    src={
-                      slot.art
-                        ? portraits[slot.art]
-                        : (backgrounds[
-                            slot.scene as keyof typeof backgrounds
-                          ] ?? backgrounds.office)
-                    }
-                    alt=""
-                  />
+          {archive.rows.map((slot) => (
+            <div className="folio" key={slot.id} data-empty={slot.empty}>
+              <em>{slot.id.split("-")[1].padStart(2, "0")}</em>
+              {slot.empty ? (
+                <Feather size={24} />
+              ) : (
+                <img
+                  src={
+                    slot.art
+                      ? portraits[slot.art]
+                      : (backgrounds[slot.scene as keyof typeof backgrounds] ??
+                        backgrounds.office)
+                  }
+                  alt=""
+                />
+              )}
+              <div className="folio-title">
+                <b title={slot.name}>{slot.empty ? "空白卷宗" : slot.name}</b>
+                {!slot.empty && !slot.corrupt && (
+                  <>
+                    <span>
+                      {slot.playerName}　·　{slot.chapter}　
+                      {slot.recovered ? "备份恢复" : ""}
+                    </span>
+                    <small>
+                      {slot.journeyDate ?? dateLabel(slot.month)}　/　
+                      {new Date(slot.savedAt).toLocaleString("zh-CN", {
+                        hour12: false,
+                      })}
+                    </small>
+                  </>
                 )}
-                <div className="folio-title">
-                  <b title={slot.name}>{slot.empty ? "空白卷宗" : slot.name}</b>
-                  {!slot.empty && !slot.corrupt && (
-                    <>
-                      <span>
-                        {slot.playerName}　·　{slot.chapter}　
-                        {slot.recovered ? "备份恢复" : ""}
-                      </span>
-                      <small>
-                        {slot.journeyDate ?? dateLabel(slot.month)}　/　
-                        {new Date(slot.savedAt).toLocaleString("zh-CN", {
-                          hour12: false,
-                        })}
-                      </small>
-                    </>
-                  )}
-                </div>
-                <div className="folio-actions">
-                  {state && slot.kind === "manual" && (
+              </div>
+              <div className="folio-actions">
+                {state && slot.kind === "manual" && (
+                  <button
+                    className={slot.empty ? "ink-main" : "ink-replace"}
+                    aria-label={`保存到手动槽${slot.id.split("-")[1]}`}
+                    onClick={() =>
+                      run(() => {
+                        if (
+                          !slot.empty &&
+                          !window.confirm(
+                            `覆盖「${slot.name}」？原卷宗将备份。`,
+                          )
+                        )
+                          return;
+                        saveCareerSlot(
+                          {
+                            ...state,
+                            ui: {
+                              ...state.ui,
+                              draft: { ...state.ui.draft, saveName: name },
+                            },
+                          },
+                          slot.id,
+                          name,
+                        );
+                        onMessage("卷宗已保存");
+                      })
+                    }
+                  >
+                    <PenTool size={16} />
+                    {slot.empty ? "落笔" : "覆盖"}
+                  </button>
+                )}
+                {!slot.empty && (
+                  <>
                     <button
-                      className={slot.empty ? "ink-main" : "ink-replace"}
-                      aria-label={`保存到手动槽${slot.id.split("-")[1]}`}
+                      className="ink-main"
+                      disabled={slot.corrupt}
+                      aria-label={`读取${slot.kind === "manual" ? "手动槽" : "自动槽"}${slot.id.split("-")[1]}`}
                       onClick={() =>
                         run(() => {
                           if (
-                            !slot.empty &&
+                            state &&
                             !window.confirm(
-                              `覆盖「${slot.name}」？原卷宗将备份。`,
+                              "读取卷宗将替换当前未保存进度，确认读取？",
                             )
                           )
                             return;
-                          saveCareerSlot(
-                            {
-                              ...state,
-                              ui: {
-                                ...state.ui,
-                                draft: { ...state.ui.draft, saveName: name },
-                              },
-                            },
-                            slot.id,
-                            name,
-                          );
-                          onMessage("卷宗已保存");
+                          onLoad(loadCareerSlot(slot.id));
                         })
                       }
                     >
-                      <PenTool size={16} />
-                      {slot.empty ? "落笔" : "覆盖"}
+                      <BookOpen size={17} /> 读取
                     </button>
-                  )}
-                  {!slot.empty && (
-                    <>
-                      <button
-                        className="ink-main"
-                        disabled={slot.corrupt}
-                        aria-label={`读取${slot.kind === "manual" ? "手动槽" : "自动槽"}${slot.id.split("-")[1]}`}
-                        onClick={() =>
-                          run(() => {
-                            if (
-                              state &&
-                              !window.confirm(
-                                "读取卷宗将替换当前未保存进度，确认读取？",
-                              )
-                            )
-                              return;
-                            onLoad(loadCareerSlot(slot.id));
-                          })
-                        }
-                      >
-                        <BookOpen size={17} /> 读取
-                      </button>
-                      <button
-                        className="ink-remove"
-                        title="删除卷宗"
-                        disabled={slot.empty}
-                        aria-label={`删除${slot.id}`}
-                        onClick={() =>
-                          run(() => {
-                            if (window.confirm(`删除「${slot.name}」？`)) {
-                              deleteCareerSlot(slot.id);
-                              onMessage("卷宗已删除");
-                            }
-                          })
-                        }
-                      >
-                        <Trash2 size={17} />
-                      </button>
-                    </>
-                  )}
-                </div>
+                    <button
+                      className="ink-remove"
+                      title="删除卷宗"
+                      disabled={slot.empty}
+                      aria-label={`删除${slot.id}`}
+                      onClick={() =>
+                        run(() => {
+                          if (window.confirm(`删除「${slot.name}」？`)) {
+                            deleteCareerSlot(slot.id);
+                            onMessage("卷宗已删除");
+                          }
+                        })
+                      }
+                    >
+                      <Trash2 size={17} />
+                    </button>
+                  </>
+                )}
               </div>
-            ))}
+            </div>
+          ))}
         </div>
       </section>
       <aside>

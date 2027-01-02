@@ -155,7 +155,7 @@ export const HISTORICAL_PEOPLE: HistoricalTemplate[] = [
     "李靖",
     "唐，担任统帅并有军事履历",
     [86, 76, 97, 72, 94],
-    "军务熟练：战前整备成本−8%，仅在合法军费额度内。",
+    "军务熟练：战前整备成本−8%，由任所府库支付。",
     "军务",
     [["readiness", 8, "percent"]],
   ),

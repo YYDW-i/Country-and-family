@@ -49,10 +49,11 @@ export function CareerBattleView({
     return checkpointCareerBattle(live);
   }
   function settle() {
-    update(
-      () => settleCareerBattle(snapshot(), request.id),
-      "战后损益已一次结算",
-    );
+    update((current) => {
+      if (current.expansion?.military.pending?.request.id !== request.id)
+        return current;
+      return settleCareerBattle(snapshot(), request.id);
+    }, "战后损益已一次结算");
   }
   return (
     <BattleDesk
@@ -77,6 +78,7 @@ export function CareerBattleView({
           target: request.objective.facilityId,
         },
         blocked: !!state.ui.panel,
+        settleOnClose: !!request.campaign,
         begin: () => beginDeployment(p),
         advance: (dt, speed) => {
           fraction.current += dt * speed * 10;
@@ -132,7 +134,7 @@ export function CareerBattleView({
                   : request.campaign
                     ? "各部兵额按出征名册核定。军费仅供在大本营收拢本部溃兵，战后按幸存者归建。"
                     : request.plan
-                      ? "原营兵员按出身归建。战时新募与战场钱款只在本役使用。"
+                      ? "原营兵员按出身归建。战时新募只在本役使用，军费结算时实扣府库。"
                       : "奉令出征期间编制固定。存档会保留军团位置、军令队列和战役进度。"}
               </p>
               <div className="inline-actions exit-actions">

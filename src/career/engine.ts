@@ -1,5 +1,5 @@
 import { spendStrength } from "./vitality";
-import { centralIncome, levelOfOffice } from "./mandate";
+import { officeFunds } from "./mandate";
 import { jointLevel } from "./authority";
 import {
   preparePetition,
@@ -17,7 +17,7 @@ import {
   RANKS,
 } from "./catalog";
 import { salaryFor } from "./grades";
-import { economy, artisanWages } from "./departments";
+import { fiscalStatement, settleTreasury } from "./finance";
 import { clockIn } from "./workday";
 import { eligibleForOffice, onGovernmentAppointment } from "./government";
 import { specialtyEffects } from "./life";
@@ -472,16 +472,11 @@ export function resolveTask(
   return s;
 }
 export function previewMonth(state: CareerState): MonthPreview {
-  const wages = state.expansion ? artisanWages(state) : 0,
+  const sheet = state.expansion ? fiscalStatement(state) : undefined,
     a = state.expansion?.government.affairs;
   const salary = salaryFor(state),
     householdCost = Math.min(state.treasury.household + salary, 6);
-  const inMinistry = !!state.expansion && levelOfOffice(state) >= 16;
-  const countyIncome = inMinistry
-      ? centralIncome
-      : state.expansion?.government?.bureau
-        ? economy(state).income
-        : 120,
+  const countyIncome = sheet?.income ?? 120,
     allocated =
       state.budget.relief +
       state.budget.works +
@@ -492,7 +487,7 @@ export function previewMonth(state: CareerState): MonthPreview {
     countyExpense = capital ? 0 : allocated;
   if (nationalExpense > state.treasury.national)
     throw new Error("国库余额不足，不能结算");
-  if (countyExpense > state.treasury.county + countyIncome)
+  if (countyExpense > officeFunds(state) + countyIncome)
     throw new Error("县库余额不足，不能结算");
   const overdueTaskIds = state.tasks
     .filter(
@@ -518,7 +513,7 @@ export function previewMonth(state: CareerState): MonthPreview {
     ...(state.expansion
       ? {
           publicPaid:
-            wages +
+            (sheet?.paid ?? 0) +
             (a?.month === state.month ? a.paid : 0) +
             (state.expansion.government.mandate?.receipts ?? [])
               .filter((r) => r.month === state.month)
@@ -548,10 +543,7 @@ export function previewMonth(state: CareerState): MonthPreview {
     countyEffects: effects,
     householdAfter: state.treasury.household + salary - householdCost,
     countyAfter:
-      state.treasury.county +
-      (inMinistry ? 0 : countyIncome) -
-      countyExpense -
-      (inMinistry || capital ? 0 : wages),
+      officeFunds(state) + (sheet?.net ?? countyIncome) - countyExpense,
     warnings: overdueTaskIds.length
       ? [
           `${overdueTaskIds.length}件公务未办，月结后登记逾期并复查，不会立即终结生涯`,
@@ -574,7 +566,8 @@ export function advanceMonth(
   const preview = previewMonth(state),
     s = clone(state);
   s.treasury.household = preview.householdAfter;
-  s.treasury.county = preview.countyAfter;
+  if (s.expansion) settleTreasury(s, preview.countyExpense);
+  else s.treasury.county = preview.countyAfter;
   s.treasury.national -= preview.nationalExpense ?? 0;
   for (const key of Object.keys(s.county) as (keyof CountyIndicators)[])
     s.county[key] += preview.countyEffects[key];

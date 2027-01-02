@@ -1,9 +1,11 @@
+import { HistoricalName } from "./HistoricalName";
 import { Backpack } from "lucide-react";
 import { Bag } from "./Bag";
 import { kinship } from "../household";
 import { stamina, silver } from "../vitality";
 import { fullOfficeName } from "../mandate";
 import { Chronicle } from "./Years";
+import { useListSort } from "../../ui/SortableTable";
 import { officeFunds, seatName } from "../mandate";
 import { Factions, CourtOffices, type CourtUpdate } from "./Factions";
 import { timeOf, phases, worldMonth } from "../journey";
@@ -169,6 +171,17 @@ export function PersonalScroll({
     o = s.prologue,
     { identity, portrait, army, pos } = identityOf(s);
   const l = s.expansion?.life;
+  const relatives = useListSort(
+    l?.family ?? [],
+    {
+      姓名: (r) => r.name,
+      年龄: (r) => (r.alive ? r.age : null),
+      亲情: (r) => (r.alive ? r.affection : null),
+      健康: (r) => (r.alive ? Math.round(r.health) : null),
+    },
+    "家书",
+    page,
+  );
   const facts = [
     ["姓名", p.name],
     ["年龄", p.age + " 岁"],
@@ -260,10 +273,11 @@ export function PersonalScroll({
         ) : page === 1 ? (
           <>
             <h3>家书与亲属</h3>
-            {l?.family.map((r) => (
+            {relatives.controls}
+            {relatives.rows.map((r) => (
               <p key={r.id}>
                 <b>
-                  {kinship(r)} · {r.name}
+                  {kinship(r)} · <HistoricalName name={r.name} />
                 </b>
                 　
                 {r.alive
@@ -393,7 +407,7 @@ export function CourtSituation({
       rows: [
         ["军功", p.militaryMerit],
         ["授权军团", (army?.authorizedArmyIds.length ?? 0) + " 支"],
-        ["军费", s.treasury.military + " 两"],
+        ["任所府库", silver(officeFunds(s)) + " 两"],
       ],
       detail:
         (army?.title ?? "无军职") +

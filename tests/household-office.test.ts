@@ -1,3 +1,4 @@
+import { officeFunds } from "../src/career/mandate";
 import { readFileSync } from "node:fs";
 import { it, expect } from "vitest";
 import { serializeCareer, deserializeCareer } from "../src/career/persistence";
@@ -148,6 +149,7 @@ it("军费、兵额及整编可存读，不能越过军令调动别营", () => {
   s.player.abilities.leadership = 80;
   s = onGovernmentAppointment(applyMilitaryOffice(s, "command"));
   s = startDuty(advanceFullMonth(s, s.month));
+  const original = officeFunds(s);
   s = requestMilitaryFunding(s, 500);
   const m = s.expansion!.military,
     army = m.office!.authorizedArmyIds[0];
@@ -161,7 +163,8 @@ it("军费、兵额及整编可存读，不能越过军令调动别营", () => {
   for (const kind of ["裁军", "征兵", "请调武官", "组建军团"] as const)
     s = roundTrip(issueDirective(s, { kind, army }));
   expect(total(s)).toBe(before);
-  expect(s.treasury.military).toBe(330);
+  expect(officeFunds(s)).toBe(original + 330);
+  expect(s.treasury.military).toBe(0);
   const raised = s.expansion!.military.armies.at(-1)!;
   expect(raised.name).toContain("新编");
   expect(raised.id).not.toBe(army);

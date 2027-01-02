@@ -1,3 +1,5 @@
+import { HistoricalName } from "./HistoricalName";
+import { SortableTable } from "../../ui/SortableTable";
 import { Chronicle, useYear } from "./Years";
 import { stamina, silver } from "../vitality";
 import { nextGrade, gradeGoal, salaryFor } from "../grades";
@@ -592,13 +594,18 @@ export function PersonWorkbench({ state: s, update }: Props) {
   return (
     <div className="career-person-detail">
       {portraits[person.id] && (
-        <img src={portraits[person.id]} alt={`${person.name}独立半身立绘`} />
+        <img
+          src={portraits[person.id]}
+          alt={`$<HistoricalName name={person.name}/>独立半身立绘`}
+        />
       )}
       <article>
         <small>
           {person.historical ? "跨时代架空同世 · 历史原型" : "大晟人物"}
         </small>
-        <h3>{person.name}</h3>
+        <h3>
+          <HistoricalName name={person.name} />
+        </h3>
         <p>
           {title} / {person.age} 岁 / {person.personality}
         </p>
@@ -702,6 +709,7 @@ export function RecordWorkbench({ state: s }: Props) {
 }
 
 export function LedgerWorkbench({ state: s }: Props) {
+  const appointed = !!(s.player.positionId || s.expansion?.military.office);
   const { tabs, entries } = useYear(s, s.monthlyLedger);
   return (
     <>
@@ -710,24 +718,27 @@ export function LedgerWorkbench({ state: s }: Props) {
           家财 <b>{silver(s.treasury.household)} 两</b>
         </span>
 
-        {s.player.positionId && (
+        {appointed && (
           <span>
             {s.expansion ? seatName(s) : "县"}库{" "}
             <b>{silver(s.expansion ? officeFunds(s) : s.treasury.county)} 两</b>
           </span>
         )}
       </div>
-      {s.player.positionId && s.expansion && (
-        <p>本月实付公款 {officeBudget(s).posted} 两。签批即扣，月底仅汇总。</p>
+      {appointed && s.expansion && (
+        <p>
+          本月实付公款 {officeBudget(s).posted}{" "}
+          两。签批即扣，月底另结俸禄、军费和工钱。
+        </p>
       )}
       {tabs}
-      <table className="career-table">
+      <SortableTable className="career-table">
         <thead>
           <tr>
             <th>月份</th>
             <th>俸禄</th>
             <th>生活</th>
-            {s.player.positionId && (
+            {appointed && (
               <>
                 <th>任所收入</th>
                 <th>额外入库</th>
@@ -739,10 +750,12 @@ export function LedgerWorkbench({ state: s }: Props) {
         <tbody>
           {entries.map((l) => (
             <tr key={l.month}>
-              <td>{dateLabel(worldMonth(s, l.month))}</td>
+              <td data-sort-value={l.month}>
+                {dateLabel(worldMonth(s, l.month))}
+              </td>
               <td>{signed(l.salary)}</td>
               <td>−{l.householdCost}</td>
-              {s.player.positionId && (
+              {appointed && (
                 <>
                   <td>{signed(l.countyIncome)}</td>
                   <td>+{silver(l.publicReceived ?? 0)}</td>
@@ -759,7 +772,7 @@ export function LedgerWorkbench({ state: s }: Props) {
             </tr>
           ))}
         </tbody>
-      </table>
+      </SortableTable>
       {!s.monthlyLedger.length && (
         <p className="career-notice">
           尚无结算记录。深夜过后会生成第一份真实账本。

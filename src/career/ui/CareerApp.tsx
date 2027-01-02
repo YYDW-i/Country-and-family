@@ -1,3 +1,4 @@
+import { HistoricalText } from "./HistoricalName";
 import { PrologueScene } from "./PrologueScene";
 import { NamingDialog } from "./House";
 import { finishDay } from "../fullCareer";
@@ -324,7 +325,7 @@ export function CareerApp({ onExit }: { onExit: () => void }) {
         )}
         {toast && (
           <div className="career-toast" role="status">
-            {toast}
+            <HistoricalText text={toast} />
           </div>
         )}
       </>
@@ -408,7 +409,7 @@ export function CareerApp({ onExit }: { onExit: () => void }) {
         )}
         {toast && (
           <div className="career-toast" role="status">
-            {toast}
+            <HistoricalText text={toast} />
           </div>
         )}
       </div>
@@ -437,7 +438,11 @@ export function CareerApp({ onExit }: { onExit: () => void }) {
       <div className="career-battle-shell">
         <div inert={!!s.ui.panel}>
           <CareerBattleView
-            key={battleEpoch.current}
+            key={
+              battleEpoch.current +
+              "-" +
+              s.expansion.military.pending.request.id
+            }
             state={s}
             update={update}
             onSave={(next) => {
@@ -486,7 +491,7 @@ export function CareerApp({ onExit }: { onExit: () => void }) {
           )}
           {toast && (
             <div className="career-toast" role="status">
-              {toast}
+              <HistoricalText text={toast} />
             </div>
           )}
         </div>
@@ -779,7 +784,7 @@ export function CareerApp({ onExit }: { onExit: () => void }) {
                   </li>
                 </ol>
                 <p className="career-notice">
-                  公务包含核验、排序、听证、巡查、工程与朝议；家财、公款、军费分账。右上角接见来人，左下角呈阅奏疏。点城中圆形人像听取见闻，细问原委后可亲自体验或直接答复。名臣特长须合法聘任并分派职责后才生效；军职、战役与终章入口遵照任书和局势开放。
+                  公务包含核验、排序、听证、巡查、工程与朝议；军费由任所府库支付，家财单独记账。右上角接见来人，左下角呈阅奏疏。点城中圆形人像听取见闻，细问原委后可亲自体验或直接答复。名臣特长须合法聘任并分派职责后才生效；军职、战役与终章入口遵照任书和局势开放。
                 </p>
               </>
             )}
@@ -788,7 +793,7 @@ export function CareerApp({ onExit }: { onExit: () => void }) {
       )}
       {toast && (
         <div className="career-toast" role="status">
-          {toast}
+          <HistoricalText text={toast} />
         </div>
       )}
     </main>

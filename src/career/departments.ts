@@ -1,5 +1,7 @@
 import {
   debit,
+  fundOffice,
+  allDistricts,
   officeFunds,
   getMandate,
   officeHall,
@@ -11,6 +13,7 @@ import {
 import { followPatron, isCourtAppointee } from "./parties";
 import { z } from "zod";
 import type { CareerState, CareerPerson, CountyIndicators } from "./types";
+import { fiscalStatement } from "./finance";
 import { checkDuty, inSession } from "./workday";
 import { raiseCorps } from "./roster";
 import { commanderBusy } from "./campaign";
@@ -40,16 +43,19 @@ export { buildingNames, allowedJobs, staffLimit };
 export const civilLevel = levelOfOffice;
 
 export const bureauSchema = z.strictObject({
+  recommendations: z
+    .strictObject({
+      month: z.int().positive(),
+      ids: z.array(z.string().min(1).max(80)).min(1).max(5),
+    })
+    .optional(),
   audience: z
     .strictObject({
       month: z.int().positive(),
       ids: z.array(z.string().max(256)).max(4),
     })
     .optional(),
-  districts: z.partialRecord(
-    z.enum(["linchuan", "linjiang", "yongan"]),
-    districtSchema,
-  ),
+  districts: z.record(z.string().max(20), districtSchema),
   staff: z
     .array(
       z.strictObject({ id: z.string(), job: z.string(), martial: z.boolean() }),
@@ -75,9 +81,12 @@ export function bureau(s: CareerState): Bureau {
     s.expansion?.government?.bureau ?? { districts: {}, staff: [], ledger: [] }
   );
 }
-export function districtOf(s: CareerState): District {
+export function districtOf(
+  s: CareerState,
+  id: string = s.expansion!.government.activeCountyId,
+): District {
   return (
-    bureau(s).districts[s.expansion!.government.activeCountyId] ?? {
+    bureau(s).districts[id] ?? {
       farm: 40,
       market: 30,
       mine: 20,
@@ -86,17 +95,33 @@ export function districtOf(s: CareerState): District {
     }
   );
 }
-function ensureDistrict(s: CareerState) {
+function ensureDistrict(
+  s: CareerState,
+  id: string = s.expansion!.government.activeCountyId,
+  data = s.county,
+) {
   const g = s.expansion!.government,
     b = (g.bureau ??= bureau(s));
-  const d = (b.districts[g.activeCountyId] ??= districtOf(s));
-  d.population ??= startingPopulation(s, d);
-  d.school ??= s.county.education;
+  const d = (b.districts[id] ??= districtOf(s, id));
+  d.population ??= 12000 + 80 * data.livelihood + 30 * d.farm + 20 * d.market;
+  d.school ??= data.education;
   return d;
 }
 export function validateBureau(s: CareerState) {
   const b = bureau(s);
-  for (const d of Object.values(b.districts)) validateDistrict(d);
+  const known = new Set(allDistricts(s).map((r) => r.id));
+  for (const [id, d] of Object.entries(b.districts)) {
+    if (!known.has(id)) throw Error("县册不在舆图");
+    validateDistrict(d);
+  }
+  const list = b.recommendations;
+  if (
+    list &&
+    (list.month > s.month ||
+      new Set(list.ids).size !== list.ids.length ||
+      list.ids.some((id) => !s.people.some((p) => p.id === id)))
+  )
+    throw Error("举荐名册错误");
   const active = b.staff.map((r) => r.job).filter(Boolean);
   if (
     new Set(active).size !== active.length ||
@@ -113,10 +138,10 @@ export function reconcileStaff(s: CareerState) {
   if (!b?.staff.length) return;
   const posts = officeJobs(s);
   for (const r of b.staff) {
-    if (
-      r.job &&
-      !posts.some((j) => j.name === r.job && j.military === r.martial)
-    ) {
+    if (!r.job) continue;
+    const post = posts.find((j) => j.name === r.job);
+    if (post) r.martial = post.military;
+    else {
       r.job = "";
       delete b.appointed?.[r.id];
     }
@@ -134,70 +159,51 @@ export function officeHost(s: CareerState) {
 export const command = (s: CareerState) =>
   s.expansion?.military.office?.role === "command";
 export function boostFrom(s: CareerState, job: string) {
-  const entry = bureau(s).staff.find((a) => a.job === job);
-  if (!entry && job !== "监军") return 0;
-  return allowedJobs(s, entry?.martial ?? true)
+  return officeJobs(s)
     .filter((j) => j.name === job || (job === "监军" && j.bonus === "training"))
     .reduce((n, j) => n + jobBonus(s, j), 0);
 }
-function startingPopulation(s: CareerState, d: District) {
-  return 12000 + 80 * s.county.livelihood + 30 * d.farm + 20 * d.market;
-}
 export function adjustPopulation(s: CareerState, change: number) {
-  const d = ensureDistrict(s);
-  const next = d.population! + change;
-  if (!Number.isSafeInteger(next) || next < 0 || next > 100000000)
+  const rows = districts(s).map((r) => ensureDistrict(s, r.id, r.data));
+  const population = rows.reduce((n, d) => n + d.population!, 0);
+  if (
+    !Number.isSafeInteger(change) ||
+    population + change < 0 ||
+    population + change > 100000000 * rows.length
+  )
     throw Error("在籍人口不足或变动人数无效");
-  d.population = next;
+  let remaining = change,
+    weight = change < 0 ? population : rows.length * 100000000 - population;
+  for (const d of rows) {
+    if (!remaining) break;
+    const cap = change < 0 ? d.population! : 100000000 - d.population!;
+    const n = Math.round(remaining * (cap / weight));
+    d.population! += n;
+    remaining -= n;
+    weight -= cap;
+  }
 }
 export function artisanWages(s: CareerState) {
-  if (!s.expansion?.government?.bureau) return 0;
-  return payroll(districtOf(s));
+  return s.expansion?.government?.bureau
+    ? districts(s).reduce((n, r) => n + payroll(districtOf(s, r.id)), 0)
+    : 0;
 }
 export function economy(s: CareerState) {
-  const d = districtOf(s);
-  const population = d.population ?? startingPopulation(s, d);
-  const workIncome = d.works.reduce(
-    (n, name) => n + buildingEffect(name, builtLevel(d, name)).income,
-    0,
-  );
-  const jobs = bureau(s).staff.length ? officeJobs(s) : [];
-  const bonus = (key: "school" | "income") =>
-    jobs.filter((j) => j.bonus === key).reduce((n, j) => n + jobBonus(s, j), 0);
-  const income = Math.max(
-    60,
-    120 +
-      d.farm +
-      d.market +
-      d.mine -
-      90 +
-      Math.trunc((population - 18000) / 400) +
-      bonus("income") +
-      workIncome,
-  );
-  const populationGain =
-    Math.max(1, Math.floor(population / 1000)) +
-    Math.floor((s.county.livelihood + s.county.security + d.farm) / 10) +
-    buildingEffect("民居", builtLevel(d, "民居")).gain;
-  const growth = { farm: 1, market: 1, mine: 1, school: 1 + bonus("school") };
-  for (const name of d.works) {
-    const key = plans[name].industry;
-    if (key) growth[key] += buildingEffect(name, builtLevel(d, name)).growth;
-  }
-  return { population, income, workIncome, populationGain, growth };
+  return fiscalStatement(s);
 }
 function addDevelopment(
   s: CareerState,
   d: District,
   key: Industry,
   amount: number,
+  data = s.county,
 ) {
-  const old = d[key] ?? s.county.education;
+  const old = d[key] ?? data.education;
   const gain = Math.min(developmentCap - old, amount);
   d[key] = old + gain;
   if (key === "school") {
     const change = Math.floor((old + gain) / 10) - Math.floor(old / 10);
-    s.county.education = Math.min(100, s.county.education + change);
+    data.education = Math.min(100, data.education + change);
   }
   return gain;
 }
@@ -210,22 +216,28 @@ function addIndicator(
 }
 export function applyStaff(s: CareerState) {
   const g = s.expansion!.government;
-  const d = ensureDistrict(s);
-  const b = bureau(s);
-  const wages = payroll(d);
-  // Local wages are already included in previewMonth.countyAfter.
-  if (wages && (civilLevel(s) >= 16 || g.officeLocationId === "capital")) {
-    (g.mandate ??= getMandate(s)).central -= wages;
+  const b = bureau(s),
+    f = fiscalStatement(s),
+    wages = f.wages,
+    complete: string[] = [];
+  for (const row of f.rows) {
+    const d = ensureDistrict(s, row.id, row.data),
+      growth = row.growth;
+    d.population = row.population + row.populationGain;
+    const fractions = (d.fractions ??= {});
+    for (const key of industries) {
+      const n = (fractions[key] ?? 0) + growth[key];
+      fractions[key] = n % 10;
+      addDevelopment(s, d, key, Math.floor(n / 10), row.data);
+    }
+    row.data.livelihood = Math.max(
+      0,
+      Math.min(100, row.data.livelihood + builtLevel(d, "义仓") + f.tax.mood),
+    );
+    complete.push(...progressWorks(d, row.data).map((x) => row.name + x));
+    if (row.id.startsWith("district-"))
+      (g.mandate ??= getMandate(s)).districts[row.id] = row.data;
   }
-  const { populationGain, growth } = economy(s);
-  d.population = Math.min(100000000, d.population! + populationGain);
-  const fractions = (d.fractions ??= {});
-  for (const key of industries) {
-    const n = (fractions[key] ?? 0) + growth[key];
-    fractions[key] = n % 10;
-    addDevelopment(s, d, key, Math.floor(n / 10));
-  }
-  addIndicator(s.county, "livelihood", builtLevel(d, "义仓"));
   if (b.staff.some((r) => !!r.job)) {
     const territory = districts(s);
     for (const job of officeJobs(s)) {
@@ -244,7 +256,7 @@ export function applyStaff(s: CareerState) {
       }
     }
   }
-  const complete = progressWorks(d, s.county);
+
   if (wages || complete.length)
     s.history.push({
       id: "artisan-" + s.month,
@@ -290,7 +302,8 @@ export const orders = {
 } as const;
 export type Order = keyof typeof orders;
 export type Directive =
-  | { kind: Order; army?: string; count?: number }
+  | { kind: Order; army?: string; count?: number; candidateId?: string }
+  | { kind: "查阅荐册" }
   | { kind: "停工"; building: Building }
   | { kind: "任命" | "免职" | "清退"; id: string; post?: string };
 export function departmentSpent(s: CareerState) {
@@ -298,7 +311,8 @@ export function departmentSpent(s: CareerState) {
     .ledger.filter(
       (r) =>
         r.month === s.month &&
-        r.office === s.player.positionId &&
+        r.office ===
+          (s.player.positionId ?? s.expansion?.military.office?.id) &&
         r.account !== "military",
     )
     .reduce((sum, r) => sum + r.cost, 0);
@@ -364,10 +378,11 @@ export function doneThisMonth(s: CareerState, kind: Order) {
     )
   );
 }
-function eligible(s: CareerState, p: CareerPerson) {
+export function eligibleRecruit(s: CareerState, p: CareerPerson) {
   const l = s.expansion!.life;
   return (
     p.availableMonth <= s.month &&
+    (!p.historical || l.activeHistoricalIds.includes(p.id)) &&
     p.age >= 18 &&
     !l.family.some((r) => r.adultPersonId === p.id) &&
     !l.hires.some((h) => h.personId === p.id) &&
@@ -375,12 +390,36 @@ function eligible(s: CareerState, p: CareerPerson) {
     !isCourtAppointee(s, p.id)
   );
 }
-function register(s: CareerState, p: CareerPerson, martial: boolean) {
+export function recommendations(s: CareerState): CareerPerson[] {
+  const saved = bureau(s).recommendations;
+  if (saved?.month === s.month)
+    return saved.ids.map((id) => s.people.find((p) => p.id === id)!);
+
+  // 荐册只用开局种子和月份，读档、重开窗口和办理其他事务都不推进抽选。
+  let seed = Math.imul(s.seed, 0x85ebca6b) ^ Math.imul(s.month, 0x9e3779b1);
+  function draw(n: number) {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return Math.floor((n * seed) / 4294967296);
+  }
+  const pool = s.people.filter((p) => eligibleRecruit(s, p));
+  const ordinary = pool.filter((p) => !p.historical);
+  const historical = pool.filter((p) => p.historical);
+  const count = Math.min(5, pool.length);
+  const notable = historical.length && draw(4) === 0 ? draw(count) : -1;
+  return Array.from({ length: count }, (_, index) => {
+    const group =
+      !ordinary.length || (index === notable && historical.length)
+        ? historical
+        : ordinary;
+    return group.splice(draw(group.length), 1)[0];
+  });
+}
+function register(s: CareerState, p: CareerPerson) {
   const g = s.expansion!.government,
     b = (g.bureau ??= bureau(s));
   if (b.staff.length >= staffLimit(s))
     throw Error("名册已满，须先调离候调属员");
-  if (!eligible(s, p)) throw Error("家眷、在册属员或幕僚不可重复招募");
+  if (!eligibleRecruit(s, p)) throw Error("家眷、在册属员或幕僚不可重复招募");
   p.met = true;
   p.location =
     g.officeLocationId === "capital"
@@ -388,7 +427,8 @@ function register(s: CareerState, p: CareerPerson, martial: boolean) {
       : g.officeLocationId === "frontier"
         ? "边镇"
         : g.counties[g.officeLocationId].name;
-  b.staff.push({ id: p.id, job: "", martial });
+  // 旧卷的 martial 字段仅记录实职类别，候调不分文武。
+  b.staff.push({ id: p.id, job: "", martial: false });
   followPatron(s, p.id);
 }
 export function recruitGuest(state: CareerState, id: string): CareerState {
@@ -401,24 +441,16 @@ export function recruitGuest(state: CareerState, id: string): CareerState {
     s.voyage?.to
   )
     throw Error("此时不能招募属员");
-  const martial = civilLevel(s) < 1;
-  if (!allowedJobs(s, martial).length) throw Error("须有属员任免权");
+  if (!officeJobs(s).length) throw Error("须有属员任免权");
   const p = s.people.find((x) => x.id === id);
   if (!p || !localGuests(s).some((x) => x.id === id))
     throw Error("只能延请本月在此相遇的路人");
-  register(s, p, martial);
+  register(s, p);
   s.history.push({
     kind: "interaction",
     id: "guest-" + s.history.length,
     month: s.month,
-    text:
-      "延请" +
-      p.name +
-      "到" +
-      officeHall(s) +
-      "，列入" +
-      (martial ? "武官" : "文官") +
-      "候调册。",
+    text: "延请" + p.name + "到" + officeHall(s) + "，列入候调册。",
   });
   return s;
 }
@@ -427,10 +459,21 @@ export function issueDirective(state: CareerState, a: Directive) {
   if (!inSession(state)) throw Error("请先升堂");
   const s = structuredClone(state),
     { government: g, military: m } = s.expansion!;
-  const b = (g.bureau ??= bureau(s)),
-    d = ensureDistrict(s);
-  reconcileStaff(s);
+  const b = (g.bureau ??= bureau(s));
   const level = civilLevel(s);
+  if (a.kind === "查阅荐册") {
+    if (level < orders.请调官吏[1] && !m.office) throw Error("须有属员任免权");
+    if (doneThisMonth(s, "请调官吏")) throw Error("本月已经举荐");
+    if (b.staff.length >= staffLimit(s))
+      throw Error("名册已满，须先调离候调属员");
+    if (b.recommendations?.month === s.month) return state;
+    const ids = recommendations(s).map((p) => p.id);
+    if (!ids.length) throw Error("暂无合适人选");
+    b.recommendations = { month: s.month, ids };
+    return s;
+  }
+  const d = ensureDistrict(s);
+  reconcileStaff(s);
   const log = (text: string) =>
     s.history.push({
       id: "bureau-" + s.history.length,
@@ -448,8 +491,8 @@ export function issueDirective(state: CareerState, a: Directive) {
     if (!entry || !npc) throw Error("人选不在册");
     if (commanderBusy(s, a.id)) throw Error("主将正在出征，无法调动");
     if (a.kind === "任命") {
-      const post = allowedJobs(s, entry.martial).find((j) => j.name === a.post);
-      if (!post) throw Error("岗位与任书、文武类别或品级不符");
+      const post = officeJobs(s).find((j) => j.name === a.post);
+      if (!post) throw Error("岗位与任书或品级不符");
       if (entry.job) throw Error("请从候调册选人上任");
       const former = b.staff.find((r) => r.job === post.name);
       if (former) {
@@ -458,6 +501,7 @@ export function issueDirective(state: CareerState, a: Directive) {
         delete b.appointed?.[former.id];
       }
       entry.job = post.name;
+      entry.martial = post.military;
       (b.appointed ??= {})[a.id] = s.month;
       followPatron(s, a.id);
       const gain =
@@ -492,13 +536,13 @@ export function issueDirective(state: CareerState, a: Directive) {
   const military = ["征兵", "裁军", "组建军团", "请调武官"].includes(kind);
   if (military && (kind === "请调武官" ? !m.office : !command(s)))
     throw Error("须有相应军职授权");
-  if (!military && level < orders[kind][1])
+  if (
+    !military &&
+    level < orders[kind][1] &&
+    !(kind === "请调官吏" && m.office)
+  )
     throw Error("品级不足，须上呈主管办理。");
-  const account = military
-    ? "military"
-    : g.officeLocationId === "capital"
-      ? "national"
-      : "county";
+  const account = g.officeLocationId === "capital" ? "national" : "county";
   const num = a.count ?? 2;
   if (!Number.isSafeInteger(num) || num < 1 || num > artisanLimit)
     throw Error("工匠人数须在一至十二之间");
@@ -509,18 +553,15 @@ export function issueDirective(state: CareerState, a: Directive) {
       : building
         ? construction(d, building, num).cost
         : orders[kind][0];
-  const office = military ? m.office!.id : s.player.positionId!;
+  const office = s.player.positionId ?? m.office!.id;
   if (doneThisMonth(s, kind)) throw Error("本月已经办理此项");
-  if (military) {
-    if (cost > s.treasury.military) throw Error("军费不足");
-  } else if (cost) {
+  if (cost) {
     const { available } = officeBudget(s);
     if (cost > available) throw Error("可用钱粮不足");
   }
   let result = "",
     grant = 0;
-  if (military) s.treasury.military -= cost;
-  else debit(s, cost);
+  debit(s, cost);
   const add = (k: keyof typeof s.county, n: number) =>
     (s.county[k] = Math.min(100, s.county[k] + n));
   switch (kind) {
@@ -534,20 +575,20 @@ export function issueDirective(state: CareerState, a: Directive) {
       grant = Math.min(120, 40 + Math.floor(s.player.trust / 2));
       if (s.treasury.national < grant) throw Error("国库余额不足");
       s.treasury.national -= grant;
-      s.treasury.county += grant;
+      fundOffice(s, grant);
       s.player.trust = Math.max(0, s.player.trust - 10);
       result = "上级实拨" + seatName(s) + "库 " + grant + " 两，信任 −10";
       break;
     case "请调官吏":
     case "请调武官": {
-      const pool = s.people.filter((p) => eligible(s, p));
-      s.rng = (Math.imul(s.rng, 1664525) + 1013904223) >>> 0;
-      const historic = s.rng % 4 === 0;
-      const preferred = pool.filter((x) => x.historical === historic);
-      const list = preferred.length ? preferred : pool;
-      if (!list.length) throw Error("暂无合适人选");
-      const p = list[(s.rng >>> 4) % list.length];
-      register(s, p, military);
+      const list = recommendations(s);
+      // 旧版直接签批的命令沿用荐册首位。新版必须在本月荐册内点选。
+      const p =
+        a.candidateId === undefined && b.recommendations?.month !== s.month
+          ? list[0]
+          : list.find((x) => x.id === a.candidateId);
+      if (!p) throw Error("请从本月举荐名册中选择一人");
+      register(s, p);
       result = (p.historical ? "名臣来投 · " : "到任候调 · ") + p.name;
       break;
     }
@@ -573,10 +614,20 @@ export function issueDirective(state: CareerState, a: Directive) {
           采矿: "mine",
         } as const
       )[kind];
-      const gain = addDevelopment(s, d, k, 2);
+      const gain = districts(s).reduce((n, r) => {
+        const value = addDevelopment(
+          s,
+          ensureDistrict(s, r.id, r.data),
+          k,
+          2,
+          r.data,
+        );
+        if (r.id.startsWith("district-"))
+          (g.mandate ??= getMandate(s)).districts[r.id] = r.data;
+        return n + value;
+      }, 0);
       if (!gain) throw Error("此项已经兴盛");
-      result =
-        labels[k] + " +" + gain + "，现为 " + d[k] + " / " + developmentCap;
+      result = labels[k] + " +" + gain + "，辖区合计 " + fiscalStatement(s)[k];
       break;
     }
     case "招募工匠":

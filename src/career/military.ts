@@ -11,6 +11,8 @@ import type {
   MilitaryState,
 } from "./militaryTypes";
 import { POSITIONS, RANKS } from "./catalog";
+import { debit, fundOffice, officeFunds } from "./mandate";
+import { affairs } from "./aid";
 import { createWorld, strength } from "../core/world";
 import { step } from "../core/engine";
 import { issueOrder, issueAttack, issueAmbushAttack } from "../core/commands";
@@ -294,6 +296,10 @@ function installOffice(
   );
   return s;
 }
+function payMilitary(s: CareerState, cost: number) {
+  debit(s, cost);
+  if (s.expansion!.government?.counties) affairs(s).paid += cost;
+}
 export function requestMilitaryFunding(
   state: CareerState,
   amount: number,
@@ -310,9 +316,12 @@ export function requestMilitaryFunding(
   const s = structuredClone(state);
   if (!inSession(s)) s.ap--;
   s.treasury.national -= amount;
-  s.treasury.military += amount;
+  if (s.player.trust < 10) throw Error("须有十点信任方可请拨。");
+  s.player.trust -= 10;
+  fundOffice(s, amount);
+  if (s.expansion!.government?.counties) affairs(s).received += amount;
   getMilitary(s).grants.push({ id, month: s.month, amount, officeId: o.id });
-  log(s, `上级批准拨入军费${amount}两`);
+  log(s, `上级批准军费${amount}两，已入府库，信任 −10`);
   return s;
 }
 export function procureMilitaryFood(
@@ -326,10 +335,10 @@ export function procureMilitaryFood(
   if (getMilitary(state).monthlyActions.includes(key)) return state;
   canAct(state);
   const cost = militaryFoodCost(state, amount);
-  if (state.treasury.military < cost) throw new Error("军费不足以采购粮草");
+  if (officeFunds(state) < cost) throw new Error("军费不足以采购粮草");
   const s = structuredClone(state);
   if (!inSession(s)) s.ap--;
-  s.treasury.military -= cost;
+  payMilitary(s, cost);
   getMilitary(s).stores.food += amount;
   getMilitary(s).monthlyActions.push(key);
   log(s, `采购军粮${amount}份，实支军费${cost}两`);
@@ -345,11 +354,11 @@ export function trainMilitaryArmy(state: CareerState, id: string): CareerState {
     state,
     id,
   );
-  if (!strength(a) || state.treasury.military < cost || m.stores.food < food)
+  if (!strength(a) || officeFunds(state) < cost || m.stores.food < food)
     throw new Error("训练需要实际军费、粮草及在编兵员");
   const s = structuredClone(state);
   if (!inSession(s)) s.ap--;
-  s.treasury.military -= cost;
+  payMilitary(s, cost);
   const n = getMilitary(s);
   n.stores.food -= food;
   n.monthlyActions.push(key);
@@ -382,13 +391,13 @@ export function recoverMilitaryArmy(
     state,
     id,
   );
-  if (!strength(a) || state.treasury.military < cost || m.stores.food < food)
+  if (!strength(a) || officeFunds(state) < cost || m.stores.food < food)
     throw new Error("军营休整需要实际军费、军粮与在编兵员");
   const s = structuredClone(state),
     n = getMilitary(s),
     real = army(s, id);
   if (!inSession(s)) s.ap--;
-  s.treasury.military -= cost;
+  payMilitary(s, cost);
   n.stores.food -= food;
   n.monthlyActions.push(key);
   real.organization = Math.min(
@@ -424,12 +433,12 @@ export function replenishMilitaryArmy(
   if (
     m.stores.recruits < count ||
     m.stores.food < count ||
-    state.treasury.military < cost
+    officeFunds(state) < cost
   )
     throw new Error("军费、粮草或有限后备新兵不足");
   const s = structuredClone(state);
   if (!inSession(s)) s.ap--;
-  s.treasury.military -= cost;
+  payMilitary(s, cost);
   const n = getMilitary(s);
   n.stores.recruits -= count;
   n.stores.food -= count;
@@ -562,12 +571,17 @@ function enterField(
     };
     w.economy!.regroupOnly = true;
     w.economy!.accounts = {
-      sheng: { money: 300, income: 0 },
+      sheng: { money: Math.min(300, officeFunds(s)), income: 0 },
       shuo: { money: 100, income: 0 },
     };
-    w.training!.opening = structuredClone(w.economy!.accounts);
+  } else {
+    w.economy!.accounts.sheng = {
+      money: Math.min(1000, officeFunds(s)),
+      income: 0,
+    };
   }
-  // Career authorizes units and provisions. Theatre accounts stay local to this battle.
+  // 战时冻结外层生涯，预支上限不另扣款。结算时仅将已用的库银记一次支出。
+  w.training!.opening = structuredClone(w.economy!.accounts);
   w.seed = w.rng = s.rng;
   delete w.mode;
   const request: BattleRequest = {
@@ -1008,8 +1022,18 @@ export function settleCareerBattle(
   const r = resultOf(p, state),
     s = structuredClone(state),
     n = getMilitary(s);
-  if (r.campaign) resolveCampaignBattle(s, r);
-  else
+  const opening = p.world.training?.opening?.sheng;
+  if (opening && p.world.economy && opening.income === 0) {
+    const used = Math.max(
+      0,
+      opening.money - p.world.economy.accounts.sheng.money,
+    );
+    const paid = Math.min(officeFunds(s), used);
+    if (paid) payMilitary(s, paid);
+  }
+  if (r.campaign) {
+    resolveCampaignBattle(s, r);
+  } else
     for (const record of r.armies) {
       const index = n.armies.findIndex((a) => a.id === record.id),
         real = homeArmy(
@@ -1234,13 +1258,16 @@ function validatePending(
         e.rations.capacity === 4 &&
         e.rations.load === 0.5 &&
         e.rations.price === 10 &&
-        opening?.sheng.money === 300 &&
+        opening &&
+        (opening.sheng.money === 300 ||
+          opening.sheng.money === Math.min(300, officeFunds(s))) &&
         opening.shuo.money === 100 &&
         !opening.sheng.income &&
         !opening.shuo.income &&
         !e.accounts.sheng.income &&
         !e.accounts.shuo.income &&
-        e.accounts.sheng.money + e.accounts.shuo.money <= 400 &&
+        e.accounts.sheng.money + e.accounts.shuo.money <=
+          opening.sheng.money + 100 &&
         (w.tick > 0 || JSON.stringify(opening) === JSON.stringify(e.accounts)),
       "省图兵额、经济或军令被改写",
     );

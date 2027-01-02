@@ -58,7 +58,7 @@ test("巡抚选将、出兵、图上查敌，查看吏部实职和朝堂官职",
 }) => {
   await loadFull(p, fullFixture(13));
   await office(p);
-  await click(p, "吏", "推荐人才", "确认举荐");
+  await click(p, "吏", "推荐人才", "确认举荐", "确认招募");
   await expect(p.locator(".staff-list")).toContainText("县令");
   await shot(p, "staff");
   await click(p, "合卷", "兵", "征召士兵");

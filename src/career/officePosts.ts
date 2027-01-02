@@ -202,7 +202,7 @@ export const staffLimit = (s: CareerState) => {
 };
 export function jobBonus(s: CareerState, job: Job) {
   const entry = s.expansion?.government?.bureau?.staff.find(
-    (a) => a.job === job.name && a.martial === job.military,
+    (a) => a.job === job.name,
   );
   if (!entry) return 0;
   const p = s.people.find((x) => x.id === entry.id);

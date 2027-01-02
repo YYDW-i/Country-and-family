@@ -56,7 +56,7 @@ export function PersonPortrait({
   if (tile >= 0)
     return (
       <span
-        className="local-portrait"
+        className="local-portrait generation"
         data-decade={decade}
         role="img"
         aria-label={p.name + "肖像"}

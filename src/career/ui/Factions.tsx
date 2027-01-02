@@ -17,6 +17,8 @@ import {
   type Plank,
 } from "../parties";
 import { PersonPortrait } from "./PersonPortrait";
+import { HistoricalName, HistoricalText } from "./HistoricalName";
+import { useListSort } from "../../ui/SortableTable";
 import { backgrounds } from "./assets";
 
 export type CourtUpdate = (
@@ -35,12 +37,24 @@ export function Factions({
   const [filter, choose] = useState(1);
   const a = s.expansion!.government.parties;
   const stats = partyStats(s);
+  const parties = useListSort(
+    stats,
+    {
+      派系: (x) => x.name,
+      领袖: (x) => x.leader,
+      声望: (x) => x.level,
+      人数: (x) => x.list.length,
+      权势: (x) => x.power,
+    },
+    "派系",
+  );
   const power = stats[2].power + s.player.abilities.social;
   const opp = Math.max(stats[0].power, stats[1].power);
   return (
     <section className="party-book">
+      {parties.controls}
       <div className="party-tiles">
-        {stats.map(({ id, name, power, level, leader, plank, list }) => (
+        {parties.rows.map(({ id, name, power, level, leader, plank, list }) => (
           <button
             key={id}
             onClick={() => choose(id)}
@@ -58,7 +72,8 @@ export function Factions({
             }}
           >
             <small>
-              {leader}　/　{plank ?? "待定"}
+              <HistoricalName name={leader} />
+              　/　{plank ?? "待定"}
             </small>
             <strong>{name}</strong>
             <span>
@@ -126,7 +141,7 @@ export function Factions({
             </button>
           </div>
           <p className="party-news" role="status">
-            {a.record}
+            <HistoricalText text={a.record} />
           </p>
           <details>
             <summary>拉拢与议政规则</summary>
@@ -185,6 +200,26 @@ export function CourtOffices({
   );
   const allies = proteges(s, all),
     can = a && eligibleLeader(s);
+  const offices = useListSort(
+    rows,
+    {
+      官职: (x) => x.title,
+      品级: (x) => (x.rank < 0 ? null : x.rank),
+      姓名: (x) => x.person?.name ?? (x.player ? s.player.name : null),
+      驻地: (x) => x.location,
+      派系: (x) =>
+        x.person ? names[allegiance(s, x.person)] : x.player ? a?.name : null,
+      交情: (x) => (x.person ? favorOf(s, x.person) : null),
+    },
+    "官职",
+    current,
+  );
+  const groups = offices.sorted
+    ? [{ title: "全部职务", seats: offices.rows }]
+    : [true, false].map((core) => ({
+        title: core ? "核心职务" : "基础职务",
+        seats: rows.filter((x) => x.core === core),
+      }));
   return (
     <section className="court-book">
       <div className="party-bar party-filter">
@@ -214,7 +249,8 @@ export function CourtOffices({
       </div>
       {!faction && a && (
         <p role="status">
-          朝堂资源 {a.resources}　交际 {3 - a.actions}/3　{a.record}
+          朝堂资源 {a.resources}　交际 {3 - a.actions}/3　
+          <HistoricalText text={a.record} />
         </p>
       )}
       <div className="court-lists">
@@ -233,12 +269,12 @@ export function CourtOffices({
           ))}
         </nav>
         <div className="official-cards">
-          {[true, false].map((core) => {
-            const tier = rows.filter((x) => x.core === core);
+          {offices.controls}
+          {groups.map(({ title, seats: tier }) => {
             return tier.length ? (
-              <section key={String(core)} className="court-tier">
+              <section key={title} className="court-tier">
                 <h3>
-                  {core ? "核心职务" : "基础职务"}　·　
+                  {title}　·　
                   {tier.filter((x) => x.person || x.player).length}/
                   {tier.length} 在任
                 </h3>
@@ -262,10 +298,19 @@ export function CourtOffices({
                         }
                       />
                       <div>
-                        <small>{rankedPost(seat)}</small>
+                        <small>
+                          {offices.sorted &&
+                            (seat.core ? "核心 · " : "基础 · ")}
+                          {rankedPost(seat)}
+                        </small>
                         <h4>
-                          {p?.name ??
-                            (seat.player ? s.player.name : "代理官员")}
+                          {p ? (
+                            <HistoricalName person={p} />
+                          ) : seat.player ? (
+                            s.player.name
+                          ) : (
+                            "代理官员"
+                          )}
                           　
                           <em>{seat.player ? a?.name : id ? names[id] : ""}</em>
                         </h4>
@@ -334,7 +379,8 @@ export function CourtOffices({
                 setVacancy("");
               }}
             >
-              {p.name} · {all.find((x) => x.person?.id === p.id)?.title}
+              <HistoricalName person={p} /> ·{" "}
+              {all.find((x) => x.person?.id === p.id)?.title}
             </button>
           ))}
         </div>

@@ -11,9 +11,7 @@
   color: #51301e;
 }
 .career .baby-name form,
-.career .market-bag .item-grid,
-.career .inn-stay article,
-.career .child-book,
+.career .market-bag .item-sheet,
 .career .court-nominate {
   padding: clamp(15px, 3vw, 45px);
   border: 5px double #b38b4d;
@@ -34,24 +32,10 @@
   border: 1px solid #b08145;
   max-width: 48%;
 }
-.career .child-book,
-.career .inn-stay article {
-  position: absolute;
-  inset: 20% 24% auto 12%;
-  z-index: 3;
-  max-height: 57%;
-}
-.career .inn-stay article {
-  width: min(54vw, 510px);
-  inset: 23% auto auto 15%;
-  text-align: center;
-}
 .career
   :is(
-    .inn-stay,
     .market-bag,
     .baby-name,
-    .child-book,
     .court-nominate,
     .item-grid,
     .court-book,
@@ -72,10 +56,8 @@
 }
 .career
   :is(
-    .inn-stay,
     .market-bag,
     .baby-name,
-    .child-book,
     .court-nominate,
     .item-grid,
     .court-book,
@@ -86,21 +68,18 @@
   background: #883926;
   color: #ffedbf;
 }
-.career .child-book button {
-  width: 100%;
-}
 .career .market-bag {
   justify-items: center;
 }
-.career .market-bag .item-grid {
+.career .market-bag .item-sheet {
   width: min(760px, 86vw);
 }
-.career .item-grid > div {
+.career .item-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(125px, 100%), 1fr));
   gap: 7px;
 }
-.career .item-grid > div button {
+.career .item-grid button {
   display: grid;
   justify-items: center;
   align-content: center;
@@ -112,13 +91,13 @@
   font-family: KaiTi, serif;
   font-size: 17px;
 }
-.career .item-grid > div button :is(small, b) {
+.career .item-grid button :is(small, b) {
   font:
     13px SimSun,
     serif;
   color: inherit;
 }
-.career .item-grid p {
+.career .market-bag .item-sheet p {
   min-height: 1.5em;
   color: #72452d;
 }

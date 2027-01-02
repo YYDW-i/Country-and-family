@@ -27,14 +27,21 @@ export function localGuests(s: CareerState) {
       !l.family.some((r) => r.adultPersonId === p.id),
   );
 }
-export function guestSite(s: CareerState, id: string): "街市" | "郊外" {
+export function guestSite(
+  s: CareerState,
+  id: string,
+): "街市" | "郊外" | "客栈" {
   const index = Number(id.split("-").at(-1));
   const parity = Number.isFinite(index)
     ? index
     : [...id].reduce((a, c) => a + c.charCodeAt(0), 0);
-  // 每四名居民按男女各一分到两个场景。相逢标记与人物卡使用同一地址。
-  const group = id.startsWith("resident-") ? Math.floor(parity / 2) : parity;
-  return (group + worldMonth(s) + (s.prologue ? 1 : 0)) % 2 ? "郊外" : "街市";
+  // 每城六对居民，轮休相邻两对后，余下四对仍能覆盖三处。
+  // 只按编号和月份分配，结识或招募不会改变其他人的去处。
+  if (id.startsWith("resident-"))
+    return (["街市", "郊外", "客栈"] as const)[
+      (Math.floor(parity / 2) + worldMonth(s)) % 3
+    ];
+  return (parity + worldMonth(s) + (s.prologue ? 1 : 0)) % 2 ? "郊外" : "街市";
 }
 
 // Track each monthly activity in the same journal as the later career.

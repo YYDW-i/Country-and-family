@@ -11,7 +11,7 @@ import { civilPath, nextCivil } from "./catalog";
 import { POSITIONS, RANKS } from "./catalog";
 import { affairs, affairsSchema } from "./aid";
 import { grade } from "./grades";
-import { fullOfficeName } from "./mandate";
+import { fullOfficeName, districts } from "./mandate";
 import { travelCities } from "./journey";
 import {
   applyStaff,
@@ -1328,9 +1328,9 @@ export function settleGovernmentMonth(state: CareerState): CareerState {
       "month",
     );
   }
-  // 非当前县的常规月收，当前县已由旧月结算账本记账，避免双收。
-  for (const k of countyIds)
-    if (k !== g.activeCountyId) g.counties[k].treasury += 60;
+  // 仅辖外各县沿用常规月收。辖内税入已逐县记账。
+  const governed = new Set(districts(s).map((r) => r.id));
+  for (const k of countyIds) if (!governed.has(k)) g.counties[k].treasury += 60;
   if ((s.month - 1) % 12 === 0 && s.month > 1) {
     const report = makeReport(
       s,

@@ -1,0 +1,370 @@
+.career .career-stage .districts.inn-rail {
+  width: clamp(154px, 12vw, 188px);
+  gap: 10px;
+}
+.career .career-stage .inn-rail button:has(small) {
+  padding-block: 10px;
+  flex-direction: column;
+  height: auto;
+}
+.inn-rail button span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.career .inn-rail button small {
+  font:
+    13px/1.25 "Microsoft YaHei",
+    sans-serif;
+  letter-spacing: 0;
+  color: #f3e7c8;
+}
+.career .districts p[role="alert"] {
+  background: #60271f;
+  border: 1px solid #eac489;
+  color: #ffe7b6;
+  padding: 6px 8px;
+  text-align: center;
+  margin: 0;
+}
+
+/* 名册接替房间及城镇顶栏，进退和过场仍由所在生涯场景管理。 */
+.life-frame:has(.family-register) {
+  min-height: 0;
+}
+.life-frame:has(.family-register)
+  > :is(.scene-head, .monthly-strip, .career-footer) {
+  display: none;
+}
+.family-register {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(180px, 22vw, 390px);
+  grid-template-rows: 100%;
+  background: #eed8ac;
+  color: #45291a;
+  font-family: var(--scene-heading);
+  --register-rim: #c39a5c;
+  --register-shadow: #27130773;
+}
+.register-page {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+.register-page > :is(header, footer) {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 2.5vw;
+  padding-inline: 3vw;
+  font-size: clamp(16px, 1.35vw, 24px);
+  letter-spacing: 1px;
+  color: #ffe4aa;
+  border-block: 4px double var(--register-rim);
+  background: linear-gradient(135deg, #40241e, #5b3121 65%, #381f16);
+  min-height: clamp(48px, 9vh, 100px);
+}
+.register-page > header strong {
+  margin-right: auto;
+  font-size: clamp(20px, 1.8vw, 34px);
+}
+.register-body {
+  position: relative;
+  display: grid;
+  grid-template-columns: 38% minmax(0, 1fr);
+  align-items: center;
+  grid-template-rows: 100%;
+  overflow: hidden;
+  background:
+    radial-gradient(
+      ellipse at 63% 50%,
+      #fff7e3 5%,
+      #fcf0d4b3 45%,
+      transparent 72%
+    ),
+    linear-gradient(120deg, #c79c64, #f6e4bb 80%, #dbb87c);
+  box-shadow: inset 0 0 50px #683a131f;
+}
+.register-window {
+  position: absolute;
+  right: 63%;
+  top: 50%;
+  translate: 0 -50%;
+  height: 114%;
+  min-width: 54%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  overflow: hidden;
+  border: 7px double #ffdc95;
+  box-shadow:
+    0 0 0 2px #795328,
+    0 0 20px #482b145c;
+}
+.register-window .court-art {
+  filter: brightness(0.63);
+}
+.register-portrait {
+  justify-self: center;
+  position: relative;
+  display: flex;
+  justify-content: center;
+  width: min(82%, 51vh);
+  aspect-ratio: 3 / 4;
+  border: 5px double #eaca88;
+  outline: solid 2px #62361a;
+  background: #392619;
+  overflow: hidden;
+  box-shadow: 0 14px 42px var(--register-shadow);
+  animation: lift 0.22s ease-out;
+}
+.register-portrait :is(img, .local-portrait) {
+  flex: none;
+  height: 100%;
+  width: auto;
+  object-fit: cover;
+}
+.register-portrait .generation {
+  aspect-ratio: 3 / 4;
+}
+.register-record {
+  position: relative;
+  max-height: 100%;
+  overflow: auto;
+  padding: 2vh 3.8vw 2vh 2vw;
+  font-size: clamp(16px, 1.5vw, 29px);
+  scrollbar-width: thin;
+}
+.register-empty {
+  grid-column: 2;
+}
+.career .register-record h2 {
+  display: flex;
+  gap: 1em;
+  align-items: center;
+  margin: 0 0 2.7vh;
+  font: 600 clamp(29px, 3.1vw, 62px) var(--scene-heading);
+  letter-spacing: 0.1em;
+}
+.register-record h2 > span:last-child {
+  flex: none;
+  color: #fff5db;
+  background: #973e28;
+  border: 3px double #f5c990;
+  font-size: 0.52em;
+  padding: 0.19em 0.3em;
+  letter-spacing: 0;
+}
+.register-record dl {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 2vh 0.9vw;
+  margin: 0;
+  padding-block: 0.5vh 3.5vh;
+  border-bottom: 3px double var(--register-rim);
+}
+.register-record dl div {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.45em;
+}
+.register-record dt {
+  color: #89452b;
+  font-weight: bold;
+}
+.register-record dd {
+  margin: 0;
+}
+.register-actions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.6vh 1.15vw;
+  margin-top: 4vh;
+}
+.career .family-register button {
+  border: 1px solid #bd8f4e;
+  box-shadow:
+    inset 0 0 0 2px #4b2d1a,
+    inset 0 0 0 3px #eec98d70,
+    0 3px 6px #4e250f30;
+  background: linear-gradient(#6a432d, #462516);
+  color: #ffecb9;
+  font: 600 clamp(16px, 1.4vw, 26px) var(--scene-heading);
+  min-height: clamp(40px, 6.5vh, 80px);
+}
+.career .family-register button:is(:hover:enabled, [aria-pressed="true"]) {
+  color: #fff1c9;
+  background: linear-gradient(#a2482a, #78291f);
+  box-shadow:
+    inset 0 0 0 2px #772619,
+    inset 0 0 0 3px #e6b76e;
+}
+.register-actions button:nth-child(3)[aria-pressed] {
+  grid-column: 1;
+}
+.career .register-record p {
+  margin: 3vh 0 0;
+  min-height: 3.2em;
+  color: #773620;
+  font:
+    clamp(14px, 1.2vw, 22px)/1.6 "Microsoft YaHei",
+    sans-serif;
+}
+.register-page > footer {
+  justify-content: center;
+}
+.career .register-page > footer button {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0.5em;
+  min-width: 8em;
+  padding: 0.45em 1em;
+  background: linear-gradient(#903a23, #5e2117);
+}
+.register-page > footer span {
+  position: absolute;
+  right: 3.8vw;
+  font-size: 0.9em;
+}
+.register-roster {
+  display: flex;
+  flex-direction: column;
+  text-align: center;
+  min-width: 0;
+  color: #ffe3aa;
+  background: linear-gradient(
+    90deg,
+    #101f1c,
+    #183833 13%,
+    #26443c 50%,
+    #172e29 90%,
+    #111f1d
+  );
+  border: 5px double var(--register-rim);
+  box-shadow:
+    -6px 0 15px #27180f61,
+    inset 0 0 0 8px #160d0a33;
+  z-index: 1;
+  padding-block: 5vh 3vh;
+}
+.career .register-roster h2 {
+  font: 600 clamp(24px, 2vw, 42px) var(--scene-heading);
+  margin: 0 1.6vw 1.5vh;
+  letter-spacing: 0.18em;
+  padding-bottom: 1.5vh;
+  border-bottom: 3px double var(--register-rim);
+}
+.career .register-roster small {
+  font-size: clamp(15px, 1.2vw, 25px);
+}
+.career .register-roster .list-sort {
+  justify-content: center;
+  gap: 4px;
+  margin: 2vh 6px 0;
+}
+.career .register-roster .list-sort button[aria-pressed] {
+  justify-content: center;
+  padding: 4px 5px;
+  color: #f8deae;
+  border: 1px solid #b78c5288;
+  background: #1a2f2a;
+  box-shadow: none;
+}
+.career .register-roster .list-sort button:is(:hover, [aria-pressed="true"]) {
+  background: #853e29;
+}
+.register-names {
+  margin-top: 1vh;
+  padding: 1.2vh 1.6vw;
+  display: flex;
+  flex-direction: column;
+  gap: 1.3vh;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+@media (max-width: 1190px) {
+  .career .register-roster .list-sort {
+    display: grid;
+    grid-template-columns: 42% 42%;
+  }
+}
+.career .register-roster .register-names button {
+  flex: none;
+  display: flex;
+  align-items: center;
+  text-align: left;
+  gap: 0.8em;
+  padding: 0.6em 0.7em;
+  font-size: clamp(17px, 1.55vw, 31px);
+  background: linear-gradient(#365149, #243a33);
+  box-shadow:
+    inset 0 0 0 3px #1a2e26,
+    inset 0 0 0 4px #a28a618c;
+  min-height: clamp(44px, 7.6vh, 90px);
+}
+.register-names button > span:first-child {
+  font-size: 0.8em;
+  flex: none;
+  padding-right: 0.65em;
+  border-right: 1px solid;
+}
+.career .register-names button[aria-pressed="true"] {
+  color: #5d2819;
+  background: linear-gradient(#fff3cc, #e7c484);
+  box-shadow:
+    inset 0 0 0 3px #f5ddaa,
+    inset 0 0 0 4px #a3783e;
+}
+.register-pager {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 1.3vw;
+  margin-top: auto;
+  padding-top: 1.5vh;
+  font-size: clamp(15px, 1.3vw, 24px);
+}
+.career .register-pager button {
+  display: grid;
+  place-items: center;
+  min-height: 38px;
+  width: 40px;
+}
+
+@media (max-width: 1000px), (max-height: 640px) {
+  .register-record {
+    padding-inline: 1.4vw 2vw;
+  }
+  .register-record dl div {
+    gap: 0.25em;
+  }
+  .career .register-actions button {
+    padding-inline: 2px;
+  }
+  .register-page > footer span {
+    position: static;
+  }
+}
+@media (max-width: 810px) {
+  .family-register {
+    grid-template-columns: minmax(0, 1fr) 150px;
+  }
+  .register-body {
+    grid-template-columns: 32% minmax(0, 1fr);
+  }
+  .register-page > header {
+    flex-wrap: wrap;
+    padding-block: 0.5em;
+    gap: 0.4em 1em;
+  }
+  .register-record dl,
+  .register-actions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .register-window {
+    right: 68%;
+  }
+}
